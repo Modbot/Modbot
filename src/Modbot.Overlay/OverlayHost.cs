@@ -629,7 +629,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         }
 
         var max = shown.MaxOffset;
-        var scale = OverlayView.HeadsetScale(_look, Width);
+        var scale = OverlayView.HeadsetScale(Width);
 
         // The content may have got shorter since the list was last moved.
         scroll.Clamp(max);
@@ -879,7 +879,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     /// words are sized against a wider one), so the resize corner is that much nearer the left.
     /// </summary>
     private float PanelAcrossShare()
-        => (float)(OverlayView.HeadsetPanelWidth(Showing, _look, Width) / Width);
+        => (float)(OverlayView.HeadsetPanelWidth(Showing, Width) / Width);
 
     /// <summary>One of the bar's switches, pressed: applied, saved and drawn at once.</summary>
     private void Switch(OverlayPlacement placement)
@@ -1032,7 +1032,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     }
 
     /// <summary>
-    /// How the panel is drawn: the Modbot look it has always had, or VRChat's colours and cards. Drawn
+    /// The colours the panel is drawn in: Modbot's own, or VRChat's. Drawn
     /// again at once when it changes. UI thread only, like <see cref="Update"/>.
     /// </summary>
     public OverlayLook Look
@@ -1056,10 +1056,10 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
 
     /// <summary>
     /// The picture addresses the screen showing may ask the picture store for, so the store keeps
-    /// those pictures while they are on the panel. Empty in the Modbot look, which draws none.
+    /// those pictures while they are on the panel.
     /// </summary>
     public IReadOnlyCollection<string> PictureAddresses
-        => _drawn is { } drawn && _look.VRChat is not null ? drawn.PictureAddresses() : [];
+        => _drawn is { } drawn ? drawn.PictureAddresses() : [];
 
     /// <summary>What the overlay shows right now: the pinned screen, else the live one, else idle.</summary>
     public OverlayScreen Showing => _drawn ?? OverlayScreen.Idle;
@@ -1175,7 +1175,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             bar,
             next.Cursor,
             Height * placement.Tall,
-            OverlayView.HeadsetPanelWidth(next, _look, Width, placement.Wide),
+            OverlayView.HeadsetPanelWidth(next, Width, placement.Wide),
             Math.Max(Width * placement.Wide, Height * placement.Tall));
         if (placement.Longest > 1f)
             root = new Zoom(1.0 / placement.Longest, root);

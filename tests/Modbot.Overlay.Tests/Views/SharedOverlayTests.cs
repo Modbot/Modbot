@@ -107,7 +107,7 @@ public class SharedOverlayTests
             var look = VRChatLook();
             var root = OverlayView.BuildForHeadset(Instance(), null, look, 1024);
             root.Measure(new Size(1024, 1024));
-            return (root.DesiredSize, Texts(root), OverlayView.HeadsetPanelWidth(Instance(), look, 1024), OverlayView.HeadsetScale(look, 1024));
+            return (root.DesiredSize, Texts(root), OverlayView.HeadsetPanelWidth(Instance(), 1024), OverlayView.HeadsetScale(1024));
         });
 
         // The frame is laid out at the window's 520 and drawn at the headset's scale, so it is not the texture's whole width.

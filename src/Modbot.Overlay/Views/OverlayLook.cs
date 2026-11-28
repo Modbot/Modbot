@@ -6,31 +6,53 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Overlay.Views;
 
 /// <summary>
-/// How the overlay's screens are drawn: the headset's look as it has always been, or, on the
-/// desktop window only, the look of VRChat's own menu in the palette the person selected there.
+/// The colours the overlay's screens are drawn in: Modbot's own, or the palette the person selected
+/// in VRChat. The layout, the sizes and the shapes are the same in both.
 /// </summary>
 /// <remarks>
-/// <para>The headset panel is always <see cref="Headset"/> and never asks for anything else, so what
-/// is drawn in a headset is exactly what it was before this existed. The desktop window asks for
-/// <see cref="FromColours"/> while it has a usable palette, and for <see cref="Headset"/> when it
-/// has none, which is the look that window has always had.</para>
-/// <para>Plain drawing values; nothing is read here and nothing is sent. Made on the UI thread,
-/// because the brushes are.</para>
+/// <para>Both are made by <see cref="FromColours"/>, so they can differ in colours and in nothing
+/// else. <see cref="Headset"/> is Modbot's own, and what is drawn when no other colours are asked
+/// for.</para>
+/// <para>Plain drawing values; nothing is read here and nothing is sent. The brushes are made on
+/// first use, on the UI thread.</para>
 /// </remarks>
 public sealed class OverlayLook
 {
-    private OverlayLook(DesignTokens tokens, VRChatLook? vrchat)
+    private OverlayLook(DesignTokens tokens, VRChatLook vrchat)
     {
         Tokens = tokens;
         VRChat = vrchat;
     }
 
-    /// <summary>The headset's tokens: the VR palette at the VR density. What every panel used before.</summary>
-    public static OverlayLook Headset { get; } = new(DesignTokens.Vr, null);
+    /// <summary>Modbot's own colours: the headset's palette from the design tokens, with the brand's indigo.</summary>
+    public static OverlayLook Headset { get; } = FromColours(ModbotColours());
+
+    /// <summary>Modbot's colours in the same slots a VRChat palette fills.</summary>
+    private static OverlayColours ModbotColours()
+    {
+        static PaletteColour p(Color colour) => new(colour.R, colour.G, colour.B);
+
+        var modbot = DesignTokens.Vr.Palette;
+        var text = p(modbot.Text);
+        var selected = p(modbot.AccentDim);
+
+        return new OverlayColours(
+            Panel: p(modbot.Background),
+            Bar: p(modbot.Surface2),
+            Button: p(modbot.Surface),
+            Border: p(modbot.Border),
+            Hover: p(modbot.Surface3),
+            Selected: selected,
+            SelectedBorder: p(modbot.Accent),
+            SelectedText: OverlayColours.ReadableOn(selected, text),
+            Icon: text,
+            Text: text,
+            Subtext: p(modbot.TextDim));
+    }
 
     /// <summary>
-    /// The look of VRChat's own menu for these colours. The headset's red, yellow and green for
-    /// danger, warning and good stay as they are: those are what the data means, not decoration.
+    /// The overlay in these colours. The headset's red, yellow and green for danger, warning and
+    /// good stay as they are: those are what the data means, not decoration.
     /// </summary>
     public static OverlayLook FromColours(OverlayColours colours)
     {
@@ -67,9 +89,8 @@ public sealed class OverlayLook
             AccentDim = c(colours.Hover),
         };
 
-        // The same scale as the headset's, one notch smaller: text from the mock's own sizes, a
-        // two pixel edge, and the corners it has. A notch bigger than it was, because VRChat's own
-        // menu is read from further off than a window is.
+        // Text from the mock's own sizes, a two pixel edge, and the corners it has. Read from
+        // further off than a window is, so nothing is small.
         var density = new Density(
             RowHeight: 52,
             ControlHeight: 36,
@@ -84,13 +105,13 @@ public sealed class OverlayLook
 
     public DesignTokens Tokens { get; }
 
-    /// <summary>The VRChat look's own colours and shapes, or null for the headset's.</summary>
-    public VRChatLook? VRChat { get; }
+    /// <summary>The colours and shapes the tokens have no word for.</summary>
+    public VRChatLook VRChat { get; }
 }
 
 /// <summary>
-/// The parts of VRChat's menu that the headset's tokens have no word for: the title strip, the
-/// selected tab, the icon colour and the shapes the mock gives them.
+/// The parts of the layout (drawn after VRChat's own menu) that the tokens have no word for: the
+/// title strip, the selected tab, the icon colour and the shapes the mock gives them.
 /// </summary>
 /// <remarks>
 /// The corner roundness and the spacing are by eye, from a picture of VRChat's menu; they are

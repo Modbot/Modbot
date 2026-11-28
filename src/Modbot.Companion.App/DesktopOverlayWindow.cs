@@ -671,7 +671,7 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         if (ShownScroll is not { } scroll || _panel.Content is not Control tree)
             return;
 
-        scroll.GlideBy(rows * OverlayView.RowPitch(_look), OverlayView.MaxScroll(tree));
+        scroll.GlideBy(rows * OverlayView.RowPitch, OverlayView.MaxScroll(tree));
         StartGliding();
     }
 

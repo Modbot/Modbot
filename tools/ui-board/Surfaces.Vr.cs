@@ -74,7 +74,7 @@ internal static partial class Surfaces
             PanelBar.For(shape, false),
             null,
             Texture * shape.Tall,
-            OverlayView.HeadsetPanelWidth(screen, look, Texture, shape.Wide),
+            OverlayView.HeadsetPanelWidth(screen, Texture, shape.Wide),
             side);
 
         return new Viewbox

@@ -88,7 +88,7 @@ public class DictateButtonTests
         var dictate = Assert.Single(targets, t => t.Target is OverlayTarget.DictateButton);
 
         Assert.True(close.Bounds.Left >= dictate.Bounds.Right, "Close sits to the right of Dictate");
-        Assert.True(close.Bounds.Right <= OverlayView.HeadsetPanelWidth(Screen(Offered), VRChatLook(), 1024) + 0.5, "Close is inside the frame");
+        Assert.True(close.Bounds.Right <= OverlayView.HeadsetPanelWidth(Screen(Offered), 1024) + 0.5, "Close is inside the frame");
         Assert.True(close.Bounds.Top < 100, "Close is in the strip at the top");
     }
 

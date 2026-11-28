@@ -70,11 +70,11 @@ public sealed partial class OverlayView
     /// </summary>
     private Control Scrolling(StackPanel heading, StackPanel rows, OverlayPage list)
     {
-        var window = new ScrollingList(rows, V?.Heading ?? T.TextDimBrush, _scrollOffset ?? 0, BackToTop(list));
+        var window = new ScrollingList(rows, V.Heading, _scrollOffset ?? 0, BackToTop(list));
 
         return heading.Children.Count == 0
             ? window
-            : new FillStack { Spacing = RowGap, Children = { heading, window } };
+            : new FillStack { Spacing = CardGap, Children = { heading, window } };
     }
 
     /// <summary>
@@ -86,7 +86,7 @@ public sealed partial class OverlayView
         var arrow = new Avalonia.Controls.Shapes.Path
         {
             Data = Geometry.Parse("M 0,8 L 9,0 L 18,8"),
-            Stroke = V?.Text ?? T.TextBrush,
+            Stroke = V.Text,
             StrokeThickness = 3,
             StrokeLineCap = PenLineCap.Round,
             StrokeJoin = PenLineJoin.Round,
@@ -99,9 +99,6 @@ public sealed partial class OverlayView
         var pill = new Border
         {
             Tag = new OverlayTarget.BackToTop(list),
-            Background = T.Surface2Brush,
-            BorderBrush = T.Border2Brush,
-            BorderThickness = new Thickness(T.Density.Hairline),
             CornerRadius = new CornerRadius(14),
             Width = 52,
             Height = 28,
@@ -109,9 +106,7 @@ public sealed partial class OverlayView
             Child = arrow,
         };
 
-        if (V is not null)
-            Raise(pill, V.Button, false);
-
+        Raise(pill, V.Button, false);
         return pill;
     }
 
@@ -133,15 +128,11 @@ public sealed partial class OverlayView
         };
     }
 
-    /// <summary>The tokens this screen is drawn in: the headset's, unless the desktop window asked for another look.</summary>
+    /// <summary>The tokens this screen is drawn in: Modbot's colours, unless another look was asked for.</summary>
     private DesignTokens T => _look.Tokens;
 
-    /// <summary>The look of VRChat's own menu, or null while the screen is drawn the headset's way.</summary>
-    private VRChatLook? V => _look.VRChat;
-
-    /// <summary>A trust rank's dot and name, drawn the way every surface draws it.</summary>
-    private Control RankLine(TrustRank rank, double size)
-        => V is null ? PersonMarks.RankLine(rank, size, T) : RankPill(rank, size);
+    /// <summary>The colours and shapes the tokens have no word for.</summary>
+    private VRChatLook V => _look.VRChat;
 
     /// <summary>How big the group's icon is drawn, in panel pixels.</summary>
     private const double IconSize = 28;
@@ -154,10 +145,7 @@ public sealed partial class OverlayView
     public static Control Build(OverlayScreen screen, Func<string?, IImage?>? icon = null)
         => Build(screen, icon, OverlayLook.Headset);
 
-    /// <param name="look">
-    /// How to draw it. The headset panel never passes one; the desktop window passes the look of
-    /// VRChat's own menu while it has a palette to take it from.
-    /// </param>
+    /// <param name="look">The colours to draw it in. The layout is the same in every look.</param>
     public static Control Build(OverlayScreen screen, Func<string?, IImage?>? icon, OverlayLook look)
     {
         ArgumentNullException.ThrowIfNull(look);
@@ -189,12 +177,7 @@ public sealed partial class OverlayView
     /// How far one row of a list is from the next, in layout pixels: a row and the gap under it. The Instance
     /// list's row, the one a wheel notch is counted in; the Audit Log's cards are taller.
     /// </summary>
-    public static double RowPitch(OverlayLook look)
-    {
-        ArgumentNullException.ThrowIfNull(look);
-
-        return look.VRChat is null ? 40 + 4 : RosterCardHeight + RosterCardGap;
-    }
+    public const double RowPitch = RosterCardHeight + RosterCardGap;
 
     private Control Draw(OverlayScreen screen, Func<string?, IImage?>? icon)
     {
@@ -202,9 +185,8 @@ public sealed partial class OverlayView
 
         _scrollOffset = screen.ScrollOffset;
 
-        // The pictures the screen's own data carries, by person, for the rows of the desktop window's
-        // look. The headset's rows never draw one, so nothing is asked of the cache there.
-        _pictureOf = V is null ? _pictureOf : PicturesOn(screen);
+        // The pictures the screen's own data carries, by person, for the rows.
+        _pictureOf = PicturesOn(screen);
 
         // With no server to speak for, and nothing of this PC's own log to list, the panel says
         // nothing: a card reading "not in a group instance" is a card in the moderator's face for
@@ -227,7 +209,7 @@ public sealed partial class OverlayView
             if (!screen.Clips.IsVisible && !screen.Talk.IsVisible && !ownDictate)
                 return new Border { Background = Brushes.Transparent };
 
-            var idle = new StackPanel { Spacing = V is null ? 12 : 14 };
+            var idle = new StackPanel { Spacing = 14 };
 
             if (ownDictate && screen.Dictate is { } idleDictate)
             {
@@ -255,33 +237,15 @@ public sealed partial class OverlayView
 
         // The headset's list takes the room the cards above it leave, so it has a window to scroll in.
         Panel stack = Scrolled
-            ? new FillStack { Spacing = V is null ? 12 : 14 }
-            : new StackPanel { Spacing = V is null ? 12 : 14 };
+            ? new FillStack { Spacing = 14 }
+            : new StackPanel { Spacing = 14 };
 
-        // Dictate is the first thing on the panel, at the top like the desktop window's strip. In VRChat's
-        // look, and in the Modbot look when the desktop window frames it, the title strip holds it instead
-        // (the shared frame, OverlayView.Frame.cs).
-        if (V is null && !_stripHoldsDictate && screen.Dictate is { } dictateCard)
-        {
-            var dictate = DictateButton(dictateCard);
-            dictate.HorizontalAlignment = HorizontalAlignment.Right;
-            stack.Children.Add(dictate);
-        }
-
-        // Whose community this is, said once at the top rather than repeated on every card below.
-        // The name and the icon, because that is what a moderator knows their group by; the
-        // server's address is a fallback and never the first thing said. In VRChat's look the
-        // title strip above already carries the group's name and icon, so inside a group's instance
-        // this says nothing at all, and anywhere else it is the large heading alone: the strip
-        // carries the small "not synced" tag instead of a second copy of the heading. The same goes for the
-        // Modbot look when the desktop window frames it: its strip already says the group.
-        if (V is null && !_stripHoldsDictate)
-            stack.Children.Add(GroupLine(screen, icon));
-        else if (screen.GroupLabel is null)
+        // Whose community this is: the title strip above carries the group's name and icon, so inside a
+        // group's instance this says nothing at all, and anywhere else it is the large heading alone: the
+        // strip carries the small "not synced" tag instead of a second copy of the heading. Dictate is in
+        // the strip too (the shared frame, OverlayView.Frame.cs).
+        if (screen.GroupLabel is null)
             stack.Children.Add(Heading(screen));
-
-        if (screen.NotSynced && V is null)
-            stack.Children.Add(NotSyncedNote(T.Density.TextSmall));
 
         if (screen.Health is { Length: > 0 } health)
             stack.Children.Add(HealthBanner(health));
@@ -289,7 +253,7 @@ public sealed partial class OverlayView
         if (screen.Alert is { } alert)
             stack.Children.Add(AlertCard(alert, screen.GroupLabel));
 
-        stack.Children.Add(Backed(Tabs(screen), fill: V is not null));
+        stack.Children.Add(Backed(VRChatTabs(screen, V), fill: true));
 
         // Under the tabs, above whichever screen is showing, so it is one press away from all
         // three rather than behind a page (clips design spec §11). Next to it, as small icons on
@@ -350,13 +314,13 @@ public sealed partial class OverlayView
         var panel = new Border
         {
             Background = Brushes.Transparent,
-            Padding = V is null ? new Thickness(20) : new Thickness(16, 14),
+            Padding = new Thickness(16, 14),
             Child = content,
         };
 
-        // In the desktop window's look the panel is as wide as the window gives it, whatever is on
-        // it: which tab is showing, what is filtered, how long a name is.
-        Control root = V is null ? panel : new FillWidth { Child = panel };
+        // The panel is as wide as it is given, whatever is on it: which tab is showing, what is
+        // filtered, how long a name is.
+        Control root = new FillWidth { Child = panel };
 
         return cursor is { } where
             ? new Panel { Children = { root, new CursorLayer(where) } }
@@ -586,30 +550,10 @@ public sealed partial class OverlayView
     /// In the dim text colour of the look in use, so it is read as a note and not as a warning.
     /// </remarks>
     private Control NotSyncedNote(double size)
-        => Text(NotSyncedWords, size, V is null ? T.TextDimBrush : V.Subtext);
+        => Text(NotSyncedWords, size, V.Subtext);
 
     /// <summary>What the panel says while its lists come from this PC's log and not from the group.</summary>
     public const string NotSyncedWords = "Not synced with the group";
-
-    /// <summary>
-    /// The tabs across the top: the three screens, with the one showing marked. The Person tab is
-    /// there only while a person is open, because a tab that opens nothing is a dead control.
-    /// </summary>
-    private Control Tabs(OverlayScreen screen)
-    {
-        if (V is { } vrchat)
-            return VRChatTabs(screen, vrchat);
-
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-
-        row.Children.Add(Tab("Instance", OverlayPage.Instance, screen.Page));
-        row.Children.Add(Tab("Audit Log", OverlayPage.Events, screen.Page));
-
-        if (screen.Person is { } person)
-            row.Children.Add(Tab(person.DisplayName ?? person.SubjectId, OverlayPage.Person, screen.Page));
-
-        return row;
-    }
 
     /// <summary>
     /// A row of header buttons on a slim backing of the panel's ground colour, as wide and tall as
@@ -625,12 +569,12 @@ public sealed partial class OverlayView
     /// <param name="row">The buttons.</param>
     /// <param name="fill">Whether the row spreads across the panel, as VRChat's tabs do, rather than being as wide as its buttons.</param>
     /// <param name="shown">
-    /// Whether the backing is a panel to look at and not only ground to stand on: in VRChat's look the
+    /// Whether the backing is a panel to look at and not only ground to stand on: the
     /// title strip's colour, where the ground colour is the panel's own and cannot be told from it.
     /// </param>
     private Control Backed(Control row, bool fill = false, bool shown = false) => new Border
     {
-        Background = shown && V is { } v ? v.Bar() : T.BackgroundBrush,
+        Background = shown ? V.Bar() : T.BackgroundBrush,
         Padding = new Thickness(BackingPadding),
         CornerRadius = new CornerRadius(T.Density.Radius + BackingPadding),
         HorizontalAlignment = fill ? HorizontalAlignment.Stretch : HorizontalAlignment.Left,
@@ -640,13 +584,13 @@ public sealed partial class OverlayView
     private const double BackingPadding = 6;
 
     /// <summary>
-    /// The large heading at the top of the panel in VRChat's look, drawn only where the title strip
+    /// The large heading at the top of the panel, drawn only where the title strip
     /// has no group's name to say: what stands in for the group when there is none.
     /// </summary>
     private Control Heading(OverlayScreen screen)
     {
         // In the look's heading colour, as VRChat's own "Here" is, and not the colour of the names under it.
-        var words = Text(screen.GroupLabel ?? screen.NoGroupWords, HeadingSize, V!.Heading, FontWeight.Bold);
+        var words = Text(screen.GroupLabel ?? screen.NoGroupWords, HeadingSize, V.Heading, FontWeight.Bold);
         words.LetterSpacing = 0.2;
         return words;
     }
@@ -661,8 +605,8 @@ public sealed partial class OverlayView
 
     /// <summary>
     /// The tabs as the mock has them: equal rounded buttons, each with an icon and a bold label,
-    /// and the one showing in the highlights colour. The same tabs, in the same order, doing the
-    /// same thing when pressed.
+    /// and the one showing in the highlights colour. The Person tab is there only while a person is
+    /// open, because a tab that opens nothing is a dead control.
     /// </summary>
     private Control VRChatTabs(OverlayScreen screen, VRChatLook v)
     {
@@ -721,30 +665,6 @@ public sealed partial class OverlayView
             BoxShadow = v.CardShadow,
             Padding = new Thickness(12, 10),
             Child = new DockPanel { LastChildFill = true, Children = { glyph, label } },
-        };
-    }
-
-    private Control Tab(string caption, OverlayPage page, OverlayPage showing)
-    {
-        var chosen = page == showing;
-        var label = Text(caption, T.Density.TextBase, chosen ? T.TextBrush : T.TextDimBrush, chosen ? FontWeight.SemiBold : FontWeight.Normal);
-        label.VerticalAlignment = VerticalAlignment.Center;
-        label.HorizontalAlignment = HorizontalAlignment.Center;
-        label.MaxWidth = 220;
-
-        return new Border
-        {
-            Tag = new OverlayTarget.GoTo(page),
-            Background = chosen ? T.Surface2Brush : T.SurfaceBrush,
-            BorderBrush = chosen ? T.AccentForegroundBrush : T.BorderBrush,
-            BorderThickness = new Thickness(T.Density.Hairline),
-            CornerRadius = T.CornerRadius,
-
-            // A target a hand in a headset can actually land on.
-            MinWidth = 140,
-            MinHeight = T.Density.RowHeight,
-            Padding = new Thickness(16, 8),
-            Child = label,
         };
     }
 
@@ -845,16 +765,14 @@ public sealed partial class OverlayView
     /// <param name="open">Its choices are showing.</param>
     private Control Chip(string words, bool set, bool open, OverlayTarget target)
     {
-        // In VRChat's look a chip nobody has picked is an ordinary button in the full text colour,
-        // not dim words on a flat grey that read as switched off; one that is picked is the selected
-        // colour. Both stand up like the tabs do.
+        // A chip nobody has picked is an ordinary button in the full text colour, not dim words on a
+        // flat grey that read as switched off; one that is picked is the selected colour. Both stand
+        // up like the tabs do.
         var label = Text(
             words + (open ? "  ▴" : "  ▾"),
             T.Density.TextSmall,
-            V is { } look
-                ? set ? look.SelectedText : look.Text
-                : set ? T.TextBrush : T.TextDimBrush,
-            V is null ? FontWeight.SemiBold : FontWeight.Bold);
+            set ? V.SelectedText : V.Text,
+            FontWeight.Bold);
         label.VerticalAlignment = VerticalAlignment.Center;
         label.HorizontalAlignment = HorizontalAlignment.Center;
         label.MaxWidth = 260;
@@ -862,9 +780,6 @@ public sealed partial class OverlayView
         var chip = new Border
         {
             Tag = target,
-            Background = set ? T.AccentDimBrush : T.Surface2Brush,
-            BorderBrush = open ? T.AccentForegroundBrush : set ? T.AccentBrush : T.Border2Brush,
-            BorderThickness = new Thickness(T.Density.Hairline),
             CornerRadius = T.CornerRadius,
             MinWidth = 96,
             MinHeight = ChipHeight,
@@ -872,28 +787,26 @@ public sealed partial class OverlayView
             Child = label,
         };
 
-        if (V is { } v)
-            Raise(chip, set ? v.Selected : v.Button, set || open);
+        Raise(chip, set ? V.Selected : V.Button, set || open);
 
         return chip;
     }
 
     /// <summary>
-    /// Gives a button, a chip or a tab VRChat's raised look: the fill, an edge lighter on top and darker
+    /// Gives a button, a chip or a tab VRChat's raised shape: the fill, an edge lighter on top and darker
     /// below, and a soft shadow. <paramref name="lit"/> is the highlights colour's edge rather than
-    /// the button colour's. Only ever called while the screen is drawn in VRChat's look.
+    /// the button colour's.
     /// </summary>
     private void Raise(Border button, IBrush fill, bool lit)
     {
-        var v = V!;
         button.Background = fill;
-        button.BorderBrush = lit ? v.RaisedBrightEdge : v.RaisedEdge;
+        button.BorderBrush = lit ? V.RaisedBrightEdge : V.RaisedEdge;
         button.BorderThickness = new Thickness(VRChatLook.EdgeWidth);
-        button.BoxShadow = v.CardShadow;
+        button.BoxShadow = V.CardShadow;
     }
 
     /// <summary>How tall a filter or a choice is: short of a tab, still an easy target for a ray.</summary>
-    private double ChipHeight => V is null ? 48 : 38;
+    private const double ChipHeight = 38;
 
     /// <summary>
     /// The open filter's choices, in a strip under the row. One tap picks; a filter that takes
@@ -1002,10 +915,8 @@ public sealed partial class OverlayView
         var label = Text(
             chosen ? "✓ " + caption : caption,
             T.Density.TextSmall,
-            V is { } look
-                ? chosen ? look.SelectedText : look.Text
-                : chosen ? T.TextBrush : T.TextDimBrush,
-            V is not null ? FontWeight.Bold : chosen ? FontWeight.SemiBold : FontWeight.Normal);
+            chosen ? V.SelectedText : V.Text,
+            FontWeight.Bold);
         label.VerticalAlignment = VerticalAlignment.Center;
         line.Children.Add(label);
         line.VerticalAlignment = VerticalAlignment.Center;
@@ -1014,9 +925,6 @@ public sealed partial class OverlayView
         var choice = new Border
         {
             Tag = target,
-            Background = chosen ? T.AccentDimBrush : T.Surface3Brush,
-            BorderBrush = chosen ? T.AccentBrush : T.BorderBrush,
-            BorderThickness = new Thickness(T.Density.Hairline),
             CornerRadius = T.CornerRadius,
             MinHeight = ChipHeight,
             MinWidth = 72,
@@ -1024,8 +932,7 @@ public sealed partial class OverlayView
             Child = line,
         };
 
-        if (V is { } v)
-            Raise(choice, chosen ? v.Selected : v.Button, chosen);
+        Raise(choice, chosen ? V.Selected : V.Button, chosen);
 
         return choice;
     }
@@ -1107,7 +1014,7 @@ public sealed partial class OverlayView
     /// </remarks>
     private Control EventsPanel(OverlayScreen screen)
     {
-        var rows = new StackPanel { Spacing = RowGap };
+        var rows = new StackPanel { Spacing = CardGap };
         Control body = rows;
 
         var filters = screen.EventFiltersOrNone;
@@ -1121,15 +1028,15 @@ public sealed partial class OverlayView
         if (events.Count == 0)
         {
             var nothing = all.Count > 0 ? "Nothing matches." : "Nothing yet.";
-            rows.Children.Add(V is null ? Text(nothing, T.Density.TextBase, T.TextDimBrush) : InfoCard(nothing));
+            rows.Children.Add(InfoCard(nothing));
         }
         else if (Scrolled)
         {
             // The whole of the list, in a window that scrolls it by pixels.
-            var list = new StackPanel { Spacing = RowGap };
+            var list = new StackPanel { Spacing = CardGap };
 
             foreach (var @event in events)
-                list.Children.Add(EventRow(@event, screen));
+                list.Children.Add(VRChatEventRow(@event, screen));
 
             body = Scrolling(rows, list, OverlayPage.Events);
         }
@@ -1138,119 +1045,18 @@ public sealed partial class OverlayView
             // Scrolled-past rows are counted, not hidden without a word.
             var skip = Math.Clamp(screen.EventSkip, 0, Math.Max(0, events.Count - 1));
             if (skip > 0)
-                rows.Children.Add(MoreAbove(skip, OverlayPage.Events, V?.Subtext ?? T.TextDimBrush));
+                rows.Children.Add(MoreAbove(skip, OverlayPage.Events, V.Subtext));
 
             foreach (var @event in events.Skip(skip).Take(MostEventRows))
-                rows.Children.Add(EventRow(@event, screen));
+                rows.Children.Add(VRChatEventRow(@event, screen));
         }
 
-        // In VRChat's look every row is a card of its own, so there is nothing to put them in.
-        if (V is not null)
-            return new Border { Tag = new OverlayTarget.Events(), Background = Brushes.Transparent, Child = body };
-
-        return new Border
-        {
-            Tag = new OverlayTarget.Events(),
-            Background = T.SurfaceBrush,
-            BorderBrush = T.BorderBrush,
-            BorderThickness = new Thickness(T.Density.Hairline),
-            CornerRadius = T.CornerRadius,
-            Padding = new Thickness(18, 14),
-            Child = body,
-        };
+        // Every row is a card of its own, so there is nothing to put them in.
+        return new Border { Tag = new OverlayTarget.Events(), Background = Brushes.Transparent, Child = body };
     }
 
     /// <summary>How many event rows fit the panel. More than this and the oldest simply are not drawn.</summary>
     private const int MostEventRows = 10;
-
-    private Control EventRow(LiveEvent @event, OverlayScreen screen)
-    {
-        if (V is not null)
-            return VRChatEventRow(@event, screen);
-
-        if (@event.IsModeration)
-            return ModerationRow(@event);
-
-        var flagged = @event.Flagged || @event.Kind == LiveEventKinds.FlaggedJoin;
-
-        var what = Text(
-            EventWords(@event, screen),
-            T.Density.TextSmall,
-            flagged ? T.DangerBrush : T.TextDimBrush,
-            FontWeight.SemiBold);
-        what.VerticalAlignment = VerticalAlignment.Center;
-
-        // A column wide enough for the kinds, except for the one that says how long somebody has
-        // been here, which is longer and takes what it needs.
-        if (@event.Kind != LiveEventKinds.PersonHere)
-            what.Width = 110;
-        else
-            what.MinWidth = 110;
-
-        var who = Text(
-            @event.Person?.DisplayName ?? @event.Person?.SubjectId ?? "—",
-            T.Density.TextBase,
-            flagged ? T.TextBrush : T.TextDimBrush,
-            flagged ? FontWeight.SemiBold : FontWeight.Normal);
-        who.VerticalAlignment = VerticalAlignment.Center;
-
-        // Trimmed rather than allowed to push the clock off the end of the row.
-        who.MaxWidth = 200;
-
-        var line = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 10,
-            Children = { what, who },
-        };
-
-        // The rank, as on the Instance list, so a row the Rank filter kept says why it was kept.
-        if (@event.Person is { } person && ListFiltering.RankOf(person) is { } rank)
-        {
-            var mark = RankLine(rank, T.Density.TextSmall);
-            mark.VerticalAlignment = VerticalAlignment.Center;
-            line.Children.Add(mark);
-        }
-
-        if (@event.Person?.EighteenPlus == true)
-            line.Children.Add(EighteenPlusChip());
-
-        // The clock the event arrived with, in the moderator's own time. It is the server's
-        // stamp, not this machine's.
-        var when = Text(@event.At.ToLocalTime().ToString("HH:mm"), T.Density.TextSmall, T.TextDimBrush);
-        when.VerticalAlignment = VerticalAlignment.Center;
-        line.Children.Add(when);
-
-        return Row(line, @event.Person?.SubjectId);
-    }
-
-    /// <summary>
-    /// A moderation row: where it comes from (VRChat, Discord or Modbot) in the column the kinds use,
-    /// the server's sentence after it, and the time at the end.
-    /// </summary>
-    /// <remarks>
-    /// The sentence is the server's words and is not worded again here. It holds names people chose,
-    /// so it is cut to two lines rather than allowed to push the row out of shape.
-    /// </remarks>
-    private Control ModerationRow(LiveEvent @event)
-    {
-        var origin = Text(@event.Origin ?? "", T.Density.TextSmall, T.TextDimBrush, FontWeight.SemiBold);
-        origin.VerticalAlignment = VerticalAlignment.Center;
-        origin.Width = 110;
-        DockPanel.SetDock(origin, Avalonia.Controls.Dock.Left);
-
-        var when = Text(@event.At.ToLocalTime().ToString("HH:mm"), T.Density.TextSmall, T.TextDimBrush);
-        when.VerticalAlignment = VerticalAlignment.Center;
-        when.Margin = new Thickness(10, 0, 0, 0);
-        DockPanel.SetDock(when, Avalonia.Controls.Dock.Right);
-
-        var sentence = Text(@event.Sentence ?? "", T.Density.TextSmall, T.TextBrush);
-        sentence.VerticalAlignment = VerticalAlignment.Center;
-        sentence.TextWrapping = TextWrapping.Wrap;
-        sentence.MaxLines = 2;
-
-        return Row(new DockPanel { LastChildFill = true, Children = { origin, when, sentence } }, null);
-    }
 
     /// <summary>An event kind in plain words. An unknown kind is shown as it came, never guessed at.</summary>
     private string Words(string kind) => kind switch
@@ -1475,7 +1281,7 @@ public sealed partial class OverlayView
             FontWeight.SemiBold));
 
         if (alert.TrustRank is { } rank)
-            lines.Children.Add(RankLine(rank, T.Density.TextBase));
+            lines.Children.Add(RankPill(rank, T.Density.TextBase));
 
         // The reason already names every rule that matched, kicks and bans included.
         lines.Children.Add(Text(alert.Reason, T.Density.TextBase, T.TextBrush));
@@ -1503,10 +1309,10 @@ public sealed partial class OverlayView
 
     private Control RosterPanel(OverlayScreen screen)
     {
-        var rows = new StackPanel { Spacing = RosterGap };
+        var rows = new StackPanel { Spacing = RosterCardGap };
 
         // The people go in a list of their own, under the heading, when the headset scrolls it by pixels.
-        var list = Scrolled ? new StackPanel { Spacing = RosterGap } : rows;
+        var list = Scrolled ? new StackPanel { Spacing = RosterCardGap } : rows;
 
         // Who is here: only the people present. The rows of people who just left are drawn among
         // them, greyed, and are never part of the count.
@@ -1524,10 +1330,6 @@ public sealed partial class OverlayView
         bool JustLeft(RosterMember member) => !presentIds.Contains(member.SubjectId) && secondsLeft.ContainsKey(member.SubjectId);
         var shownHere = shown.Count(member => !JustLeft(member));
 
-        var count = filters.Hides ? shownHere + " of " + here + " here"
-            : here == 1 ? "1 here"
-            : here + " here";
-
         // Always stated, on every panel that came from a server. A list made from this PC's log has
         // no server to be as old as, so it says nothing of the kind.
         var freshness = screen.NotSynced ? null : screen.Roster.Describe();
@@ -1537,89 +1339,19 @@ public sealed partial class OverlayView
             ? screen.Freshness == Freshness.Never ? "No roster loaded for this instance." : "Nobody here."
             : shown.Count == 0 ? "Nobody matches." : null;
 
-        if (V is not null)
-        {
-            // VRChat's own heading over its list of users: "Users" and how many are here, with how old
-            // the list is at the far end. The people go under it, each in a card of theirs.
-            var users = filters.Hides ? $"Users ({shownHere} of {here})" : $"Users ({here})";
-            rows.Children.Add(UsersHeading(users, ListFiltering.HereCounts(present), freshness, freshnessBrush));
+        // VRChat's own heading over its list of users: "Users" and how many are here, with how old
+        // the list is at the far end. The people go under it, each in a card of theirs.
+        var users = filters.Hides ? $"Users ({shownHere} of {here})" : $"Users ({here})";
+        rows.Children.Add(UsersHeading(users, ListFiltering.HereCounts(present), freshness, freshnessBrush));
 
-            if (nobody is not null)
-                rows.Children.Add(InfoCard(nobody));
-        }
+        if (nobody is not null)
+            rows.Children.Add(InfoCard(nobody));
         else
-        {
-            // Each count is one item, so a heading wider than the room wraps instead of running under the freshness.
-            var left = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 8, HorizontalAlignment = HorizontalAlignment.Left };
-            left.Children.Add(Text(count, T.Density.TextSmall, T.TextDimBrush, FontWeight.SemiBold));
-            foreach (var part in ListFiltering.HereCounts(present))
-                left.Children.Add(Text("· " + part, T.Density.TextSmall, T.TextDimBrush, FontWeight.SemiBold));
-
-            var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-            head.Children.Add(left);
-
-            if (freshness is not null)
-            {
-                var age = Text(freshness, T.Density.TextSmall, freshnessBrush);
-                age.Margin = new Thickness(8, 0, 0, 0);
-                Grid.SetColumn(age, 1);
-                head.Children.Add(age);
-            }
-
-            rows.Children.Add(head);
-
-            if (nobody is not null)
-                rows.Children.Add(Text(nobody, T.Density.TextBase, T.TextDimBrush));
-        }
-
-        if (nobody is null && V is not null)
-        {
             AddVRChatRoster(Scrolled && screen.PinOwnRow ? rows : list, list, screen, shown, arrivals, JustLeft, secondsLeft);
-        }
-        else if (nobody is null)
-        {
-            // Unless the moderator picked another order: flagged first, then staff, then everybody
-            // else. The overlay's job is to put the row that matters where the eye lands
-            // (ListFiltering.Roster).
-
-            // Scrolled-past rows are counted, not hidden without a word.
-            var skip = Scrolled ? 0 : Math.Clamp(screen.RosterSkip, 0, Math.Max(0, shown.Count - 1));
-            if (skip > 0)
-                rows.Children.Add(MoreAbove(skip, OverlayPage.Instance, T.TextDimBrush));
-
-            // How long each person has been here, from this PC's own log. Nothing when the log
-            // never mentioned them, rather than a guess.
-            foreach (var member in shown.Skip(skip))
-            {
-                var joined = JoinedWordsFor(screen, arrivals, member);
-
-                // Somebody who just left: a greyed row with the seconds it has left instead of how
-                // long they were here, and no "+", because a heads-up is placed on somebody present.
-                if (JustLeft(member))
-                {
-                    list.Children.Add(RosterRow(member, null, HeadsUpOn(screen.HeadsUpsOrNone, member.SubjectId), false, secondsLeft[member.SubjectId]));
-                    continue;
-                }
-
-                list.Children.Add(RosterRow(member, joined, HeadsUpOn(screen.HeadsUpsOrNone, member.SubjectId), screen.CanPlaceHeadsUps, null, JoinedJustNow(screen, arrivals, member)));
-            }
-        }
 
         Control body = Scrolled && list.Children.Count > 0 ? Scrolling(rows, list, OverlayPage.Instance) : rows;
 
-        if (V is not null)
-            return new Border { Tag = new OverlayTarget.Roster(), Background = Brushes.Transparent, Child = body };
-
-        return new Border
-        {
-            Tag = new OverlayTarget.Roster(),
-            Background = T.SurfaceBrush,
-            BorderBrush = T.BorderBrush,
-            BorderThickness = new Thickness(T.Density.Hairline),
-            CornerRadius = T.CornerRadius,
-            Padding = new Thickness(18, 14),
-            Child = body,
-        };
+        return new Border { Tag = new OverlayTarget.Roster(), Background = Brushes.Transparent, Child = body };
     }
 
     /// <summary>
@@ -1671,7 +1403,7 @@ public sealed partial class OverlayView
     {
         return new Border
         {
-            Background = V!.Button,
+            Background = V.Button,
             BorderBrush = V.RaisedEdge,
             BorderThickness = new Thickness(VRChatLook.EdgeWidth),
             CornerRadius = new CornerRadius(VRChatLook.CardRadius),
@@ -1679,92 +1411,6 @@ public sealed partial class OverlayView
             Padding = new Thickness(14, 12),
             Child = Text(big, 19, V.Text, FontWeight.Bold),
         };
-    }
-
-    /// <summary>
-    /// A row of the headset's Instance list. The desktop window's look draws its rows as cards of their
-    /// own (<see cref="VRChatRosterRow"/>).
-    /// </summary>
-    /// <param name="joined">How long they have been here, in words, or null when it is not known.</param>
-    /// <param name="headsUp">The kind of heads-up standing on this person, or null.</param>
-    /// <param name="canAdd">Draw the "+" that starts a heads-up from this row.</param>
-    /// <param name="secondsLeft">
-    /// Set for somebody who has just left: the row is greyed, carries a "Left" tag, and says how many
-    /// seconds it stays. Null for somebody who is here.
-    /// </param>
-    /// <param name="isNew">They joined in the last two minutes: the row carries "New".</param>
-    private Control RosterRow(RosterMember member, string? joined, HeadsUpKind? headsUp = null, bool canAdd = false, int? secondsLeft = null, bool isNew = false)
-    {
-        var left = secondsLeft is not null;
-
-        var badge = StandingDot(member, 12);
-
-        var name = Text(
-            member.DisplayName ?? member.SubjectId,
-            T.Density.TextBase,
-            !left && member.Standing == RosterStanding.Flagged
-                ? T.TextBrush
-                : T.TextDimBrush,
-            member.Standing == RosterStanding.Flagged ? FontWeight.SemiBold : FontWeight.Normal);
-        name.VerticalAlignment = VerticalAlignment.Center;
-
-        // A long name trims rather than shoving what follows it off the end of the row. That is
-        // what used to send a person's flags drifting away from the person they belong to.
-        name.MaxWidth = 220;
-
-        // Only the name and the flag chip give way when the line is too long, so it never runs past the
-        // row's end and under the time on its right; the rank and the marks keep their width. Room left
-        // over goes to the name first, then the flag chip.
-        var flagChip = member.Flags.Count > 0 ? FlagChip(string.Join(" · ", member.Flags)) : null;
-
-        var line = new InlineRow
-        {
-            Spacing = 10,
-            NameText = name,
-            NameFloor = T.Density.TextBase * 4,
-            FlagFloor = T.Density.TextBase * 3,
-            Flag = flagChip,
-            Children = { badge, name },
-        };
-
-        // The rank in its VRChat colour, after the name and before the flags, on the same line.
-        if (member.TrustRank is { } rank)
-        {
-            var mark = RankLine(rank, T.Density.TextSmall);
-            mark.VerticalAlignment = VerticalAlignment.Center;
-            line.Children.Add(mark);
-        }
-
-        if (member.EighteenPlus == true)
-            line.Children.Add(EighteenPlusChip());
-
-        // Somebody who just left is on the way out, so neither "New" nor the group mark is the news about them.
-        if (!left)
-        {
-            foreach (var mark in ArrivalMarks(member, isNew))
-                line.Children.Add(mark);
-        }
-
-        if (flagChip is not null)
-            line.Children.Add(flagChip);
-
-        if (headsUp is { } kind)
-            line.Children.Add(HeadsUpChip(HeadsUpRules.Name(kind)));
-
-        if (secondsLeft is { } seconds)
-        {
-            // Greyed by fading everything about the person, in the colours the look already has,
-            // so it follows the palette on the desktop window and the headset's own on a headset.
-            // The tag and the countdown stay at full strength: they are what the row now says.
-            foreach (var child in line.Children)
-                child.Opacity = LeftRowOpacity;
-
-            line.Children.Add(LeftChip());
-
-            return Row(line, member.SubjectId, seconds + "s");
-        }
-
-        return Row(line, member.SubjectId, joined, canAdd ? AddHeadsUpPress(member.SubjectId) : null);
     }
 
     /// <summary>
@@ -1797,7 +1443,7 @@ public sealed partial class OverlayView
     /// <summary>A small tinted word on a roster row, drawn the way the "Left" tag is.</summary>
     private Control TagChip(string caption, Color colour, IBrush brush)
     {
-        var label = Text(caption, V is null ? T.Density.TextSmall : T.Density.TextTiny, brush, V is null ? FontWeight.SemiBold : FontWeight.Bold);
+        var label = Text(caption, T.Density.TextTiny, brush, FontWeight.Bold);
         label.VerticalAlignment = VerticalAlignment.Center;
 
         return new Border
@@ -1818,7 +1464,7 @@ public sealed partial class OverlayView
     /// <summary>The "Left" tag on the row of somebody who has just gone.</summary>
     private Control LeftChip()
     {
-        var label = Text("Left", V is null ? T.Density.TextSmall : T.Density.TextTiny, T.TextDimBrush, V is null ? FontWeight.SemiBold : FontWeight.Bold);
+        var label = Text("Left", T.Density.TextTiny, T.TextDimBrush, FontWeight.Bold);
         label.VerticalAlignment = VerticalAlignment.Center;
 
         return new Border
@@ -1940,7 +1586,7 @@ public sealed partial class OverlayView
     /// <summary>A heads-up's kind as a mark on the row of the person it is about.</summary>
     private Control HeadsUpChip(string caption)
     {
-        var label = Text(caption, V is null ? T.Density.TextSmall : T.Density.TextTiny, T.AccentForegroundBrush, V is null ? FontWeight.SemiBold : FontWeight.Bold);
+        var label = Text(caption, T.Density.TextTiny, T.AccentForegroundBrush, FontWeight.Bold);
         label.VerticalAlignment = VerticalAlignment.Center;
 
         return new Border
@@ -1961,53 +1607,32 @@ public sealed partial class OverlayView
     /// </summary>
     private Control AddHeadsUpPress(string subjectId)
     {
-        // In VRChat's look it is a square button standing up, like the ones VRChat puts at the end of
-        // a user's row.
-        if (V is { } v)
+        // A square button standing up, like the ones VRChat puts at the end of a user's row. The "+" is
+        // drawn as two strokes and not as a letter: a font's "+" sits low and to the right of its own
+        // box, and this one is in the middle of the square by how it is made.
+        var plus = new Avalonia.Controls.Shapes.Path
         {
-            // Drawn as two strokes and not as a letter: a font's "+" sits low and to the right of its own
-            // box, and this one is in the middle of the square by how it is made.
-            var plus = new Avalonia.Controls.Shapes.Path
-            {
-                Data = Geometry.Parse("M 0,8 L 16,8 M 8,0 L 8,16"),
-                Stroke = v.Text,
-                StrokeThickness = 4,
-                Width = 16,
-                Height = 16,
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
+            Data = Geometry.Parse("M 0,8 L 16,8 M 8,0 L 8,16"),
+            Stroke = V.Text,
+            StrokeThickness = 4,
+            Width = 16,
+            Height = 16,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
 
-            var square = new Border
-            {
-                Tag = new OverlayTarget.AddHeadsUp(subjectId),
-                CornerRadius = new CornerRadius(VRChatLook.CardRadius),
-                Width = SquareButton,
-                Height = SquareButton,
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = plus,
-            };
-
-            Raise(square, v.Button, false);
-            return square;
-        }
-
-        var label = Text("+", T.Density.TextBase, T.TextBrush, FontWeight.SemiBold);
-        label.VerticalAlignment = VerticalAlignment.Center;
-        label.HorizontalAlignment = HorizontalAlignment.Center;
-
-        return new Border
+        var square = new Border
         {
             Tag = new OverlayTarget.AddHeadsUp(subjectId),
-            Background = T.Surface2Brush,
-            BorderBrush = T.Border2Brush,
-            BorderThickness = new Thickness(T.Density.Hairline),
-            CornerRadius = T.CornerRadius,
-            Width = 36,
-            Height = 32,
+            CornerRadius = new CornerRadius(VRChatLook.CardRadius),
+            Width = SquareButton,
+            Height = SquareButton,
             VerticalAlignment = VerticalAlignment.Center,
-            Child = label,
+            Child = plus,
         };
+
+        Raise(square, V.Button, false);
+        return square;
     }
 
     /// <summary>
@@ -2116,7 +1741,7 @@ public sealed partial class OverlayView
     /// </remarks>
     private Control HeadsUpList(IReadOnlyList<HeadsUp> headsUps, bool canClear)
     {
-        var rows = new StackPanel { Spacing = RowGap };
+        var rows = new StackPanel { Spacing = CardGap };
 
         foreach (var headsUp in headsUps)
         {
@@ -2188,82 +1813,8 @@ public sealed partial class OverlayView
         };
     }
 
-    /// <summary>
-    /// How tall one roster or events row of the headset's look is, and one heads-up in either look, in
-    /// panel pixels. The desktop window's Instance rows are cards of <see cref="RosterCardHeight"/>.
-    /// </summary>
-    /// <remarks>
-    /// Tighter than the density's row height, which left more air than name between two rows.
-    /// Each row is its own box now, so the eye no longer needs that air to tell rows apart, and
-    /// 40 of the texture's 1,024 pixels is still about 1.8 cm on a panel 45 cm wide: easy to land
-    /// a controller's ray on.
-    /// </remarks>
-    private double RowBoxHeight => V is null ? 40 : 56;
-
-    /// <summary>The gap between two rows' boxes.</summary>
-    private double RowGap => V is null ? 4 : CardGap;
-
-    /// <summary>The gap between two cards of the Instance list.</summary>
-    private double RosterGap => V is null ? 4 : RosterCardGap;
-
-    /// <summary>
-    /// One row of a list in the headset's look: a box that opens a person's card when
-    /// <paramref name="subjectId"/> is known, or the same line with no box when there is nobody to
-    /// open. The desktop window's look draws its rows as cards of their own (<see cref="VRChatCard"/>).
-    /// </summary>
-    /// <remarks>
-    /// The box is the whole of what a tap or a click lands on, drawn, so a moderator can see where
-    /// a row starts and ends rather than guessing at a name. A row with nothing behind it has no box,
-    /// which is how it says so.
-    /// </remarks>
-    /// <param name="trailing">Words at the row's far end, such as how long somebody has been here.</param>
-    /// <param name="press">A control at the very end of the row, after the words, or null.</param>
-    private Control Row(Control line, string? subjectId, string? trailing = null, Control? press = null)
-    {
-        line.VerticalAlignment = VerticalAlignment.Center;
-
-        Control content = line;
-        if (trailing is not null || press is not null)
-        {
-            var dock = new DockPanel { LastChildFill = true };
-
-            if (press is not null)
-            {
-                press.Margin = new Thickness(10, 0, 0, 0);
-                DockPanel.SetDock(press, Avalonia.Controls.Dock.Right);
-                dock.Children.Add(press);
-            }
-
-            if (trailing is not null)
-            {
-                var end = Text(trailing, T.Density.TextSmall, T.TextDimBrush);
-                end.VerticalAlignment = VerticalAlignment.Center;
-                end.Margin = new Thickness(10, 0, 0, 0);
-
-                DockPanel.SetDock(end, Avalonia.Controls.Dock.Right);
-                dock.Children.Add(end);
-            }
-
-            dock.Children.Add(line);
-            content = dock;
-        }
-
-        var row = new Border
-        {
-            Height = RowBoxHeight,
-            Padding = new Thickness(12, 0),
-            CornerRadius = T.CornerRadius,
-            Child = content,
-        };
-
-        if (subjectId is null)
-            return row;
-
-        row.Tag = new OverlayTarget.Person(subjectId);
-        row.Background = T.Surface3Brush;
-
-        return row;
-    }
+    /// <summary>How tall one heads-up's row is, in panel pixels: easy to land a controller's ray on.</summary>
+    private const double RowBoxHeight = 56;
 
     /// <summary>
     /// What is known against a person — "1 kick or ban", "5 warns", "Nuisance" — as a mark on their own
@@ -2276,7 +1827,7 @@ public sealed partial class OverlayView
     /// </remarks>
     private Control FlagChip(string caption)
     {
-        var label = Text(caption, V is null ? T.Density.TextSmall : T.Density.TextTiny, T.DangerBrush, V is null ? FontWeight.SemiBold : FontWeight.Bold);
+        var label = Text(caption, T.Density.TextTiny, T.DangerBrush, FontWeight.Bold);
         label.VerticalAlignment = VerticalAlignment.Center;
         label.MaxWidth = 200;
 
@@ -2296,12 +1847,11 @@ public sealed partial class OverlayView
     /// Modbot's 18+ mark on a roster row. Shown only on those who carry it, so somebody without it
     /// gets no mark at all.
     /// </summary>
-    private Control EighteenPlusChip() => V is null
-        ? PersonMarks.EighteenPlusChip(T)
-        : PersonMarks.EighteenPlusChip(T, new CornerRadius(VRChatLook.PillRadius), T.Density.TextTiny);
+    private Control EighteenPlusChip()
+        => PersonMarks.EighteenPlusChip(T, new CornerRadius(VRChatLook.PillRadius), T.Density.TextTiny);
 
-    /// <summary>How round a small mark on a row is: the headset's own corner, or the mock's smaller one.</summary>
-    private CornerRadius SmallCorner => V is null ? T.CornerRadius : new CornerRadius(VRChatLook.PillRadius);
+    /// <summary>How round a small mark on a row is: the mock's smaller corner.</summary>
+    private static CornerRadius SmallCorner => new(VRChatLook.PillRadius);
 
     /// <summary>
     /// Save a clip: keep the last few minutes of VRChat as a file on this PC.
