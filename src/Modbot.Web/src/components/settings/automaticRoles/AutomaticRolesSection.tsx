@@ -87,7 +87,7 @@ export function AutomaticRolesSection() {
   )
 }
 
-/** Ask for a clip on: bans, kicks, warnings. Each switch saves as it is pressed. */
+/** Clip automatically on: bans, kicks, warnings. Each switch saves as it is pressed. */
 function ClipRequestsCard() {
   const [value, setValue] = useState<ClipRequests | null>(null)
   const [failed, setFailed] = useState(false)
@@ -117,7 +117,7 @@ function ClipRequestsCard() {
   }
 
   return (
-    <SettingsCard title="Ask for a clip on" footer={problem ? <Outcome tone="problem">{problem}</Outcome> : undefined}>
+    <SettingsCard title="Clip automatically on" footer={problem ? <Outcome tone="problem">{problem}</Outcome> : undefined}>
       {failed ? (
         <EmptyRow tone="danger" onTryAgain={load}>
           Could not load.

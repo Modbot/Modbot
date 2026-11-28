@@ -14,7 +14,7 @@ public sealed record ClipRequestSettingsResponse(bool Bans, bool Kicks, bool War
 public sealed record ClipRequestSettingsUpdate(bool Bans, bool Kicks, bool Warnings);
 
 /// <summary>
-/// Settings → Automatic roles → Ask for a clip on: bans, kicks and warnings, each on or off.
+/// Settings → Automatic roles → Clip automatically on: bans, kicks and warnings, each on or off.
 /// </summary>
 public static class ClipRequestSettingsEndpoints
 {
@@ -27,7 +27,7 @@ public static class ClipRequestSettingsEndpoints
         group.MapGet("", async ([FromServices] ModbotContext db, CancellationToken ct)
                 => Results.Ok(View(await db.GetSettingsAsync(ct))))
             .WithName("GetClipRequestSettings")
-            .WithSummary("Get which actions ask for a clip")
+            .WithSummary("Get which actions get a clip automatically")
             .WithDescription("Whether a ban, a kick or a warning asks the moderator's companion for a clip.")
             .Produces<ClipRequestSettingsResponse>()
             .Produces(StatusCodes.Status403Forbidden)
@@ -61,7 +61,7 @@ public static class ClipRequestSettingsEndpoints
                 return Results.Ok(View(settings));
             })
             .WithName("SetClipRequestSettings")
-            .WithSummary("Update which actions ask for a clip")
+            .WithSummary("Update which actions get a clip automatically")
             .WithDescription("Save which of bans, kicks and warnings ask the moderator's companion for a clip. Actions taken before the change are not asked about.")
             .Produces<ClipRequestSettingsResponse>()
             .Produces(StatusCodes.Status403Forbidden)
