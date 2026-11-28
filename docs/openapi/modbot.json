@@ -32535,7 +32535,7 @@
           "Group page"
         ],
         "summary": "Give a member a group role",
-        "description": "Give the member named in the address one of the group's roles on VRChat. Answers with the role ids VRChat says they now have. One request, never retried; a refusal answers with VRChat's own message, and a 403 for a permission Modbot's VRChat account lacks names it in `missingGroupPermission`. Once VRChat accepts, the audit log records who gave it, on the member's history.\n\nNeeds the `ManageGroupRoles` permission.",
+        "description": "Give the member named in the address one of the group's roles on VRChat. Answers with the role ids VRChat says they now have. One request, never retried; a refusal answers with VRChat's own message, and a 403 for a permission Modbot's VRChat account lacks names it in `missingGroupPermission`. Once VRChat accepts, the audit log records who gave it, on the member's history. VRChat does not allow changing the group owner's roles, so naming the owner answers 400.\n\nNeeds the `ManageGroupRoles` permission.",
         "operationId": "GiveGroupMemberRole",
         "parameters": [
           {
@@ -32661,7 +32661,7 @@
           "Group page"
         ],
         "summary": "Take a group role from a member",
-        "description": "Take one of the group's roles away from the member named in the address, on VRChat. Answers with the role ids VRChat says they still have. One request, never retried. Once VRChat accepts, the audit log records who took it, on the member's history.\n\nNeeds the `ManageGroupRoles` permission.",
+        "description": "Take one of the group's roles away from the member named in the address, on VRChat. Answers with the role ids VRChat says they still have. One request, never retried. Once VRChat accepts, the audit log records who took it, on the member's history. VRChat does not allow changing the group owner's roles, so naming the owner answers 400.\n\nNeeds the `ManageGroupRoles` permission.",
         "operationId": "TakeGroupMemberRole",
         "parameters": [
           {
@@ -64943,7 +64943,8 @@
           "name",
           "vrChatRoleName",
           "discordRoleName",
-          "heldIn"
+          "heldIn",
+          "groupOwner"
         ],
         "type": "object",
         "properties": {
@@ -64979,6 +64980,9 @@
           },
           "heldIn": {
             "type": "string"
+          },
+          "groupOwner": {
+            "type": "boolean"
           }
         }
       },
@@ -66054,7 +66058,8 @@
           "discordUserId",
           "name",
           "roleName",
-          "why"
+          "why",
+          "groupOwner"
         ],
         "type": "object",
         "properties": {
@@ -66090,6 +66095,9 @@
           },
           "why": {
             "type": "string"
+          },
+          "groupOwner": {
+            "type": "boolean"
           }
         }
       },
@@ -71798,6 +71806,7 @@
           "discordRoleGiven",
           "vrChatRoleGiven",
           "vrChatLinked",
+          "groupOwner",
           "problem",
           "code"
         ],
@@ -71863,6 +71872,9 @@
             "type": "boolean"
           },
           "vrChatLinked": {
+            "type": "boolean"
+          },
+          "groupOwner": {
             "type": "boolean"
           },
           "problem": {

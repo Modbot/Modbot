@@ -240,7 +240,7 @@ function SupporterRow({ supporter, onChanged }: { supporter: Supporter; onChange
         <span>Paid {dateTime(supporter.lastPaidAt)}</span>
         {active && supporter.rolesEndAt && <span>Roles end {dateTime(supporter.rolesEndAt)}</span>}
         {supporter.discordRoleGiven && <span>Discord role given</span>}
-        {supporter.vrChatRoleGiven && <span>VRChat role given</span>}
+        {supporter.groupOwner ? <span>Group owner</span> : supporter.vrChatRoleGiven && <span>VRChat role given</span>}
       </div>
 
       <Outcome tone="problem">{supporter.problem}</Outcome>

@@ -444,6 +444,7 @@ function OutOfStepList({ outOfStep }: { outOfStep: OutOfStep }) {
                 {member.heldIn === 'vrchat'
                   ? `${member.vrChatRoleName ?? 'the group role'} in the group, not in Discord`
                   : `${member.discordRoleName ?? 'the Discord role'} in Discord, not in the group`}
+                {member.groupOwner && ' — Group owner'}
               </li>
             ))}
           </ul>
@@ -457,6 +458,8 @@ function line(change: PlannedChange): string {
   const who = change.name ?? change.vrChatUserId ?? change.discordUserId ?? 'Somebody'
   const where = change.platform === 'discord' ? 'Discord' : 'the group'
   const role = change.roleName ?? 'a paired role'
+
+  if (change.groupOwner) return `${who} — ${role} — Group owner`
 
   switch (change.what) {
     case 'ban':

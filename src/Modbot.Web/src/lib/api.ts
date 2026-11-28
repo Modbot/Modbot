@@ -716,6 +716,7 @@ export type OutOfStepMember = {
   discordRoleName: string | null
   /** vrchat or discord: where they hold the role. */
   heldIn: string
+  groupOwner: boolean
 }
 
 /** The people out of step on the pairs with one rank. A null rank is the pairs with none. */
@@ -798,6 +799,8 @@ export type PlannedChange = {
   name: string | null
   roleName: string | null
   why: string
+  /** True for a change to the group owner's group roles, which is never made. */
+  groupOwner: boolean
 }
 
 export type SyncPreview = { total: number; changes: PlannedChange[]; problem: string | null }

@@ -29,6 +29,8 @@ export type Supporter = {
   discordRoleGiven: boolean
   vrChatRoleGiven: boolean
   vrChatLinked: boolean
+  /** The VRChat account linked to theirs is the group's owner. */
+  groupOwner: boolean
   problem: string | null
   /** The code on their latest receipt, which they can give staff to be matched. */
   code: string | null
