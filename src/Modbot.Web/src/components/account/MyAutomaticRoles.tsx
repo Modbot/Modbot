@@ -3,7 +3,7 @@ import { Check, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { automaticRolesApi, type MyAutomaticRole, type MyRoleStanding } from '@/lib/automaticRoles'
-import { conditionName, conditionNumbers } from '@/lib/automaticRoleStanding'
+import { conditionName, conditionNumbers, givenLabel } from '@/lib/automaticRoleStanding'
 
 /**
  * On the account page: the automatic role rules that apply to the signed-in person, with the
@@ -77,7 +77,7 @@ export function MyAutomaticRoles() {
 function RoleBadge({ platform, role }: { platform: string; role: MyRoleStanding }) {
   return (
     <Badge variant={role.held ? 'ok' : 'secondary'}>
-      {platform}: {role.name}, {role.held ? 'held' : 'not held'}
+      {platform}: {role.name}, {role.groupOwner ? givenLabel('GroupOwner') : role.held ? 'held' : 'not held'}
     </Badge>
   )
 }

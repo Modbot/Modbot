@@ -103,6 +103,10 @@ public sealed record GroupInfoSnapshot(
             RolesFrom(group.Roles ?? []));
     }
 
+    /// <summary>True when this VRChat account owns the group. False when either id is not known.</summary>
+    public bool IsOwner(string? vrchatUserId)
+        => vrchatUserId is { Length: > 0 } && string.Equals(vrchatUserId, OwnerId, StringComparison.Ordinal);
+
     /// <summary>The roles as a snapshot records them, from VRChat's answer.</summary>
     public static IReadOnlyList<GroupRoleSnapshot> RolesFrom(IEnumerable<GroupRole> roles)
     {

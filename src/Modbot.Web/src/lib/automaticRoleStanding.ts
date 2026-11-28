@@ -28,6 +28,7 @@ const givenLabels: Record<AutomaticRoleGiven, string> = {
   ByModbot: 'By Modbot',
   ByHand: 'By hand',
   NotHeld: 'Not held',
+  GroupOwner: 'Group owner',
 }
 
 /** Who put the role on the person, in the words the Holders list uses. */

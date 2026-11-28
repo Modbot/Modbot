@@ -10,6 +10,7 @@ using Modbot.Core.Data.Entities;
 using Modbot.Core.Discord;
 using Modbot.Core.Moderation;
 using Modbot.TestSupport;
+using Modbot.VRChat.Sync;
 
 namespace Modbot.Api.Tests.Features.AutomaticRoles;
 
@@ -57,6 +58,24 @@ public class AutomaticRoleGiverTests
         }
     }
 
+    /// <summary>Remembers every Discord call, and does them all.</summary>
+    private sealed class FakeDiscord : IDiscordAutomaticRoleActions
+    {
+        public List<(string What, string UserId, string RoleId)> Attempts { get; } = [];
+
+        public Task<DiscordAutomaticRoleOutcome> AddRoleAsync(string guildId, string userId, string roleId, string reason, CancellationToken ct = default)
+        {
+            Attempts.Add(("give", userId, roleId));
+            return Task.FromResult(DiscordAutomaticRoleOutcome.Ok);
+        }
+
+        public Task<DiscordAutomaticRoleOutcome> RemoveRoleAsync(string guildId, string userId, string roleId, string reason, CancellationToken ct = default)
+        {
+            Attempts.Add(("take", userId, roleId));
+            return Task.FromResult(DiscordAutomaticRoleOutcome.Ok);
+        }
+    }
+
     private sealed record Scene(FakeClock Clock, FakeVRChat VRChat, AutomaticRole Rule, ModbotUser Moderator, string Role);
 
     /// <summary>A clean slate: no rules, grants or group members, and one moderator in the group who holds nothing.</summary>
@@ -72,6 +91,7 @@ public class AutomaticRoleGiverTests
 
         var settings = await db.GetSettingsAsync(ct);
         settings.ManagedGroupId = Group;
+        settings.GroupInfoSnapshot = null;
         await db.SaveChangesAsync(ct);
 
         var moderator = await TestAccounts.CreateAsync(
@@ -133,7 +153,17 @@ public class AutomaticRoleGiverTests
             scene.Rule.Id, scene.Moderator.Id, AutomaticRoleKind.VRChat, scene.Role, givenAt, ct);
     }
 
-    private async Task RunAsync(Scene scene, DateTimeOffset startedAt, CancellationToken ct)
+    /// <summary>Makes the scene's moderator the owner of the group, as the stored group info says it.</summary>
+    private async Task OwnTheGroupAsync(Scene scene, CancellationToken ct)
+    {
+        await using var db = _db.NewContext();
+        var settings = await db.GetSettingsAsync(ct);
+        settings.GroupInfoSnapshot = new GroupInfoSnapshot(
+            "Test group", null, null, null, null, scene.Moderator.VRChatUserId, null, null, false, 1, 0, []).ToJson();
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task RunAsync(Scene scene, DateTimeOffset startedAt, CancellationToken ct, IDiscordAutomaticRoleActions? discord = null)
     {
         await using var db = _db.NewContext();
         var giver = new AutomaticRoleGiver(
@@ -143,7 +173,7 @@ public class AutomaticRoleGiverTests
                 db, scene.Clock, new DeviceLocations(), new CompanionConnections(), new ClipSettingsReports(), new ClipRequestStore(db)),
             new AutomaticRoleGrantStore(db),
             scene.VRChat,
-            new NoDiscordAutomaticRoleActions(),
+            discord ?? new NoDiscordAutomaticRoleActions(),
             new FactWriter(db, scene.Clock),
             new EventPartitionMaintainer(db, scene.Clock));
 
@@ -332,5 +362,83 @@ public class AutomaticRoleGiverTests
 
         Assert.Equal([("take", scene.Moderator.VRChatUserId!, scene.Role)], scene.VRChat.Attempts);
         Assert.Equal(AutomaticRoleReasons.AccountTurnedOff, (await GrantAsync(scene, ct)).TakeReason);
+    }
+
+    [Fact]
+    public async Task TheGroupsOwnerIsGivenNoVRChatRoleWhileAnotherModeratorIs()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scene = await StartAsync(ct);
+        await SetRolesAsync(scene, holds: false, ct);
+        await OwnTheGroupAsync(scene, ct);
+
+        // A second moderator who also meets every condition and does not own the group.
+        string otherId;
+        await using (var db = _db.NewContext())
+        {
+            var other = await TestAccounts.CreateAsync(
+                db, $"giver_{Guid.NewGuid():N}", TestAccounts.Password, ModbotPermissions.Ban, linked: true, ct);
+            otherId = other.VRChatUserId!;
+            db.GroupMembers.Add(new GroupMember { GroupId = Group, UserId = otherId, FirstSeenAt = Noon, LastSeenAt = Noon });
+            await db.SaveChangesAsync(ct);
+        }
+
+        await RunAsync(scene, LongAgo, ct);
+
+        Assert.Equal([("give", otherId, scene.Role)], scene.VRChat.Attempts);
+        Assert.Equal(0, await FactsAsync(scene, FactType.AutomaticRoleGiven, ct));
+    }
+
+    [Fact]
+    public async Task NoVRChatRoleIsTakenFromTheGroupsOwner()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scene = await StartAsync(ct, onTakeBackList: true);
+        await SetRolesAsync(scene, holds: true, ct);
+        await OpenGrantAsync(scene, Noon.AddHours(-2), ct);
+        await BanAsync(scene, ct);
+        await OwnTheGroupAsync(scene, ct);
+
+        await RunAsync(scene, LongAgo, ct);
+
+        Assert.Empty(scene.VRChat.Attempts);
+        Assert.Null((await GrantAsync(scene, ct)).TakenAt);
+    }
+
+    [Fact]
+    public async Task TheGroupsOwnerIsStillGivenTheDiscordRole()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scene = await StartAsync(ct);
+        await SetRolesAsync(scene, holds: false, ct);
+        await OwnTheGroupAsync(scene, ct);
+
+        const string guild = "automatic_roles_test_guild";
+        var discordUserId = $"discord_{Guid.NewGuid():N}";
+        var discordRole = $"role_{Guid.NewGuid():N}";
+        await using (var db = _db.NewContext())
+        {
+            var settings = await db.GetSettingsAsync(ct);
+            settings.DiscordGuildId = guild;
+
+            var account = await db.Users.SingleAsync(u => u.Id == scene.Moderator.Id, ct);
+            account.DiscordUserId = discordUserId;
+            account.DiscordVerifiedAt = Noon;
+
+            var rule = await db.AutomaticRoles.SingleAsync(r => r.Id == scene.Rule.Id, ct);
+            rule.DiscordRoleId = discordRole;
+
+            db.DiscordMembers.Add(new DiscordMember
+            {
+                GuildId = guild, UserId = discordUserId, Username = "owner", DisplayName = "Owner", FirstSeenAt = Noon, UpdatedAt = Noon,
+            });
+            await db.SaveChangesAsync(ct);
+        }
+
+        var discord = new FakeDiscord();
+        await RunAsync(scene, LongAgo, ct, discord);
+
+        Assert.Empty(scene.VRChat.Attempts);
+        Assert.Equal([("give", discordUserId, discordRole)], discord.Attempts);
     }
 }

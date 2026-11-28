@@ -42,4 +42,5 @@ test('who gave a role is spelled out', () => {
   assert.equal(givenLabel('ByModbot'), 'By Modbot')
   assert.equal(givenLabel('ByHand'), 'By hand')
   assert.equal(givenLabel('NotHeld'), 'Not held')
+  assert.equal(givenLabel('GroupOwner'), 'Group owner')
 })

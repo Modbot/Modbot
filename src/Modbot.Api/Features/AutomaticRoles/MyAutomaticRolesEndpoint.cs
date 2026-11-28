@@ -6,11 +6,16 @@ using Microsoft.EntityFrameworkCore;
 using Modbot.Api.Auth;
 using Modbot.Core.AutomaticRoles;
 using Modbot.Core.Data;
+using Modbot.VRChat.Sync;
 
 namespace Modbot.Api.Features.AutomaticRoles;
 
 /// <summary>A role a rule gives, and whether the person holds it now.</summary>
-public sealed record MyRoleStanding(string Id, string Name, bool Held);
+/// <param name="GroupOwner">
+/// A VRChat role, and the person owns the VRChat group: Modbot never gives or takes it. Always false
+/// for a Discord role.
+/// </param>
+public sealed record MyRoleStanding(string Id, string Name, bool Held, bool GroupOwner);
 
 /// <summary>One rule that applies to the signed-in account.</summary>
 /// <param name="Met">Every condition is met.</param>
@@ -56,6 +61,13 @@ public static class MyAutomaticRolesEndpoint
                 var applicable = rules.Where(r => AutomaticRoleRule.AppliesTo(r, facts)).ToList();
                 var names = await AutomaticRoleNames.ReadAsync(db, applicable, ct);
 
+                var vrchatUserId = await db.Users.AsNoTracking()
+                    .Where(u => u.Id == id.Value)
+                    .Select(u => u.VRChatUserId)
+                    .FirstOrDefaultAsync(ct);
+                var groupInfo = GroupInfoSnapshot.Parse((await db.GetSettingsAsync(ct)).GroupInfoSnapshot);
+                var ownsGroup = groupInfo?.IsOwner(vrchatUserId) == true;
+
                 return Results.Ok(new MyAutomaticRoleList([.. applicable.Select(rule =>
                 {
                     var conditions = AutomaticRoleRule.Explain(rule, facts);
@@ -64,10 +76,10 @@ public static class MyAutomaticRolesEndpoint
                         rule.Id,
                         rule.Name,
                         names.VRChat(rule.VRChatRoleId) is { } vrchat
-                            ? new MyRoleStanding(vrchat.Id, vrchat.Name, facts.VRChatRoleIds.Contains(vrchat.Id))
+                            ? new MyRoleStanding(vrchat.Id, vrchat.Name, facts.VRChatRoleIds.Contains(vrchat.Id), ownsGroup)
                             : null,
                         names.Discord(rule.DiscordRoleId) is { } discord
-                            ? new MyRoleStanding(discord.Id, discord.Name, facts.DiscordRoleIds.Contains(discord.Id))
+                            ? new MyRoleStanding(discord.Id, discord.Name, facts.DiscordRoleIds.Contains(discord.Id), GroupOwner: false)
                             : null,
                         conditions.All(c => c.Met),
                         conditions);

@@ -44,8 +44,11 @@ export type RuleCondition = {
   days: number | null
 }
 
-/** A role a rule gives, and whether the signed-in account holds it now. */
-export type MyRoleStanding = { id: string; name: string; held: boolean }
+/**
+ * A role a rule gives, and whether the signed-in account holds it now. `groupOwner` is true on a
+ * VRChat role when the account owns the VRChat group.
+ */
+export type MyRoleStanding = { id: string; name: string; held: boolean; groupOwner: boolean }
 
 /** A rule that applies to the signed-in account. */
 export type MyAutomaticRole = {
@@ -58,7 +61,7 @@ export type MyAutomaticRole = {
 }
 
 /** Who put a role on a person, as far as Modbot can tell. */
-export type AutomaticRoleGiven = 'ByModbot' | 'ByHand' | 'NotHeld'
+export type AutomaticRoleGiven = 'ByModbot' | 'ByHand' | 'NotHeld' | 'GroupOwner'
 
 /** One Modbot account and one of the roles a rule gives. */
 export type AutomaticRoleHolder = {

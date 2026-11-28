@@ -8,6 +8,7 @@ using Modbot.Core.Discord;
 using Modbot.Core.Moderation;
 using Modbot.Core.Time;
 using Modbot.Core.Users;
+using Modbot.VRChat.Sync;
 using Serilog;
 
 namespace Modbot.Api.Features.AutomaticRoles;
@@ -24,6 +25,13 @@ namespace Modbot.Api.Features.AutomaticRoles;
 /// taken, with the reason "Account turned off"). A half is skipped when Modbot cannot act on it:
 /// no linked VRChat id, no counted Discord id, or the person is not a current member of the group
 /// or the server.
+/// </para>
+/// <para>
+/// <strong>The group's owner.</strong> The VRChat half is always skipped for whoever owns the VRChat
+/// group, by the stored group info: no role is given or taken. The owner holds every permission
+/// whatever their roles, and VRChat only lets a member change the roles of members ranked below
+/// them, so the call would be refused and stop VRChat for everyone else in the pass. The Discord
+/// half is treated like anyone's.
 /// </para>
 /// <para>
 /// <strong>No retry.</strong> Every call is made once. After a VRChat call fails, no more VRChat
@@ -127,6 +135,7 @@ public sealed class AutomaticRoleGiver
         var discordRoles = await _gatherer.DiscordRolesAsync(settings.DiscordGuildId, discordIds.Values, ct);
         var vrchatIds = accounts.Where(a => a.VRChatUserId is { Length: > 0 }).Select(a => a.VRChatUserId!).Distinct().ToList();
         var vrchatRoles = await _gatherer.VRChatRolesAsync(settings.ManagedGroupId, vrchatIds, ct);
+        var groupInfo = GroupInfoSnapshot.Parse(settings.GroupInfoSnapshot);
 
         var openByKey = openGrants.ToDictionary(g => (g.ModbotUserId, new RolePair(g.Kind, g.RoleId)));
         var discordRoleNames = await DiscordRoleNamesAsync(settings.DiscordGuildId, pairsByUser, ct);
@@ -153,7 +162,7 @@ public sealed class AutomaticRoleGiver
                 var held = isVRChat ? vrchatHeld : discordHeld;
                 if (targetId is null || held is null)
                     continue;
-                if (isVRChat && _vrchatStopped)
+                if (isVRChat && (_vrchatStopped || groupInfo?.IsOwner(targetId) == true))
                     continue;
                 if (!isVRChat && settings.DiscordGuildId is not { Length: > 0 })
                     continue;

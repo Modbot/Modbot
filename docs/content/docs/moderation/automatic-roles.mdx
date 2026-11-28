@@ -92,7 +92,7 @@ person's name. People who hold the role but have no Modbot account are not liste
 | Column | What it shows |
 |---|---|
 | **Person** | The Modbot account, and the role's name. |
-| **Given** | **By Modbot** when Modbot gave the role and has not taken it back. **By hand** when the person holds it and Modbot did not give it. **Not held** when the rule is for them and they do not hold it. |
+| **Given** | **By Modbot** when Modbot gave the role and has not taken it back. **By hand** when the person holds it and Modbot did not give it. **Not held** when the rule is for them and they do not hold it. **Group owner** on the VRChat role of the person who owns your VRChat group, whether or not they hold it. |
 | **Rule** | One chip for each condition the rule switches on, with a tick when they meet it and a cross when they do not. A condition that counts shows its numbers, such as **Missing clips 1/2**. **Met** when the rule switches nothing on. |
 
 The list needs the **Change settings** permission, like the rest of the page. It is read each time you
@@ -102,7 +102,8 @@ open it, from Modbot's own copy of your group and server members.
 
 Every moderator can see their own standing on the [**Your account**](/accounts/staff-accounts#your-own-account)
 page. The **Automatic roles** card lists each rule that is for them. It is not there when no rule is.
-Each rule shows its name, whether it is **Met**, and the role it gives with **held** or **not held**.
+Each rule shows its name, whether it is **Met**, and the role it gives with **held** or **not held**,
+or **Group owner** on the VRChat role if you own the VRChat group.
 Under it is one line for each condition the rule switches on, with a tick when they meet it and a
 cross when they do not.
 
@@ -130,6 +131,8 @@ being given. The card only lists rules that are for the person looking, not ever
   gave that account.
 - **Deleting a rule.** Roles Modbot gave for it are taken back at the next check, as someone who is
   no longer on the rule's list.
+- **The group owner.** The owner of your VRChat group is skipped for VRChat roles, because the owner
+  already holds every permission.
 - **If VRChat refuses.** Modbot makes each change once. If VRChat refuses one, it makes no more
   VRChat changes until the next check.
 

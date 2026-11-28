@@ -14,6 +14,7 @@ using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Time;
 using Modbot.Evidence.Options;
+using Modbot.VRChat.Sync;
 
 namespace Modbot.Api.Features.Settings;
 
@@ -85,6 +86,12 @@ public enum AutomaticRoleGiven
 
     /// <summary>The person does not hold the role.</summary>
     NotHeld,
+
+    /// <summary>
+    /// A VRChat role, and the person owns the VRChat group. Modbot never gives or takes it, whether
+    /// or not they hold it.
+    /// </summary>
+    GroupOwner,
 }
 
 /// <summary>One Modbot account and one of the roles a rule gives.</summary>
@@ -362,9 +369,12 @@ public static class AutomaticRoleSettingsEndpoints
                 var facts = await gatherer.GatherAsync([rule], null, ct);
                 var userIds = facts.Select(f => f.UserId).ToList();
 
-                var usernames = await db.Users.AsNoTracking()
+                var accounts = await db.Users.AsNoTracking()
                     .Where(u => userIds.Contains(u.Id))
-                    .ToDictionaryAsync(u => u.Id, u => u.Username, ct);
+                    .Select(u => new { u.Id, u.Username, u.VRChatUserId })
+                    .ToDictionaryAsync(u => u.Id, ct);
+
+                var groupInfo = GroupInfoSnapshot.Parse((await db.GetSettingsAsync(ct)).GroupInfoSnapshot);
 
                 var open = (await db.AutomaticRoleGrants.AsNoTracking()
                     .Where(g => g.TakenAt == null && userIds.Contains(g.ModbotUserId))
@@ -380,7 +390,9 @@ public static class AutomaticRoleSettingsEndpoints
                 {
                     var conditions = AutomaticRoleRule.Explain(rule, f);
                     var applies = AutomaticRoleRule.AppliesTo(rule, f);
-                    var username = usernames.GetValueOrDefault(f.UserId, string.Empty);
+                    var account = accounts.GetValueOrDefault(f.UserId);
+                    var username = account?.Username ?? string.Empty;
+                    var ownsGroup = groupInfo?.IsOwner(account?.VRChatUserId) == true;
 
                     void Add(AutomaticRoleKind kind, AutomaticRoleName? role, IReadOnlyCollection<string> held)
                     {
@@ -391,9 +403,11 @@ public static class AutomaticRoleSettingsEndpoints
                         if (!holds && !applies)
                             return;
 
-                        var given = !holds
-                            ? AutomaticRoleGiven.NotHeld
-                            : open.Contains((f.UserId, kind, role.Id)) ? AutomaticRoleGiven.ByModbot : AutomaticRoleGiven.ByHand;
+                        var given = kind == AutomaticRoleKind.VRChat && ownsGroup
+                            ? AutomaticRoleGiven.GroupOwner
+                            : !holds
+                                ? AutomaticRoleGiven.NotHeld
+                                : open.Contains((f.UserId, kind, role.Id)) ? AutomaticRoleGiven.ByModbot : AutomaticRoleGiven.ByHand;
 
                         holders.Add(new AutomaticRoleHolder(
                             f.UserId, username, kind.ToString(), role.Name, given, conditions.All(c => c.Met), conditions));
@@ -414,7 +428,8 @@ public static class AutomaticRoleSettingsEndpoints
                 "Modbot accounts that hold the rule's role in Modbot's copy of the group and server members, "
                 + "and accounts the rule applies to that do not hold it. A rule that gives both a VRChat and a "
                 + "Discord role lists each account once per role. `given` says whether Modbot has an open grant "
-                + "for the role (`byModbot`), not (`byHand`), or the account does not hold it (`notHeld`). "
+                + "for the role (`byModbot`), not (`byHand`), or the account does not hold it (`notHeld`). A VRChat "
+                + "role of the account that owns the VRChat group is `groupOwner`, held or not: Modbot never gives or takes it. "
                 + "`ruleMet` says whether every condition is met, and `conditions` lists each condition the rule "
                 + "switches on with whether it is met and the numbers behind it.")
             .Produces<AutomaticRoleHolderList>()
