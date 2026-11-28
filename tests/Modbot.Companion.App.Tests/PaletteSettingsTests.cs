@@ -1,8 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Modbot.Companion.Clips;
 using Modbot.Companion.Presentation;
 
@@ -103,15 +105,43 @@ public sealed class PaletteSettingsTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            var window = Open();
+            // Short enough that the page has to scroll to reach the Clips card.
+            var window = Open(height: 700);
 
             Pick(window, "minutes");
+            window.UpdateLayout();
 
             var card = Card(window, "Clips");
             Assert.Same(Ui.T.AccentBrush, card.BorderBrush);
 
+            var field = card.GetLogicalDescendants()
+                .OfType<Control>()
+                .Select(c => c.Tag)
+                .OfType<FieldMark>()
+                .Single(f => f.Label.Text == "Minutes");
+            var minutes = Assert.Single(field.Input.GetLogicalDescendants().OfType<Slider>());
+            Assert.Same(minutes, window.FocusManager?.GetFocusedElement());
+
+            var page = minutes.GetVisualAncestors().OfType<ScrollViewer>().First();
+            Assert.True(page.Offset.Y > 0);
+
+            var corner = Assert.NotNull(minutes.TranslatePoint(default, page));
+            Assert.True(new Rect(page.Bounds.Size).Contains(new Rect(corner, minutes.Bounds.Size)));
+        });
+    }
+
+    [Fact]
+    public void ASettingThatIsTurnedOffLeavesFocusOnItsCard()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var window = Open(Snapshot with { DesktopOverlay = DesktopOverlayStatus.None });
+
+            // The desktop overlay's Opacity is listed first, and is off while that overlay is.
+            Pick(window, "opacity");
+
             var focused = Assert.IsAssignableFrom<Control>(window.FocusManager?.GetFocusedElement());
-            Assert.Contains(card, focused.GetLogicalAncestors());
+            Assert.Contains(Card(window, "Desktop overlay"), focused.GetLogicalAncestors());
         });
     }
 
@@ -154,12 +184,19 @@ public sealed class PaletteSettingsTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static MainWindow Open()
+    private static MainWindow Open(CompanionAppSnapshot? snapshot = null, double? height = null)
     {
         var window = new MainWindow();
+        if (height is { } tall)
+        {
+            window.Width = 1100;
+            window.Height = tall;
+        }
+
         window.Show();
-        window.Render(Snapshot, MainWindowActions.None);
+        window.Render(snapshot ?? Snapshot, MainWindowActions.None);
         Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
         return window;
     }
 

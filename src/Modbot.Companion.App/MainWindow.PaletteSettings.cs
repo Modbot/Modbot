@@ -212,6 +212,10 @@ public sealed partial class MainWindow
             return;
 
         card.BringIntoView();
+
+        // Focus scrolls to its control too. Until the first scroll is laid out, that second one
+        // measures from where the page was, and goes the same distance again.
+        UpdateLayout();
         Highlight(entry, card, FocusSetting(card, entry));
     }
 
@@ -222,19 +226,17 @@ public sealed partial class MainWindow
     private static Control? FocusSetting(Border card, SettingEntry entry)
     {
         var target = entry.Label is null
-            ? card
+            ? null
             : SettingsIn(card).FirstOrDefault(s => s.Label == entry.Label).Target;
 
-        if (target is null)
-            return null;
+        var own = target is null ? [] : FocusableIn(target).ToList();
 
-        var focusable = FocusableIn(target).ToList();
-
-        // Inside one setting, the control that holds the value comes before a step button.
-        var chosen = entry.Label is null
-            ? focusable.FirstOrDefault()
-            : focusable.FirstOrDefault(c => c is Slider or CheckBox or TextBox or ComboBox)
-                ?? focusable.FirstOrDefault();
+        // Inside one setting, the control that holds the value comes before a step button. A card,
+        // or a setting that is turned off, gives focus to the first control the card has, so the
+        // keyboard is not left with nowhere to be.
+        var chosen = own.FirstOrDefault(c => c is Slider or CheckBox or TextBox or ComboBox)
+            ?? own.FirstOrDefault()
+            ?? FocusableIn(card).FirstOrDefault();
 
         chosen?.Focus(NavigationMethod.Tab);
         return chosen;
