@@ -56,8 +56,45 @@ public sealed class PaletteSettingsTests
                 .Select(e => (e.Page, e.Card))
                 .ToList();
 
-            Assert.True(cards.Count >= 2);
-            Assert.Equal(cards.Count, cards.Distinct().Count());
+            // All three are drawn whether or not an overlay is on or a headset is there.
+            Assert.Equal(
+                [
+                    (Page.Settings, "Desktop overlay"),
+                    (Page.SteamVr, "Placement"),
+                    (Page.SteamVr, "Notification overlay"),
+                ],
+                cards);
+        });
+    }
+
+    [Fact]
+    public void ALabelIsListedWithoutItsValue()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var index = Open().SettingsIndex();
+
+            // "Width 0.40 m" and the like.
+            Assert.Contains(new SettingEntry(Page.SteamVr, "Placement", "Width"), index);
+            Assert.Contains(new SettingEntry(Page.SteamVr, "Notification overlay", "Width"), index);
+
+            // "Notification stays 6 s", a label only the refresh writes.
+            Assert.Contains(new SettingEntry(Page.Settings, "Notification overlay", "Notification stays"), index);
+        });
+    }
+
+    [Fact]
+    public void RowsThatAreNotFieldsAreListed()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var index = Open().SettingsIndex();
+
+            // A label beside its box, with no field around them.
+            Assert.Contains(new SettingEntry(Page.Settings, "Listening", "Microphone"), index);
+
+            // A table row: the name in the first column, tick boxes with no words beside it.
+            Assert.Contains(new SettingEntry(Page.Settings, "Tell me about", "Joined"), index);
         });
     }
 
@@ -68,15 +105,7 @@ public sealed class PaletteSettingsTests
         {
             var window = Open();
 
-            Press(window, "Search");
-            var box = window.GetLogicalDescendants()
-                .OfType<TextBox>()
-                .First(b => b.Watermark =="Search pages, actions and settings");
-
-            box.Text = "minutes";
-            Dispatcher.UIThread.RunJobs();
-            box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-            Dispatcher.UIThread.RunJobs();
+            Pick(window, "minutes");
 
             var card = Card(window, "Clips");
             Assert.Same(Ui.T.AccentBrush, card.BorderBrush);
@@ -84,6 +113,45 @@ public sealed class PaletteSettingsTests
             var focused = Assert.IsAssignableFrom<Control>(window.FocusManager?.GetFocusedElement());
             Assert.Contains(card, focused.GetLogicalAncestors());
         });
+    }
+
+    [Fact]
+    public void AJumpOutlivesThePageBeingBuiltAgain()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var window = Open();
+
+            Pick(window, "push speed");
+            var before = Card(window, "SteamVR");
+
+            // What the headset overlay does about once a second while it draws.
+            window.Render(
+                Snapshot with { Overlay = OverlayStatus.None with { FramesDrawn = 1 } },
+                MainWindowActions.None);
+            Dispatcher.UIThread.RunJobs();
+
+            var card = Card(window, "SteamVR");
+            Assert.NotSame(before, card);
+            Assert.Same(Ui.T.AccentBrush, card.BorderBrush);
+
+            var focused = Assert.IsAssignableFrom<Control>(window.FocusManager?.GetFocusedElement());
+            Assert.Contains(card, focused.GetLogicalAncestors());
+        });
+    }
+
+    /// <summary>Opens the palette, types, and presses Enter.</summary>
+    private static void Pick(MainWindow window, string typed)
+    {
+        Press(window, "Search");
+        var box = window.GetLogicalDescendants()
+            .OfType<TextBox>()
+            .First(b => b.Watermark == "Search pages, actions and settings");
+
+        box.Text = typed;
+        Dispatcher.UIThread.RunJobs();
+        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static MainWindow Open()
