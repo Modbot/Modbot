@@ -312,23 +312,36 @@ chip, `/verifyaccount K7P-42Q`. The button becomes **New code**. No other text. 
 card asks the server every five seconds whether the account is proven yet, so it changes to
 **Connected as** by itself once `/verifyaccount` worked, and drops the code once it runs out.
 
+*Added 2026-11-28.* Opened as `/account?discord=code` (the link in §14.3), the page scrolls to this
+card and, where **Connect with a code** is offered, makes a code once without the button being
+pressed. Otherwise it only scrolls there. `discord` then comes off the address, so a reload makes no
+second code.
+
 `GET /api/auth/discord/code` returns the live code and which ways the server offers;
 `POST /api/auth/discord/code` makes a new one, and refuses when the bot is not set up.
 
 ### 14.3 The command
 
-`/verifyaccount code:` (required text). **Registered for everyone, always.** It cannot be staff-only: the
-staff-only commands are shown to members who hold Timeout Members, and many staff don't. It is not
-registered only "while there is something to verify" either: which accounts still need it changes
-with every new staff account and every disconnect, and registering again on each change would run
-into Discord's limit on how often a server's commands may be replaced, for a command that does
-nothing for a member without a code anyway. `/help` lists it to everybody.
+`/verifyaccount code:` (optional text; required until 2026-11-28). **Registered for everyone, always.**
+It cannot be staff-only: the staff-only commands are shown to members who hold Timeout Members, and
+many staff don't. It is not registered only "while there is something to verify" either: which
+accounts still need it changes with every new staff account and every disconnect, and registering
+again on each change would run into Discord's limit on how often a server's commands may be replaced,
+for a command that connects nothing for a member without a code anyway. `/help` lists it to
+everybody.
+
+**With no code** (*added 2026-11-28*, because moderators ran the command without knowing they needed
+a code first) the reply is one line, "Get a code on your account page in Modbot.", with a link button,
+**Open your account page**, to `<public address>/account?discord=code` (§14.2). With no public address
+saved there is no button, and the line alone names the page. Nothing else is said, and the reply is
+the same whoever asks.
 
 Like every command, it is registered on the server only and answered only by the Modbot whose
 server it came from (`IsForThisServer`); every reply is private.
 
 | What happened | Reply |
 |---|---|
+| No code | "Get a code on your account page in Modbot." with the link button, where a public address is saved |
 | Right code | "Your Discord account is now connected to Modbot." (also when it already was) |
 | Wrong, expired, used, worn out, or never issued | "That code isn't right or has expired." |
 | Right code, but another Modbot account proved this Discord account | "This Discord account is connected to another Modbot account." The code stays: run from the right Discord account, it still works. |
@@ -367,4 +380,4 @@ are stored exactly as sign-in stores them, so `StaffDiscord` counts the id as pr
 |---|---|---|---|
 | `modbot.user.discord.link` | the Modbot account | the same account | Discord id and username, the id it replaced, **`via: command`**. Facts from sign-in carry no `via`. |
 | `modbot.user.discord.unlink` | each account the typed id came off | the account that proved it | as for sign-in |
-| `modbot.discord.command` | the Discord account | the Modbot account, once connected | `command: verify`, `outcome`: `connected`, `wrong-code` or `taken`. Never the code. |
+| `modbot.discord.command` | the Discord account | the Modbot account, once connected | `command: verify`, `outcome`: `connected`, `wrong-code`, `taken` or `no-code`. Never the code. |

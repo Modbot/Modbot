@@ -310,6 +310,9 @@ const DISCORD_PROBLEMS: Record<string, string> = {
 /** How often the card looks for `/verifyaccount` having used the code it shows. */
 const CODE_POLL_MS = 5000
 
+/** How long at most the page opened from the bot's link keeps the card in view while it fills in. */
+const OPENING_MS = 10_000
+
 /**
  * The Discord account the bot treats as this person (accounts and access design §4.6). Proven by
  * signing in to Discord: the button is a link to the server, which sends the browser to Discord
@@ -411,10 +414,26 @@ function YourDiscord({ me, onChanged }: { me: CurrentUser; onChanged: () => void
   const offerSignIn = !me.discordProven && (ways === null || ways.signInSetUp || !ways.commandSetUp)
   const offerCode = !me.discordProven && ways?.commandSetUp === true
 
-  // Again when the answers come in, because a code makes the card taller.
+  // Opened from the link, the card is kept in view while the page fills in: a code makes it taller,
+  // and a card above that loads later pushes it down. It ends as soon as the page is touched, or
+  // after a few seconds, so nothing done afterwards moves the page.
   useEffect(() => {
-    if (wantsCode) card.current?.scrollIntoView({ block: 'center' })
-  }, [wantsCode, ways])
+    const element = card.current
+    const grid = element?.parentElement
+    if (!wantsCode || !element || !grid) return
+    const observer = new ResizeObserver(() => element.scrollIntoView({ block: 'center' }))
+    observer.observe(element)
+    observer.observe(grid)
+    const touches = ['pointerdown', 'wheel', 'touchstart', 'keydown'] as const
+    const stop = () => {
+      observer.disconnect()
+      window.clearTimeout(timer)
+      for (const touch of touches) window.removeEventListener(touch, stop, true)
+    }
+    const timer = window.setTimeout(stop, OPENING_MS)
+    for (const touch of touches) window.addEventListener(touch, stop, { capture: true, passive: true })
+    return stop
+  }, [wantsCode])
 
   const disconnect = () => {
     setBusy(true)
