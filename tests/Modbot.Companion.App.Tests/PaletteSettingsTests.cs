@@ -131,6 +131,21 @@ public sealed class PaletteSettingsTests
     }
 
     [Fact]
+    public void ARowOfChoicesIsPickedAtTheCurrentChoice()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var window = Open();
+
+            // Five seconds unless changed, which is not the first of the choices.
+            Pick(window, "hold time");
+
+            var focused = Assert.IsType<Button>(window.FocusManager?.GetFocusedElement());
+            Assert.Equal("5 s", Assert.IsType<TextBlock>(focused.Content).Text);
+        });
+    }
+
+    [Fact]
     public void ASettingThatIsTurnedOffLeavesFocusOnItsCard()
     {
         AvaloniaTestHost.Run(() =>

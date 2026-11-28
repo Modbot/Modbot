@@ -1723,7 +1723,7 @@ public sealed partial class MainWindow : Window
     /// <summary>The headset panel's Look: VRChat's colours, or Modbot's own.</summary>
     private Control LookChoices(bool vrchat)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var row = Ui.ChoiceRow();
 
         foreach (var (choice, caption) in new[] { (true, "VRChat colours"), (false, "Modbot") })
         {
@@ -1739,7 +1739,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Where the show and hide button sits: the corner of the view, or the left wrist.</summary>
     private Control ButtonPlaceChoices(ButtonPlace place)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var row = Ui.ChoiceRow();
 
         foreach (var choice in new[] { ButtonPlace.Corner, ButtonPlace.Wrist })
         {
@@ -1758,7 +1758,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private Control ShortcutChoices(ButtonShortcut shortcut)
     {
-        var sticks = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var sticks = Ui.ChoiceRow();
 
         foreach (var choice in new[] { ShortcutStick.Off, ShortcutStick.Right, ShortcutStick.Left })
         {
@@ -1768,7 +1768,7 @@ public sealed partial class MainWindow : Window
             sticks.Children.Add(button);
         }
 
-        var ways = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var ways = Ui.ChoiceRow();
 
         foreach (var choice in new[] { StickDirection.Back, StickDirection.Forward, StickDirection.Left, StickDirection.Right })
         {
@@ -1784,7 +1784,7 @@ public sealed partial class MainWindow : Window
     /// <summary>How long the shortcut stick is held, in seconds.</summary>
     private Control HoldChoices(ButtonShortcut shortcut)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var row = Ui.ChoiceRow();
 
         foreach (var choice in ButtonShortcut.SecondsChoices)
         {
@@ -1815,7 +1815,7 @@ public sealed partial class MainWindow : Window
         DetachFromParent(_opacitySlider);
         DetachFromParent(_curveSlider);
 
-        var anchors = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var anchors = Ui.ChoiceRow();
         foreach (var (anchor, caption) in new[]
         {
             (OverlayAnchor.Head, "Head"),

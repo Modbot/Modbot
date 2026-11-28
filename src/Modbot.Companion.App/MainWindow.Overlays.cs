@@ -117,7 +117,7 @@ public sealed partial class MainWindow
     /// </param>
     private Control Spots(ScreenSpot chosen, bool placedByHand)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var row = Ui.ChoiceRow();
 
         foreach (var spot in Enum.GetValues<ScreenSpot>())
         {

@@ -368,7 +368,7 @@ public sealed partial class MainWindow
         foreach (var control in new Control[] { _desktopNotifyOn, _desktopNotifySeconds, _desktopNotifySecondsLabel })
             DetachFromParent(control);
 
-        var corners = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var corners = Ui.ChoiceRow();
         foreach (var spot in Enum.GetValues<ScreenSpot>())
         {
             var button = _desktopNotifySpots[spot];

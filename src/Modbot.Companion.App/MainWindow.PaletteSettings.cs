@@ -235,11 +235,28 @@ public sealed partial class MainWindow
         // or a setting that is turned off, gives focus to the first control the card has, so the
         // keyboard is not left with nowhere to be.
         var chosen = own.FirstOrDefault(c => c is Slider or CheckBox or TextBox or ComboBox)
-            ?? own.FirstOrDefault()
-            ?? FocusableIn(card).FirstOrDefault();
+            ?? InChoiceRow(own.FirstOrDefault() ?? FocusableIn(card).FirstOrDefault());
 
         chosen?.Focus(NavigationMethod.Tab);
         return chosen;
+    }
+
+    /// <summary>
+    /// Where focus goes instead of a button in a row of choices: the current choice, because
+    /// Enter or Space on any other one changes the setting. A row with none chosen (a hold time
+    /// typed into the settings file, a panel placed by hand) takes focus itself, where those keys
+    /// do nothing and Tab goes on to its first button.
+    /// </summary>
+    private static Control? InChoiceRow(Control? first)
+    {
+        if (first?.Parent is not StackPanel row || !row.Classes.Contains(Ui.ChoiceRowClass))
+            return first;
+
+        if (row.Children.OfType<Button>().FirstOrDefault(b => b.Classes.Contains(Ui.ChosenClass)) is { } current)
+            return current;
+
+        row.Focusable = true;
+        return row;
     }
 
     private static IEnumerable<Control> FocusableIn(Control control)

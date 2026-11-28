@@ -184,7 +184,25 @@ internal static class Ui
             VerticalContentAlignment = VerticalAlignment.Center,
         };
 
+        button.Classes.Set(ChosenClass, primary);
         return button;
+    }
+
+    /// <summary>On a primary button, which in a <see cref="ChoiceRow"/> is the current choice. No style uses it.</summary>
+    internal const string ChosenClass = "chosen";
+
+    /// <summary>On a <see cref="ChoiceRow"/>. No style uses it.</summary>
+    internal const string ChoiceRowClass = "choices";
+
+    /// <summary>
+    /// An empty row for buttons that are the choices of one setting. Marked, so a palette jump
+    /// does not land on a choice that is not the current one.
+    /// </summary>
+    internal static StackPanel ChoiceRow()
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        row.Classes.Add(ChoiceRowClass);
+        return row;
     }
 
     /// <summary>
@@ -199,6 +217,7 @@ internal static class Ui
     {
         button.Background = primary ? T.AccentBrush : T.Surface2Brush;
         button.BorderBrush = primary ? T.AccentBrush : T.Border2Brush;
+        button.Classes.Set(ChosenClass, primary);
 
         if (button.Content is TextBlock caption)
             caption.Foreground = primary ? T.AccentForegroundBrush : T.TextBrush;
