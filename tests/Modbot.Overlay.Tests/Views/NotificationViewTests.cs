@@ -87,19 +87,25 @@ public class NotificationViewTests
 
         foreach (var look in new[] { OverlayLook.Headset, VRChatLook() })
         {
-            var (dots, texts) = AvaloniaTestHost.Run(() =>
+            var (dots, pilled, texts) = AvaloniaTestHost.Run(() =>
             {
                 var root = NotificationView.Build(screen, look);
                 root.Measure(new Avalonia.Size(340, double.PositiveInfinity));
                 root.Arrange(new Avalonia.Rect(root.DesiredSize));
 
                 var found = root.GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>()
-                    .Count(e => e.Fill is Avalonia.Media.ISolidColorBrush brush && brush.Color == colour);
+                    .Where(e => e.Fill is Avalonia.Media.ISolidColorBrush brush && brush.Color == colour)
+                    .ToList();
+
+                // Spelled out in full: VRChatLook on its own is this class's helper below.
+                var inPill = found.Count(e => e.Parent is Avalonia.Controls.Grid { Parent: Avalonia.Controls.Border pill }
+                    && ReferenceEquals(pill.Background, Modbot.Overlay.Views.VRChatLook.PillGround));
                 var words = root.GetLogicalDescendants().OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text).ToList();
-                return (found, words);
+                return (found.Count, inPill, words);
             });
 
             Assert.Equal(1, dots);
+            Assert.Equal(1, pilled);
             Assert.DoesNotContain(TrustRanks.Name(rank), texts);
         }
     }

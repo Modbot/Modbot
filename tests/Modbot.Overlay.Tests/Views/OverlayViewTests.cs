@@ -45,7 +45,7 @@ public class OverlayViewTests
     });
 
     [Fact]
-    public void TheAlertCardShowsARankAsOnlyItsColouredDot()
+    public void TheAlertCardShowsARankAsOnlyItsColouredDotInBothSetsOfColours()
     {
         var alert = new FlaggedJoinAlert("alert-1", "usr_8f2c", "Rin", "39911", "two prior kicks", 2, default)
         {
@@ -53,17 +53,24 @@ public class OverlayViewTests
         };
         var colour = Avalonia.Media.Color.Parse(TrustRanks.Colour(TrustRank.TrustedUser));
 
-        var (dots, texts) = AvaloniaTestHost.Run(() =>
+        foreach (var look in new[] { OverlayLook.Headset, AuditLogRowsTests.VRChatLook() })
         {
-            var root = OverlayView.Build(Screen(alert: alert));
-            var found = root.GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>()
-                .Count(e => e.Fill is Avalonia.Media.ISolidColorBrush brush && brush.Color == colour);
-            var words = root.GetLogicalDescendants().OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text).ToList();
-            return (found, words);
-        });
+            var (dots, pilled, texts) = AvaloniaTestHost.Run(() =>
+            {
+                var root = OverlayView.Build(Screen(alert: alert), null, look);
+                var found = root.GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>()
+                    .Where(e => e.Fill is Avalonia.Media.ISolidColorBrush brush && brush.Color == colour)
+                    .ToList();
+                var inPill = found.Count(e => e.Parent is Avalonia.Controls.Grid { Parent: Avalonia.Controls.Border pill }
+                    && ReferenceEquals(pill.Background, VRChatLook.PillGround));
+                var words = root.GetLogicalDescendants().OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text).ToList();
+                return (found.Count, inPill, words);
+            });
 
-        Assert.Equal(1, dots);
-        Assert.DoesNotContain(TrustRanks.Name(TrustRank.TrustedUser), texts);
+            Assert.Equal(1, dots);
+            Assert.Equal(1, pilled);
+            Assert.DoesNotContain(TrustRanks.Name(TrustRank.TrustedUser), texts);
+        }
     }
 
     [Fact]

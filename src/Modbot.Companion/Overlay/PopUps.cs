@@ -37,9 +37,9 @@ public sealed record PopUpAsk(string Yes, string No);
 /// <param name="Body">The line that matters, large.</param>
 /// <param name="Detail">One more line, or null.</param>
 /// <param name="Rank">
-/// The person's VRChat trust rank, drawn as the roster row draws it: a dot in the rank's own
-/// colour and its name. Null on every card that is not about a person, and on a person's card
-/// until the server has said it.
+/// The person's VRChat trust rank, drawn as the roster row draws it: a dark pill with only a dot
+/// in the rank's own colour, no words. Null on every card that is not about a person, and on a
+/// person's card until the server has said it.
 /// </param>
 /// <param name="EighteenPlus">
 /// Whether the person carries Modbot's 18+ mark, drawn as the roster row's green chip. False

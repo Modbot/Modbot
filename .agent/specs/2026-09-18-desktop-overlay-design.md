@@ -265,7 +265,7 @@ control tree, and an `Image` in that tree costs nothing a `TextBlock` does not.
 ### 4.2 The roster row
 
 `● name · rank · flags`, on one line, everything vertically centred, with the name trimmed at a
-fixed width.
+fixed width. The rank is only its coloured dot, in a dark pill, with no rank words.
 
 The name used to be unbounded in a horizontal row, so a long one pushed what followed it towards
 the far edge of the panel. What follows it is what is known against that person — "1 prior action",
