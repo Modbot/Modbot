@@ -61,7 +61,9 @@ public sealed partial class MainWindow
     // The palette is built once: its text box keeps what was typed across the one-second render.
     private readonly TextBox _paletteBox = Ui.Input("Search pages, actions and settings");
 
-    private readonly StackPanel _paletteList = new();
+    // The space around the rows is the list's own: as padding on the scroller, the end of a long
+    // list cannot be scrolled to.
+    private readonly StackPanel _paletteList = new() { Margin = new Thickness(4) };
 
     private Border? _palette;
 
@@ -94,6 +96,7 @@ public sealed partial class MainWindow
         {
             _paletteCursor = 0;
             RefreshPalette();
+            ShowPaletteCursor();
         };
         _paletteBox.KeyDown += (_, e) =>
         {
@@ -102,11 +105,13 @@ public sealed partial class MainWindow
                 case Key.Down:
                     _paletteCursor = Math.Min(_paletteItems.Count - 1, _paletteCursor + 1);
                     RefreshPalette();
+                    ShowPaletteCursor();
                     e.Handled = true;
                     break;
                 case Key.Up:
                     _paletteCursor = Math.Max(0, _paletteCursor - 1);
                     RefreshPalette();
+                    ShowPaletteCursor();
                     e.Handled = true;
                     break;
                 case Key.Enter:
@@ -281,6 +286,9 @@ public sealed partial class MainWindow
         RefreshPalette();
         ShowPanel(PanelKind.Palette, _palette);
 
+        // The list is kept, so it may still be scrolled to where it was last left.
+        ShowPaletteCursor();
+
         Dispatcher.UIThread.Post(() =>
         {
             _paletteBox.Focus();
@@ -331,7 +339,6 @@ public sealed partial class MainWindow
                 new ScrollViewer
                 {
                     MaxHeight = 400,
-                    Padding = new Thickness(4),
                     Content = _paletteList,
                 },
             },
@@ -492,7 +499,8 @@ public sealed partial class MainWindow
 
             var at = index;
             var row = Ui.ListRow(content, index == _paletteCursor, () => RunPaletteItem(item));
-            row.PointerEntered += (_, _) =>
+            // Moved, not entered: a list scrolled under a resting pointer must not take the cursor.
+            row.PointerMoved += (_, _) =>
             {
                 if (_paletteCursor != at)
                 {
@@ -504,6 +512,25 @@ public sealed partial class MainWindow
             _paletteList.Children.Add(row);
         }
     }
+
+    /// <summary>
+    /// Scrolls the list to the cursor's row, once the rows are laid out. Not called for the
+    /// pointer: the list must not move under it.
+    /// </summary>
+    private void ShowPaletteCursor() => Dispatcher.UIThread.Post(
+        () =>
+        {
+            if (_paletteList.Children.OfType<Button>().ElementAtOrDefault(_paletteCursor) is not { } row)
+                return;
+
+            // A group's first row brings its heading with it.
+            var above = _paletteList.Children.IndexOf(row) - 1;
+            if (above >= 0 && _paletteList.Children[above] is TextBlock heading)
+                heading.BringIntoView();
+
+            row.BringIntoView();
+        },
+        DispatcherPriority.Background);
 
     private void RunPaletteItem(PaletteItem item)
     {
