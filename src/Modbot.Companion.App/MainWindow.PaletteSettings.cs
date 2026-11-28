@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.Threading;
 
 namespace Modbot.Companion.App;
@@ -27,8 +28,8 @@ public sealed partial class MainWindow
 {
     private IReadOnlyList<SettingEntry> _settingEntries = [];
 
-    // Puts the highlighted card's own border back; null when no card is highlighted.
-    private Action? _endHighlight;
+    // The setting last jumped to, while its card is highlighted; null at any other time.
+    private Jump? _jump;
 
     /// <summary>Every titled card on the Settings and SteamVR pages, and the settings on each.</summary>
     internal IReadOnlyList<SettingEntry> SettingsIndex()
@@ -207,33 +208,36 @@ public sealed partial class MainWindow
 
     private void ShowSetting(SettingEntry entry)
     {
-        if (_drawnPage != entry.Page)
-            return;
-
-        var card = CardsIn(_body).FirstOrDefault(c => c.Title == entry.Card).Card;
-        if (card is null)
+        if (_drawnPage != entry.Page || CardFor(entry) is not { } card)
             return;
 
         card.BringIntoView();
+        Highlight(entry, card, FocusSetting(card, entry));
+    }
 
+    /// <summary>A setting's card on the page that is drawn.</summary>
+    private Border? CardFor(SettingEntry entry) => CardsIn(_body).FirstOrDefault(c => c.Title == entry.Card).Card;
+
+    /// <summary>Puts focus on a setting's control, and says which control that was.</summary>
+    private static Control? FocusSetting(Border card, SettingEntry entry)
+    {
         var target = entry.Label is null
             ? card
             : SettingsIn(card).FirstOrDefault(s => s.Label == entry.Label).Target;
 
-        if (target is not null)
-        {
-            var focusable = FocusableIn(target).ToList();
+        if (target is null)
+            return null;
 
-            // Inside one setting, the control that holds the value comes before a step button.
-            var chosen = entry.Label is null
-                ? focusable.FirstOrDefault()
-                : focusable.FirstOrDefault(c => c is Slider or CheckBox or TextBox or ComboBox)
-                    ?? focusable.FirstOrDefault();
+        var focusable = FocusableIn(target).ToList();
 
-            chosen?.Focus(NavigationMethod.Tab);
-        }
+        // Inside one setting, the control that holds the value comes before a step button.
+        var chosen = entry.Label is null
+            ? focusable.FirstOrDefault()
+            : focusable.FirstOrDefault(c => c is Slider or CheckBox or TextBox or ComboBox)
+                ?? focusable.FirstOrDefault();
 
-        Highlight(card);
+        chosen?.Focus(NavigationMethod.Tab);
+        return chosen;
     }
 
     private static IEnumerable<Control> FocusableIn(Control control)
@@ -252,22 +256,90 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Gives a card an accent border for a moment. Only one card has it at a time.</summary>
-    private void Highlight(Border card)
+    private void Highlight(SettingEntry entry, Border card, Control? focused)
     {
-        _endHighlight?.Invoke();
+        EndJump();
 
-        var before = card.BorderBrush;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        timer.Tick += (_, _) => EndJump();
 
-        _endHighlight = () =>
-        {
-            timer.Stop();
-            card.BorderBrush = before;
-            _endHighlight = null;
-        };
-
-        timer.Tick += (_, _) => _endHighlight?.Invoke();
+        _jump = new Jump(entry, timer, card) { Focused = focused };
         card.BorderBrush = Ui.T.AccentBrush;
         timer.Start();
+    }
+
+    private void EndJump()
+    {
+        if (_jump is not { } jump)
+            return;
+
+        jump.Timer.Stop();
+        jump.Card.BorderBrush = jump.OwnBorder;
+        _jump = null;
+    }
+
+    /// <summary>
+    /// Called before the page is built again, which the headset overlay can ask for every second.
+    /// What this returns, run once the page is built, moves a highlight that is still running to
+    /// the new card. It ends when it would have.
+    /// </summary>
+    private Action? KeepJump()
+    {
+        if (_jump is not { } jump)
+            return null;
+
+        // Asked before the build: that takes the old control out of the window, and focus with it.
+        jump.FocusLost |= jump.Focused is not null && ReferenceEquals(FocusManager?.GetFocusedElement(), jump.Focused);
+
+        return () => MoveJump(jump);
+    }
+
+    private void MoveJump(Jump jump)
+    {
+        if (_drawnPage != jump.Entry.Page || CardFor(jump.Entry) is not { } card)
+        {
+            jump.FocusLost = false;
+            return;
+        }
+
+        jump.Card.BorderBrush = jump.OwnBorder;
+        jump.Card = card;
+        jump.OwnBorder = card.BorderBrush;
+        card.BorderBrush = Ui.T.AccentBrush;
+
+        // After the layout: a control with no size yet cannot be scrolled to.
+        if (jump.FocusLost)
+            Dispatcher.UIThread.Post(() => FocusAgain(jump), DispatcherPriority.Background);
+    }
+
+    private void FocusAgain(Jump jump)
+    {
+        if (!jump.FocusLost || !ReferenceEquals(_jump, jump))
+            return;
+
+        jump.FocusLost = false;
+
+        // Focus that has gone somewhere else meanwhile stays there.
+        if (FocusManager?.GetFocusedElement() is null)
+            jump.Focused = FocusSetting(jump.Card, jump.Entry);
+    }
+
+    /// <summary>A jump whose card is still highlighted.</summary>
+    private sealed class Jump(SettingEntry entry, DispatcherTimer timer, Border card)
+    {
+        public SettingEntry Entry { get; } = entry;
+
+        public DispatcherTimer Timer { get; } = timer;
+
+        public Border Card { get; set; } = card;
+
+        /// <summary>The border the card had before the highlight.</summary>
+        public IBrush? OwnBorder { get; set; } = card.BorderBrush;
+
+        /// <summary>The control the jump gave focus to.</summary>
+        public Control? Focused { get; set; }
+
+        /// <summary>Building the page took focus off that control, and it has not had it back.</summary>
+        public bool FocusLost { get; set; }
     }
 }

@@ -910,6 +910,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Builds the page again from the ground up. Only ever called inside a draw.</summary>
     private void BuildPage()
     {
+        var moveHighlight = KeepJump();
         RenderWarnings();
         _body.Children.Clear();
 
@@ -946,6 +947,7 @@ public sealed partial class MainWindow : Window
         _drawnPictures = PicturesArrived;
         RefreshPage();
         LetGoOfPicturesNothingShows();
+        moveHighlight?.Invoke();
     }
 
     /// <summary>
