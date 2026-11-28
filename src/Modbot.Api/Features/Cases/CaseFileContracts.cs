@@ -155,7 +155,7 @@ public sealed record CaseFileView(
     ClipRequestView? ClipStatus = null);
 
 /// <summary>How the clip asked for with a ban went. Absent from the case file when no row was made for the ban.</summary>
-/// <param name="Status">The status name: Asked, Attached, UploadFailed, CouldNotCut, DidNotAnswer, ClipsOff or NotInInstance.</param>
+/// <param name="Status">The status name: Asked, Attached, UploadFailed, CouldNotCut, DidNotAnswer, ClipsOff, NotInInstance or NotRecording.</param>
 /// <param name="Label">The words the status shows as.</param>
 /// <param name="Hash">The clip's evidence hash once attached, and only for a caller who may view evidence; else null.</param>
 public sealed record ClipRequestView(string Status, string Label, string? Hash);

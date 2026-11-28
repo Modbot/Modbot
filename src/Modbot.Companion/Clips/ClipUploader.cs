@@ -13,6 +13,12 @@ public enum ClipUploadResult
 
     /// <summary>It did not get through: no connection, a server error or a refusal.</summary>
     Failed,
+
+    /// <summary>
+    /// Only from <see cref="IClipUploader.AnswerAsync"/>: the server does not take that word
+    /// (a 400), as a server older than the word does. The request is still open.
+    /// </summary>
+    WordRefused,
 }
 
 /// <summary>Sends the clip for a request, or the word that there is none.</summary>

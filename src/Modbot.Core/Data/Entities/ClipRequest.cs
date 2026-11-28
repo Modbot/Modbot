@@ -31,11 +31,17 @@ public enum ClipStatus
     /// <summary>"Companion didn't answer": nothing came back inside <see cref="ClipRequest.AnswerWindow"/>.</summary>
     DidNotAnswer = 4,
 
-    /// <summary>"Clips was off": the companion answered that it was not recording.</summary>
+    /// <summary>"Clips was off": the companion answered that Clips, or sending clips for its actions, was off.</summary>
     ClipsOff = 5,
 
     /// <summary>"Not in the instance": nobody's companion was there, so no clip was asked for.</summary>
     NotInInstance = 6,
+
+    /// <summary>
+    /// "Not recording": the companion answered that Clips was set to send clips, but it was not
+    /// recording, or the action was not in the recording.
+    /// </summary>
+    NotRecording = 7,
 }
 
 /// <summary>The words each <see cref="ClipStatus"/> shows as, and which of them count as a missed clip.</summary>
@@ -50,24 +56,27 @@ public static class ClipStatusLabels
         ClipStatus.DidNotAnswer => "Companion didn't answer",
         ClipStatus.ClipsOff => "Clips was off",
         ClipStatus.NotInInstance => "Not in the instance",
+        ClipStatus.NotRecording => "Not recording",
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
     };
 
     /// <summary>
-    /// A missed clip is "Clip failed to upload", "Clip couldn't be cut" or "Companion didn't
-    /// answer". "Clips was off" is not one: the automatic roles' "Clips ready" condition already
-    /// covers clips not being set up. A request still waiting is not one either.
+    /// A missed clip is "Clip failed to upload", "Clip couldn't be cut", "Companion didn't
+    /// answer" or "Not recording". "Clips was off" is not one: the automatic roles' "Clips ready"
+    /// condition already covers clips not being set up. A request still waiting is not one either.
     /// </summary>
     public static bool IsMissed(ClipStatus status) => status
-        is ClipStatus.UploadFailed or ClipStatus.CouldNotCut or ClipStatus.DidNotAnswer;
+        is ClipStatus.UploadFailed or ClipStatus.CouldNotCut or ClipStatus.DidNotAnswer
+        or ClipStatus.NotRecording;
 
     /// <summary>The statuses <see cref="IsMissed"/> is true for, for a database query.</summary>
     public static readonly ClipStatus[] Missed =
-        [ClipStatus.UploadFailed, ClipStatus.CouldNotCut, ClipStatus.DidNotAnswer];
+        [ClipStatus.UploadFailed, ClipStatus.CouldNotCut, ClipStatus.DidNotAnswer, ClipStatus.NotRecording];
 
     /// <summary>What a companion may answer a request with.</summary>
     public static bool IsAnswer(ClipStatus status) => status
-        is ClipStatus.Attached or ClipStatus.UploadFailed or ClipStatus.CouldNotCut or ClipStatus.ClipsOff;
+        is ClipStatus.Attached or ClipStatus.UploadFailed or ClipStatus.CouldNotCut or ClipStatus.ClipsOff
+        or ClipStatus.NotRecording;
 }
 
 /// <summary>

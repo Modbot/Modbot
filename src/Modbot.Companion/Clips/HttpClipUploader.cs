@@ -16,7 +16,8 @@ namespace Modbot.Companion.Clips;
 /// for my actions is ticked: one POST of the recorded clip file as it is (the picture and sound of
 /// VRChat's window from just before the action to half a minute after, cut from the companion's own
 /// recording), with the device token; or, when there is no clip to send, one POST of a single word
-/// (<c>clips_off</c>, <c>could_not_cut</c> or <c>upload_failed</c>). Nothing is sent ahead of a
+/// (<c>clips_off</c>, <c>could_not_cut</c>, <c>upload_failed</c> or <c>not_recording</c>; a server
+/// that refuses <c>not_recording</c> is sent <c>clips_off</c> after it). Nothing is sent ahead of a
 /// request, and never to any other server than the one that asked.</para>
 /// <para><strong>What stays here.</strong> The file sent is a copy made for the request and is deleted
 /// from this PC once it has been sent. What the server does with it is the server's.</para>
@@ -38,7 +39,7 @@ public sealed class HttpClipUploader : IClipUploader
             await using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
             using var content = new StreamContent(file);
             content.Headers.ContentType = new MediaTypeHeaderValue("video/mp4");
-            return await SendAsync(pairing, pairing.ClipUploadEndpoint(requestId), content, ct).ConfigureAwait(false);
+            return await SendAsync(pairing, pairing.ClipUploadEndpoint(requestId), content, ClipUploadResult.Failed, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -54,10 +55,12 @@ public sealed class HttpClipUploader : IClipUploader
             pairing,
             pairing.ClipAnswerEndpoint(requestId),
             JsonContent.Create(new ClipRequestAnswer(outcome), options: new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+            ClipUploadResult.WordRefused,
             ct);
     }
 
-    private async Task<ClipUploadResult> SendAsync(ServerPairing pairing, Uri endpoint, HttpContent content, CancellationToken ct)
+    private async Task<ClipUploadResult> SendAsync(
+        ServerPairing pairing, Uri endpoint, HttpContent content, ClipUploadResult badRequest, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = content };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", pairing.DeviceToken);
@@ -69,7 +72,12 @@ public sealed class HttpClipUploader : IClipUploader
             if (response.IsSuccessStatusCode)
                 return ClipUploadResult.Accepted;
 
-            return response.StatusCode is HttpStatusCode.NotFound ? ClipUploadResult.NotOpen : ClipUploadResult.Failed;
+            return response.StatusCode switch
+            {
+                HttpStatusCode.NotFound => ClipUploadResult.NotOpen,
+                HttpStatusCode.BadRequest => badRequest,
+                _ => ClipUploadResult.Failed,
+            };
         }
         catch (HttpRequestException)
         {

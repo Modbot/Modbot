@@ -5,7 +5,7 @@ using Modbot.Shared.Clips;
 namespace Modbot.Companion.Clips;
 
 /// <summary>
-/// Answers each clip request the server makes: checks the switch, waits, takes the right recording,
+/// Answers each clip request the server makes: checks the switches, waits, takes the right recording,
 /// cuts it, sends it, or says why not.
 /// </summary>
 /// <remarks>
@@ -34,6 +34,7 @@ public sealed class ClipSender : IDisposable
     private readonly IModbotClock _clock;
     private readonly Func<ServerPairing, TimeSpan> _serverOffset;
     private readonly Func<bool> _sendIsOn;
+    private readonly Func<bool> _clipsAreOn;
     private readonly Action<string> _note;
     private readonly string _folder;
     private readonly long _maxBytes;
@@ -58,6 +59,7 @@ public sealed class ClipSender : IDisposable
 
     /// <param name="serverOffset">What to add to this PC's clock to get the server's, for one pairing.</param>
     /// <param name="sendIsOn">Whether Send clips for my actions automatically is ticked.</param>
+    /// <param name="clipsAreOn">Whether Clips is switched on, recording or not.</param>
     /// <param name="note">Writes one line to the companion's own Audit Log page.</param>
     /// <param name="folder">Where the copies and cuts are made.</param>
     public ClipSender(
@@ -67,6 +69,7 @@ public sealed class ClipSender : IDisposable
         IModbotClock clock,
         Func<ServerPairing, TimeSpan> serverOffset,
         Func<bool> sendIsOn,
+        Func<bool> clipsAreOn,
         Action<string> note,
         string folder,
         long maxBytes = ClipSendRules.MaxBytes,
@@ -78,6 +81,7 @@ public sealed class ClipSender : IDisposable
         _clock = clock;
         _serverOffset = serverOffset;
         _sendIsOn = sendIsOn;
+        _clipsAreOn = clipsAreOn;
         _note = note;
         _folder = folder;
         _maxBytes = maxBytes;
@@ -128,14 +132,23 @@ public sealed class ClipSender : IDisposable
 
     private bool Past(DateTimeOffset expires) => _clock.UtcNow >= expires;
 
-    private bool CanSend => _sendIsOn() && _source.IsRecording;
+    /// <summary>Clips on and the send box ticked: the moderator has set the companion up to send.</summary>
+    private bool SetToSend => _clipsAreOn() && _sendIsOn();
+
+    private bool CanSend => SetToSend && _source.IsRecording;
+
+    /// <summary>
+    /// The word for having nothing recorded to send: "not recording", which the server counts as a
+    /// missed clip, when the companion is set to send, and "Clips was off" when it is not.
+    /// </summary>
+    private string NoRecordingWord() => SetToSend ? ClipRequestWire.NotRecording : ClipRequestWire.ClipsOff;
 
     private async Task RunAsync(
         ServerPairing pairing, ClipRequestMessage request, DateTimeOffset action, DateTimeOffset expires, CancellationToken ct)
     {
         if (!CanSend)
         {
-            await AnswerAsync(pairing, request, ClipRequestWire.ClipsOff, NotSending(), expires, ct).ConfigureAwait(false);
+            await AnswerAsync(pairing, request, NoRecordingWord(), NotSending(), expires, ct).ConfigureAwait(false);
             return;
         }
 
@@ -148,7 +161,7 @@ public sealed class ClipSender : IDisposable
 
         if (!CanSend)
         {
-            await AnswerAsync(pairing, request, ClipRequestWire.ClipsOff, NotSending(), expires, ct).ConfigureAwait(false);
+            await AnswerAsync(pairing, request, NoRecordingWord(), NotSending(), expires, ct).ConfigureAwait(false);
             return;
         }
 
@@ -200,7 +213,7 @@ public sealed class ClipSender : IDisposable
         {
             plan = ClipSendRules.Plan(action, Candidates(), _source.BitsPerSecond, _maxBytes);
             if (plan is null)
-                return new Prepared(null, ClipRequestWire.ClipsOff, $"the {request.Action} was not in the recording", null, null);
+                return new Prepared(null, NoRecordingWord(), $"the {request.Action} was not in the recording", null, null);
 
             copy = FindCopy(plan.Span.Path);
             if (copy is not null)
@@ -302,6 +315,17 @@ public sealed class ClipSender : IDisposable
             return;
 
         var result = await _uploader.AnswerAsync(pairing, request.RequestId, word, ct).ConfigureAwait(false);
+
+        // A server older than "not recording" refuses the word and leaves the request open, where
+        // it would turn into "Companion didn't answer". It gets the word it has instead.
+        if (result is ClipUploadResult.WordRefused && word == ClipRequestWire.NotRecording)
+        {
+            if (Past(expires))
+                return;
+
+            result = await _uploader.AnswerAsync(pairing, request.RequestId, ClipRequestWire.ClipsOff, ct).ConfigureAwait(false);
+        }
+
         if (result is ClipUploadResult.NotOpen)
             return;
 

@@ -4285,7 +4285,7 @@ export type CaseFileView = {
 
 /** One action's clip status. `hash` names the clip among the case file's evidence, once attached and only when evidence may be viewed. */
 export type ClipRequestStatus = {
-  status: 'Asked' | 'Attached' | 'UploadFailed' | 'CouldNotCut' | 'DidNotAnswer' | 'ClipsOff' | 'NotInInstance'
+  status: 'Asked' | 'Attached' | 'UploadFailed' | 'CouldNotCut' | 'DidNotAnswer' | 'ClipsOff' | 'NotInInstance' | 'NotRecording'
   label: string
   hash: string | null
 }

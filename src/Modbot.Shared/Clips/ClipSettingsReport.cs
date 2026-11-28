@@ -35,8 +35,13 @@ public sealed record ClipSettingsReport(bool On, bool Recording, int Minutes, bo
     public const string Op = "clips";
 
     /// <summary>
-    /// Whether this device can be counted on to send a clip for its owner's actions: Clips on,
-    /// recording now, the ten-minute setting, the switch ticked, and Discord's sound ticked.
+    /// Whether this device is set up to send a clip for its owner's actions: Clips on, the
+    /// ten-minute setting, the switch ticked, and Discord's sound ticked.
     /// </summary>
-    public bool IsReady => On && Recording && Minutes >= ReadyMinutes && SendForActions && DiscordSound;
+    /// <remarks>
+    /// <see cref="Recording"/> does not count: it is false whenever VRChat is closed. A companion
+    /// that is set up and not recording when a clip is asked for answers
+    /// <see cref="ClipRequestWire.NotRecording"/>, which counts as a missed clip.
+    /// </remarks>
+    public bool IsReady => On && Minutes >= ReadyMinutes && SendForActions && DiscordSound;
 }

@@ -323,8 +323,8 @@ public static class CompanionApi
             .WithName("AnswerClientClipRequest")
             .WithSummary("Answer a clip request without a file")
             .WithDescription(
-                "`outcome` is `clips_off`, `could_not_cut` or `upload_failed`. Accepted once, from the "
-                + "device that was asked, inside 15 minutes of the request.")
+                "`outcome` is `clips_off`, `could_not_cut`, `upload_failed` or `not_recording`. "
+                + "Accepted once, from the device that was asked, inside 15 minutes of the request.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces<CompanionError>(StatusCodes.Status400BadRequest)
             .Produces<CompanionError>(StatusCodes.Status401Unauthorized)

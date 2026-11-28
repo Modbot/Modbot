@@ -29,6 +29,13 @@ public static class ClipRequestWire
     /// <summary>The companion's Clips was off, or "Send clips for my actions automatically" was not ticked.</summary>
     public const string ClipsOff = "clips_off";
 
+    /// <summary>
+    /// The companion's Clips was on and "Send clips for my actions automatically" was ticked, but
+    /// the recorder was not recording, or the action was not in the recording. A server older than
+    /// this word refuses it, and the companion then answers <see cref="ClipsOff"/>.
+    /// </summary>
+    public const string NotRecording = "not_recording";
+
     /// <summary>The companion could not cut a clip, and the whole recording was too big to send.</summary>
     public const string CouldNotCut = "could_not_cut";
 

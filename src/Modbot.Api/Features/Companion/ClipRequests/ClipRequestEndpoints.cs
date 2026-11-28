@@ -154,6 +154,7 @@ public static class ClipRequestEndpoints
             ClipRequestWire.ClipsOff => ClipStatus.ClipsOff,
             ClipRequestWire.CouldNotCut => ClipStatus.CouldNotCut,
             ClipRequestWire.UploadFailed => ClipStatus.UploadFailed,
+            ClipRequestWire.NotRecording => ClipStatus.NotRecording,
             _ => (ClipStatus?)null,
         };
 

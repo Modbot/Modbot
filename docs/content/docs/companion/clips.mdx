@@ -409,6 +409,9 @@ and whether or not this box is ticked, which is how Modbot knows a companion is 
 The request names the action and the moment it happened, and nothing else.
 
 - **Clips is off, or the box is not ticked:** the companion answers that, and nothing is cut.
+- **Both are on but nothing is being recorded, or the action is not in the recording:** the
+  companion answers **Not recording**, and nothing is cut. A server that has not been updated to
+  take that answer is told **Clips was off** instead.
 - **Otherwise** it waits until it has 30 seconds recorded after the action, finds the moment in the
   longer of its two rolling recordings, and cuts a copy: **30 seconds after the action, and as much
   before it as fits under 100 MB**. It checks the copy opens and is as long as expected, then sends
@@ -437,14 +440,17 @@ Each action Modbot asked for a clip shows one of these:
 | **Clip failed to upload** | The companion had a clip and could not send it. |
 | **Clip couldn't be cut** | The companion could not make a clip of that moment. |
 | **Companion didn't answer** | Nothing came back within 15 minutes. |
-| **Clips was off** | The companion answered that Clips was not recording, or the box was not ticked. |
+| **Clips was off** | The companion answered that Clips was off, or the box was not ticked. A companion that has not been updated also answers this when it is not recording. |
+| **Not recording** | Clips was on and the box was ticked, but nothing was being recorded, or the action was not in the recording. |
 | **Not in the instance** | Your companion was not there, so no clip was asked for. |
 
-Three of those count as a missed clip: **Clip failed to upload**, **Clip couldn't be cut** and
-**Companion didn't answer**. **Clips was off** does not count. A group's
-[automatic role](/moderation/automatic-roles) can need **Clips ready** — Clips on, the 10-minute
-setting, this box ticked, and **Discord's sound too** ticked — and the companion reports those four
-when it checks in. The box alone counts; Discord does not need to be running.
+Four of those count as a missed clip: **Clip failed to upload**, **Clip couldn't be cut**,
+**Companion didn't answer** and **Not recording**. **Clips was off** does not count. A group's
+[automatic role](/moderation/automatic-roles) can need **Clips ready** — the Clips boxes ticked
+(Clips on, this box, and **Discord's sound too**) and the 10-minute setting — and the companion
+reports those four when it checks in. The companion does not need to be recording at the time, so
+closing VRChat does not take the role. The Discord box alone counts; Discord does not need to be
+running.
 
 ### What a stolen sign-in can and cannot do
 

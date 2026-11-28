@@ -634,6 +634,7 @@ const CLIP_VARIANT = {
   DidNotAnswer: 'warn',
   ClipsOff: 'outline',
   NotInInstance: 'outline',
+  NotRecording: 'warn',
 } as const
 
 /**

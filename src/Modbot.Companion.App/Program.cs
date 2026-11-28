@@ -645,6 +645,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             serverOffset: pairing => _state?.Connections.FirstOrDefault(c => c.Pairing.ServerId == pairing.ServerId)?.ServerClock.Offset
                 ?? TimeSpan.Zero,
             sendIsOn: () => _state?.Settings.Clips.SendForActions == true,
+            clipsAreOn: () => _state?.Settings.Clips.On == true,
             note: text => _journal?.RecordNote("this PC", text),
             folder: Path.Combine(_directory, "clips", "sending"));
         _clipLinks.ClipRequested += (pairing, request) => _ = _clipSender.Ask(pairing, request);
