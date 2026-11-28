@@ -376,11 +376,12 @@ export default function App() {
         // app shell with no group configured.
         // A moderator sent to /pair by a link signs in and lands back on /pair, not on the
         // members list: the link was the errand, and the page it names is where it finishes.
+        // The same for /account, which /verifyaccount links to.
         onSignedIn={() =>
           void refresh().then((next) =>
             navigate(
               next.onboardingComplete
-                ? route === '/pair' || route === '/connect'
+                ? route === '/pair' || route === '/connect' || route === PATHS.account
                   ? route + window.location.search
                   : '/'
                 : '/setup',

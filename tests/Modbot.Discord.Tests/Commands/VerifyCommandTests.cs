@@ -318,7 +318,68 @@ public class VerifyCommandTests
     }
 
     [Fact]
-    public void Verify_IsForEveryone_AndTakesARequiredCode()
+    public async Task NoCode_LinksToTheAccountPage_FromThePublicAddress()
+    {
+        await using var services = await TestServices.CreateAsync(_db, Ct);
+        await services.ConfigureAsync(s => s.PublicAddress = "https://modbot.example.com/", Ct);
+
+        using var scope = services.Scope();
+        var reply = await scope.ServiceProvider.GetRequiredService<DiscordCommandHandler>()
+            .HandleAsync(Call(Caller, null), Ct);
+
+        Assert.Equal(VerifyCommand.NoCodeMessage, reply.Text);
+        var link = Assert.Single(reply.Links!);
+        Assert.Equal(VerifyCommand.AccountPageLabel, link.Label);
+        Assert.Equal("https://modbot.example.com/account?discord=code", link.Url);
+
+        var fact = Assert.Single(await services.FactsOfTypeAsync(FactType.DiscordCommandRun, Ct));
+        Assert.Contains("\"no-code\"", fact.Data, StringComparison.Ordinal);
+        Assert.Null(fact.ActorId);
+    }
+
+    [Fact]
+    public async Task NoCode_WithNoPublicAddress_NamesTheAccountPage()
+    {
+        await using var services = await TestServices.CreateAsync(_db, Ct);
+        await services.ConfigureAsync(s => s.PublicAddress = null, Ct);
+
+        using var scope = services.Scope();
+        var reply = await scope.ServiceProvider.GetRequiredService<DiscordCommandHandler>()
+            .HandleAsync(Call(Caller, null), Ct);
+
+        Assert.Equal(VerifyCommand.NoCodeMessage, reply.Text);
+        Assert.Null(reply.Links);
+    }
+
+    [Fact]
+    public async Task NoCode_CountsTowardsTheTriesAMinute()
+    {
+        await using var services = await TestServices.CreateAsync(_db, Ct);
+
+        for (var i = 0; i < MemberCommandLimits.PerMinute; i++)
+            Assert.Equal(VerifyCommand.NoCodeMessage, await RunAsync(services, Caller, null));
+
+        Assert.Equal(MeCommand.TooFastMessage, await RunAsync(services, Caller, null));
+    }
+
+    [Fact]
+    public async Task ACode_GetsNoLink_EvenWithAPublicAddress()
+    {
+        await using var services = await TestServices.CreateAsync(_db, Ct);
+        await services.ConfigureAsync(s => s.PublicAddress = "https://modbot.example.com", Ct);
+        var me = await AccountAsync(services);
+        var code = await CodeAsync(services, me.Id);
+
+        using var scope = services.Scope();
+        var reply = await scope.ServiceProvider.GetRequiredService<DiscordCommandHandler>()
+            .HandleAsync(Call(Caller, code), Ct);
+
+        Assert.Equal(VerifyCommand.ConnectedMessage, reply.Text);
+        Assert.Null(reply.Links);
+    }
+
+    [Fact]
+    public void Verify_IsForEveryone_AndTakesAnOptionalCode()
     {
         var verify = DiscordCommands.All.Single(c => c.Name == DiscordCommands.VerifyAccount);
 
@@ -329,6 +390,6 @@ public class VerifyCommandTests
         var option = Assert.Single(verify.Options);
         Assert.Equal(DiscordCommands.VerifyCodeOption, option.Name);
         Assert.Equal(DiscordOptionKind.Text, option.Kind);
-        Assert.True(option.Required);
+        Assert.False(option.Required);
     }
 }

@@ -48,7 +48,8 @@ namespace Modbot.Discord.Commands;
 /// turns it on.
 /// <see cref="VerifyAccount"/> is how a staff member proves their Discord account with a code from their
 /// account page (Discord account linking design §14); it is for everybody because staff often do
-/// not hold Timeout Members, and it tells nobody anything without a right code.
+/// not hold Timeout Members, and it tells nobody anything without a right code. With no code it
+/// answers only with where to get one.
 /// </para>
 /// <para>
 /// <strong>The staff commands are hidden from members.</strong> Before this, every member saw
@@ -577,7 +578,7 @@ public static class DiscordCommands
         new(
             VerifyAccount,
             "Connect your Discord account to your Modbot account",
-            [new DiscordCommandOption(VerifyCodeOption, "The code from your account page in Modbot", DiscordOptionKind.Text, Required: true)]),
+            [new DiscordCommandOption(VerifyCodeOption, "The code from your account page in Modbot", DiscordOptionKind.Text, Required: false)]),
 
         // The right-click menus staff act from (acting from Discord design §2). Registered beside
         // the slash commands because Discord replaces the whole set in one call.

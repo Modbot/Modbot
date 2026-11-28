@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ChevronRight, Rows2, Rows3 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -322,10 +322,15 @@ const CODE_POLL_MS = 5000
  * Connect Discord stays, so pressing it says what is missing. While a code is up the card asks
  * every few seconds whether the account is connected yet, so it changes by itself once `/verifyaccount`
  * worked, and drops the code once it runs out.
+ *
+ * `?discord=code` is the link `/verifyaccount` answers with when it is run with no code: the page
+ * comes to this card and, where the code is offered, makes one without the button being pressed.
  */
 function YourDiscord({ me, onChanged }: { me: CurrentUser; onChanged: () => void }) {
   const [result, setResult] = useQueryParam('discord')
   const [problem] = useState(() => (result ? (DISCORD_PROBLEMS[result] ?? null) : null))
+  const [wantsCode] = useState(() => result === 'code')
+  const card = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(problem)
   const [busy, setBusy] = useState(false)
   const [ways, setWays] = useState<DiscordCodeStatus | null>(null)
@@ -338,13 +343,32 @@ function YourDiscord({ me, onChanged }: { me: CurrentUser; onChanged: () => void
     if (result !== null) setResult(null)
   }, [result, setResult])
 
+  const newCode = () => {
+    setCodeBusy(true)
+    setError(null)
+    api
+      .newDiscordCode()
+      .then((status) => {
+        setWays(status)
+        setNow(Date.now())
+      })
+      .catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Could not make a code.'))
+      .finally(() => setCodeBusy(false))
+  }
+
+  // The first answer alone makes the asked-for code: disconnecting later must not make one.
+  const opened = useEffectEvent((status: DiscordCodeStatus) => {
+    setWays(status)
+    if (wantsCode && !me.discordProven && status.commandSetUp) newCode()
+  })
+
   // What this server offers, and a code still live from before a reload.
   useEffect(() => {
     let current = true
     api
       .discordCode()
       .then((status) => {
-        if (current) setWays(status)
+        if (current) opened(status)
       })
       .catch(() => undefined)
     return () => {
@@ -380,25 +404,17 @@ function YourDiscord({ me, onChanged }: { me: CurrentUser; onChanged: () => void
     return () => window.clearTimeout(timer)
   }, [copied])
 
-  const newCode = () => {
-    setCodeBusy(true)
-    setError(null)
-    api
-      .newDiscordCode()
-      .then((status) => {
-        setWays(status)
-        setNow(Date.now())
-      })
-      .catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Could not make a code.'))
-      .finally(() => setCodeBusy(false))
-  }
-
   const copy = (text: string) => {
     void navigator.clipboard?.writeText(text).then(() => setCopied(true))
   }
 
   const offerSignIn = !me.discordProven && (ways === null || ways.signInSetUp || !ways.commandSetUp)
   const offerCode = !me.discordProven && ways?.commandSetUp === true
+
+  // Again when the answers come in, because a code makes the card taller.
+  useEffect(() => {
+    if (wantsCode) card.current?.scrollIntoView({ block: 'center' })
+  }, [wantsCode, ways])
 
   const disconnect = () => {
     setBusy(true)
@@ -417,7 +433,7 @@ function YourDiscord({ me, onChanged }: { me: CurrentUser; onChanged: () => void
   const typedUntil = !me.discordProven ? me.discordWorksUntil : null
 
   return (
-    <Card>
+    <Card ref={card}>
       <CardHeader>
         <CardTitle>Your Discord account</CardTitle>
       </CardHeader>

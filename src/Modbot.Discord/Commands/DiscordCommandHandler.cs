@@ -695,10 +695,24 @@ public sealed class DiscordCommandHandler
             {
                 VerifyOutcome.Connected => "connected",
                 VerifyOutcome.Taken => "taken",
+                VerifyOutcome.NoCode => "no-code",
                 _ => "wrong-code",
             };
 
             await RecordAsync(call, answer.Account, outcome, null, ct).ConfigureAwait(false);
+        }
+
+        if (answer.Outcome == VerifyOutcome.NoCode)
+        {
+            // With no public address there is nothing to link to: the line names the page.
+            var address = await PublicAddressAsync(ct).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(address))
+            {
+                return new DiscordReply(
+                    answer.Message,
+                    [],
+                    [new DiscordLinkButton(VerifyCommand.AccountPageLabel, address.Trim().TrimEnd('/') + "/account?discord=code")]);
+            }
         }
 
         return DiscordReply.Say(answer.Message);

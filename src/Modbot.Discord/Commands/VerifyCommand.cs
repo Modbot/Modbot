@@ -23,6 +23,9 @@ public enum VerifyOutcome
 
     /// <summary>Over the per-person limit. Not recorded.</summary>
     TooFast,
+
+    /// <summary>Run with no code: the caller is sent to the account page for one.</summary>
+    NoCode,
 }
 
 /// <summary>What <see cref="VerifyCommand.RunAsync"/> did.</summary>
@@ -35,13 +38,15 @@ public sealed record VerifyAnswer(VerifyOutcome Outcome, ModbotUser? Account)
         VerifyOutcome.Connected => VerifyCommand.ConnectedMessage,
         VerifyOutcome.Taken => VerifyCommand.TakenMessage,
         VerifyOutcome.TooFast => MeCommand.TooFastMessage,
+        VerifyOutcome.NoCode => VerifyCommand.NoCodeMessage,
         _ => VerifyCommand.WrongMessage,
     };
 }
 
 /// <summary>
 /// <c>/verifyaccount code:</c>: a staff member proves which Discord account is theirs with the code their
-/// account page showed them (Discord account linking design §14).
+/// account page showed them (Discord account linking design §14). Run with no code, it answers with a
+/// link to that page, which makes one as it opens.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -71,6 +76,8 @@ public sealed class VerifyCommand
     public const string ConnectedMessage = "Your Discord account is now connected to Modbot.";
     public const string WrongMessage = "That code isn't right or has expired.";
     public const string TakenMessage = "This Discord account is connected to another Modbot account.";
+    public const string NoCodeMessage = "Get a code on your account page in Modbot.";
+    public const string AccountPageLabel = "Open your account page";
 
     /// <summary>What the fact says the account was proven by.</summary>
     public const string Via = "command";
@@ -111,6 +118,9 @@ public sealed class VerifyCommand
 
         if (!_limits.TryUse(discordUserId, now))
             return new VerifyAnswer(VerifyOutcome.TooFast, null);
+
+        if (string.IsNullOrWhiteSpace(typed))
+            return new VerifyAnswer(VerifyOutcome.NoCode, null);
 
         var code = await StaffDiscordCodes.FindAsync(_db, typed, now, ct).ConfigureAwait(false);
         if (code is null)
