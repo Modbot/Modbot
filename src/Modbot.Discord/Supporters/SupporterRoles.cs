@@ -75,6 +75,8 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
 
     private const string RoleReason = "Modbot: supporter perks";
 
+    private const string ThanksNotSent = "The thank-you was not sent";
+
     public async Task<SupporterPass> RunAsync(IDiscordGateway gateway, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(gateway);
@@ -166,11 +168,12 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
             // record of a role on it is dropped before it could be asked to come off.
             var ownerSkipped = false;
 
-            if (StoredGroupOwner.Owns(ownerId, wantUser)
-                && !(supporter.GivenVRChatUserId == wantUser && supporter.GivenVRChatRoleId == wantVRChat))
+            if (StoredGroupOwner.Owns(ownerId, wantUser))
             {
-                wantUser = null;
                 ownerSkipped = true;
+
+                if (!(supporter.GivenVRChatUserId == wantUser && supporter.GivenVRChatRoleId == wantVRChat))
+                    wantUser = null;
             }
 
             var droppedOwnersRecord = StoredGroupOwner.Owns(ownerId, supporter.GivenVRChatUserId)
@@ -209,11 +212,13 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
 
             // With nothing left to try, a refusal from before the owner was left out would stay on the
             // page for good. The wait itself is not cut short: a thank-you Discord held back uses it too.
+            // The note that a thank-you was not sent is not about the owner, so it stays.
             if (ownerSkipped && !discordOutOfStep && !vrchatOutOfStep && supporter.TryAgainAt is { } retryAt)
             {
                 var waitOver = now >= retryAt;
+                var aboutThanks = supporter.Problem?.StartsWith(ThanksNotSent, StringComparison.Ordinal) == true;
 
-                if (waitOver || droppedOwnersRecord)
+                if ((waitOver || droppedOwnersRecord) && !aboutThanks)
                 {
                     supporter.Problem = null;
                     supporter.UpdatedAt = now;
@@ -492,8 +497,8 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
             tally.Thanked++;
         else if (supporter.Problem is null)
             supporter.Problem = Clip(outcome.DirectMessagesClosed
-                ? "The thank-you was not sent: they do not accept direct messages from the server."
-                : "The thank-you was not sent: " + (outcome.Error ?? "Discord refused it."));
+                ? ThanksNotSent + ": they do not accept direct messages from the server."
+                : ThanksNotSent + ": " + (outcome.Error ?? "Discord refused it."));
     }
 
     /// <summary>The column holds <see cref="MostProblemLength"/> characters; a longer refusal would fail the save on every pass.</summary>

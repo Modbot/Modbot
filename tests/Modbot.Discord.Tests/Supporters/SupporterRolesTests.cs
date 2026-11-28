@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Supporters;
+using Modbot.Discord.Gateway;
 using Modbot.Discord.Supporters;
 using Modbot.Discord.Tests.Fakes;
 using Modbot.Discord.Tests.Sync;
@@ -605,6 +606,71 @@ public class SupporterRolesTests
         Assert.Empty(setup.Services.VRChat.Actions);
         var supporter = await ReadAsync(setup);
         Assert.Null(supporter.Problem);
+        Assert.Null(supporter.TryAgainAt);
+    }
+
+    /// <summary>
+    /// The take was refused and the same role is then due on that account again: nothing is left to
+    /// try, so the refusal goes with the wait.
+    /// </summary>
+    [Fact]
+    public async Task ARefusedTakeIsClearedWhenTheRoleIsDueOnTheOwnerAgain()
+    {
+        await using var setup = await SetUpAsync();
+
+        // The VRChat role only, so a Discord change cannot be what clears the refusal.
+        await using (var db = setup.Services.Database.NewContext())
+        {
+            await db.SupporterTiers.ExecuteUpdateAsync(u => u.SetProperty(t => t.DiscordRoleId, (string?)null), Ct);
+        }
+
+        var gateway = new FakeGateway();
+        await PassAsync(setup.Services, gateway);
+
+        setup.Services.VRChat.Error = "Forbidden";
+        setup.Services.Clock.Advance(TimeSpan.FromDays(90));
+        await PassAsync(setup.Services, gateway);
+        Assert.Equal("Forbidden", (await ReadAsync(setup)).Problem);
+
+        var paidThrough = setup.Services.Clock.UtcNow.AddDays(30);
+        await using (var db = setup.Services.Database.NewContext())
+        {
+            await db.Supporters.ExecuteUpdateAsync(
+                u => u.SetProperty(s => s.State, SupporterStates.Active).SetProperty(s => s.PaidThrough, paidThrough),
+                Ct);
+        }
+
+        setup.Services.VRChat.Error = null;
+        setup.Services.VRChat.Actions.Clear();
+        await StoreOwnerAsync(setup.Services, VRChatUser);
+        setup.Services.Clock.Advance(SupporterRoles.TryAgainAfter + TimeSpan.FromMinutes(1));
+        await PassAsync(setup.Services, gateway);
+
+        Assert.Empty(setup.Services.VRChat.Actions);
+        var supporter = await ReadAsync(setup);
+        Assert.Equal(SyncSetUp.GroupRole, supporter.GivenVRChatRoleId);
+        Assert.Null(supporter.Problem);
+        Assert.Null(supporter.TryAgainAt);
+    }
+
+    [Fact]
+    public async Task TheNoteThatAThankYouWasNotSentStaysOnTheOwner()
+    {
+        await using var setup = await SetUpAsync();
+        var gateway = new FakeGateway { NextDirectMessageOutcome = DiscordPostOutcome.TooManyRequests("Slow down.") };
+        await PassAsync(setup.Services, gateway);
+
+        // The thank-you is tried again and refused; the wait that held it back stays on the row.
+        gateway.DirectMessagesClosed = true;
+        setup.Services.Clock.Advance(SupporterRoles.TryAgainAfter + TimeSpan.FromMinutes(1));
+        await PassAsync(setup.Services, gateway);
+        Assert.NotNull((await ReadAsync(setup)).TryAgainAt);
+
+        await StoreOwnerAsync(setup.Services, VRChatUser);
+        await PassAsync(setup.Services, gateway);
+
+        var supporter = await ReadAsync(setup);
+        Assert.StartsWith("The thank-you was not sent", supporter.Problem, StringComparison.Ordinal);
         Assert.Null(supporter.TryAgainAt);
     }
 

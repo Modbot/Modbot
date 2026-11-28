@@ -207,7 +207,8 @@ public static class SupporterEndpoints
             .WithSummary("Set the roles a tier gives")
             .WithDescription(
                 "Change the Discord role and the VRChat group role a tier gives. Supporters on the tier get the new roles "
-                + "within a minute, and the roles Modbot gave them before are taken away.")
+                + "within a minute, and the roles Modbot gave them before are taken away. The VRChat group owner's VRChat "
+                + "roles are left alone, because VRChat does not allow changing them.")
             .Accepts<SupporterTierRolesBody>("application/json")
             .Produces<SupportersResponse>()
             .Produces(StatusCodes.Status400BadRequest)
