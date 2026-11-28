@@ -64,6 +64,11 @@ public enum SubjectKind
 /// <param name="At">When this client's report reached the server.</param>
 public sealed record AuditReporter(Guid AccountId, string? Name, DateTimeOffset At);
 
+/// <summary>How the clip asked for with one action went.</summary>
+/// <param name="Status">The <c>ClipStatus</c> by name.</param>
+/// <param name="Label">The words it shows as.</param>
+public sealed record AuditClip(string Status, string Label);
+
 /// <param name="Id">The fact's id. Also the second half of the paging cursor.</param>
 /// <param name="OccurredBefore">Null when the time is exact; otherwise the end of the window.</param>
 /// <param name="ObservedAt">When Modbot learned of it, which is not when it happened.</param>
@@ -130,6 +135,10 @@ public sealed record AuditReporter(Guid AccountId, string? Name, DateTimeOffset 
 /// The review this entry leads to: the review opened for a flag, or the review a review fact is
 /// about. Null when there is none, and null for a caller who may not read reviews.
 /// </param>
+/// <param name="Clip">
+/// How the clip asked for with this fact's action went. Null when this fact has no clip request.
+/// A linked fact carries its own.
+/// </param>
 public sealed record AuditEntry(
     long Id,
     DateTimeOffset OccurredAt,
@@ -159,7 +168,8 @@ public sealed record AuditEntry(
     IReadOnlyList<AuditEntry>? Linked = null,
     IReadOnlyList<AuditReporter>? ReportedBy = null,
     Guid? CaseFileId = null,
-    Guid? ReviewId = null);
+    Guid? ReviewId = null,
+    AuditClip? Clip = null);
 
 /// <summary>
 /// What else happened around one entry: the same moderator's actions, and the same person's facts.

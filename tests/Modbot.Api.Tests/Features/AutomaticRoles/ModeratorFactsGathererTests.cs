@@ -224,6 +224,38 @@ public class ModeratorFactsGathererTests
     }
 
     [Fact]
+    public async Task ClipsWasOffIsNotAMissedClip()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (clock, moderator, person) = await StartAsync(ModbotPermissions.Ban, ct);
+        var failed = Noon.AddHours(-2);
+
+        await using (var db = _db.NewContext())
+        {
+            foreach (var (status, at) in new[] { (ClipStatus.ClipsOff, Noon.AddHours(-1)), (ClipStatus.UploadFailed, failed) })
+            {
+                db.ClipRequests.Add(new ClipRequest
+                {
+                    FactId = Random.Shared.NextInt64(1_000_000_000, long.MaxValue),
+                    Action = ClipAction.Ban,
+                    SubjectId = person,
+                    ModeratorUserId = moderator.Id,
+                    ActionAt = at,
+                    Status = status,
+                    CreatedAt = at,
+                });
+            }
+
+            await db.SaveChangesAsync(ct);
+        }
+
+        var rule = new AutomaticRole { MissedClips = true, MissedClipsMax = 0, MissedClipsDays = 30 };
+        var facts = await GatherAsync(clock, moderator.Id, rule, ct);
+
+        Assert.Equal([failed], facts.MissedClipTimes);
+    }
+
+    [Fact]
     public async Task AnAccountWithoutAModeratorPermissionIsNotOnTheTeam()
     {
         var ct = TestContext.Current.CancellationToken;

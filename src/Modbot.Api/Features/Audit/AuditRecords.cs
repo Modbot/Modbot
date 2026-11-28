@@ -1,11 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
+using Modbot.Core.Live;
 
 namespace Modbot.Api.Features.Audit;
 
 /// <summary>
-/// Finds the case file or review a page of entries leads to, so the log can link to them.
+/// Finds the case file or review a page of entries leads to, so the log can link to them, and how
+/// the clip asked for with an action went.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -15,8 +17,8 @@ namespace Modbot.Api.Features.Audit;
 /// the review somebody opened for it.
 /// </para>
 /// <para>
-/// Two queries for the page at most, however many rows it has: one for case files, one for flags.
-/// A case file fact and a review fact already carry their id in the payload, so those cost nothing.
+/// Three queries for the page at most, however many rows it has: one for case files, one for flags,
+/// one for clips. A case file fact and a review fact already carry their id in the payload, so those cost nothing.
 /// The flag's review is read from the flag as it stands now, because a review is usually opened
 /// after the flag fact was written, and the payload's copy is empty then.
 /// </para>
@@ -50,10 +52,13 @@ public static class AuditRecords
         FactType.AutoModFlagDismissed,
     ];
 
-    /// <summary>Fills in <see cref="AuditEntry.CaseFileId"/> and <see cref="AuditEntry.ReviewId"/>.</summary>
+    /// <summary>
+    /// Fills in <see cref="AuditEntry.CaseFileId"/>, <see cref="AuditEntry.ReviewId"/> and
+    /// <see cref="AuditEntry.Clip"/>.
+    /// </summary>
     /// <param name="held">
     /// The caller's permissions. Case files need <c>ViewProfile</c> and reviews <c>ReviewTickets</c>,
-    /// the same as the pages the links open.
+    /// the same as the pages the links open. A clip's status needs nothing beyond the entry itself.
     /// </param>
     public static async Task<IReadOnlyList<AuditEntry>> AttachAsync(
         ModbotContext db,
@@ -71,19 +76,40 @@ public static class AuditRecords
         var caseFiles = admin || held.HasFlag(ModbotPermissions.ViewProfile);
         var reviews = admin || held.HasFlag(ModbotPermissions.ReviewTickets);
 
-        if (!caseFiles && !reviews)
-            return entries;
-
         var written = caseFiles ? await CaseFilesAsync(db, entries, ct) : new Dictionary<long, Guid>();
         var flagged = reviews ? await FlagReviewsAsync(db, entries, ct) : new Dictionary<Guid, Guid>();
+        var clips = await ClipsAsync(db, entries, ct);
 
         return entries
             .Select(e => e with
             {
                 CaseFileId = caseFiles ? CaseFileOf(e, written) : null,
                 ReviewId = reviews ? ReviewOf(e, flagged) : null,
+                Clip = clips.GetValueOrDefault(e.Id),
             })
             .ToList();
+    }
+
+    /// <summary>The clip result of each action on the page that has one, keyed by the action's fact id.</summary>
+    private static async Task<Dictionary<long, AuditClip>> ClipsAsync(
+        ModbotContext db, IReadOnlyList<AuditEntry> entries, CancellationToken ct)
+    {
+        var actions = entries
+            .Where(e => ClipRequestRule.ActionOf(e.Type) is not null)
+            .Select(e => e.Id)
+            .ToList();
+
+        if (actions.Count == 0)
+            return [];
+
+        var rows = await db.ClipRequests.AsNoTracking()
+            .Where(r => actions.Contains(r.FactId))
+            .Select(r => new { r.FactId, r.Status })
+            .ToListAsync(ct);
+
+        return rows.ToDictionary(
+            r => r.FactId,
+            r => new AuditClip(r.Status.ToString(), ClipStatusLabels.Of(r.Status)));
     }
 
     private static Guid? CaseFileOf(AuditEntry entry, IReadOnlyDictionary<long, Guid> written)

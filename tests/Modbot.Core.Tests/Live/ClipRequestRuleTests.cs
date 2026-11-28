@@ -94,14 +94,26 @@ public class ClipRequestRuleTests
     }
 
     [Fact]
-    public void OnlyTheFourFailuresCountAsMissed()
+    public void OnlyTheThreeFailuresCountAsMissed()
     {
         var missed = Enum.GetValues<ClipStatus>().Where(ClipStatusLabels.IsMissed).ToHashSet();
 
         Assert.Equal(
-            [ClipStatus.UploadFailed, ClipStatus.CouldNotCut, ClipStatus.DidNotAnswer, ClipStatus.ClipsOff],
+            [ClipStatus.UploadFailed, ClipStatus.CouldNotCut, ClipStatus.DidNotAnswer],
             missed);
+        Assert.Equal(missed, ClipStatusLabels.Missed.ToHashSet());
     }
+
+    [Theory]
+    [InlineData(ClipStatus.Asked, false)]
+    [InlineData(ClipStatus.Attached, false)]
+    [InlineData(ClipStatus.UploadFailed, true)]
+    [InlineData(ClipStatus.CouldNotCut, true)]
+    [InlineData(ClipStatus.DidNotAnswer, true)]
+    [InlineData(ClipStatus.ClipsOff, false)]
+    [InlineData(ClipStatus.NotInInstance, false)]
+    public void EachStatusIsMissedOrNot(ClipStatus status, bool missed)
+        => Assert.Equal(missed, ClipStatusLabels.IsMissed(status));
 
     [Fact]
     public void EveryStatusHasItsWords()

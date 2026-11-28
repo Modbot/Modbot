@@ -102,6 +102,19 @@ export function mergeSameFacts(entries: AuditEntry[]): FactRow[] {
 }
 
 /**
+ * The clip result a row shows, or null when nothing in it has one.
+ *
+ * The clip is kept with one fact of a decision, and not always the one the row shows: for a ban
+ * pressed in Modbot it is on Modbot's own record, which is linked under VRChat's. So the row's
+ * entry is read first, then its linked facts, then the other sources' copies and theirs.
+ */
+export function rowClip({ entry, also }: FactRow): AuditEntry['clip'] {
+  const facts = [entry, ...also].flatMap((fact) => [fact, ...(fact.linked ?? [])])
+
+  return facts.find((fact) => fact.clip)?.clip ?? null
+}
+
+/**
  * The rows under a heading per day, against the server's `now`.
  *
  * A day is a run of rows in a row, not every row that falls on it, so the list keeps the order it

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { factDays, groupByDay, groupRuns, groupSources, mergeSameFacts, rowSources, sameFact } from '../src/lib/factRows.ts'
+import { factDays, groupByDay, groupRuns, groupSources, mergeSameFacts, rowClip, rowSources, sameFact } from '../src/lib/factRows.ts'
 import { formatDay } from '../src/lib/format.ts'
 import type { AuditEntry } from '../src/lib/api.ts'
 
@@ -304,4 +304,15 @@ test('two sources of one thing are still one event inside a group', () => {
 
 test('no rows, no groups', () => {
   assert.deepEqual(groupRuns([]), [])
+})
+
+test("a row shows its own clip, else a linked fact's, else another source's", () => {
+  const attached = { status: 'Attached', label: 'Clip attached' } as const
+  const off = { status: 'ClipsOff', label: 'Clips was off' } as const
+
+  assert.deepEqual(rowClip({ entry: fact({ clip: attached, linked: [fact({ clip: off })] }), also: [] }), attached)
+  // A ban pressed in Modbot: the clip is on Modbot's own record, under VRChat's.
+  assert.deepEqual(rowClip({ entry: fact({ clip: null, linked: [fact(), fact({ clip: off })] }), also: [] }), off)
+  assert.deepEqual(rowClip({ entry: fact(), also: [fact({ clip: attached })] }), attached)
+  assert.equal(rowClip({ entry: fact(), also: [fact()] }), null)
 })

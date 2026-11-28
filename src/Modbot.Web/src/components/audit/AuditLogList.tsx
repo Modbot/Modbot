@@ -6,7 +6,7 @@ import { Card, CardFooter, CardHeader } from '@/components/ui/card'
 import { EmptyRow } from '@/components/PanelGrid'
 import { NarrowRow, NarrowRows, Table, Td, Th, Tr } from '@/components/ui/data-table'
 import { EntryDetail } from '@/components/audit/EntryDetail'
-import { groupRuns, groupSources, mergeSameFacts, rowSources, type FactGroup, type FactRow } from '@/lib/factRows'
+import { groupRuns, groupSources, mergeSameFacts, rowClip, rowSources, type FactGroup, type FactRow } from '@/lib/factRows'
 import { FilterBar } from '@/components/filters/FilterBar'
 import { FactSentence } from '@/components/factSentence'
 import { FactTime, SourceBadge } from '@/components/facts'
@@ -625,11 +625,27 @@ function useBroughtIntoView<T extends HTMLElement>(marked: boolean) {
   return row
 }
 
+/** A clip that was missed stands out, an attached one reads as good, and the rest are neutral. */
+const CLIP_VARIANT = {
+  Asked: 'outline',
+  Attached: 'ok',
+  UploadFailed: 'warn',
+  CouldNotCut: 'warn',
+  DidNotAnswer: 'warn',
+  ClipsOff: 'outline',
+  NotInInstance: 'outline',
+} as const
+
 /**
- * What happened, as a sentence, how many events a group of them stands for, and how many facts it
- * stands for when it is one decision of several.
+ * What happened, as a sentence, how many events a group of them stands for, how many facts it
+ * stands for when it is one decision of several, and how an action's clip went.
  */
-function Sentence({ entry, count }: { entry: AuditEntry; count?: number }) {
+function Sentence({ row, count }: { row: FactRow; count?: number }) {
+  const { entry } = row
+  // A group stands for several actions, so one action's clip says nothing about it. Each event
+  // inside the opened group shows its own.
+  const clip = count === undefined ? rowClip(row) : null
+
   return (
     <>
       {/* Payload text is user-controlled (spec 5.3). The sentence renders it as text, never as
@@ -644,6 +660,11 @@ function Sentence({ entry, count }: { entry: AuditEntry; count?: number }) {
       {entry.linked && entry.linked.length > 0 && (
         <Badge variant="secondary" className="ml-2 align-middle">
           <span className="font-mono">{entry.linked.length + 1}</span> facts
+        </Badge>
+      )}
+      {clip && (
+        <Badge variant={CLIP_VARIANT[clip.status]} className="ml-2 align-middle">
+          {clip.label}
         </Badge>
       )}
     </>
@@ -682,7 +703,7 @@ function NarrowFact({
   return (
     <NarrowRow
       ref={row}
-      main={<Sentence entry={entry} count={count} />}
+      main={<Sentence row={{ entry, also }} count={count} />}
       facts={[
         <span key="sources" className="inline-flex gap-1">
           {sources.map((source) => (
@@ -794,7 +815,7 @@ function Row({
           </div>
         </Td>
         <Td className="max-w-3xl min-w-[20rem] whitespace-normal" title={entry.type}>
-          <Sentence entry={entry} count={count} />
+          <Sentence row={{ entry, also }} count={count} />
         </Td>
       </Tr>
       {/* No line of its own above: the detail belongs to the row over it. The next row's line

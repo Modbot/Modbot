@@ -44923,6 +44923,21 @@
           "Operational"
         ]
       },
+      "AuditClip": {
+        "required": [
+          "status",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
       "AuditCoverage": {
         "required": [
           "oldestFact",
@@ -45163,6 +45178,16 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "clip": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AuditClip"
+              }
+            ]
           }
         }
       },
