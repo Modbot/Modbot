@@ -526,7 +526,12 @@ public sealed partial class MainWindow
             // A group's first row brings its heading with it.
             var above = _paletteList.Children.IndexOf(row) - 1;
             if (above >= 0 && _paletteList.Children[above] is TextBlock heading)
+            {
                 heading.BringIntoView();
+
+                // Until that scroll is laid out, the row's is measured from where the list was.
+                UpdateLayout();
+            }
 
             row.BringIntoView();
         },
