@@ -43,12 +43,12 @@ photographed, so their own top strip and frame are there. The companion tiles ar
 ## Using the page
 
 - **Tabs** pick the area. One area shows at a time.
-- **Look**: Modbot look, VRChat look (the start) or Both. In Both a surface's row holds both looks.
+- **Colours**: Modbot colours, VRChat colours (the start) or Both. In Both a surface's row holds both colour sets.
 - **Size** scales the whole tab. Each tab starts at the share that fits it on one screen (`DefaultPercent`
   in `Names.cs`) and remembers where it was left.
 - A surface's headset picture and desktop picture are side by side in one row, under the surface's name.
 - Click a picture to see it at its own size; Escape or a click closes it.
-- The tab, the look and each tab's size are kept in the browser and stay through the live refresh.
+- The tab, the colours choice and each tab's size are kept in the browser and stay through the live refresh.
 
 ## Real size
 

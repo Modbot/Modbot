@@ -1,8 +1,9 @@
 namespace Modbot.Companion.Presentation;
 
 /// <summary>
-/// The colours the desktop overlay is drawn in when it takes after VRChat's own menu, worked out
-/// from the six colours of the palette selected in VRChat.
+/// The colours the overlay is drawn in, in the headset and on the desktop. The same slots hold
+/// either colour set: VRChat colours, worked out here from the six colours of the palette selected
+/// in VRChat (<see cref="From"/>), or Modbot colours, filled in by the overlay itself.
 /// </summary>
 /// <remarks>
 /// <para><strong>Measured and guessed.</strong> The shares below were measured on VRChat's own menu
@@ -10,10 +11,10 @@ namespace Modbot.Companion.Presentation;
 /// readings. The panel and the title strip are estimates, close to what was seen but not exact.
 /// All of them are here and nowhere else, so a look at another palette can correct a number in one
 /// place.</para>
-/// <para><strong>A palette that cannot be read is not used.</strong> <see cref="From"/> gives null,
-/// and the overlay is drawn as it always was, when a colour is missing, or when the words would be
-/// hard to read: a palette is VRChat's idea of readable on VRChat's own menu, and this panel
-/// carries more small text than that menu does.</para>
+/// <para><strong>A palette that cannot be read is not used.</strong> <see cref="From"/> gives null
+/// when a colour is missing, or when the words would be hard to read: a palette is VRChat's idea of
+/// readable on VRChat's own menu, and this panel carries more small text than that menu does. With
+/// no palette the overlay is drawn in Modbot colours.</para>
 /// <para>Plain arithmetic; nothing is read and nothing is sent.</para>
 /// </remarks>
 public sealed record OverlayColours(

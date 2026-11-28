@@ -18,7 +18,7 @@ internal static partial class Surfaces
     /// </summary>
     private static void AddDesktop(Dictionary<string, Func<RenderTargetBitmap>> draws)
     {
-        // Each surface in both looks: the tile id ends "-desktop" for the Modbot look, "-desktop-vrchat" for VRChat's.
+        // Each surface in both colour sets: the tile id ends "-desktop" for Modbot colours, "-desktop-vrchat" for VRChat colours.
         void Both(string id, Func<OverlayLook, RenderTargetBitmap> draw)
         {
             draws[id + "-desktop"] = () => draw(Looks.Headset);
@@ -60,12 +60,12 @@ internal static partial class Surfaces
         Chat("chat-error", Samples.ChatError());
     }
 
-    /// <summary>The desktop overlay, at its own size, with a screen and the Dictate card, in the Modbot look or VRChat's; with Edit mode on when asked.</summary>
+    /// <summary>The desktop overlay, at its own size, with a screen and the Dictate card, in Modbot colours or VRChat colours; with Edit mode on when asked.</summary>
     private static DesktopOverlayWindow OverlayWindow(OverlayScreen screen, ButtonScreen dictate, OverlayLook look, bool editMode = false)
     {
         var window = new DesktopOverlayWindow();
 
-        // The look comes from VRChat's palette in the real client; the made-up palette stands in for it.
+        // VRChat colours come from VRChat's palette in the real client; the made-up palette stands in for it. Null is Modbot colours.
         window.UseColours(ReferenceEquals(look, OverlayLook.Headset) ? null : Looks.VRChatColours);
         window.Apply(new DesktopOverlaySettings(true, DesktopOverlaySettings.DefaultShortcut, DesktopOverlaySettings.MaximumOpacity));
         window.SetDictate(dictate);

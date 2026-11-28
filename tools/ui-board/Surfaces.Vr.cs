@@ -15,7 +15,7 @@ internal static partial class Surfaces
     /// <summary>Adds what draws the VR (SteamVR) tiles of <see cref="Names"/>: each one at the headset panel's own texture size.</summary>
     private static void AddVr(Dictionary<string, Func<RenderTargetBitmap>> draws)
     {
-        // Each surface in both looks: the tile id ends "-vr" for the Modbot look, "-vr-vrchat" for VRChat's.
+        // Each surface in both colour sets: the tile id ends "-vr" for Modbot colours, "-vr-vrchat" for VRChat colours.
         void Both(string id, Func<OverlayLook, RenderTargetBitmap> draw)
         {
             draws[id + "-vr"] = () => draw(Looks.Headset);

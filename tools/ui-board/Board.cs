@@ -73,7 +73,7 @@ internal static class Board
         File.Move(temp, path, overwrite: true);
     }
 
-    /// <summary>The page inside <c>#board</c>: the header (tabs, look switch, size slider) and one page per tab. The live refresh swaps all of it.</summary>
+    /// <summary>The page inside <c>#board</c>: the header (tabs, colours switch, size slider) and one page per tab. The live refresh swaps all of it.</summary>
     private static string Body(Dictionary<string, Drawn> drawn)
     {
         var body = new StringBuilder();
@@ -84,8 +84,8 @@ internal static class Board
             body.Append("<button type=\"button\" data-tab=\"").Append(Slug(tab.Name)).Append("\">").Append(Html(tab.Name)).Append("</button>");
 
         body.Append("</nav>\n<nav class=\"looks\">")
-            .Append("<button type=\"button\" data-look=\"modbot\">").Append(Html(Names.ModbotLook)).Append("</button>")
-            .Append("<button type=\"button\" data-look=\"vrchat\">").Append(Html(Names.VRChatLook)).Append("</button>")
+            .Append("<button type=\"button\" data-look=\"modbot\">").Append(Html(Names.ModbotColours)).Append("</button>")
+            .Append("<button type=\"button\" data-look=\"vrchat\">").Append(Html(Names.VRChatColours)).Append("</button>")
             .Append("<button type=\"button\" data-look=\"both\">Both</button></nav>\n")
             .Append("<label class=\"size\">Size <input id=\"size\" type=\"range\" min=\"20\" max=\"200\" step=\"5\"> <output id=\"percent\"></output></label></header>\n");
 
@@ -97,12 +97,12 @@ internal static class Board
             {
                 body.Append("<section class=\"row\"><h3>").Append(Html(row.Name)).Append("</h3><div class=\"tiles\">\n");
 
-                // The tiles of one look stay together, so the VR picture and the desktop one of a surface are side by side.
-                foreach (var look in row.Tiles.GroupBy(t => t.Look))
+                // The tiles of one colour set stay together, so the VR picture and the desktop one of a surface are side by side.
+                foreach (var pair in row.Tiles.GroupBy(t => t.Colours))
                 {
-                    body.Append("<div class=\"pair\" data-look=\"").Append(LookKey(look.Key)).Append("\">");
+                    body.Append("<div class=\"pair\" data-look=\"").Append(ColoursKey(pair.Key)).Append("\">");
 
-                    foreach (var tile in look)
+                    foreach (var tile in pair)
                         Figure(body, tile, tab.Panel, drawn[tile.Id]);
 
                     body.Append("</div>\n");
@@ -121,7 +121,7 @@ internal static class Board
     {
         var side = tile.Side switch { Side.Vr => "VR", Side.Desktop => "Desktop", _ => "Companion app" };
         var size = d.Width > 0 ? $"{d.Width}x{d.Height}" : "not drawn";
-        var caption = string.Join(" · ", new[] { side, tile.Look, size }.Where(s => s.Length > 0));
+        var caption = string.Join(" · ", new[] { side, tile.Colours, size }.Where(s => s.Length > 0));
         var src = $"{tile.Id}.png?h={d.Hash}";
         var shown = Sizes.Shown(tile, panel, d.Width).ToString("0.#", CultureInfo.InvariantCulture);
 
@@ -141,8 +141,8 @@ internal static class Board
     /// <summary>The tab's name as the page's script knows it.</summary>
     private static string Slug(string name) => name.ToLowerInvariant().Replace(' ', '-');
 
-    /// <summary>A tile's look as the page's script knows it; the companion's pictures have none and show in every look.</summary>
-    private static string LookKey(string look) => look == Names.ModbotLook ? "modbot" : look == Names.VRChatLook ? "vrchat" : "";
+    /// <summary>A tile's colour set as the page's script knows it; the companion's pictures have none and show with either choice.</summary>
+    private static string ColoursKey(string colours) => colours == Names.ModbotColours ? "modbot" : colours == Names.VRChatColours ? "vrchat" : "";
 
     private static string Html(string text) => WebUtility.HtmlEncode(text);
 
@@ -191,7 +191,7 @@ internal static class Board
         <script>
         let version = document.body.dataset.version;
 
-        // The tab, the look and each tab's size are kept in the browser; the live refresh swaps #board only, and show() puts them back on it.
+        // The tab, the colours choice and each tab's size are kept in the browser; the live refresh swaps #board only, and show() puts them back on it.
         const KEY = 'modbot-ui-board';
         const LOOKS = ['modbot', 'vrchat', 'both'];
         const state = { tab: '', look: 'vrchat', sizes: {} };

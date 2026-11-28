@@ -10,7 +10,7 @@ using Modbot.Overlay.Views;
 
 namespace Modbot.UiBoard;
 
-/// <summary>The two looks every surface is drawn in, from the same made-up palette.</summary>
+/// <summary>The two colour sets every surface is drawn in: Modbot colours, and VRChat colours from a made-up palette.</summary>
 internal static class Looks
 {
     /// <summary>The user's Thy Kingdom palette, as VRChat stores it.</summary>
@@ -28,7 +28,7 @@ internal static class Looks
     public static OverlayColours VRChatColours { get; } =
         OverlayColours.From(SamplePalette) ?? throw new InvalidOperationException("The sample palette was refused as unreadable.");
 
-    /// <summary>VRChat's colours, the way the desktop window and the headset's VRChat look take them.</summary>
+    /// <summary>VRChat colours, the way the screens drawn here take them, on the desktop and in the headset.</summary>
     public static OverlayLook VRChat { get; } = OverlayLook.FromColours(VRChatColours);
 
     private static PaletteColour Hex(string text)

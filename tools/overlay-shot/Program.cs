@@ -27,9 +27,8 @@ internal static class Program
         overlay-shot [--out <folder>] [--palette-user <VRChat user id>]
 
         Draws Modbot's overlay panel (Instance list and Audit Log), notification and show and hide
-        button in the headset's
-        look and in the desktop's VRChat look, from made-up data, into <folder> (default
-        tools/overlay-shot/out), plus compare.png with each pair side by side.
+        button in Modbot colours and VRChat colours, from made-up data, into <folder> (default
+        tools/overlay-shot/out), plus compare.png with each set side by side.
 
         --palette-user  read the colour palette VRChat has selected for that user from this PC's
                         registry, the way the desktop window does, instead of the sample palette.
@@ -95,14 +94,14 @@ internal static class Program
             var d = Save(Draw(DesktopPanel(screen, desktop, fit.Scale), fit.Width, fit.Height), folder, name + "-desktop.png");
             rows.Add((title,
             [
-                ("headset, Modbot look", h),
-                ("headset, VRChat look", hv),
+                ("headset, Modbot colours", h),
+                ("headset, VRChat colours", hv),
                 ("desktop", d),
             ]));
         }
 
-        // The notification: the headset panel at its own texture size in both looks, and the desktop
-        // window the way DesktopNotifyWindow draws it, at today's look and in VRChat's, at its fixed width.
+        // The notification: the headset panel at its own texture size in both colour sets, and the desktop
+        // window the way DesktopNotifyWindow draws it, in both colour sets, at its fixed width.
         var cards = Samples.Notification();
         var nh = Save(Draw(HeadsetNotification(cards, headset), OverlayHost.DefaultNotificationResolution, OverlayHost.DefaultNotificationResolution), folder, "notification-headset.png");
         var nhv = Save(Draw(HeadsetNotification(cards, desktop), OverlayHost.DefaultNotificationResolution, OverlayHost.DefaultNotificationResolution), folder, "notification-headset-vrchat.png");
@@ -110,10 +109,10 @@ internal static class Program
         var ndv = Save(DrawToContent(NotificationView.Build(cards, desktop, NotificationView.DesktopScale), DesktopNotifyWidth), folder, "notification-desktop-vrchat.png");
         rows.Add(("Notification",
         [
-            ("headset, Modbot look", nh),
-            ("headset, VRChat look", nhv),
-            ("desktop, Modbot look", nd),
-            ("desktop, VRChat look", ndv),
+            ("headset, Modbot colours", nh),
+            ("headset, VRChat colours", nhv),
+            ("desktop, Modbot colours", nd),
+            ("desktop, VRChat colours", ndv),
         ]));
 
         // The notification panel with a hand on it: pointing shows how to take it, holding shows how to
@@ -132,18 +131,18 @@ internal static class Program
         {
             rows.Add((title,
             [
-                ("headset, Modbot look", Save(Draw(HeadsetNotification(popUps, headset, bar), OverlayHost.DefaultNotificationResolution, OverlayHost.DefaultNotificationResolution), folder, name + "-headset.png")),
-                ("headset, VRChat look", Save(Draw(HeadsetNotification(popUps, desktop, bar), OverlayHost.DefaultNotificationResolution, OverlayHost.DefaultNotificationResolution), folder, name + "-headset-vrchat.png")),
+                ("headset, Modbot colours", Save(Draw(HeadsetNotification(popUps, headset, bar), OverlayHost.DefaultNotificationResolution, OverlayHost.DefaultNotificationResolution), folder, name + "-headset.png")),
+                ("headset, VRChat colours", Save(Draw(HeadsetNotification(popUps, desktop, bar), OverlayHost.DefaultNotificationResolution, OverlayHost.DefaultNotificationResolution), folder, name + "-headset-vrchat.png")),
             ]));
         }
 
-        // The show and hide button: its own small overlay, drawn at its texture size in both looks.
+        // The show and hide button: its own small overlay, drawn at its texture size in both colour sets.
         var buttonShots = new List<(string Label, Bitmap Picture)>();
 
         foreach (var (name, screen) in new[] { ("button-shown", ButtonScreen.Shown), ("button-hidden", ButtonScreen.Hidden) })
         {
-            buttonShots.Add(("headset, Modbot look", Save(Draw(ButtonView.Build(screen, headset), OverlayButton.PanelPixels, OverlayButton.PanelPixels), folder, name + "-headset.png")));
-            buttonShots.Add(("headset, VRChat look", Save(Draw(ButtonView.Build(screen, desktop), OverlayButton.PanelPixels, OverlayButton.PanelPixels), folder, name + "-headset-vrchat.png")));
+            buttonShots.Add(("headset, Modbot colours", Save(Draw(ButtonView.Build(screen, headset), OverlayButton.PanelPixels, OverlayButton.PanelPixels), folder, name + "-headset.png")));
+            buttonShots.Add(("headset, VRChat colours", Save(Draw(ButtonView.Build(screen, desktop), OverlayButton.PanelPixels, OverlayButton.PanelPixels), folder, name + "-headset-vrchat.png")));
         }
 
         rows.Add(("Button, panel shown", buttonShots.GetRange(0, 2)));
@@ -163,8 +162,8 @@ internal static class Program
         {
             rows.Add((title,
             [
-                ("headset, Modbot look", Save(Draw(ButtonView.Build(screen, headset), OverlayButton.PanelPixels, OverlayButton.PanelPixels), folder, name + "-headset.png")),
-                ("headset, VRChat look", Save(Draw(ButtonView.Build(screen, desktop), OverlayButton.PanelPixels, OverlayButton.PanelPixels), folder, name + "-headset-vrchat.png")),
+                ("headset, Modbot colours", Save(Draw(ButtonView.Build(screen, headset), OverlayButton.PanelPixels, OverlayButton.PanelPixels), folder, name + "-headset.png")),
+                ("headset, VRChat colours", Save(Draw(ButtonView.Build(screen, desktop), OverlayButton.PanelPixels, OverlayButton.PanelPixels), folder, name + "-headset-vrchat.png")),
             ]));
         }
 

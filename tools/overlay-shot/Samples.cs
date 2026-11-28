@@ -5,7 +5,7 @@ using Modbot.Overlay.Views;
 namespace Modbot.OverlayShot;
 
 /// <summary>
-/// Made-up screens, drawn the same way for both looks. Fake names and fake ids; nothing here comes
+/// Made-up screens, drawn the same way for both colour sets. Fake names and fake ids; nothing here comes
 /// from a server, a log or a person.
 /// </summary>
 internal static class Samples

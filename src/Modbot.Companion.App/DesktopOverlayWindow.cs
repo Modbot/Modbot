@@ -797,8 +797,9 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
 
     /// <summary>
     /// One tick of the wait to open: the palette looked at again off the UI thread, and the window
-    /// brought up when it is found or the wait has run out. Does nothing once the wait is over, so a
-    /// press that cancelled it, or a late look, cannot bring the window up.
+    /// brought up when it is found, the wait has run out, or the Colours choice is no longer VRChat.
+    /// Does nothing once the wait is over, so a press that cancelled it, or a late look, cannot bring
+    /// the window up.
     /// </summary>
     private async Task LookWhileWaitingToOpenAsync()
     {
@@ -809,7 +810,8 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         var waited = Stopwatch.GetElapsedTime(_waitStartedAt);
 
         // The limit holds even while a look is still out, so a slow read cannot keep the window hidden.
-        if (OverlayOpening.IsOver(waited))
+        // A choice changed to Modbot colours during the wait has no palette to wait for.
+        if (!_vrchatColours || OverlayOpening.IsOver(waited))
         {
             OpenAfterWaiting();
             return;
@@ -1230,9 +1232,9 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
 
         // Nothing found because the client does not know who the moderator is yet (it learns that
         // from VRChat's log, a moment after it starts or after VRChat does): stay hidden and look
-        // again, for no longer than OverlayOpening.LongestWait, rather than opening in the usual
-        // look and changing a moment later. A window that is already up has nothing to wait for, and
-        // neither has one in Modbot's colours.
+        // again, for no longer than OverlayOpening.LongestWait, rather than opening in Modbot
+        // colours and changing a moment later. A window that is already up has nothing to wait for,
+        // and neither has one whose choice is Modbot colours.
         if (!IsVisible
             && _vrchatColours
             && OverlayOpening.Next(read.Palette is not null, UserIsKnown(user), VRChatIsUp(), TimeSpan.Zero) == OverlayOpeningStep.WaitAndLookAgain)

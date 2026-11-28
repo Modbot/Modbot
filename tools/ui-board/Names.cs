@@ -8,10 +8,10 @@ internal enum Side
     Desktop,
 }
 
-/// <summary>One picture on the board. <paramref name="Id"/> is its file name (without .png); <paramref name="Look"/> is empty or the look it is drawn in.</summary>
-internal sealed record Tile(string Id, string Name, Side Side, string Look = "");
+/// <summary>One picture on the board. <paramref name="Id"/> is its file name (without .png); <paramref name="Colours"/> is empty or the colour set it is drawn in.</summary>
+internal sealed record Tile(string Id, string Name, Side Side, string Colours = "");
 
-/// <summary>One surface on the board: its pictures left to right (VR first, then desktop; the Modbot look, then VRChat's).</summary>
+/// <summary>One surface on the board: its pictures left to right (VR first, then desktop; Modbot colours, then VRChat colours).</summary>
 internal sealed record Row(string Name, IReadOnlyList<Tile> Tiles);
 
 /// <summary>What a VR picture is a picture of; <see cref="Sizes"/> turns it into the panel's size in the headset.</summary>
@@ -60,36 +60,36 @@ internal static class Names
     /// <summary>The tab with the chat pop-up's pictures.</summary>
     public const string Chat = "Chat";
 
-    public const string ModbotLook = "Modbot look";
+    public const string ModbotColours = "Modbot colours";
 
-    public const string VRChatLook = "VRChat look";
+    public const string VRChatColours = "VRChat colours";
 
     public const string CompanionApp = "Companion app";
 
-    /// <summary>A surface drawn in the headset's two looks, so the pair can be compared with the desktop's.</summary>
+    /// <summary>A surface drawn in the headset in the two colour sets, so the pair can be compared with the desktop's.</summary>
     private static Row Vr(string id, string name)
         => new(name,
         [
-            new Tile(id + "-vr", name, Side.Vr, ModbotLook),
-            new Tile(id + "-vr-vrchat", name, Side.Vr, VRChatLook),
+            new Tile(id + "-vr", name, Side.Vr, ModbotColours),
+            new Tile(id + "-vr-vrchat", name, Side.Vr, VRChatColours),
         ]);
 
-    /// <summary>A surface that exists in VRChat's window only, drawn in the two looks.</summary>
+    /// <summary>A surface that exists in VRChat's window only, drawn in the two colour sets.</summary>
     private static Row Desktop(string id, string name)
         => new(name,
         [
-            new Tile(id + "-desktop", name, Side.Desktop, ModbotLook),
-            new Tile(id + "-desktop-vrchat", name, Side.Desktop, VRChatLook),
+            new Tile(id + "-desktop", name, Side.Desktop, ModbotColours),
+            new Tile(id + "-desktop-vrchat", name, Side.Desktop, VRChatColours),
         ]);
 
-    /// <summary>A surface in the headset and in VRChat's window, each in the two looks: the four side by side in one row.</summary>
+    /// <summary>A surface in the headset and in VRChat's window, each in the two colour sets: the four side by side in one row.</summary>
     private static Row Both(string id, string name)
         => new(name,
         [
-            new Tile(id + "-vr", name, Side.Vr, ModbotLook),
-            new Tile(id + "-desktop", name, Side.Desktop, ModbotLook),
-            new Tile(id + "-vr-vrchat", name, Side.Vr, VRChatLook),
-            new Tile(id + "-desktop-vrchat", name, Side.Desktop, VRChatLook),
+            new Tile(id + "-vr", name, Side.Vr, ModbotColours),
+            new Tile(id + "-desktop", name, Side.Desktop, ModbotColours),
+            new Tile(id + "-vr-vrchat", name, Side.Vr, VRChatColours),
+            new Tile(id + "-desktop-vrchat", name, Side.Desktop, VRChatColours),
         ]);
 
     /// <summary>One card of the companion's Settings page: the heading it carries in the window (how the tool finds it) and its tile.</summary>
