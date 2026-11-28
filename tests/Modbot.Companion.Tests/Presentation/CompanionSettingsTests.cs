@@ -64,33 +64,39 @@ public class CompanionSettingsTests : IDisposable
         // is treated the same as a typo: ignored, and the default used.
         Write(json);
 
-        // Every field takes its default except the notification overlay on a monitor: a file that
-        // exists and does not mention it belongs to somebody who was running Modbot before it
-        // existed, and a window over their screen is not something to switch on for them.
+        // Every field takes its default except two. A file that exists and does not mention the
+        // notification overlay on a monitor belongs to somebody who was running Modbot before it
+        // existed, and a window over their screen is not something to switch on for them. One
+        // that does not say which colours is from before Modbot's were the default, and gets
+        // VRChat's.
         var expected = CompanionSettings.Default with
         {
             DesktopNotifyOverlay = DesktopNotifySettings.NotAskedFor,
+            VRChatColours = true,
         };
 
         Assert.Equal(expected, CompanionSettings.Load(Path_, NoEnvironment));
     }
 
     /// <summary>
-    /// A file nothing can be read out of is the same as no file: every default, this one included.
+    /// A file nothing can be read out of is the same as no file in everything but the colours: it
+    /// is there, so it gets VRChat's.
     /// </summary>
     /// <remarks>
-    /// The rule above asks whether somebody has settings already, and a file that will not parse
-    /// cannot answer that. It is also not a lasting state -- the client refuses to overwrite a
-    /// file it could not read, so a person fixes it or deletes it.
+    /// The notification overlay's rule above asks whether somebody has settings already, and a
+    /// file that will not parse cannot answer that. It is also not a lasting state -- the client
+    /// refuses to overwrite a file it could not read, so a person fixes it or deletes it.
     /// </remarks>
     [Theory]
     [InlineData("""{ this is not json""")]
     [InlineData("")]
-    public void AFileThatCannotBeReadIsTheSameAsNoFile(string json)
+    public void AFileThatCannotBeReadIsTheSameAsNoFileButForTheColours(string json)
     {
         Write(json);
 
-        Assert.Equal(CompanionSettings.Default, CompanionSettings.Load(Path_, NoEnvironment));
+        var expected = CompanionSettings.Default with { VRChatColours = true };
+
+        Assert.Equal(expected, CompanionSettings.Load(Path_, NoEnvironment));
     }
 
     [Fact]
@@ -282,6 +288,19 @@ public class CompanionSettingsTests : IDisposable
 
         Assert.True(CompanionSettings.LoadAtStart(Path_, Path.Combine(_directory, "pairings.json"), NoEnvironment).VRChatColours);
         Assert.Equal("{ not json", File.ReadAllText(Path_));
+    }
+
+    [Fact]
+    public void ASettingsFileWithAKeyWrittenTwiceDoesNotStopTheStartAndIsLeftAlone()
+    {
+        const string file = """{ "checkForUpdates": true, "checkForUpdates": false }""";
+        Write(file);
+
+        var settings = CompanionSettings.LoadAtStart(Path_, Path.Combine(_directory, "pairings.json"), NoEnvironment);
+
+        Assert.True(settings.VRChatColours);
+        Assert.False(CompanionSettings.SaveSwitch(Path_, CompanionSettings.VRChatColoursField, false));
+        Assert.Equal(file, File.ReadAllText(Path_));
     }
 
     [Fact]

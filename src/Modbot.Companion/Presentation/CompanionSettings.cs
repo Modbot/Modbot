@@ -23,16 +23,18 @@ namespace Modbot.Companion.Presentation;
 /// <para><strong>What this reads and writes.</strong> One file, <c>settings.json</c>, in Modbot's own
 /// folder under your user profile — beside <c>pairings.json</c>. It is plain JSON with optional fields:
 /// <c>pairingPage</c>, <c>checkForUpdates</c>, <c>startWithWindows</c>, <c>vrchatLogFolder</c>, <c>overlayOn</c>,
-/// <c>overlay</c>, <c>cloud</c>
+/// <c>vrchatColours</c>, <c>overlay</c>, <c>cloud</c>
 /// (<c>{ "endpoint": "…", "disabled": true }</c>), <c>voice</c>
 /// (<c>{ "on": true, "joins": true, "leaves": true, "flaggedJoins": true, "volume": 80, "outputDevice": "…", "name": "Bella" }</c>)
 /// and <c>eventsFilters</c> (the Events page's filter chips, one line each, such as <c>"kind:is:joined,left"</c>).
 /// The notification overlay is its own object, <c>notifyOverlay</c>, kept apart from the main overlay's so
 /// either can be changed without touching the other.
 /// If it is missing or unreadable the defaults are
-/// used. The client writes it only when a switch on the settings screen is changed, and then changes
-/// only that switch's field — the whole <c>voice</c> object for the voice card — leaving anything
-/// else in the file as it was. The <c>cloud</c> object is
+/// used, except for the colours: a file that is there and does not say which, an unreadable one
+/// included, gives VRChat's. The client writes it when a setting is changed, and then changes
+/// only that setting's field — the whole <c>voice</c> object for the voice card — leaving anything
+/// else in the file as it was. It also writes it at start when the file does not say which colours
+/// (<see cref="LoadAtStart"/>). The <c>cloud</c> object is
 /// never written by the client; the environment variables <c>MODBOT_CLOUD_ENDPOINT</c> and
 /// <c>MODBOT_CLOUD_DISABLED</c> are also read, and win over it (<see cref="CloudSettings"/>).
 /// There is also <c>notifications</c>
@@ -411,8 +413,9 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
 
     /// <summary>
     /// Reads the file and the two Cloud environment variables. A missing or unreadable file counts as
-    /// empty. Never throws for a bad file: a typo in a settings file must not stop the client
-    /// reporting.
+    /// empty, except that an unreadable one gives VRChat's colours, as any file that is there and
+    /// does not say which does. Never throws for a bad file: a typo in a settings file must not stop
+    /// the client reporting.
     /// </summary>
     /// <param name="environment">Reads one environment variable. Null reads this process's own.</param>
     public static CompanionSettings Load(string path, Func<string, string?>? environment = null)
@@ -878,7 +881,9 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             File.WriteAllText(path, root.ToJsonString(Written), new UTF8Encoding(false));
             return true;
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        // ArgumentException is a key written twice: reading the file into settings takes one of
+        // them, and changing it as a JSON object throws.
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or ArgumentException)
         {
             return false;
         }
