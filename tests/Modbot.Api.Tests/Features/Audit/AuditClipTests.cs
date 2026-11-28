@@ -64,4 +64,65 @@ public class AuditClipTests
         var after = await OnlyEntryAsync(host, cookie, ct);
         Assert.Equal(new AuditClip("ClipsOff", "Clips was off"), after.Clip);
     }
+
+    [Fact]
+    public async Task ABanPressedInModbotCarriesItsResultOnTheLinkedEntry()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await ReadSurfaceTestHost.StartAsync(_db);
+        await host.ResetAsync(ct);
+
+        var at = host.Clock.UtcNow.AddMinutes(-5);
+        var moderator = Guid.NewGuid();
+        await host.WriteFactAsync(
+            new FactRecord
+            {
+                Type = FactType.MemberBanned,
+                OccurredAt = at,
+                SubjectPlatform = FactPlatform.VRChat,
+                SubjectId = "usr_cid",
+                Source = FactSource.AuditLog,
+            },
+            ct);
+        await host.WriteFactAsync(
+            new FactRecord
+            {
+                Type = FactType.ActionBan,
+                OccurredAt = at.AddSeconds(1),
+                SubjectPlatform = FactPlatform.VRChat,
+                SubjectId = "usr_cid",
+                ActorPlatform = FactPlatform.Modbot,
+                ActorId = moderator.ToString(),
+                Source = FactSource.Manual,
+            },
+            ct);
+
+        var cookie = await host.SignedInAsync(ModbotPermissions.ViewAuditLog, ct);
+        var before = await OnlyEntryAsync(host, cookie, ct);
+        var pressed = Assert.Single(before.Linked ?? []);
+        Assert.Equal(FactType.ActionBan, pressed.Type);
+        Assert.Null(pressed.Clip);
+
+        using (var scope = host.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+            context.ClipRequests.Add(new ClipRequest
+            {
+                FactId = pressed.Id,
+                Action = ClipAction.Ban,
+                SubjectId = "usr_cid",
+                ModeratorUserId = moderator,
+                ActionAt = at.AddSeconds(1),
+                Status = ClipStatus.Attached,
+                CreatedAt = at.AddSeconds(1),
+            });
+
+            await context.SaveChangesAsync(ct);
+        }
+
+        var after = await OnlyEntryAsync(host, cookie, ct);
+        Assert.Null(after.Clip);
+        var linked = Assert.Single(after.Linked ?? []);
+        Assert.Equal(new AuditClip("Attached", "Clip attached"), linked.Clip);
+    }
 }
