@@ -75,7 +75,8 @@ internal enum Page
 /// </remarks>
 public sealed partial class MainWindow : Window
 {
-    private readonly StackPanel _body = new() { Spacing = 14 };
+    // Not readonly: the palette's list of settings draws a page that is not open into a spare one.
+    private StackPanel _body = new() { Spacing = 14 };
     private readonly StackPanel _nav = new() { Spacing = 2 };
 
     // The warnings sit above the page and change on their own, so they have their own panel: the

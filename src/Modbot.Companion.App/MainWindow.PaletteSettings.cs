@@ -1,0 +1,273 @@
+using System.Text.RegularExpressions;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+
+namespace Modbot.Companion.App;
+
+/// <summary>A titled card, marked so the palette can find it. See <see cref="Ui.Card"/>.</summary>
+internal sealed record CardMark(string Title);
+
+/// <summary>A field's label and its control. The label's text is read when it is needed.</summary>
+internal sealed record FieldMark(TextBlock Label, Control Input);
+
+/// <summary>An uppercase label's text as it was written. See <see cref="Ui.Label"/>.</summary>
+internal sealed record LabelMark(string Text);
+
+/// <summary>One thing on a settings page the palette can jump to. No label means the card itself.</summary>
+internal sealed record SettingEntry(Page Page, string Card, string? Label);
+
+/// <summary>The settings in the <c>Ctrl+K</c> palette: listing them and jumping to one.</summary>
+/// <remarks>
+/// The list is read from the cards as they are drawn, not written out by hand, so a card or a
+/// control that is renamed or moved is found under its new name with nothing to change here.
+/// </remarks>
+public sealed partial class MainWindow
+{
+    private IReadOnlyList<SettingEntry> _settingEntries = [];
+
+    // Puts the highlighted card's own border back; null when no card is highlighted.
+    private Action? _endHighlight;
+
+    /// <summary>Every titled card on the Settings and SteamVR pages, and the settings on each.</summary>
+    internal IReadOnlyList<SettingEntry> SettingsIndex()
+    {
+        var entries = new List<SettingEntry>();
+
+        foreach (var page in new[] { Page.Settings, Page.SteamVr })
+        {
+            ReadPage(page, drawn =>
+            {
+                foreach (var (title, card) in CardsIn(drawn))
+                {
+                    entries.Add(new SettingEntry(page, title, null));
+                    entries.AddRange(SettingsIn(card)
+                        .Where(s => s.Label.Length > 0)
+                        .Select(s => new SettingEntry(page, title, s.Label))
+                        .Distinct());
+                }
+            });
+        }
+
+        return entries;
+    }
+
+    /// <summary>
+    /// Hands over a page's controls. The open page is read where it stands; another one is drawn
+    /// into a spare panel first, which is never shown.
+    /// </summary>
+    private void ReadPage(Page page, Action<Control> read)
+    {
+        // Not drawn again when it is open: that would take the kept controls out of the window.
+        if (_drawnPage == page)
+        {
+            read(_body);
+            return;
+        }
+
+        Draw(() =>
+        {
+            var shown = _body;
+            _body = new StackPanel();
+            try
+            {
+                if (page is Page.Settings)
+                {
+                    RenderSettings();
+
+                    // Some labels, and which controls show at all, are only set by the refresh.
+                    RefreshSettings();
+                }
+                else
+                {
+                    RenderSteamVr();
+                }
+
+                read(_body);
+            }
+            finally
+            {
+                _body = shown;
+            }
+        });
+    }
+
+    /// <summary>The titled cards under a control that are showing, in the order they are drawn.</summary>
+    private static IEnumerable<(string Title, Border Card)> CardsIn(Control control)
+    {
+        if (!control.IsVisible)
+            yield break;
+
+        if (control is Border { Tag: CardMark mark } card)
+        {
+            yield return (mark.Title, card);
+            yield break;
+        }
+
+        foreach (var child in control.GetLogicalChildren().OfType<Control>())
+        {
+            foreach (var found in CardsIn(child))
+                yield return found;
+        }
+    }
+
+    /// <summary>The settings under a control that are showing: each one's name and its control.</summary>
+    private static IEnumerable<(string Label, Control Target)> SettingsIn(Control control)
+    {
+        if (!control.IsVisible)
+            yield break;
+
+        switch (control)
+        {
+            case { Tag: FieldMark field }:
+                yield return (WithoutValue(field.Label.Text), field.Input);
+                break;
+
+            case CheckBox box:
+                if ((box.Content as string ?? (box.Content as TextBlock)?.Text) is { } text)
+                    yield return (WithoutValue(text), box);
+                yield break;
+
+            case ComboBox or TextBox or Slider:
+                yield break;
+        }
+
+        var children = control.GetLogicalChildren().OfType<Control>().ToList();
+
+        // A table of tick boxes: the name is in the first column, the boxes beside it have no words.
+        if (control is Grid)
+        {
+            foreach (var name in children.OfType<TextBlock>().Where(t => t.IsVisible && Grid.GetColumn(t) == 0))
+            {
+                var box = children.OfType<CheckBox>().FirstOrDefault(
+                    b => b.IsVisible && b.Content is null && Grid.GetRow(b) == Grid.GetRow(name));
+
+                if (box is not null)
+                    yield return (WithoutValue((name.Tag as LabelMark)?.Text ?? name.Text), box);
+            }
+        }
+
+        for (var index = 0; index < children.Count; index++)
+        {
+            // A label with its control straight under it, written without a field around them.
+            if (control is StackPanel
+                && children[index] is TextBlock { IsVisible: true, Tag: LabelMark mark }
+                && index + 1 < children.Count
+                && children[index + 1] is ComboBox or TextBox or Slider or CheckBox
+                && children[index + 1].IsVisible)
+            {
+                yield return (WithoutValue(mark.Text), children[index + 1]);
+            }
+
+            foreach (var found in SettingsIn(children[index]))
+                yield return found;
+        }
+    }
+
+    /// <summary>A label without the value some of them end in, so "Opacity 80%" is "Opacity".</summary>
+    private static string WithoutValue(string? label) => TrailingValue().Replace((label ?? "").Trim(), "");
+
+    [GeneratedRegex(@"\s+%?\s*[-−+]?\d+([.,]\d+)?\s*(%|m|s)?$")]
+    private static partial Regex TrailingValue();
+
+    private IEnumerable<PaletteItem> SettingItems() => _settingEntries.Select(entry => new PaletteItem(
+        "Settings",
+        entry.Label ?? entry.Card,
+        null,
+        () => JumpTo(entry),
+        $"{(entry.Page is Page.SteamVr ? "SteamVR" : "Settings")} › {entry.Card}"));
+
+    /// <summary>
+    /// Among the settings only, moves those whose name starts with what was typed to the front, so
+    /// Enter picks "Minutes" over a longer name that only has the word in it.
+    /// </summary>
+    private static void SettingsThatStartWithFirst(List<PaletteItem> items, string typed)
+    {
+        var first = items.FindIndex(item => item.Where is not null);
+        if (first < 0 || typed.Length == 0)
+            return;
+
+        // The settings are last in the list, and OrderBy keeps the drawn order within each half.
+        var sorted = items
+            .Skip(first)
+            .OrderBy(item => item.Label.StartsWith(typed, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ToList();
+
+        items.RemoveRange(first, sorted.Count);
+        items.AddRange(sorted);
+    }
+
+    /// <summary>Opens a setting's page, then shows the setting once the page has been laid out.</summary>
+    internal void JumpTo(SettingEntry entry)
+    {
+        GoTo(entry.Page);
+        Dispatcher.UIThread.Post(() => ShowSetting(entry), DispatcherPriority.Background);
+    }
+
+    private void ShowSetting(SettingEntry entry)
+    {
+        if (_drawnPage != entry.Page)
+            return;
+
+        var card = CardsIn(_body).FirstOrDefault(c => c.Title == entry.Card).Card;
+        if (card is null)
+            return;
+
+        card.BringIntoView();
+
+        var target = entry.Label is null
+            ? card
+            : SettingsIn(card).FirstOrDefault(s => s.Label == entry.Label).Target;
+
+        if (target is not null)
+        {
+            var focusable = FocusableIn(target).ToList();
+
+            // Inside one setting, the control that holds the value comes before a step button.
+            var chosen = entry.Label is null
+                ? focusable.FirstOrDefault()
+                : focusable.FirstOrDefault(c => c is Slider or CheckBox or TextBox or ComboBox)
+                    ?? focusable.FirstOrDefault();
+
+            chosen?.Focus(NavigationMethod.Tab);
+        }
+
+        Highlight(card);
+    }
+
+    private static IEnumerable<Control> FocusableIn(Control control)
+    {
+        if (!control.IsVisible)
+            yield break;
+
+        if (control.Focusable && control.IsEffectivelyEnabled)
+            yield return control;
+
+        foreach (var child in control.GetLogicalChildren().OfType<Control>())
+        {
+            foreach (var found in FocusableIn(child))
+                yield return found;
+        }
+    }
+
+    /// <summary>Gives a card an accent border for a moment. Only one card has it at a time.</summary>
+    private void Highlight(Border card)
+    {
+        _endHighlight?.Invoke();
+
+        var before = card.BorderBrush;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+
+        _endHighlight = () =>
+        {
+            timer.Stop();
+            card.BorderBrush = before;
+            _endHighlight = null;
+        };
+
+        timer.Tick += (_, _) => _endHighlight?.Invoke();
+        card.BorderBrush = Ui.T.AccentBrush;
+        timer.Start();
+    }
+}

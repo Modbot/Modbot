@@ -58,6 +58,7 @@ internal static class Ui
         FontWeight = FontWeight.SemiBold,
         Foreground = T.TextFaintBrush,
         LetterSpacing = 0.6,
+        Tag = new LabelMark(text),
     };
 
     internal static Border Card(Control child, string? title = null, Control? action = null, Control? picture = null)
@@ -105,6 +106,7 @@ internal static class Ui
             CornerRadius = new CornerRadius(10),
             ClipToBounds = true,
             Child = body,
+            Tag = title is null ? null : new CardMark(title),
         };
     }
 
@@ -217,11 +219,7 @@ internal static class Ui
         VerticalContentAlignment = VerticalAlignment.Center,
     };
 
-    internal static Control Field(string label, Control input) => new StackPanel
-    {
-        Spacing = 4,
-        Children = { Dim(label), input },
-    };
+    internal static Control Field(string label, Control input) => Field(Dim(label), input);
 
     /// <summary>
     /// <see cref="Field(string, Control)"/> with a label the caller keeps, for a label that says a
@@ -231,6 +229,7 @@ internal static class Ui
     {
         Spacing = 4,
         Children = { label, input },
+        Tag = new FieldMark(label, input),
     };
 
     /// <summary>A hairline between two things, the web app's <c>--hairline</c> border.</summary>

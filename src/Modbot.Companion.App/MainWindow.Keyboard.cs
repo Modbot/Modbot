@@ -30,8 +30,11 @@ public sealed partial class MainWindow
         Sheet,
     }
 
-    /// <summary>Something the palette can run: a page, a key that works here, or a button on the open page.</summary>
-    private sealed record PaletteItem(string Group, string Label, string? Keys, Action Run);
+    /// <summary>
+    /// Something the palette can run: a page, a key that works here, a button on the open page, or a
+    /// setting, which also says where it lives.
+    /// </summary>
+    private sealed record PaletteItem(string Group, string Label, string? Keys, Action Run, string? Where = null);
 
     private readonly ShortcutRegistry _registry = new();
 
@@ -56,7 +59,7 @@ public sealed partial class MainWindow
     };
 
     // The palette is built once: its text box keeps what was typed across the one-second render.
-    private readonly TextBox _paletteBox = Ui.Input("Search pages and actions");
+    private readonly TextBox _paletteBox = Ui.Input("Search pages, actions and settings");
 
     private readonly StackPanel _paletteList = new();
 
@@ -272,6 +275,7 @@ public sealed partial class MainWindow
     private void OpenPalette()
     {
         _palette ??= BuildPalette();
+        _settingEntries = SettingsIndex();
         _paletteBox.Text = "";
         _paletteCursor = 0;
         RefreshPalette();
@@ -337,8 +341,8 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// What the palette can run right now: the pages, the keys that work on this screen, and the
-    /// buttons on the open page.
+    /// What the palette can run right now: the pages, the keys that work on this screen, the
+    /// buttons on the open page, and every setting.
     /// </summary>
     private IEnumerable<PaletteItem> PaletteItems()
     {
@@ -374,6 +378,10 @@ public sealed partial class MainWindow
             var run = shortcut.Run;
             yield return new PaletteItem("Keys on this page", shortcut.Label, shortcut.Keys, run);
         }
+
+        // Last, so the top of an empty palette stays as it was.
+        foreach (var setting in SettingItems())
+            yield return setting;
     }
 
     /// <summary>The buttons on the open page, by name.</summary>
@@ -435,6 +443,8 @@ public sealed partial class MainWindow
                 || item.Group.Contains(w, StringComparison.OrdinalIgnoreCase)))
             .ToList();
 
+        SettingsThatStartWithFirst(_paletteItems, (_paletteBox.Text ?? "").Trim());
+
         _paletteCursor = Math.Clamp(_paletteCursor, 0, Math.Max(0, _paletteItems.Count - 1));
         _paletteList.Children.Clear();
 
@@ -468,6 +478,14 @@ public sealed partial class MainWindow
                 var cap = Ui.Kbd(keys);
                 DockPanel.SetDock(cap, Avalonia.Controls.Dock.Right);
                 content.Children.Add(cap);
+            }
+            else if (item.Where is { } where)
+            {
+                var place = Ui.Text(where, Ui.T.Density.TextTiny, Ui.T.TextFaintBrush, wrap: false);
+                place.VerticalAlignment = VerticalAlignment.Center;
+                place.Margin = new Thickness(12, 0, 0, 0);
+                DockPanel.SetDock(place, Avalonia.Controls.Dock.Right);
+                content.Children.Add(place);
             }
 
             content.Children.Add(label);
