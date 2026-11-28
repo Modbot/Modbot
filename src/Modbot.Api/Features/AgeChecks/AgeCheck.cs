@@ -233,7 +233,16 @@ public sealed class AgeCheck(
             return;
         }
 
-        var roleName = GroupInfoSnapshot.Parse(settings.GroupInfoSnapshot)?.Roles
+        var snapshot = GroupInfoSnapshot.Parse(settings.GroupInfoSnapshot);
+
+        // VRChat answered Forbidden to changing the owner's group roles, so it is not asked.
+        if (snapshot?.IsOwner(vrchatId) == true)
+        {
+            lines.Add("Did not give the VRChat group role: that account owns the VRChat group.");
+            return;
+        }
+
+        var roleName = snapshot?.Roles
             .FirstOrDefault(r => string.Equals(r.Id, roleId, StringComparison.Ordinal))?.Name;
 
         // One request, never retried; a refusal is VRChat's own words.

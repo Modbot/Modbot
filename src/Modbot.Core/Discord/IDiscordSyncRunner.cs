@@ -20,6 +20,9 @@ public static class SyncPlatforms
 /// <param name="Name">The person as a moderator would recognise them, when a name is known.</param>
 /// <param name="RoleName">The role's name on the platform being changed, for a role change.</param>
 /// <param name="Why">One plain sentence saying what made this change necessary.</param>
+/// <param name="GroupOwner">
+/// True for a change to the group owner's group roles. It is listed and never made.
+/// </param>
 public sealed record PlannedChange(
     string What,
     string Platform,
@@ -27,10 +30,14 @@ public sealed record PlannedChange(
     string? DiscordUserId,
     string? Name,
     string? RoleName,
-    string Why);
+    string Why,
+    bool GroupOwner = false);
 
 /// <summary>What one role sync pass did, or would do.</summary>
-/// <param name="Found">Every difference the pairs cover, whether or not this pass acted on it.</param>
+/// <param name="Found">
+/// Every difference the pairs cover, whether or not this pass acted on it, except the ones only a
+/// change to the group owner's group roles would settle.
+/// </param>
 /// <param name="Given">Roles given to match the deciding side.</param>
 /// <param name="Taken">Roles taken away to match the deciding side.</param>
 /// <param name="Disagreed">Differences on pairs where nobody decides, recorded and left alone.</param>
@@ -50,6 +57,7 @@ public sealed record RoleSyncPass(
 /// <param name="VRChatRoleName">The paired group role's name.</param>
 /// <param name="DiscordRoleName">The paired Discord role's name.</param>
 /// <param name="HeldIn">Which platform they hold the role on, from <see cref="SyncPlatforms"/>.</param>
+/// <param name="GroupOwner">True when this is the group's owner.</param>
 public sealed record OutOfStepMember(
     string? Rank,
     string? VRChatUserId,
@@ -57,7 +65,8 @@ public sealed record OutOfStepMember(
     string? Name,
     string? VRChatRoleName,
     string? DiscordRoleName,
-    string HeldIn);
+    string HeldIn,
+    bool GroupOwner = false);
 
 /// <summary>Everyone out of step, in pair order.</summary>
 /// <param name="Total">Every person found, even if <see cref="Members"/> was cut short.</param>

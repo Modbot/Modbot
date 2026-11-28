@@ -48,6 +48,15 @@ public sealed record SupporterPass(int Given, int Taken, int Thanked, int Left, 
 /// through the gate at background priority, on the same budget as every other group role change.
 /// </para>
 /// <para>
+/// <strong>The group owner's group roles are left alone</strong>, because VRChat answered Forbidden
+/// to changing them: nothing is asked and nothing is a problem, while the Discord role, the
+/// thank-you and a change to any other VRChat account go on as usual. A record of a role Modbot gave
+/// that account is kept while the same role is still wanted on it, so it can be taken back if the
+/// group changes owner. One no longer wanted is dropped: it cannot be taken back, and a supporter has
+/// room for only one record, so keeping it would stop a role being given to another account. With no
+/// stored group info nobody is known to be the owner.
+/// </para>
+/// <para>
 /// <strong>Pace.</strong> At most <see cref="MaxChangesPerPass"/> role changes and
 /// <see cref="MaxThanksPerPass"/> messages a pass, one pass a minute. After a refusal a supporter is
 /// left alone for <see cref="TryAgainAfter"/>.
@@ -72,7 +81,11 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
 
         var settings = await db.Settings.AsNoTracking()
             .Where(s => s.Id == 1)
-            .Select(s => new { s.DiscordGuildId, s.ManagedGroupId, s.SupporterThanksText, s.KofiRolesOffDays, s.PatreonRolesOffDays })
+            .Select(s => new
+            {
+                s.DiscordGuildId, s.ManagedGroupId, s.GroupInfoSnapshot,
+                s.SupporterThanksText, s.KofiRolesOffDays, s.PatreonRolesOffDays,
+            })
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
 
@@ -80,6 +93,7 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
             return SupporterPass.Empty;
 
         var groupId = string.IsNullOrWhiteSpace(settings.ManagedGroupId) ? null : settings.ManagedGroupId;
+        var ownerId = StoredGroupOwner.ReadId(settings.GroupInfoSnapshot);
         var now = clock.UtcNow;
 
         // Everybody who is paid up (matched or not, so a lapsed one is marked ended either way), and
@@ -125,7 +139,7 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
             // still recorded from before their account was cleared is let go of, so it is not left stuck.
             if (supporter.DiscordUserId is null)
             {
-                await LetGoOfRolesWithoutAccountAsync(supporter, now, tally, ct).ConfigureAwait(false);
+                await LetGoOfRolesWithoutAccountAsync(supporter, ownerId, now, tally, ct).ConfigureAwait(false);
                 await db.SaveChangesAsync(ct).ConfigureAwait(false);
                 continue;
             }
@@ -146,6 +160,29 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
             var wantUser = wantVRChat is null
                 ? null
                 : await db.LinkedVRChatUserIdAsync(supporter.DiscordUserId!, ct).ConfigureAwait(false);
+
+            // The group owner's roles are left alone (see the remarks on this class). Nothing is wanted
+            // on that account unless the record already says exactly this role is on it, and any other
+            // record of a role on it is dropped before it could be asked to come off.
+            var ownerSkipped = false;
+
+            if (StoredGroupOwner.Owns(ownerId, wantUser)
+                && !(supporter.GivenVRChatUserId == wantUser && supporter.GivenVRChatRoleId == wantVRChat))
+            {
+                wantUser = null;
+                ownerSkipped = true;
+            }
+
+            var droppedOwnersRecord = StoredGroupOwner.Owns(ownerId, supporter.GivenVRChatUserId)
+                && (supporter.GivenVRChatUserId != wantUser || supporter.GivenVRChatRoleId != wantVRChat);
+
+            if (droppedOwnersRecord)
+            {
+                supporter.GivenVRChatRoleId = null;
+                supporter.GivenVRChatUserId = null;
+                supporter.UpdatedAt = now;
+                ownerSkipped = true;
+            }
 
             // A role they already hold was not given by Modbot, so Modbot neither records nor later takes it.
             // "Already hold" is read from the roles stored for the member, which can lag a little behind
@@ -169,6 +206,22 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
                 && await HoldsGroupRoleAsync(groupId!, wantUser, wantVRChat, ct).ConfigureAwait(false);
             var vrchatOutOfStep = vrchatDiffers
                 && !(heldVRChat && supporter.GivenVRChatRoleId is null && supporter.GivenVRChatUserId is null);
+
+            // With nothing left to try, a refusal from before the owner was left out would stay on the
+            // page for good. The wait itself is not cut short: a thank-you Discord held back uses it too.
+            if (ownerSkipped && !discordOutOfStep && !vrchatOutOfStep && supporter.TryAgainAt is { } retryAt)
+            {
+                var waitOver = now >= retryAt;
+
+                if (waitOver || droppedOwnersRecord)
+                {
+                    supporter.Problem = null;
+                    supporter.UpdatedAt = now;
+                }
+
+                if (waitOver)
+                    supporter.TryAgainAt = null;
+            }
 
             if (discordOutOfStep || vrchatOutOfStep)
             {
@@ -220,9 +273,11 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
     /// A supporter with no Discord account that still has a role on record (their account was cleared
     /// after Modbot gave it). The Discord role cannot be taken back, because the account it went to is
     /// no longer known, so the record is cleared. The VRChat role names its own VRChat account, so it
-    /// is taken from there; a refusal keeps the record and is tried again later.
+    /// is taken from there; a refusal keeps the record and is tried again later. A role recorded on the
+    /// group owner's account cannot be taken back, so that record is cleared without asking.
     /// </summary>
-    private async Task LetGoOfRolesWithoutAccountAsync(Supporter supporter, DateTimeOffset now, Tally tally, CancellationToken ct)
+    private async Task LetGoOfRolesWithoutAccountAsync(
+        Supporter supporter, string? ownerId, DateTimeOffset now, Tally tally, CancellationToken ct)
     {
         supporter.GivenDiscordRoleId = null;
         supporter.GivenDiscordUserId = null;
@@ -232,6 +287,16 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
             // Nothing recorded, or half a record that cannot be acted on: start clean.
             supporter.GivenVRChatRoleId = null;
             supporter.GivenVRChatUserId = null;
+            return;
+        }
+
+        if (StoredGroupOwner.Owns(ownerId, user))
+        {
+            supporter.GivenVRChatRoleId = null;
+            supporter.GivenVRChatUserId = null;
+            supporter.Problem = null;
+            supporter.TryAgainAt = null;
+            supporter.UpdatedAt = now;
             return;
         }
 

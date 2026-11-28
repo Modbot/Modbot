@@ -37,6 +37,10 @@ namespace Modbot.Api.Features.GroupPage;
 /// Modbot will not change its own VRChat account's roles, for the reason it will not ban itself:
 /// taking its management role away takes away the access everything else depends on.
 /// </para>
+/// <para>
+/// The group owner's roles are refused here without asking VRChat, which answered Forbidden to
+/// changing them. With no stored group info nobody is known to be the owner.
+/// </para>
 /// </remarks>
 public static class GroupMemberRoleEndpoints
 {
@@ -65,7 +69,8 @@ public static class GroupMemberRoleEndpoints
                 + "with the role ids VRChat says they now have. One request, never retried; a refusal "
                 + "answers with VRChat's own message, and a 403 for a permission Modbot's VRChat "
                 + "account lacks names it in `missingGroupPermission`. Once VRChat accepts, the audit "
-                + "log records who gave it, on the member's history.")
+                + "log records who gave it, on the member's history. VRChat does not allow changing "
+                + "the group owner's roles, so naming the owner answers 400.")
             .Produces<GroupMemberRoles>()
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden)
@@ -92,7 +97,9 @@ public static class GroupMemberRoleEndpoints
             .WithDescription(
                 "Take one of the group's roles away from the member named in the address, on VRChat. "
                 + "Answers with the role ids VRChat says they still have. One request, never retried. "
-                + "Once VRChat accepts, the audit log records who took it, on the member's history.")
+                + "Once VRChat accepts, the audit log records who took it, on the member's history. "
+                + "VRChat does not allow changing the group owner's roles, so naming the owner "
+                + "answers 400.")
             .Produces<GroupMemberRoles>()
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden)
@@ -135,6 +142,11 @@ public static class GroupMemberRoleEndpoints
         if (settings.VRChatSessionUserId is { Length: > 0 } self && string.Equals(self, userId, StringComparison.Ordinal))
             return GroupPageAnswers.Invalid("That is the account Modbot signs in as. Modbot will not change its own roles.");
 
+        var snapshot = GroupInfoSnapshot.Parse(settings.GroupInfoSnapshot);
+
+        if (snapshot?.IsOwner(userId) == true)
+            return GroupPageAnswers.Invalid("VRChat does not allow changing the group owner's roles.");
+
         var operation = giving ? "AddGroupMemberRole" : "RemoveGroupMemberRole";
 
         var answer = giving
@@ -149,7 +161,7 @@ public static class GroupMemberRoleEndpoints
                 : GroupPageAnswers.Refused(answer, operation, groupId, settings);
         }
 
-        var roleName = GroupInfoSnapshot.Parse(settings.GroupInfoSnapshot)?.Roles
+        var roleName = snapshot?.Roles
             .FirstOrDefault(r => string.Equals(r.Id, roleId, StringComparison.Ordinal))?.Name;
 
         await GroupPageAnswers.WriteFactAsync(

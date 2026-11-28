@@ -35,6 +35,7 @@ public sealed record SupporterTierView(
 /// <param name="DiscordRoleGiven">Modbot has given the Discord role.</param>
 /// <param name="VRChatRoleGiven">Modbot has given the VRChat group role.</param>
 /// <param name="VRChatLinked">Their Discord account is linked to a VRChat account.</param>
+/// <param name="GroupOwner">The VRChat account linked to it is the group's owner.</param>
 /// <param name="Problem">The last refusal, as a sentence.</param>
 /// <param name="Code">The site's code for their latest payment, which they can give staff to be matched.</param>
 public sealed record SupporterView(
@@ -52,6 +53,7 @@ public sealed record SupporterView(
     bool DiscordRoleGiven,
     bool VRChatRoleGiven,
     bool VRChatLinked,
+    bool GroupOwner,
     string? Problem,
     string? Code);
 
@@ -381,11 +383,12 @@ public static class SupporterEndpoints
                 .Where(m => m.GuildId == settings.DiscordGuildId && discordIds.Contains(m.UserId))
                 .ToDictionaryAsync(m => m.UserId, m => m.DisplayName, StringComparer.Ordinal, ct);
 
+        // The VRChat account each of them is linked to.
         var linked = (await db.ActiveAccountLinks()
                 .Where(l => discordIds.Contains(l.DiscordUserId))
-                .Select(l => l.DiscordUserId)
+                .Select(l => new { l.DiscordUserId, l.VRChatUserId })
                 .ToListAsync(ct))
-            .ToHashSet(StringComparer.Ordinal);
+            .ToLookup(l => l.DiscordUserId, l => l.VRChatUserId, StringComparer.Ordinal);
 
         // The latest code for each: the one on the newest receipt. Only Ko-fi has a receipt code for a
         // supporter to give staff; Patreon's is a member id and a date.
@@ -398,7 +401,8 @@ public static class SupporterEndpoints
 
         var tierNames = tiers.ToDictionary(t => t.Id, t => t.Name);
 
-        var groupRoles = (GroupInfoSnapshot.Parse(settings.GroupInfoSnapshot)?.Roles ?? [])
+        var group = GroupInfoSnapshot.Parse(settings.GroupInfoSnapshot);
+        var groupRoles = (group?.Roles ?? [])
             .Select(r => new GroupRoleView(r.Id, string.IsNullOrWhiteSpace(r.Name) ? r.Id : r.Name!))
             .ToList();
 
@@ -423,6 +427,7 @@ public static class SupporterEndpoints
                 s.GivenDiscordRoleId is not null,
                 s.GivenVRChatRoleId is not null,
                 s.DiscordUserId is { } u && linked.Contains(u),
+                s.DiscordUserId is { } o && linked[o].Any(id => group?.IsOwner(id) == true),
                 s.Problem,
                 codes.GetValueOrDefault(s.Id)))],
             groupRoles,

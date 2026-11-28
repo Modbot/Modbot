@@ -45,6 +45,12 @@ namespace Modbot.Discord.Sync;
 /// refusal per pass forever.
 /// </para>
 /// <para>
+/// <strong>The group owner's group roles are left alone.</strong> VRChat answered Forbidden to
+/// changing them, so a change that would land on them is listed, marked as the owner's, and never
+/// asked for or counted. Their Discord roles are kept in step like anybody else's. With no stored
+/// group info nobody is known to be the owner.
+/// </para>
+/// <para>
 /// <strong>Pace.</strong> At most <see cref="MaxChangesPerPass"/> changes a pass, and a pass a
 /// minute — the same shape the linked-member roles job already uses, for the same reason: Discord
 /// queues the bot's requests behind one another, so a sync that fired a thousand of them would
@@ -119,7 +125,7 @@ public sealed class RoleSync
     {
         var settings = await _db.Settings.AsNoTracking()
             .Where(s => s.Id == 1)
-            .Select(s => new { s.DiscordGuildId, s.ManagedGroupId, s.DiscordRoleSyncOn })
+            .Select(s => new { s.DiscordGuildId, s.ManagedGroupId, s.DiscordRoleSyncOn, s.GroupInfoSnapshot })
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
 
@@ -148,6 +154,8 @@ public sealed class RoleSync
 
         var saidRecently = await SaidRecentlyAsync(ct).ConfigureAwait(false);
 
+        var ownerId = StoredGroupOwner.ReadId(settings!.GroupInfoSnapshot);
+
         var changes = new List<PlannedChange>();
         var tally = new Tally();
 
@@ -165,10 +173,9 @@ public sealed class RoleSync
                 if (inGroup == inServer)
                     continue;
 
-                tally.Found++;
-
                 if (pair.Decides == RoleSyncDecides.Nobody)
                 {
+                    tally.Found++;
                     tally.Disagreed++;
 
                     Add(changes, new PlannedChange(
@@ -190,6 +197,7 @@ public sealed class RoleSync
 
                 var toDiscord = pair.Decides == RoleSyncDecides.VRChat;
                 var give = toDiscord ? inGroup : inServer;
+                var ownersGroupRole = !toDiscord && StoredGroupOwner.Owns(ownerId, person.VRChatUserId);
 
                 Add(changes, new PlannedChange(
                     give ? CopyKinds.RoleGiven : CopyKinds.RoleTaken,
@@ -198,7 +206,15 @@ public sealed class RoleSync
                     person.DiscordUserId,
                     name,
                     toDiscord ? NameOf(pair, discordRoles) : pair.VRChatRoleName,
-                    Why(pair.Decides, give)));
+                    Why(pair.Decides, give),
+                    GroupOwner: ownersGroupRole));
+
+                // Before the limit below, so it uses none of the pass: no request, copy record,
+                // fact or problem, and it is not one of the changes found.
+                if (ownersGroupRole)
+                    continue;
+
+                tally.Found++;
 
                 if (!apply)
                     continue;
@@ -238,7 +254,7 @@ public sealed class RoleSync
     {
         var settings = await _db.Settings.AsNoTracking()
             .Where(s => s.Id == 1)
-            .Select(s => new { s.DiscordGuildId, s.ManagedGroupId })
+            .Select(s => new { s.DiscordGuildId, s.ManagedGroupId, s.GroupInfoSnapshot })
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
 
@@ -261,6 +277,7 @@ public sealed class RoleSync
 
         var people = await LinkedPeopleAsync(guildId, groupId, ct).ConfigureAwait(false);
         var held = people.Select(p => (Person: p, InGroup: Ids(p.GroupRoles), InServer: Ids(p.DiscordRoles))).ToList();
+        var ownerId = StoredGroupOwner.ReadId(settings!.GroupInfoSnapshot);
 
         var found = new List<OutOfStepMember>();
 
@@ -282,7 +299,8 @@ public sealed class RoleSync
                     person.VRChatDisplayName ?? person.DiscordName,
                     pair.VRChatRoleName,
                     NameOf(pair, discordRoles),
-                    inGroup ? SyncPlatforms.VRChat : SyncPlatforms.Discord));
+                    inGroup ? SyncPlatforms.VRChat : SyncPlatforms.Discord,
+                    GroupOwner: StoredGroupOwner.Owns(ownerId, person.VRChatUserId)));
             }
 
             found.AddRange(rows.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase));

@@ -69,13 +69,15 @@ public sealed record RolePairUpdate(string VRChatRoleId, string DiscordRoleId, s
 
 /// <summary>One person out of step on one pair.</summary>
 /// <param name="HeldIn">vrchat or discord: where they hold the role.</param>
+/// <param name="GroupOwner">True when this is the group's owner.</param>
 public sealed record OutOfStepMemberView(
     string? VRChatUserId,
     string? DiscordUserId,
     string? Name,
     string? VRChatRoleName,
     string? DiscordRoleName,
-    string HeldIn);
+    string HeldIn,
+    bool GroupOwner);
 
 /// <summary>The people out of step on the pairs with one rank. A null rank is the pairs with none.</summary>
 public sealed record OutOfStepRankView(string? Rank, IReadOnlyList<OutOfStepMemberView> Members);
@@ -84,6 +86,7 @@ public sealed record OutOfStepRankView(string? Rank, IReadOnlyList<OutOfStepMemb
 public sealed record OutOfStepView(int Total, IReadOnlyList<OutOfStepRankView> Ranks);
 
 /// <summary>One change a sync would make, for the screen.</summary>
+/// <param name="GroupOwner">True for a change to the group owner's group roles, which is never made.</param>
 public sealed record PlannedChangeView(
     string What,
     string Platform,
@@ -91,7 +94,8 @@ public sealed record PlannedChangeView(
     string? DiscordUserId,
     string? Name,
     string? RoleName,
-    string Why);
+    string Why,
+    bool GroupOwner);
 
 public sealed record SyncPreviewView(int Total, IReadOnlyList<PlannedChangeView> Changes, string? Problem);
 
@@ -436,7 +440,8 @@ public static class DiscordSyncEndpoints
                 x.Group.Key.Length == 0 ? null : x.Group.First().Rank,
                 x.Group
                     .Select(m => new OutOfStepMemberView(
-                        m.VRChatUserId, m.DiscordUserId, m.Name, m.VRChatRoleName, m.DiscordRoleName, m.HeldIn))
+                        m.VRChatUserId, m.DiscordUserId, m.Name, m.VRChatRoleName, m.DiscordRoleName, m.HeldIn,
+                        m.GroupOwner))
                     .ToList()))
             .ToList();
 
@@ -554,7 +559,8 @@ public static class DiscordSyncEndpoints
     private static SyncPreviewView View(SyncPreview preview) => new(
         preview.Total,
         preview.Changes
-            .Select(c => new PlannedChangeView(c.What, c.Platform, c.VRChatUserId, c.DiscordUserId, c.Name, c.RoleName, c.Why))
+            .Select(c => new PlannedChangeView(
+                c.What, c.Platform, c.VRChatUserId, c.DiscordUserId, c.Name, c.RoleName, c.Why, c.GroupOwner))
             .ToList(),
         preview.Problem);
 }
