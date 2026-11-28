@@ -1,3 +1,4 @@
+using Modbot.Core.Moderation;
 using Modbot.VRChat.Sync;
 using VRChat.API.Model;
 
@@ -147,6 +148,34 @@ public class GroupInfoSnapshotTests
         Assert.Null(GroupInfoSnapshot.Parse("{ this is not json"));
         Assert.Null(GroupInfoSnapshot.Parse(null));
         Assert.Null(GroupInfoSnapshot.Parse("  "));
+    }
+
+    /// <summary>
+    /// The Discord side reads the owner from the stored JSON without this type, so what one writes
+    /// the other has to read.
+    /// </summary>
+    [Fact]
+    public void TheStoredOwnerReaderReadsWhatTheSnapshotWrites()
+    {
+        var stored = GroupInfoSnapshot.From(Group()).ToJson();
+
+        Assert.Equal("usr_owner", StoredGroupOwner.ReadId(stored));
+        Assert.True(StoredGroupOwner.Owns(StoredGroupOwner.ReadId(stored), "usr_owner"));
+        Assert.False(StoredGroupOwner.Owns(StoredGroupOwner.ReadId(stored), "usr_member"));
+    }
+
+    [Fact]
+    public void WithNoStoredOwnerNobodyIsTheOwner()
+    {
+        var group = Group();
+        group.OwnerId = null!;
+
+        Assert.Null(StoredGroupOwner.ReadId(GroupInfoSnapshot.From(group).ToJson()));
+        Assert.Null(StoredGroupOwner.ReadId(null));
+        Assert.Null(StoredGroupOwner.ReadId("  "));
+        Assert.Null(StoredGroupOwner.ReadId("{ this is not json"));
+        Assert.False(StoredGroupOwner.Owns(null, "usr_member"));
+        Assert.False(StoredGroupOwner.Owns(null, null));
     }
 
     internal static Group Group() => new()

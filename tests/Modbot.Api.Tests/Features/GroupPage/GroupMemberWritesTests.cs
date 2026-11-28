@@ -33,7 +33,7 @@ public class GroupMemberWritesTests
 
     public GroupMemberWritesTests(PostgresFixture db) => _db = db;
 
-    private async Task<ReadSurfaceTestHost> StartAsync(FakeVRChatGate gate, CancellationToken ct)
+    private async Task<ReadSurfaceTestHost> StartAsync(FakeVRChatGate gate, CancellationToken ct, string? ownerId = null)
     {
         var host = await ReadSurfaceTestHost.StartAsync(_db, gate);
         await host.ResetAsync(ct);
@@ -52,6 +52,7 @@ public class GroupMemberWritesTests
         {
             Id = GroupId,
             Name = "Test Group",
+            OwnerId = ownerId!,
             Roles = [new GroupRole { Id = "grol_mod", Name = "Moderator", Order = 1, Permissions = [] }],
         }).ToJson();
 
@@ -132,6 +133,47 @@ public class GroupMemberWritesTests
             (await SendAsync(host, HttpMethod.Delete, $"/api/group/members/{Self}/roles/grol_mod", cookie, ct)).StatusCode);
 
         Assert.Empty(gate.Calls);
+    }
+
+    [Fact]
+    public async Task TheGroupOwnersRoles_AreRefusedWithoutAskingVRChat()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var gate = new FakeVRChatGate();
+        await using var host = await StartAsync(gate, ct, ownerId: Person);
+
+        var cookie = await host.SignedInAsync(ModbotPermissions.ManageGroupRoles, ct);
+
+        foreach (var method in new[] { HttpMethod.Put, HttpMethod.Delete })
+        {
+            var response = await SendAsync(host, method, $"/api/group/members/{Person}/roles/grol_mod", cookie, ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Contains("group owner", await response.Content.ReadAsStringAsync(ct), StringComparison.Ordinal);
+        }
+
+        Assert.Empty(gate.Calls);
+        Assert.Empty(await FactsAsync(host, FactType.GroupRoleGiven, ct));
+        Assert.Empty(await FactsAsync(host, FactType.GroupRoleTaken, ct));
+
+        // The stored owner must not outlive this test in the shared database.
+        await host.ResetAsync(ct);
+    }
+
+    [Fact]
+    public async Task SomeoneWhoIsNotTheGroupOwner_IsStillGivenARole()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var gate = new FakeVRChatGate().Returns("AddGroupMemberRole", VRChatResult<List<string>>.Ok(["grol_mod"], 200, """["grol_mod"]"""));
+        await using var host = await StartAsync(gate, ct, ownerId: "usr_owner");
+
+        var cookie = await host.SignedInAsync(ModbotPermissions.ManageGroupRoles, ct);
+        var response = await SendAsync(host, HttpMethod.Put, $"/api/group/members/{Person}/roles/grol_mod", cookie, ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Single(gate.Calls);
+
+        await host.ResetAsync(ct);
     }
 
     [Fact]

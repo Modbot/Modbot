@@ -228,6 +228,48 @@ public class AgeCheckTests
     }
 
     [Fact]
+    public async Task TheGroupOwner_IsNotAskedForTheGroupRole_ButTheRestOfTheCheckStands()
+    {
+        var (host, discord, gate, checker) = await StartAsync(more: s => s.GroupInfoSnapshot = OwnedBy(Linked));
+        await using var _ = host;
+
+        var answer = await RunAsync(host, new AgeCheckRequest(checker, AgeCheckMethods.Badge, Member, null));
+
+        Assert.True(answer.Done);
+        Assert.Empty(gate.Calls);
+        Assert.Contains(answer.Lines, l => l.Contains("owns the VRChat group", StringComparison.Ordinal));
+        Assert.Equal(2, discord.RoleChanges.Count);
+        Assert.True((await PersonAsync(host, Linked))!.Is18PlusVerified);
+        Assert.Empty(await FactsAsync(host, FactType.GroupRoleGiven));
+
+        // The stored owner must not outlive this test in the shared database.
+        await host.ResetAsync(Ct);
+    }
+
+    [Fact]
+    public async Task SomeoneWhoIsNotTheGroupOwner_StillGetsTheGroupRole()
+    {
+        var (host, _, gate, checker) = await StartAsync(more: s => s.GroupInfoSnapshot = OwnedBy(Other));
+        await using var _ = host;
+
+        var answer = await RunAsync(host, new AgeCheckRequest(checker, AgeCheckMethods.Badge, Member, null));
+
+        Assert.True(answer.Done);
+        Assert.Single(gate.Calls);
+        Assert.Single(await FactsAsync(host, FactType.GroupRoleGiven));
+
+        await host.ResetAsync(Ct);
+    }
+
+    private static string OwnedBy(string ownerId) => GroupInfoSnapshot.From(new Group
+    {
+        Id = GroupId,
+        Name = "Test Group",
+        OwnerId = ownerId,
+        Roles = [new GroupRole { Id = "grol_adult", Name = "Adult", Order = 1, Permissions = [] }],
+    }).ToJson();
+
+    [Fact]
     public async Task TheProfilesButton_FindsTheLinkedMemberItself()
     {
         var (host, discord, _, checker) = await StartAsync();
