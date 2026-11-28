@@ -109,9 +109,9 @@ public static class ChatView
         var t = look.Tokens;
         var v = look.VRChat;
 
-        var ink = v?.Icon ?? t.TextBrush;
-        var bright = v?.Bright ?? t.AccentBrush;
-        var track = v?.Edge ?? t.Surface3Brush;
+        var ink = v.Icon;
+        var bright = v.Bright;
+        var track = v.Edge;
 
         var row = new StackPanel
         {
@@ -128,7 +128,7 @@ public static class ChatView
             Child = ButtonView.Dictation(mic.State, frame, ink, bright, mic.Level),
         });
 
-        var label = Words(mic.Label, v?.Text ?? t.TextBrush, t);
+        var label = Words(mic.Label, v.Text, t);
         label.TextWrapping = TextWrapping.NoWrap;
         label.FontWeight = FontWeight.SemiBold;
         label.VerticalAlignment = VerticalAlignment.Center;
@@ -136,7 +136,7 @@ public static class ChatView
 
         if (mic.PercentText.Length > 0)
         {
-            var percent = Words(mic.PercentText, v?.Subtext ?? t.TextDimBrush, t);
+            var percent = Words(mic.PercentText, v.Subtext, t);
             percent.VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(percent);
         }
@@ -150,9 +150,9 @@ public static class ChatView
         return new Border
         {
             Tag = target ?? new OverlayTarget.ChatMic(),
-            Background = v?.Button ?? t.Surface2Brush,
-            BorderBrush = v?.RaisedEdge ?? t.Border2Brush,
-            BorderThickness = new Thickness(v is null ? t.Density.Hairline : VRChatLook.EdgeWidth),
+            Background = v.Button,
+            BorderBrush = v.RaisedEdge,
+            BorderThickness = new Thickness(VRChatLook.EdgeWidth),
             CornerRadius = new CornerRadius(t.Density.Radius * 2),
             Padding = new Thickness(10, 6),
             Child = row,

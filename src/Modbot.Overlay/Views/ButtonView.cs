@@ -15,9 +15,8 @@ namespace Modbot.Overlay.Views;
 /// <para><strong>One card, one thing to point at.</strong> An eye, the label and the shortcut under
 /// it. The eye is open on "Show" and struck through on "Hide", so the picture says what the click
 /// will do as the word does.</para>
-/// <para><strong>The same card in both looks.</strong> The Modbot look draws it as the other
-/// headset cards are drawn; the VRChat look uses the button colour, the raised edge and the soft
-/// shadow its pop-ups use.</para>
+/// <para><strong>One card in every colour choice.</strong> It uses the button colour, the raised
+/// edge and the soft shadow the pop-ups use.</para>
 /// <para>The shortcut is text that was handed in, placed as text and kept to one line. A long one is
 /// shrunk to fit the card rather than cut off, because a stick and a direction are the words that
 /// matter in it. While the stick is held the line counts down ("Hide in 3") and a bar along the foot
@@ -58,16 +57,15 @@ public static class ButtonView
 
     private static Control Card(ButtonScreen screen, OverlayLook look)
     {
-        var t = look.Tokens;
         var v = look.VRChat;
 
-        var fill = v?.Button ?? t.SurfaceBrush;
-        var ink = v?.Icon ?? t.TextBrush;
-        var words = v?.Text ?? t.TextBrush;
-        var dim = v?.Subtext ?? t.TextDimBrush;
+        var fill = v.Button;
+        var ink = v.Icon;
+        var words = v.Text;
+        var dim = v.Subtext;
 
-        var bright = v?.Bright ?? t.AccentBrush;
-        var track = v?.Edge ?? t.Surface3Brush;
+        var bright = v.Bright;
+        var track = v.Edge;
 
         Control face;
         object? tag;
@@ -111,10 +109,10 @@ public static class ButtonView
             Tag = tag,
             Margin = new Thickness(Margin),
             Background = fill,
-            BorderBrush = v?.RaisedEdge ?? t.Border2Brush,
-            BorderThickness = new Thickness(v is null ? t.Density.Hairline : VRChatLook.EdgeWidth),
-            CornerRadius = v is null ? t.CornerRadius : new CornerRadius(VRChatLook.CardRadius),
-            BoxShadow = v?.CardShadow ?? default,
+            BorderBrush = v.RaisedEdge,
+            BorderThickness = new Thickness(VRChatLook.EdgeWidth),
+            CornerRadius = new CornerRadius(VRChatLook.CardRadius),
+            BoxShadow = v.CardShadow,
             Padding = new Thickness(6),
             Child = face,
         };
