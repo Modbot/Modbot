@@ -175,6 +175,21 @@ public sealed class ClipSenderTests : IDisposable
     }
 
     [Fact]
+    public async Task AnActionMissingFromTheFinishedCopyIsAnsweredNotRecording()
+    {
+        // The recorder said the recording held the action; the finished file ends before it.
+        _source.FinishedLength = TimeSpan.FromMinutes(1);
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.Equal(ClipRequestWire.NotRecording, Assert.Single(_uploader.Answers));
+        Assert.EndsWith("but none was sent: the action was not in the recording.", Assert.Single(_notes));
+        Assert.Empty(_uploader.Uploads);
+        Assert.Equal(1, _source.Copies);
+        Assert.Equal(0, _cutter.Calls);
+    }
+
+    [Fact]
     public async Task AServerThatRefusesNotRecordingIsSentClipsOff()
     {
         _source.Recording = false;
@@ -344,6 +359,10 @@ public sealed class ClipSenderTests : IDisposable
         public bool Recording { get; set; }
         public long WholeBytes { get; set; }
         public bool NothingToCopy { get; set; }
+
+        /// <summary>How long a copy turns out to run, when not what the recorder said.</summary>
+        public TimeSpan? FinishedLength { get; set; }
+
         public int Copies { get; private set; }
         public List<RecordingSpan> Live { get; } = [];
 
@@ -360,7 +379,7 @@ public sealed class ClipSenderTests : IDisposable
             var span = Live.First(s => s.Path == rollingPath);
             await File.WriteAllBytesAsync(destination, new byte[WholeBytes], ct);
             Live.Remove(span);
-            return new SavedRecording(destination, span.StartedAt, span.Length, WholeBytes);
+            return new SavedRecording(destination, span.StartedAt, FinishedLength ?? span.Length, WholeBytes);
         }
     }
 

@@ -615,7 +615,9 @@ minutes, once, and no larger than 100 MB; it refuses anything else. The client w
 sends to its Audit Log page. A stolen device sign-in can answer a request the server already sent
 to that device with a file; it cannot upload anything unasked, ask for a clip, or read anything it
 could not read before. With the box unticked the client sends no clip and answers every request
-that Clips was off.
+that Clips was off. With the box ticked and Clips on, but nothing recorded to send or the action
+not in the recording, the client tells that server it was not recording, and nothing else about the
+recording. A server too old to know that answer is told Clips was off.
 
 **The desktop overlay, and the small Modbot bubble it puts in VRChat's row of key hints, ask
 Windows where VRChat's window is, how big it is and whether it is minimised.** They use the answer

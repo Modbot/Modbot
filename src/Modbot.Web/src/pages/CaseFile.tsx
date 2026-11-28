@@ -279,6 +279,7 @@ function Header({
 const clipBadgeVariant = {
   Asked: 'info',
   Attached: 'ok',
+  ClipsOff: 'outline',
   NotInInstance: 'outline',
 } as const
 

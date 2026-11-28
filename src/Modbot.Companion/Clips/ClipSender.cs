@@ -246,7 +246,7 @@ public sealed class ClipSender : IDisposable
         var whole = new RecordingSpan(copy.Saved.Path, copy.Saved.StartedAt, copy.Saved.Length);
         plan = ClipSendRules.Plan(action, [whole], _source.BitsPerSecond, _maxBytes);
         if (plan is null)
-            return new Prepared(null, ClipRequestWire.CouldNotCut, "the action was not in the recording", copy, null);
+            return new Prepared(null, NoRecordingWord(), "the action was not in the recording", copy, null);
 
         var cutPath = Path.Combine(_folder, $"clip-{request.RequestId:N}.mp4");
         ClipCut cut;
