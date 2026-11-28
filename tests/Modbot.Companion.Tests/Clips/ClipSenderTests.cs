@@ -187,6 +187,35 @@ public sealed class ClipSenderTests : IDisposable
     }
 
     [Fact]
+    public async Task ARequestThatClosesAfterNotRecordingIsRefusedIsStillNoted()
+    {
+        _source.Recording = false;
+        _uploader.Refused.Add(ClipRequestWire.NotRecording);
+        _uploader.OnRefused = () => _clock.UtcNow = Action + TimeSpan.FromMinutes(11);
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.Equal(ClipRequestWire.NotRecording, Assert.Single(_uploader.Answers));
+        Assert.Single(_notes);
+    }
+
+    [Theory]
+    [InlineData(true, true, "Clips was not recording")]
+    [InlineData(false, true, "Clips is off")]
+    [InlineData(true, false, "Send clips for my actions automatically is off")]
+    [InlineData(false, false, "Send clips for my actions automatically is off")]
+    public async Task TheNoteSaysWhyNothingWasSent(bool clipsAreOn, bool sendIsOn, string reason)
+    {
+        _clipsAreOn = clipsAreOn;
+        _sendIsOn = sendIsOn;
+        _source.Recording = false;
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.EndsWith($"but none was sent: {reason}.", Assert.Single(_notes));
+    }
+
+    [Fact]
     public async Task ACutThatFailedUploadsTheWholeRecordingWhenItIsUnderTheLimit()
     {
         _cutter.Default = CutFailed();
@@ -365,6 +394,9 @@ public sealed class ClipSenderTests : IDisposable
         /// <summary>Words this server does not take, as an older one does not.</summary>
         public HashSet<string> Refused { get; } = [];
 
+        /// <summary>Run as a word is refused, such as moving the clock on.</summary>
+        public Action? OnRefused { get; set; }
+
         public Task<ClipUploadResult> UploadAsync(ServerPairing pairing, Guid requestId, string path, CancellationToken ct)
         {
             Uploads.Add((requestId, new FileInfo(path).Length));
@@ -374,7 +406,11 @@ public sealed class ClipSenderTests : IDisposable
         public Task<ClipUploadResult> AnswerAsync(ServerPairing pairing, Guid requestId, string outcome, CancellationToken ct)
         {
             Answers.Add(outcome);
-            return Task.FromResult(Refused.Contains(outcome) ? ClipUploadResult.WordRefused : AnswerResult);
+            if (!Refused.Contains(outcome))
+                return Task.FromResult(AnswerResult);
+
+            OnRefused?.Invoke();
+            return Task.FromResult(ClipUploadResult.WordRefused);
         }
     }
 }

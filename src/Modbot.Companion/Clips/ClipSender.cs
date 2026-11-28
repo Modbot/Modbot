@@ -196,9 +196,13 @@ public sealed class ClipSender : IDisposable
         }
     }
 
-    private string NotSending() => _sendIsOn()
-        ? "Clips was not recording"
-        : "Send clips for my actions automatically is off";
+    private string NotSending()
+    {
+        if (!_sendIsOn())
+            return "Send clips for my actions automatically is off";
+
+        return _clipsAreOn() ? "Clips was not recording" : "Clips is off";
+    }
 
     /// <summary>Takes the right recording out of the recorder, cuts it and decides what goes.</summary>
     private async Task<Prepared> PrepareAsync(ClipRequestMessage request, DateTimeOffset action, CancellationToken ct)
@@ -318,14 +322,10 @@ public sealed class ClipSender : IDisposable
         var result = await _uploader.AnswerAsync(pairing, request.RequestId, word, ct).ConfigureAwait(false);
 
         // A server older than "not recording" refuses the word and leaves the request open, where
-        // it would turn into "Companion didn't answer". It gets the word it has instead.
-        if (result is ClipUploadResult.WordRefused && word == ClipRequestWire.NotRecording)
-        {
-            if (Past(expires))
-                return;
-
+        // it would turn into "Companion didn't answer". It gets the word it has instead, unless
+        // the request has closed meanwhile; the note below is written either way.
+        if (result is ClipUploadResult.WordRefused && word == ClipRequestWire.NotRecording && !Past(expires))
             result = await _uploader.AnswerAsync(pairing, request.RequestId, ClipRequestWire.ClipsOff, ct).ConfigureAwait(false);
-        }
 
         if (result is ClipUploadResult.NotOpen)
             return;

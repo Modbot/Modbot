@@ -637,8 +637,10 @@ public class CompanionSourceGuardTests
         // staff heads-up when a moderator presses Place or Clear (HeadsUps.cs, added 2026-10-02,
         // one POST per press and nothing ahead of it), and one sends the recorded clip for a clip
         // request the server made (HttpClipUploader.cs, added 2026-10-24: one upload, or one short
-        // answer, per request, only while Send clips for my actions is ticked, to the server that
-        // asked, with the device token), and one fetches the speech model for Dictate the same way
+        // answer, per request -- a short answer also follows an upload that failed, and a server
+        // that refuses the "not recording" answer is sent a second one -- only while Send clips for
+        // my actions is ticked, to the server that asked, with the device token), and one fetches
+        // the speech model for Dictate the same way
         // as the phrase model (DictationDownload.cs, added 2026-11-05: one download, the first time
         // somebody taps Dictate, never in a test copy), and one asks AI Chat whether the owner may use it and
         // sends the text that was dictated (HttpChatClient.cs, added 2026-11-05: a GET with no body, and

@@ -52,8 +52,10 @@ public sealed class ClipSettingsReports
     }
 
     /// <summary>
-    /// Whether any of these devices (a moderator's paired companions) last reported Clips on,
-    /// recording, the ten-minute setting and "Send clips for my actions automatically" ticked.
+    /// Whether any of these devices (a moderator's paired companions) last reported Clips on, at
+    /// least ten minutes, "Send clips for my actions automatically" ticked and "Discord's sound
+    /// too" ticked. Whether it was recording does not count
+    /// (<see cref="ClipSettingsReport.IsReady"/>).
     /// </summary>
     public bool IsReady(IEnumerable<Guid> deviceIds)
     {
