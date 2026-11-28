@@ -54,15 +54,16 @@ public static class ClipStatusLabels
     };
 
     /// <summary>
-    /// Every status except "Clip attached" and "Not in the instance" counts as a missed clip --
-    /// once the request is over. A request still waiting is neither.
+    /// A missed clip is "Clip failed to upload", "Clip couldn't be cut" or "Companion didn't
+    /// answer". "Clips was off" is not one: the automatic roles' "Clips ready" condition already
+    /// covers clips not being set up. A request still waiting is not one either.
     /// </summary>
     public static bool IsMissed(ClipStatus status) => status
-        is ClipStatus.UploadFailed or ClipStatus.CouldNotCut or ClipStatus.DidNotAnswer or ClipStatus.ClipsOff;
+        is ClipStatus.UploadFailed or ClipStatus.CouldNotCut or ClipStatus.DidNotAnswer;
 
     /// <summary>The statuses <see cref="IsMissed"/> is true for, for a database query.</summary>
     public static readonly ClipStatus[] Missed =
-        [ClipStatus.UploadFailed, ClipStatus.CouldNotCut, ClipStatus.DidNotAnswer, ClipStatus.ClipsOff];
+        [ClipStatus.UploadFailed, ClipStatus.CouldNotCut, ClipStatus.DidNotAnswer];
 
     /// <summary>What a companion may answer a request with.</summary>
     public static bool IsAnswer(ClipStatus status) => status
