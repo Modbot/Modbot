@@ -98,7 +98,7 @@ public static class NotificationView
             var marks = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
 
             if (popUp.Rank is { } rank)
-                marks.Children.Add(PersonMarks.RankLine(rank, t.Density.TextSmall, t));
+                marks.Children.Add(PersonMarks.RankMark(rank, t));
 
             if (popUp.EighteenPlus)
                 marks.Children.Add(PersonMarks.EighteenPlusChip(t));

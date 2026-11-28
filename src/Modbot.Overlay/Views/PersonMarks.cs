@@ -11,42 +11,47 @@ namespace Modbot.Overlay.Views;
 /// The marks drawn beside a person's name: their trust rank and Modbot's 18+ mark.
 /// </summary>
 /// <remarks>
-/// The join pop-up draws both, on the headset and on a monitor. The Instance list's and the Audit
-/// Log's rows use the 18+ mark from here too, with their own corner and text size. Each takes the
-/// tokens of the surface it is drawn on.
+/// The pop-ups, on the headset and on a monitor, the panel's alert card and the people-list rows
+/// draw the same rank mark. The pop-ups draw the 18+ mark from here too, and so do the Instance
+/// list's and the Audit Log's rows, with their own corner and text size. Each takes the tokens of
+/// the surface it is drawn on.
 /// </remarks>
 public static class PersonMarks
 {
     /// <summary>
-    /// A trust rank as a small mark in VRChat's colour for it, with the rank's name in dim text
-    /// beside it. The colour is the second channel and the word carries the meaning, so a rank
-    /// whose VRChat colour is dark on a dark panel still reads.
+    /// A trust rank: a dark, half see-through pill with only the rank's VRChat colour in it as a
+    /// dot, no words.
     /// </summary>
-    /// <remarks>
-    /// The dot is sized to the surface's small text, which keeps it at ten pixels on the headset,
-    /// where it was drawn first, and smaller beside a monitor's smaller text.
-    /// </remarks>
-    public static StackPanel RankLine(TrustRank rank, double size, DesignTokens t)
+    public static Control RankMark(TrustRank rank, DesignTokens t)
     {
         ArgumentNullException.ThrowIfNull(t);
 
-        var dot = t.Density.TextSmall * 0.625;
-        var mark = new Ellipse
+        // A line of words in the smallest size, so the pill is a block with the dot in it and not a
+        // thin strip. The line is never seen.
+        var line = Text(" ", t.Density.TextTiny, t.TextBrush, FontWeight.Bold);
+        line.Opacity = 0;
+
+        var dot = new Ellipse
         {
-            Width = dot,
-            Height = dot,
+            Width = 8,
+            Height = 8,
+            HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Fill = DesignTokens.Brush(Color.Parse(TrustRanks.Colour(rank))),
         };
 
-        var name = Text(TrustRanks.Name(rank), size, t.TextDimBrush);
-        name.VerticalAlignment = VerticalAlignment.Center;
-
-        return new StackPanel
+        return new Border
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 6,
-            Children = { mark, name },
+            Background = VRChatLook.PillGround,
+            BorderBrush = t.BorderBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(VRChatLook.PillRadius),
+            Padding = new Thickness(8, 2),
+
+            // As wide as the dot needs, also on a card that stacks its lines.
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new Grid { Children = { line, dot } },
         };
     }
 

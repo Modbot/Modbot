@@ -1,3 +1,4 @@
+using Avalonia.LogicalTree;
 using Modbot.Companion.Overlay;
 using Modbot.Overlay.Rendering;
 using Modbot.Overlay.Views;
@@ -42,6 +43,28 @@ public class OverlayViewTests
         using var renderer = new AvaloniaFrameRenderer(Width, Height);
         return renderer.Render(OverlayView.Build(screen)).ToArray();
     });
+
+    [Fact]
+    public void TheAlertCardShowsARankAsOnlyItsColouredDot()
+    {
+        var alert = new FlaggedJoinAlert("alert-1", "usr_8f2c", "Rin", "39911", "two prior kicks", 2, default)
+        {
+            TrustRank = TrustRank.TrustedUser,
+        };
+        var colour = Avalonia.Media.Color.Parse(TrustRanks.Colour(TrustRank.TrustedUser));
+
+        var (dots, texts) = AvaloniaTestHost.Run(() =>
+        {
+            var root = OverlayView.Build(Screen(alert: alert));
+            var found = root.GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>()
+                .Count(e => e.Fill is Avalonia.Media.ISolidColorBrush brush && brush.Color == colour);
+            var words = root.GetLogicalDescendants().OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text).ToList();
+            return (found, words);
+        });
+
+        Assert.Equal(1, dots);
+        Assert.DoesNotContain(TrustRanks.Name(TrustRank.TrustedUser), texts);
+    }
 
     [Fact]
     public void RendersARosterWithoutThrowing()

@@ -1281,7 +1281,7 @@ public sealed partial class OverlayView
             FontWeight.SemiBold));
 
         if (alert.TrustRank is { } rank)
-            lines.Children.Add(RankPill(rank, T.Density.TextBase));
+            lines.Children.Add(PersonMarks.RankMark(rank, T));
 
         // The reason already names every rule that matched, kicks and bans included.
         lines.Children.Add(Text(alert.Reason, T.Density.TextBase, T.TextBrush));
@@ -1476,67 +1476,6 @@ public sealed partial class OverlayView
             Padding = new Thickness(8, 2),
             VerticalAlignment = VerticalAlignment.Center,
             Child = label,
-        };
-    }
-
-    /// <summary>The rank's VRChat colour as a dot, the one thing a row says of a rank: no words.</summary>
-    private static Ellipse RankDot(TrustRank rank) => new()
-    {
-        Width = 8,
-        Height = 8,
-        VerticalAlignment = VerticalAlignment.Center,
-        Fill = DesignTokens.Brush(Color.Parse(TrustRanks.Colour(rank))),
-    };
-
-    /// <summary>
-    /// A trust rank as the mock draws a small mark: a dark, half see-through pill with the rank's
-    /// VRChat colour as a dot and its name in bold. The colour is the same one every surface uses.
-    /// A people-list row draws <see cref="RankRowMark"/> instead.
-    /// </summary>
-    private Control RankPill(TrustRank rank, double size)
-    {
-        var dot = RankDot(rank);
-
-        var name = Text(TrustRanks.Name(rank), T.Density.TextTiny, T.TextBrush, FontWeight.Bold);
-        name.VerticalAlignment = VerticalAlignment.Center;
-
-        return new Border
-        {
-            Background = VRChatLook.PillGround,
-            BorderBrush = T.BorderBrush,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(VRChatLook.PillRadius),
-            Padding = new Thickness(8, 2),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 6,
-                Children = { dot, name },
-            },
-        };
-    }
-
-    /// <summary>A rank on a people-list row: the dark pill with only the rank's coloured dot in it, no words.</summary>
-    private Control RankRowMark(TrustRank rank)
-    {
-        // A line of words as tall as the old pill's, so the pill is a block with the dot in it and not a
-        // thin strip. The line is never seen.
-        var line = Text(" ", T.Density.TextTiny, T.TextBrush, FontWeight.Bold);
-        line.Opacity = 0;
-
-        var dot = RankDot(rank);
-        dot.HorizontalAlignment = HorizontalAlignment.Center;
-
-        return new Border
-        {
-            Background = VRChatLook.PillGround,
-            BorderBrush = T.BorderBrush,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(VRChatLook.PillRadius),
-            Padding = new Thickness(8, 2),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new Grid { Children = { line, dot } },
         };
     }
 

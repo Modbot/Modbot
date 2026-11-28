@@ -1,3 +1,4 @@
+using Avalonia.LogicalTree;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.Presentation;
 using Modbot.Core.Users;
@@ -70,8 +71,36 @@ public class NotificationViewTests
                 return (one, two);
             });
 
-            // The rank's dot, its name and the chip are drawn: the card is not the bare one.
+            // The rank's dot and the chip are drawn: the card is not the bare one.
             Assert.False(marked.SequenceEqual(bare));
+        }
+    }
+
+    [Theory]
+    [InlineData(TrustRank.KnownUser)]
+    [InlineData(TrustRank.TrustedUser)]
+    public void APopUpShowsARankAsOnlyItsColouredDotInBothSetsOfColours(TrustRank rank)
+    {
+        var screen = new NotificationScreen(
+            [new PopUp("joined:usr_rin", "Joined", "Rin", null, PopUpTone.Plain, rank, SubjectId: "usr_rin")]);
+        var colour = Avalonia.Media.Color.Parse(TrustRanks.Colour(rank));
+
+        foreach (var look in new[] { OverlayLook.Headset, VRChatLook() })
+        {
+            var (dots, texts) = AvaloniaTestHost.Run(() =>
+            {
+                var root = NotificationView.Build(screen, look);
+                root.Measure(new Avalonia.Size(340, double.PositiveInfinity));
+                root.Arrange(new Avalonia.Rect(root.DesiredSize));
+
+                var found = root.GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>()
+                    .Count(e => e.Fill is Avalonia.Media.ISolidColorBrush brush && brush.Color == colour);
+                var words = root.GetLogicalDescendants().OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text).ToList();
+                return (found, words);
+            });
+
+            Assert.Equal(1, dots);
+            Assert.DoesNotContain(TrustRanks.Name(rank), texts);
         }
     }
 
