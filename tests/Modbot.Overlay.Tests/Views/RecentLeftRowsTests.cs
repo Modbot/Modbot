@@ -131,8 +131,8 @@ public class RecentLeftRowsTests
     {
         var texts = Texts(Screen([Kai, Jo], [Left(Rin), Left(Ash)]), inVRChatLook ? VRChatLook() : null);
 
-        // In VRChat's look the count is VRChat's own heading over the list of users.
-        Assert.Contains(inVRChatLook ? "Users (2)" : "2 here", texts);
+        // The count is in the heading over the list of users, in either set of colours.
+        Assert.Contains("Users (2)", texts);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public class RecentLeftRowsTests
             [Left(Ash), Left(Rin)],
             new ListFilters(Who: Who.NotInGroup)));
 
-        Assert.Contains("1 of 2 here", texts);
+        Assert.Contains("Users (1 of 2)", texts);
         Assert.Contains("Ash", texts);
         Assert.DoesNotContain("Rin", texts);
     }
@@ -154,7 +154,7 @@ public class RecentLeftRowsTests
     {
         var texts = Texts(Screen([], [Left(Rin)]));
 
-        Assert.Contains("0 here", texts);
+        Assert.Contains("Users (0)", texts);
         Assert.Contains("Rin", texts);
         Assert.DoesNotContain("Nobody here.", texts);
     }
@@ -185,7 +185,7 @@ public class RecentLeftRowsTests
 
         Assert.Equal(1, texts.Count(t => t == "Rin"));
         Assert.DoesNotContain("Left", texts);
-        Assert.Contains("2 here", texts);
+        Assert.Contains("Users (2)", texts);
     }
 
     [Fact]

@@ -12,9 +12,9 @@ using Modbot.Overlay.Views;
 namespace Modbot.Overlay.Tests.Views;
 
 /// <summary>
-/// The people rows of the desktop window's look, drawn like VRChat's own Users list: cards with a
-/// picture, a name and a line under it, the moderator's own card first, and a panel whose width is
-/// the window's whatever is on it. The headset's rows are checked to be what they were.
+/// The overlay's people rows, drawn like VRChat's own Users list: cards with a picture, a name and
+/// a line under it, the moderator's own card first, and a panel whose width is the window's
+/// whatever is on it.
 /// </summary>
 public class VRChatPeopleRowsTests
 {
@@ -173,15 +173,15 @@ public class VRChatPeopleRowsTests
     }
 
     [Fact]
-    public void TheModbotLookSaysTheSameCountsAfterTheNumberHere()
+    public void ModbotColoursSayTheSameCountsInTheSameHeading()
     {
         var texts = Texts(Screen(Mixed), OverlayLook.Headset);
 
-        Assert.Contains("5 here", texts);
+        Assert.Contains("Users (5)", texts);
         // Each count is its own item, so a heading wider than the room wraps between counts.
-        Assert.Contains("· Group (3)", texts);
-        Assert.Contains("· 18+ (3)", texts);
-        Assert.Contains("· Staff (1)", texts);
+        Assert.Contains("Group (3)", texts);
+        Assert.Contains("18+ (3)", texts);
+        Assert.Contains("Staff (1)", texts);
     }
 
     private static IReadOnlyList<RosterMember> OneHundredTwenty()
@@ -579,12 +579,12 @@ public class VRChatPeopleRowsTests
     }
 
     [Fact]
-    public void TheHeadsetKeepsItsOwnCountAndItsOwnRows()
+    public void WithNoModeratorTheHeadingIsTheSameInModbotColoursAndNoLabelSetsOtherUsersApart()
     {
         var texts = Texts(Screen([Kai, Jo]), OverlayLook.Headset);
 
-        Assert.Contains("2 here", texts);
-        Assert.DoesNotContain("Users (2)", texts);
+        Assert.Contains("Users (2)", texts);
+        Assert.DoesNotContain("2 here", texts);
         Assert.DoesNotContain(texts, t => t is not null && t.StartsWith("Other users", StringComparison.Ordinal));
     }
 

@@ -132,7 +132,7 @@ public class NotSyncedViewTests
 
         Assert.Contains("Jo", texts);
         Assert.Contains("Kai", texts);
-        Assert.Contains(inVRChatLook ? "Users (2)" : "2 here", texts);
+        Assert.Contains("Users (2)", texts);
         Assert.DoesNotContain("up to date", texts);
     }
 

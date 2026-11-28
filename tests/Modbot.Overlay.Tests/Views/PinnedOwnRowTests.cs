@@ -123,8 +123,9 @@ public class PinnedOwnRowTests
     }
 
     [Fact]
-    public void AWheelNotchIsRowsOfTheLooksOwnPitch()
+    public void AWheelNotchIsCountedInRowsAndTheGapUnderEach()
     {
+        // The Instance list's card and the gap under it, the same in every set of colours.
         Assert.Equal(40 + 4, OverlayView.RowPitch);
     }
 

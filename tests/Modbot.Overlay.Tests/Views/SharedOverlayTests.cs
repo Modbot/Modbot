@@ -68,7 +68,7 @@ public class SharedOverlayTests
         var modbot = AvaloniaTestHost.Run(() => Texts(OverlayView.Build(Instance(), null, OverlayLook.Headset)));
         var vrchat = AvaloniaTestHost.Run(() => Texts(OverlayView.Build(Instance(), null, VRChatLook())));
 
-        Assert.Contains("3 here", modbot);
+        Assert.Contains("Users (3)", modbot);
         Assert.Contains("Users (3)", vrchat);
     }
 
@@ -91,12 +91,12 @@ public class SharedOverlayTests
     }
 
     [Fact]
-    public void TheModbotLookIsTheScreenAsItWas()
+    public void TheHeadsetDrawsTheSamePanelInEitherSetOfColours()
     {
-        var root = AvaloniaTestHost.Run(() => OverlayView.BuildForHeadset(Instance(), null, OverlayLook.Headset, 1024));
-        var plain = AvaloniaTestHost.Run(() => OverlayView.Build(Instance(), null, OverlayLook.Headset));
+        var modbot = AvaloniaTestHost.Run(() => OverlayView.BuildForHeadset(Instance(), null, OverlayLook.Headset, 1024));
+        var vrchat = AvaloniaTestHost.Run(() => OverlayView.BuildForHeadset(Instance(), null, VRChatLook(), 1024));
 
-        Assert.Equal(plain.GetType(), root.GetType());
+        Assert.Equal(vrchat.GetType(), modbot.GetType());
     }
 
     [Fact]
