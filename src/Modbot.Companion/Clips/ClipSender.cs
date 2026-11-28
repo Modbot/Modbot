@@ -15,9 +15,10 @@ namespace Modbot.Companion.Clips;
 /// shorter copy there, and deletes both when they have been sent. Anything left in that folder by an
 /// earlier run is deleted when this starts. Nothing is kept for later.</para>
 /// <para><strong>What leaves the machine.</strong> Through <see cref="IClipUploader"/>, to the
-/// server that asked and nowhere else, one clip (or one word saying why there is none) per request,
-/// and only while Send clips for my actions automatically is ticked. A request that has closed is
-/// not answered. Each request id is acted on once.</para>
+/// server that asked and nowhere else, one clip (or one word saying why there is none, and a second
+/// one to a server that refuses "not recording") per request, and only while Send clips for my
+/// actions automatically is ticked. A request that has closed is not answered. Each request id is
+/// acted on once.</para>
 /// <para><strong>Why it asks the recorder to give up a recording.</strong> A recording still being
 /// written cannot be cut, so the one that holds the action is closed first. Several actions close
 /// together are answered from the same copy while it is kept (15 minutes).</para>

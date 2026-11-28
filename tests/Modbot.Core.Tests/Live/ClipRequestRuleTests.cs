@@ -94,12 +94,12 @@ public class ClipRequestRuleTests
     }
 
     [Fact]
-    public void OnlyTheThreeFailuresCountAsMissed()
+    public void OnlyTheFourFailuresCountAsMissed()
     {
         var missed = Enum.GetValues<ClipStatus>().Where(ClipStatusLabels.IsMissed).ToHashSet();
 
         Assert.Equal(
-            [ClipStatus.UploadFailed, ClipStatus.CouldNotCut, ClipStatus.DidNotAnswer],
+            [ClipStatus.UploadFailed, ClipStatus.CouldNotCut, ClipStatus.DidNotAnswer, ClipStatus.NotRecording],
             missed);
         Assert.Equal(missed, ClipStatusLabels.Missed.ToHashSet());
     }
@@ -112,6 +112,7 @@ public class ClipRequestRuleTests
     [InlineData(ClipStatus.DidNotAnswer, true)]
     [InlineData(ClipStatus.ClipsOff, false)]
     [InlineData(ClipStatus.NotInInstance, false)]
+    [InlineData(ClipStatus.NotRecording, true)]
     public void EachStatusIsMissedOrNot(ClipStatus status, bool missed)
         => Assert.Equal(missed, ClipStatusLabels.IsMissed(status));
 
@@ -124,5 +125,6 @@ public class ClipRequestRuleTests
         Assert.Equal("Companion didn't answer", ClipStatusLabels.Of(ClipStatus.DidNotAnswer));
         Assert.Equal("Clips was off", ClipStatusLabels.Of(ClipStatus.ClipsOff));
         Assert.Equal("Not in the instance", ClipStatusLabels.Of(ClipStatus.NotInInstance));
+        Assert.Equal("Not recording", ClipStatusLabels.Of(ClipStatus.NotRecording));
     }
 }

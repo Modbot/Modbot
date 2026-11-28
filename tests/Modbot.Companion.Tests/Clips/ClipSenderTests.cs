@@ -26,6 +26,7 @@ public sealed class ClipSenderTests : IDisposable
     private readonly ServerPairing _pairing = new("cats", new Uri("https://modbot.example"), "token", "grp_cats");
 
     private bool _sendIsOn = true;
+    private bool _clipsAreOn = true;
     private ClipSender? _sender;
 
     public ClipSenderTests()
@@ -49,6 +50,7 @@ public sealed class ClipSenderTests : IDisposable
         _clock,
         serverOffset: _ => TimeSpan.Zero,
         sendIsOn: () => _sendIsOn,
+        clipsAreOn: () => _clipsAreOn,
         note: _notes.Add,
         folder: _folder,
         maxBytes: Max,
@@ -138,8 +140,9 @@ public sealed class ClipSenderTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenNotRecordingTheAnswerIsClipsOff()
+    public async Task WithClipsOffTheAnswerIsClipsOff()
     {
+        _clipsAreOn = false;
         _source.Recording = false;
 
         await Sender().Ask(_pairing, Request());
@@ -149,15 +152,38 @@ public sealed class ClipSenderTests : IDisposable
     }
 
     [Fact]
-    public async Task AnActionInNoRecordingIsAnsweredClipsOff()
+    public async Task SetToSendAndNotRecordingTheAnswerIsNotRecording()
+    {
+        _source.Recording = false;
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.Equal(ClipRequestWire.NotRecording, Assert.Single(_uploader.Answers));
+        Assert.Empty(_uploader.Uploads);
+    }
+
+    [Fact]
+    public async Task AnActionInNoRecordingIsAnsweredNotRecording()
     {
         _source.Live.Clear();
         _source.Live.Add(new RecordingSpan("old", Action - TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(5)));
 
         await Sender().Ask(_pairing, Request());
 
-        Assert.Equal(ClipRequestWire.ClipsOff, Assert.Single(_uploader.Answers));
+        Assert.Equal(ClipRequestWire.NotRecording, Assert.Single(_uploader.Answers));
         Assert.Equal(0, _source.Copies);
+    }
+
+    [Fact]
+    public async Task AServerThatRefusesNotRecordingIsSentClipsOff()
+    {
+        _source.Recording = false;
+        _uploader.Refused.Add(ClipRequestWire.NotRecording);
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.Equal([ClipRequestWire.NotRecording, ClipRequestWire.ClipsOff], _uploader.Answers);
+        Assert.Single(_notes);
     }
 
     [Fact]
@@ -336,6 +362,9 @@ public sealed class ClipSenderTests : IDisposable
         public ClipUploadResult UploadResult { get; set; } = ClipUploadResult.Accepted;
         public ClipUploadResult AnswerResult { get; set; } = ClipUploadResult.Accepted;
 
+        /// <summary>Words this server does not take, as an older one does not.</summary>
+        public HashSet<string> Refused { get; } = [];
+
         public Task<ClipUploadResult> UploadAsync(ServerPairing pairing, Guid requestId, string path, CancellationToken ct)
         {
             Uploads.Add((requestId, new FileInfo(path).Length));
@@ -345,7 +374,7 @@ public sealed class ClipSenderTests : IDisposable
         public Task<ClipUploadResult> AnswerAsync(ServerPairing pairing, Guid requestId, string outcome, CancellationToken ct)
         {
             Answers.Add(outcome);
-            return Task.FromResult(AnswerResult);
+            return Task.FromResult(Refused.Contains(outcome) ? ClipUploadResult.WordRefused : AnswerResult);
         }
     }
 }

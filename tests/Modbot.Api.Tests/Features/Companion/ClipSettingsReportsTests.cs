@@ -11,12 +11,13 @@ public class ClipSettingsReportsTests
 {
     [Theory]
     [InlineData(true, true, 10, true, true, true)]
+    [InlineData(true, false, 10, true, true, true)]
     [InlineData(true, true, 9, true, true, false)]
     [InlineData(false, true, 10, true, true, false)]
-    [InlineData(true, false, 10, true, true, false)]
     [InlineData(true, true, 10, false, true, false)]
     [InlineData(true, true, 10, true, false, false)]
-    public void IsReady_NeedsAllFive(bool on, bool recording, int minutes, bool sendForActions, bool discordSound, bool expected)
+    public void IsReady_NeedsTheFourSettings_WhetherOrNotItIsRecording(
+        bool on, bool recording, int minutes, bool sendForActions, bool discordSound, bool expected)
         => Assert.Equal(expected, new ClipSettingsReport(on, recording, minutes, sendForActions, discordSound).IsReady);
 
     [Fact]
@@ -50,7 +51,7 @@ public class ClipSettingsReportsTests
         var silent = Guid.NewGuid();
 
         reports.Record(ready, new ClipSettingsReport(true, true, 10, true, true));
-        reports.Record(notReady, new ClipSettingsReport(true, false, 10, true, true));
+        reports.Record(notReady, new ClipSettingsReport(true, true, 10, false, true));
 
         Assert.True(reports.IsReady([silent, notReady, ready]));
         Assert.False(reports.IsReady([silent, notReady]));

@@ -229,6 +229,7 @@ public class ClipAnswerTests(PostgresFixture db)
     [InlineData(ClipRequestWire.ClipsOff, ClipStatus.ClipsOff)]
     [InlineData(ClipRequestWire.CouldNotCut, ClipStatus.CouldNotCut)]
     [InlineData(ClipRequestWire.UploadFailed, ClipStatus.UploadFailed)]
+    [InlineData(ClipRequestWire.NotRecording, ClipStatus.NotRecording)]
     public async Task AWordIsAcceptedOnceAndMarksTheRequest(string outcome, ClipStatus expected)
     {
         var ct = TestContext.Current.CancellationToken;
