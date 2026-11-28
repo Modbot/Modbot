@@ -396,10 +396,14 @@ Choosing a wrist moves the panel to the [wrist position](/companion/overlay#on-y
 `width` to 0.16, and leaving a wrist gives back 0.45 — unless you had chosen a width of your own,
 which is kept.
 
+**Colours** on the **SteamVR** page chooses the [colours](/companion/overlay#colours) of the whole
+overlay, in the headset and on the desktop: **Modbot** (what a new install starts with) or
+**VRChat**. It is saved as `vrchatColours`, `false` for **Modbot** and `true` for **VRChat**.
+
 The [show and hide button](/companion/overlay#the-show-and-hide-button) is placed by its own field,
 `overlayButtonPlace`, not by the `overlay` object, so moving the panel never moves the button.
 **Show VR button** on the **SteamVR** page, just above **Button place**, switches the button on or off (`overlayButtonOn`).
-**Button place**, next to **Look**, chooses **Corner** (low and to the left
+**Button place** chooses **Corner** (low and to the left
 of your view) or **Wrist** (your left wrist), the spot the button starts from. Moving the button
 yourself is saved per place in `overlayButtonSpots`. **Shortcut** and **Hold time** beside it choose the
 [stick shortcut](/companion/overlay#the-stick-shortcut): `overlayButtonStick`, `overlayButtonDirection`
@@ -414,7 +418,7 @@ is. Nothing on it can be tapped except the [bar under it](/companion/overlay#the
 `spot` names the corner or edge it sits in; `across` and `down` move it from there by a few
 centimetres; `distance` is how far ahead of you it floats. `seconds` is how long one pop-up stays
 before it fades. On a monitor at most three pop-ups are drawn at once; on the headset three, and more when the pop-up panel is made taller (up to six at twice its height). Older ones fall off the bottom. The
-pop-ups are drawn in [VRChat's look](/companion/overlay#in-vrchats-look) when the headset panel is.
+pop-ups use the [colours](/companion/overlay#colours) chosen with **Colours**.
 
 You can also place it with a controller, the same way as the main panel: squeeze the grip on it,
 carry it, push, pull and resize it, then let go. It stays where you let go of it, still fixed to
@@ -440,8 +444,9 @@ it back on that spot, and two quick grips on it send it back to its spot too.
 ## Desktop overlay
 
 The same roster, events and person card as the headset panel, in a window that sits over VRChat on
-a monitor. With a VRChat palette selected it is drawn like VRChat's own Users list, with
-[pictures, a banner for your own row and cards](/companion/overlay#in-vrchats-look). Press the shortcut to bring it up and press it again to send it away, or use the
+a monitor. It is laid out like VRChat's own Users list, with
+[pictures, a banner for your own row and cards](/companion/overlay#how-the-list-looks), in the
+[colours](/companion/overlay#colours) chosen on the **SteamVR** page. Press the shortcut to bring it up and press it again to send it away, or use the
 **Close** button on the window. Escape does not close it, because Escape is how VRChat opens its
 own menu.
 
@@ -503,8 +508,8 @@ notification stays. Nothing is drawn while there is nothing to say, and it never
 from VRChat. A click where it is goes through to the game, except while the question about
 installing an update is showing: then a click on the **Update** and **Later** buttons is
 answered here.
-When Modbot can read the colour palette you picked in VRChat's settings, the notifications are
-drawn in [VRChat's look](/companion/overlay#in-vrchats-look); when it cannot, in Modbot's own.
+The notifications are drawn in the [colours](/companion/overlay#colours) chosen with **Colours** on
+the **SteamVR** page.
 
 **It is on when you install Modbot.** If you were already running Modbot before 2026-09-19 it stays
 off until you turn it on, because a window appearing over your screen after an update is not
