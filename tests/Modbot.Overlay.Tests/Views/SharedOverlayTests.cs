@@ -11,8 +11,8 @@ namespace Modbot.Overlay.Tests.Views;
 
 /// <summary>
 /// The headset panel and the desktop window say the same things: one count of who is here, no "here
-/// before you" said to the moderator about themself, and the headset's VRChat look drawn bigger with
-/// taps still landing where things are drawn.
+/// before you" said to the moderator about themself, and the headset panel drawn bigger, the same in
+/// either set of colours, with taps still landing where things are drawn.
 /// </summary>
 public class SharedOverlayTests
 {
@@ -20,7 +20,7 @@ public class SharedOverlayTests
 
     private static RosterMember Person(string name) => new("usr_" + name, name, RosterStanding.Ordinary, 0, []);
 
-    private static OverlayLook VRChatLook() => OverlayLook.FromColours(new OverlayColours(
+    private static OverlayLook VRChatColours() => OverlayLook.FromColours(new OverlayColours(
         Panel: new PaletteColour(0x18, 0x12, 0x24),
         Bar: new PaletteColour(0x10, 0x0C, 0x1A),
         Button: new PaletteColour(0x2A, 0x20, 0x44),
@@ -63,10 +63,10 @@ public class SharedOverlayTests
     }
 
     [Fact]
-    public void BothLooksSayTheSameCount()
+    public void BothSetsOfColoursSayTheSameCount()
     {
         var modbot = AvaloniaTestHost.Run(() => Texts(OverlayView.Build(Instance(), null, OverlayLook.Headset)));
-        var vrchat = AvaloniaTestHost.Run(() => Texts(OverlayView.Build(Instance(), null, VRChatLook())));
+        var vrchat = AvaloniaTestHost.Run(() => Texts(OverlayView.Build(Instance(), null, VRChatColours())));
 
         Assert.Contains("Users (3)", modbot);
         Assert.Contains("Users (3)", vrchat);
@@ -75,7 +75,7 @@ public class SharedOverlayTests
     [Fact]
     public void TheModeratorIsNotToldTheyWereHereBeforeThemselves()
     {
-        var texts = AvaloniaTestHost.Run(() => Texts(OverlayView.Build(Instance(), null, VRChatLook())));
+        var texts = AvaloniaTestHost.Run(() => Texts(OverlayView.Build(Instance(), null, VRChatColours())));
 
         // Jo's row gives the time they have been here at least, Kai's own row gives none; no row has the words.
         Assert.Single(texts, t => t == "~1h 4m+");
@@ -85,7 +85,7 @@ public class SharedOverlayTests
     [Fact]
     public void SomebodyElseIsStillToldSoWhenThereIsNoModeratorId()
     {
-        var texts = AvaloniaTestHost.Run(() => Texts(OverlayView.Build(Instance(moderatorId: null), null, VRChatLook())));
+        var texts = AvaloniaTestHost.Run(() => Texts(OverlayView.Build(Instance(moderatorId: null), null, VRChatColours())));
 
         Assert.Equal(2, texts.Count(t => t == "~1h 4m+"));
     }
@@ -102,7 +102,7 @@ public class SharedOverlayTests
             });
 
         var modbot = Panel(OverlayLook.Headset);
-        var vrchat = Panel(VRChatLook());
+        var vrchat = Panel(VRChatColours());
 
         Assert.Equal(vrchat.Root, modbot.Root);
         Assert.Equal(vrchat.Size, modbot.Size);
@@ -110,11 +110,11 @@ public class SharedOverlayTests
     }
 
     [Fact]
-    public void TheVRChatLookIsDrawnInTheFrameWithTheGroupNameInAStrip()
+    public void TheHeadsetPanelIsDrawnInTheFrameWithTheGroupNameInAStrip()
     {
         var (size, texts, panelWidth, scale) = AvaloniaTestHost.Run(() =>
         {
-            var look = VRChatLook();
+            var look = VRChatColours();
             var root = OverlayView.BuildForHeadset(Instance(), null, look, 1024);
             root.Measure(new Size(1024, 1024));
             return (root.DesiredSize, Texts(root), OverlayView.HeadsetPanelWidth(Instance(), 1024), OverlayView.HeadsetScale(1024));
@@ -129,12 +129,12 @@ public class SharedOverlayTests
     }
 
     [Fact]
-    public void ATapOnWhatIsDrawnLandsOnItInTheBiggerLook()
+    public void ATapOnWhatIsDrawnLandsOnItOnTheBiggerPanel()
     {
         AvaloniaTestHost.Run(() =>
         {
             using var renderer = new AvaloniaFrameRenderer(1024, 1024);
-            var root = OverlayView.BuildForHeadset(Instance(), null, VRChatLook(), 1024);
+            var root = OverlayView.BuildForHeadset(Instance(), null, VRChatColours(), 1024);
             renderer.Render(root);
 
             var found = OverlayTargets.Find(root);

@@ -11,9 +11,9 @@ namespace Modbot.Overlay.Views;
 /// The marks drawn beside a person's name: their trust rank and Modbot's 18+ mark.
 /// </summary>
 /// <remarks>
-/// The join pop-up draws both, on the headset and on a monitor. The Instance list's rows use the
-/// 18+ mark from here too, with their own corner and text size. Each takes the tokens of the surface
-/// it is drawn on.
+/// The join pop-up draws both, on the headset and on a monitor. The Instance list's and the Audit
+/// Log's rows use the 18+ mark from here too, with their own corner and text size. Each takes the
+/// tokens of the surface it is drawn on.
 /// </remarks>
 public static class PersonMarks
 {

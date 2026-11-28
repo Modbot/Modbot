@@ -8,14 +8,14 @@ using Modbot.Overlay.Views;
 namespace Modbot.Overlay.Tests.Views;
 
 /// <summary>
-/// The shared frame as the desktop window hosts it, in both looks, and the lock and hand bar under it.
+/// The shared frame as the desktop window hosts it, in both sets of colours, and the lock and hand bar under it.
 /// </summary>
 public class WindowFrameTests
 {
     private const int Width = 520;
     private const int Height = 720;
 
-    private static OverlayLook VRChatLook() => OverlayLook.FromColours(new OverlayColours(
+    private static OverlayLook VRChatColours() => OverlayLook.FromColours(new OverlayColours(
         Panel: new PaletteColour(0x18, 0x12, 0x24),
         Bar: new PaletteColour(0x10, 0x0C, 0x1A),
         Button: new PaletteColour(0x2A, 0x20, 0x44),
@@ -48,22 +48,22 @@ public class WindowFrameTests
 
     private static OverlayView.WindowFrame Window => new(255, true);
 
-    public static TheoryData<bool> Looks => new() { true, false };
+    public static TheoryData<bool> ColourSets => new() { true, false };
 
-    private static OverlayLook Look(bool vrchat) => vrchat ? VRChatLook() : OverlayLook.Headset;
+    private static OverlayLook Colours(bool vrchat) => vrchat ? VRChatColours() : OverlayLook.Headset;
 
     [Theory]
-    [MemberData(nameof(Looks))]
-    public void TheWindowFrameHasCloseAndDictateInBothLooks(bool vrchat)
+    [MemberData(nameof(ColourSets))]
+    public void TheWindowFrameHasCloseAndDictateInBothSetsOfColours(bool vrchat)
     {
-        var targets = Targets(() => OverlayView.BuildFramed(Screen(), null, Look(vrchat), window: Window));
+        var targets = Targets(() => OverlayView.BuildFramed(Screen(), null, Colours(vrchat), window: Window));
 
         Assert.Single(targets, t => t.Target is OverlayTarget.ClosePanel);
         Assert.Single(targets, t => t.Target is OverlayTarget.DictateButton);
     }
 
     [Fact]
-    public void TheModbotLookHasNoSecondDictateInTheBody()
+    public void WithModbotColoursThereIsNoSecondDictateInTheBody()
     {
         var targets = Targets(() => OverlayView.BuildFramed(Screen(), null, OverlayLook.Headset, window: Window));
 
@@ -71,12 +71,12 @@ public class WindowFrameTests
     }
 
     [Theory]
-    [MemberData(nameof(Looks))]
+    [MemberData(nameof(ColourSets))]
     public void TheGroupNameIsOnTheStripOnlyNotInTheBodyToo(bool vrchat)
     {
         var count = AvaloniaTestHost.Run(() =>
         {
-            var root = OverlayView.BuildFramed(Screen(), null, Look(vrchat), window: Window);
+            var root = OverlayView.BuildFramed(Screen(), null, Colours(vrchat), window: Window);
             root.Measure(new Size(Width, Height));
             root.Arrange(new Rect(0, 0, Width, Height));
 
@@ -89,21 +89,21 @@ public class WindowFrameTests
     }
 
     [Theory]
-    [MemberData(nameof(Looks))]
+    [MemberData(nameof(ColourSets))]
     public void TheListIsFramedWithoutTheWindowInBothSetsOfColours(bool vrchat)
     {
-        var targets = Targets(() => OverlayView.BuildFramed(Screen(), null, Look(vrchat)));
+        var targets = Targets(() => OverlayView.BuildFramed(Screen(), null, Colours(vrchat)));
 
         Assert.Single(targets, t => t.Target is OverlayTarget.ClosePanel);
     }
 
     [Theory]
-    [MemberData(nameof(Looks))]
+    [MemberData(nameof(ColourSets))]
     public void TheStripCanBeFoundByItsName(bool vrchat)
     {
         var onStrip = AvaloniaTestHost.Run(() =>
         {
-            var root = OverlayView.BuildFramed(Screen(), null, Look(vrchat), window: Window);
+            var root = OverlayView.BuildFramed(Screen(), null, Colours(vrchat), window: Window);
             root.Measure(new Size(Width, Height));
             root.Arrange(new Rect(0, 0, Width, Height));
 
