@@ -246,8 +246,8 @@ public sealed record CompanionAppSnapshot(
     /// <summary>Whether the lock and the hand show on the panels, for the SteamVR page's Edit mode switch.</summary>
     public bool OverlayEditMode { get; init; }
 
-    /// <summary>Whether the headset panel takes its colours from VRChat's palette, for the SteamVR page's Look choice.</summary>
-    public bool OverlayVRChatLook { get; init; } = true;
+    /// <summary>Whether the overlay takes its colours from VRChat's palette, for the SteamVR page's Colours choice.</summary>
+    public bool VRChatColours { get; init; }
 
     /// <summary>Where the show and hide button sits, for the SteamVR page's Button place choice.</summary>
     public ButtonPlace OverlayButtonPlace { get; init; }
@@ -565,7 +565,7 @@ public sealed class CompanionAppState
             OverlayEditMode = Settings.OverlayEditMode,
             OverlayPushSpeed = Settings.OverlayPushSpeed,
             OverlayGripSensitivity = Settings.OverlayGripSensitivity,
-            OverlayVRChatLook = Settings.OverlayVRChatLook,
+            VRChatColours = Settings.VRChatColours,
             OverlayButtonPlace = Settings.OverlayButtonPlace,
             OverlayButtonOn = Settings.OverlayButtonOn,
             OverlayButtonShortcut = Settings.OverlayButtonShortcut,

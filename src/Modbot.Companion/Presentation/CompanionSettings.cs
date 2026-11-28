@@ -124,12 +124,14 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     public bool OverlayEditMode { get; init; }
 
     /// <summary>
-    /// Whether the headset panel is drawn in the colours of the palette selected in VRChat, which is
-    /// what the SteamVR page's <strong>Look</strong> choice writes as <c>"overlayVRChatLook"</c>. On
-    /// unless the file says <c>false</c>; when VRChat's palette cannot be read the panel is drawn in
-    /// Modbot's own colours whichever way this is set.
+    /// Whether the overlay, in the headset and on the desktop, is drawn in the colours of the palette
+    /// selected in VRChat rather than Modbot's own, which is what the SteamVR page's
+    /// <strong>Colours</strong> choice writes as <c>"vrchatColours"</c>. When VRChat's palette cannot
+    /// be read the overlay is in Modbot's colours whichever way this is set.
+    /// <para>A new install has it off. An install that was there before the choice defaulted to
+    /// VRChat's colours keeps them: see <see cref="LoadAtStart"/>.</para>
     /// </summary>
-    public bool OverlayVRChatLook { get; init; } = true;
+    public bool VRChatColours { get; init; }
 
     /// <summary>
     /// Where the button that shows and hides the headset panel sits, which is what the SteamVR page's
@@ -340,7 +342,10 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
 
     public const string OverlayGripSensitivityField = "overlayGripSensitivity";
 
-    public const string OverlayVRChatLookField = "overlayVRChatLook";
+    public const string VRChatColoursField = "vrchatColours";
+
+    /// <summary>What <see cref="VRChatColoursField"/> was called before. Read, and rewritten under the new name.</summary>
+    private const string OldVRChatColoursField = "overlayVRChatLook";
 
     public const string OverlayButtonPlaceField = "overlayButtonPlace";
 
@@ -428,7 +433,8 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             OverlayEditMode = shape?.OverlayEditMode ?? false,
             OverlayPushSpeed = ClampPushSpeed(shape?.OverlayPushSpeed ?? DefaultPushSpeed),
             OverlayGripSensitivity = ClampGripSensitivity(shape?.OverlayGripSensitivity ?? DefaultGripSensitivity),
-            OverlayVRChatLook = shape?.OverlayVRChatLook ?? true,
+            // A settings file that does not say is from before Modbot's colours were the default.
+            VRChatColours = shape?.VRChatColours ?? shape?.OverlayVRChatLook ?? File.Exists(path),
             OverlayButtonPlace = OverlayButton.Parse(shape?.OverlayButtonPlace),
             OverlayButtonOn = shape?.OverlayButtonOn ?? true,
             OverlayButtonSpots = ButtonSpots.FromJson(shape?.OverlayButtonSpots),
@@ -460,6 +466,47 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             Listening = FromShape(shape?.Listening),
             Talk = FromShape(shape?.Talk),
         };
+    }
+
+    /// <summary>
+    /// <see cref="Load"/> for the start of the client, before anything else writes the file: when
+    /// the file does not say which colours the overlay is in, that is decided once and written down.
+    /// A choice saved under the old name is kept. Otherwise an install that has a settings file or a
+    /// pairings file was there already, with VRChat's colours as its default, and keeps them; with
+    /// neither it is new and gets Modbot's.
+    /// </summary>
+    /// <remarks>
+    /// Neither file alone will do: <c>settings.json</c> is only written once somebody changes a
+    /// setting, so a client can be paired for months without one. A file that cannot be read is
+    /// left alone.
+    /// </remarks>
+    /// <param name="path">The settings file.</param>
+    /// <param name="pairingsPath">The pairings file. Only whether it is there is looked at.</param>
+    /// <param name="environment">As in <see cref="Load"/>.</param>
+    public static CompanionSettings LoadAtStart(string path, string pairingsPath, Func<string, string?>? environment = null)
+    {
+        var settings = Load(path, environment);
+        var shape = ReadFile(path);
+        var fileThere = File.Exists(path);
+
+        if (shape?.VRChatColours is not null || (fileThere && shape is null))
+            return settings;
+
+        var vrchat = shape?.OverlayVRChatLook ?? (fileThere || File.Exists(pairingsPath));
+
+        // A write that fails changes nothing, and the same is decided at the next start.
+        _ = Rewrite(path, root =>
+        {
+            root.Remove(OldVRChatColoursField);
+            root[VRChatColoursField] = vrchat;
+
+            // With no file the notification overlay on a monitor is on, and a file that says
+            // nothing about it means off, so a file made here has to say.
+            if (!fileThere)
+                root[DesktopNotifyOverlayField] = settings.DesktopNotifyOverlay.ToJson();
+        });
+
+        return settings with { VRChatColours = vrchat };
     }
 
     private static TalkSettings FromShape(TalkShape? talk) => talk is null
@@ -797,6 +844,17 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(field);
 
+        return Rewrite(path, root =>
+        {
+            if (value is null)
+                root.Remove(field);
+            else
+                root[field] = value;
+        });
+    }
+
+    private static bool Rewrite(string path, Action<JsonObject> change)
+    {
         try
         {
             JsonObject root;
@@ -812,10 +870,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
                 root = [];
             }
 
-            if (value is null)
-                root.Remove(field);
-            else
-                root[field] = value;
+            change(root);
 
             if (Path.GetDirectoryName(path) is { Length: > 0 } directory)
                 Directory.CreateDirectory(directory);
@@ -865,6 +920,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         [property: JsonPropertyName("overlayPushSpeed")] int? OverlayPushSpeed = null,
         [property: JsonPropertyName("overlayGripSensitivity")] int? OverlayGripSensitivity = null,
         [property: JsonPropertyName("overlayVRChatLook")] bool? OverlayVRChatLook = null,
+        [property: JsonPropertyName("vrchatColours")] bool? VRChatColours = null,
         [property: JsonPropertyName("overlayButtonPlace")] string? OverlayButtonPlace = null,
         [property: JsonPropertyName("overlayButtonOn")] bool? OverlayButtonOn = null,
         [property: JsonPropertyName("overlayButtonSpots")] JsonObject? OverlayButtonSpots = null,

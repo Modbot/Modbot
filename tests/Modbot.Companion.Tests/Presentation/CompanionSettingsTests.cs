@@ -226,21 +226,74 @@ public class CompanionSettingsTests : IDisposable
     }
 
     [Fact]
-    public void TheHeadsetLookIsVRChatsColoursUnlessTheFileSaysOtherwise()
+    public void ANewInstallGetsModbotsColoursAndKeepsThem()
     {
-        Assert.True(CompanionSettings.Load(Path_, NoEnvironment).OverlayVRChatLook);
+        var pairings = Path.Combine(_directory, "pairings.json");
 
-        Write("""{ "checkForUpdates": false }""");
-        Assert.True(CompanionSettings.Load(Path_, NoEnvironment).OverlayVRChatLook);
+        var first = CompanionSettings.LoadAtStart(Path_, pairings, NoEnvironment);
+        Assert.False(first.VRChatColours);
+        Assert.True(first.DesktopNotifyOverlay.On);
 
-        Assert.True(CompanionSettings.SaveSwitch(Path_, CompanionSettings.OverlayVRChatLookField, false));
+        // Pairing and saving another setting later change neither.
+        File.WriteAllText(pairings, "{}");
+        Assert.True(CompanionSettings.SaveSwitch(Path_, CompanionSettings.OverlayOnField, false));
 
-        var loaded = CompanionSettings.Load(Path_, NoEnvironment);
-        Assert.False(loaded.OverlayVRChatLook);
-        Assert.False(loaded.CheckForUpdates);
+        var next = CompanionSettings.LoadAtStart(Path_, pairings, NoEnvironment);
+        Assert.False(next.VRChatColours);
+        Assert.True(next.DesktopNotifyOverlay.On);
+    }
 
-        Assert.True(CompanionSettings.SaveSwitch(Path_, CompanionSettings.OverlayVRChatLookField, true));
-        Assert.True(CompanionSettings.Load(Path_, NoEnvironment).OverlayVRChatLook);
+    [Fact]
+    public void APairedInstallWithNoSettingsFileKeepsVRChatsColours()
+    {
+        var pairings = Path.Combine(_directory, "pairings.json");
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(pairings, "{}");
+
+        Assert.True(CompanionSettings.LoadAtStart(Path_, pairings, NoEnvironment).VRChatColours);
+
+        var next = CompanionSettings.LoadAtStart(Path_, pairings, NoEnvironment);
+        Assert.True(next.VRChatColours);
+        Assert.True(next.DesktopNotifyOverlay.On);
+    }
+
+    [Theory]
+    [InlineData("""{ "checkForUpdates": false }""", true)]
+    [InlineData("""{ "checkForUpdates": false, "overlayVRChatLook": true }""", true)]
+    [InlineData("""{ "checkForUpdates": false, "overlayVRChatLook": false }""", false)]
+    [InlineData("""{ "checkForUpdates": false, "overlayVRChatLook": true, "vrchatColours": false }""", false)]
+    public void ASettingsFileFromBeforeKeepsItsColoursUnderTheNewName(string file, bool vrchat)
+    {
+        var pairings = Path.Combine(_directory, "pairings.json");
+        Write(file);
+
+        Assert.Equal(vrchat, CompanionSettings.LoadAtStart(Path_, pairings, NoEnvironment).VRChatColours);
+
+        var next = CompanionSettings.Load(Path_, NoEnvironment);
+        Assert.Equal(vrchat, next.VRChatColours);
+        Assert.False(next.CheckForUpdates);
+        Assert.Contains("\"vrchatColours\"", File.ReadAllText(Path_), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ASettingsFileThatCannotBeReadIsLeftAlone()
+    {
+        Write("{ not json");
+
+        Assert.True(CompanionSettings.LoadAtStart(Path_, Path.Combine(_directory, "pairings.json"), NoEnvironment).VRChatColours);
+        Assert.Equal("{ not json", File.ReadAllText(Path_));
+    }
+
+    [Fact]
+    public void TheColoursChoiceIsSaved()
+    {
+        Write("""{ "vrchatColours": false }""");
+
+        Assert.True(CompanionSettings.SaveSwitch(Path_, CompanionSettings.VRChatColoursField, true));
+        Assert.True(CompanionSettings.Load(Path_, NoEnvironment).VRChatColours);
+
+        Assert.True(CompanionSettings.SaveSwitch(Path_, CompanionSettings.VRChatColoursField, false));
+        Assert.False(CompanionSettings.Load(Path_, NoEnvironment).VRChatColours);
     }
 
     [Fact]

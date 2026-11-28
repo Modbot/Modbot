@@ -63,15 +63,16 @@ namespace Modbot.Companion.App;
 /// ordinary size is the fit beside VRChat's menu, so a dragged size is a number of times that and
 /// still follows VRChat's window; it replaces the automatic fit, which two quick clicks on the corner
 /// bring back. It is saved in <see cref="DesktopOverlaySettings"/>.</para>
-/// <para><strong>VRChat's colours.</strong> When the person using this PC has a colour palette
-/// selected in VRChat and the client knows who they are from VRChat's log, the window is drawn in
-/// that palette; with none it is drawn in Modbot's colours. The layout is the same in both. The
-/// palette is one value in the Windows registry, read when the window opens and every two seconds
-/// while it is up (<see cref="VRChatPaletteRegistry"/>), so a palette changed in VRChat shows here a
-/// moment later. Nothing is written back and nothing is sent. While the client does not know who
-/// the moderator is yet and VRChat is up, the window stays hidden and looks again, until the palette
-/// is found or <see cref="OverlayOpening.LongestWait"/> has passed, so it does not open in one set
-/// of colours and change; the escape bubble never waits (<see cref="OverlayOpening"/>).</para>
+/// <para><strong>VRChat's colours.</strong> With the Colours choice on VRChat
+/// (<see cref="VRChatColours"/>), when the person using this PC has a colour palette selected in
+/// VRChat and the client knows who they are from VRChat's log, the window is drawn in that palette;
+/// otherwise it is drawn in Modbot's colours. The layout is the same in both. The palette is one
+/// value in the Windows registry, read when the window opens and every two seconds while it is up
+/// (<see cref="VRChatPaletteRegistry"/>), so a palette changed in VRChat shows here a moment later.
+/// Nothing is written back and nothing is sent. While the choice is VRChat, the client does not know
+/// who the moderator is yet and VRChat is up, the window stays hidden and looks again, until the
+/// palette is found or <see cref="OverlayOpening.LongestWait"/> has passed, so it does not open in
+/// one set of colours and change; the escape bubble never waits (<see cref="OverlayOpening"/>).</para>
 /// </remarks>
 internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
 {
@@ -121,10 +122,12 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
 
     private DesktopOverlaySettings _settings = DesktopOverlaySettings.Default;
 
-    // The colours the panel is drawn in now: Modbot's, until a palette has been read from VRChat's
-    // settings.
+    // The colours the panel is drawn in now: Modbot's, until the Colours choice is VRChat and a
+    // palette has been read from VRChat's settings. The last palette read is kept either way.
     private OverlayLook _look = OverlayLook.Headset;
     private OverlayColours? _colours;
+    private bool _vrchatColours;
+    private OverlayColours? _paletteColours;
     private readonly Border _frame = new();
 
     // The resize corner at the panel's bottom right, and the drag that is under way on it: where the pointer
@@ -200,6 +203,28 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
     /// is not known. The palette is looked for under this id and no other.
     /// </summary>
     public Func<string?>? LocalUserId { get; set; }
+
+    /// <summary>
+    /// The Colours choice: VRChat's palette when on, Modbot's colours when off. A change redraws the
+    /// window at once, up or not, and the chat windows with it.
+    /// </summary>
+    public bool VRChatColours
+    {
+        get => _vrchatColours;
+        set
+        {
+            if (value == _vrchatColours)
+                return;
+
+            _vrchatColours = value;
+
+            // Looked at now, for a window that is not up and so has no watch going.
+            if (value)
+                LookAtPaletteNow(LocalUserId?.Invoke());
+
+            UseColours(value ? _paletteColours : null);
+        }
+    }
 
     /// <summary>How the window is drawn now, which the chat window beside it is drawn in as well.</summary>
     public OverlayLook Look => _look;
@@ -857,7 +882,8 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         }
 
         _paletteFailing = false;
-        UseColours(OverlayColours.From(read.Palette));
+        _paletteColours = OverlayColours.From(read.Palette);
+        UseColours(_vrchatColours ? _paletteColours : null);
     }
 
     private void NoteFailedLook(string reason)
@@ -1205,8 +1231,10 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         // Nothing found because the client does not know who the moderator is yet (it learns that
         // from VRChat's log, a moment after it starts or after VRChat does): stay hidden and look
         // again, for no longer than OverlayOpening.LongestWait, rather than opening in the usual
-        // look and changing a moment later. A window that is already up has nothing to wait for.
+        // look and changing a moment later. A window that is already up has nothing to wait for, and
+        // neither has one in Modbot's colours.
         if (!IsVisible
+            && _vrchatColours
             && OverlayOpening.Next(read.Palette is not null, UserIsKnown(user), VRChatIsUp(), TimeSpan.Zero) == OverlayOpeningStep.WaitAndLookAgain)
         {
             _waitingToOpen = true;

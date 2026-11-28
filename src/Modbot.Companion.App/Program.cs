@@ -408,9 +408,9 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// <summary>
     /// The headset panels' look: a look at VRChat's selected palette every two seconds, like the one
     /// the window over VRChat takes, kept going while a headset panel or the pop-ups on a monitor are
-    /// up. <c>_headsetColours</c> is the last palette read, <c>_headsetShown</c> the colours the
-    /// headset panels are drawn in now (none while the Look choice is off) and <c>_popUpShown</c> the
-    /// ones the pop-ups on a monitor are, so a repeat changes nothing.
+    /// up. <c>_headsetColours</c> is the last palette read and <c>_headsetShown</c> the colours the
+    /// headset panels and the pop-ups on a monitor are drawn in now (none while the Colours choice is
+    /// Modbot), so a repeat changes nothing.
     /// </summary>
     private readonly DispatcherTimer _headsetPaletteWatch = new() { Interval = TimeSpan.FromSeconds(2) };
     private bool _headsetPaletteWired;
@@ -419,8 +419,6 @@ internal sealed partial class CompanionHost : IOverlayListener
     private OverlayColours? _headsetColours;
     private OverlayColours? _headsetShown;
     private OverlayLook _headsetLook = OverlayLook.Headset;
-    private OverlayColours? _popUpShown;
-    private OverlayLook _popUpLook = OverlayLook.Headset;
 
     /// <summary>The window that sits over VRChat on a monitor, and the key that brings it up.</summary>
     private DesktopOverlayWindow? _desktopOverlay;
@@ -608,7 +606,11 @@ internal sealed partial class CompanionHost : IOverlayListener
 
         _journal = new Journal.SentJournal(Path.Combine(_directory, "sent.jsonl"), _clock);
         _settingsPath = CompanionSettings.DefaultPath(_directory);
-        _state = new CompanionAppState(_clock, _journal, CompanionSettings.Load(_settingsPath));
+
+        // Before anything writes either file: which of the two are there is what tells an install
+        // that was here already from a new one.
+        _state = new CompanionAppState(
+            _clock, _journal, CompanionSettings.LoadAtStart(_settingsPath, DpapiPairingStore.DefaultPath(_directory)));
 
         // MODBOT_DEBUG_MODE=1 adds the Debug page: the overlay's picture in a window, sample
         // screens to pin into it. Read once, at start, like the other environment switches.
@@ -2745,20 +2747,25 @@ internal sealed partial class CompanionHost : IOverlayListener
         => CompanionSettings.PushStep(speed ?? CompanionSettings.DefaultPushSpeed);
 
     /// <summary>
-    /// The SteamVR page's <strong>Look</strong> choice: VRChat's colours or Modbot's own on the headset
-    /// panel. Saved, then acted on at once.
+    /// The SteamVR page's <strong>Colours</strong> choice: VRChat's colours or Modbot's own on the
+    /// overlay, in the headset and on the desktop. Saved, then acted on at once.
     /// </summary>
-    private void SetOverlayVRChatLook(bool on)
+    private void SetVRChatColours(bool on)
     {
-        if (_state is null || _state.Settings.OverlayVRChatLook == on)
+        if (_state is null || _state.Settings.VRChatColours == on)
             return;
 
-        _state.Settings = _state.Settings with { OverlayVRChatLook = on };
+        _state.Settings = _state.Settings with { VRChatColours = on };
 
-        if (!CompanionSettings.SaveSwitch(_settingsPath, CompanionSettings.OverlayVRChatLookField, on))
-            Log.Warning("Could not save the look choice to {Path}", _settingsPath);
+        if (!CompanionSettings.SaveSwitch(_settingsPath, CompanionSettings.VRChatColoursField, on))
+            Log.Warning("Could not save the colours choice to {Path}", _settingsPath);
 
         UseHeadsetLook();
+
+        // The window over VRChat looks at the palette for itself; its chat windows follow it.
+        if (_desktopOverlay is not null)
+            _desktopOverlay.VRChatColours = on;
+
         Render();
     }
 
@@ -3079,11 +3086,9 @@ internal sealed partial class CompanionHost : IOverlayListener
             return;
         }
 
-        // The first one up starts from the Modbot look, whatever the last was drawn in.
+        // The first one up starts from Modbot's colours, whatever the last was drawn in.
         _headsetShown = null;
         _headsetLook = OverlayLook.Headset;
-        _popUpShown = null;
-        _popUpLook = OverlayLook.Headset;
 
         try
         {
@@ -3153,24 +3158,17 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// Gives each headset panel (the main one and the pop-ups) VRChat's colours when the Look choice is
-    /// on and the palette could be read, and the Modbot look otherwise; gives the pop-ups on a monitor
-    /// VRChat's colours whenever the palette could be read, since the Look choice is the headset's
-    /// alone. Draws only what changed.
+    /// Gives every headset panel and the pop-ups on a monitor VRChat's colours when the Colours choice
+    /// is VRChat and the palette could be read, and Modbot's colours otherwise. Draws only what
+    /// changed.
     /// </summary>
     private void UseHeadsetLook()
     {
-        var colours = _state?.Settings.OverlayVRChatLook is false ? null : _headsetColours;
+        var colours = _state?.Settings.VRChatColours is true ? _headsetColours : null;
         if (colours != _headsetShown)
         {
             _headsetShown = colours;
             _headsetLook = colours is null ? OverlayLook.Headset : OverlayLook.FromColours(colours);
-        }
-
-        if (_headsetColours != _popUpShown)
-        {
-            _popUpShown = _headsetColours;
-            _popUpLook = _headsetColours is null ? OverlayLook.Headset : OverlayLook.FromColours(_headsetColours);
         }
 
         if (_overlayHost is not null)
@@ -3185,7 +3183,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         SetChatLook(_headsetLook);
 
         if (_desktopNotify is not null)
-            _desktopNotify.Look = _popUpLook;
+            _desktopNotify.Look = _headsetLook;
     }
 
     /// <summary>
@@ -3342,8 +3340,11 @@ internal sealed partial class CompanionHost : IOverlayListener
                 EditMode = _state.Settings.OverlayEditMode,
 
                 // Whose colour palette to look for in VRChat's settings: the moderator's own id,
-                // as VRChat's log gave it. Without one the window keeps its usual look.
+                // as VRChat's log gave it. Without one the window is in Modbot's colours.
                 LocalUserId = () => _engine?.ModeratorId,
+
+                // After the id, which turning this on looks for the palette under.
+                VRChatColours = _state.Settings.VRChatColours,
             };
 
             _desktopOverlay.Apply(settings);
@@ -4329,7 +4330,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 SendTestRun = SendTestRun,
                 SetOverlayOn = SetOverlayOn,
                 SetOverlayEditMode = SetOverlayEditMode,
-                SetOverlayVRChatLook = SetOverlayVRChatLook,
+                SetVRChatColours = SetVRChatColours,
                 SetOverlayButtonPlace = SetOverlayButtonPlace,
                 SetOverlayButtonOn = SetOverlayButtonOn,
                 SetOverlayButtonShortcut = SetOverlayButtonShortcut,
