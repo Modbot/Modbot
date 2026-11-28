@@ -311,6 +311,193 @@ public class RoleSyncTests
         Assert.Empty(gateway.RoleChanges);
     }
 
+    // ── The group owner's group roles are left alone ───────────────────────────────────────
+
+    private const string Owner = "usr_owner";
+    private const string OwnerDiscord = "5009";
+    private const string Refused = "Forbidden";
+
+    /// <summary>The group info Modbot has stored, naming <see cref="Owner"/> as the owner.</summary>
+    private static Task StoreOwnerAsync(TestServices services)
+        => services.ConfigureAsync(s => s.GroupInfoSnapshot = $$"""{"OwnerId":"{{Owner}}"}""", Ct);
+
+    private static async Task<string?> PairProblemAsync(TestServices services)
+    {
+        await using var db = services.Database.NewContext();
+        return (await db.DiscordRolePairs.AsNoTracking().SingleAsync(Ct)).Problem;
+    }
+
+    private static async Task SetPairProblemAsync(TestServices services, string problem)
+    {
+        await using var db = services.Database.NewContext();
+        await db.DiscordRolePairs.ExecuteUpdateAsync(u => u.SetProperty(p => p.Problem, problem), Ct);
+    }
+
+    /// <summary>The copy record a refused change to somebody's group role leaves.</summary>
+    private static async Task RecordRefusalAsync(TestServices services, string vrchatUserId, string error)
+    {
+        using var scope = services.Scope();
+        await scope.ServiceProvider.GetRequiredService<Modbot.Discord.Sync.CopyRecords>().RecordAsync(
+            CopyDirections.ToVRChat, CopyKinds.RoleGiven, vrchatUserId, OwnerDiscord, SyncSetUp.GroupRole, false, error, Ct);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheOwnersGroupRoleIsNeitherGivenNorTaken_AndOthersStillAre(bool give)
+    {
+        await using var services = await OnAsync(_db);
+        await StoreOwnerAsync(services);
+        await SyncSetUp.PairAsync(services, RoleSyncDecides.Discord, Ct);
+
+        IReadOnlyList<string> inGroup = give ? [] : [SyncSetUp.GroupRole];
+        IReadOnlyList<string> inServer = give ? [SyncSetUp.DiscordRole] : [];
+        await SyncSetUp.LinkAsync(services, Owner, OwnerDiscord, inGroup, inServer, Ct);
+        await SyncSetUp.LinkAsync(services, Person, Discord, inGroup, inServer, Ct);
+
+        var pass = await SyncSetUp.RolePassAsync(services, new FakeGateway(), apply: true, Ct);
+
+        var (what, userId, _) = Assert.Single(services.VRChat.Actions);
+        Assert.Equal(give ? "role-given" : "role-taken", what);
+        Assert.Equal(Person, userId);
+
+        Assert.Equal(1, pass.Found);
+        Assert.Equal(1, pass.Given + pass.Taken);
+        Assert.Equal(0, pass.Left);
+        Assert.Null(pass.Problem);
+        Assert.Null(await PairProblemAsync(services));
+        Assert.True(Assert.Single(pass.Changes, c => c.VRChatUserId == Owner).GroupOwner);
+        Assert.False(Assert.Single(pass.Changes, c => c.VRChatUserId == Person).GroupOwner);
+        Assert.Equal(Person, Assert.Single(await SyncSetUp.CopiesAsync(services, Ct)).SubjectId);
+        Assert.Empty(await services.FactsOfTypeAsync(FactType.CopyFailed, Ct));
+        Assert.Single(await services.FactsOfTypeAsync(give ? FactType.CopiedRoleGiven : FactType.CopiedRoleTaken, Ct));
+    }
+
+    [Fact]
+    public async Task WithNoStoredGroupInfoNobodyIsLeftOut()
+    {
+        await using var services = await OnAsync(_db);
+        await SyncSetUp.PairAsync(services, RoleSyncDecides.Discord, Ct);
+        await SyncSetUp.LinkAsync(services, Owner, OwnerDiscord, inGroup: [], inServer: [SyncSetUp.DiscordRole], ct: Ct);
+
+        var pass = await SyncSetUp.RolePassAsync(services, new FakeGateway(), apply: true, Ct);
+
+        Assert.Equal(1, pass.Given);
+        Assert.Equal(Owner, Assert.Single(services.VRChat.Actions).UserId);
+        Assert.False(Assert.Single(pass.Changes).GroupOwner);
+    }
+
+    [Fact]
+    public async Task TheOwnersDiscordRoleStillFollows()
+    {
+        await using var services = await OnAsync(_db);
+        await StoreOwnerAsync(services);
+        await SyncSetUp.PairAsync(services, RoleSyncDecides.VRChat, Ct);
+        await SyncSetUp.LinkAsync(services, Owner, OwnerDiscord, inGroup: [SyncSetUp.GroupRole], inServer: [], ct: Ct);
+
+        var gateway = new FakeGateway();
+        var pass = await SyncSetUp.RolePassAsync(services, gateway, apply: true, Ct);
+
+        Assert.Equal(1, pass.Given);
+        Assert.Equal(OwnerDiscord, Assert.Single(gateway.RoleChanges).UserId);
+        Assert.False(Assert.Single(pass.Changes).GroupOwner);
+    }
+
+    [Fact]
+    public async Task ADryRunMarksTheOwnersChangeAndDoesNotCountIt()
+    {
+        await using var services = await OnAsync(_db);
+        await StoreOwnerAsync(services);
+        await SyncSetUp.PairAsync(services, RoleSyncDecides.Discord, Ct);
+        await SyncSetUp.LinkAsync(services, Owner, OwnerDiscord, inGroup: [], inServer: [SyncSetUp.DiscordRole], ct: Ct);
+
+        var pass = await SyncSetUp.RolePassAsync(services, new FakeGateway(), apply: false, Ct);
+
+        Assert.Equal(0, pass.Found);
+        Assert.True(Assert.Single(pass.Changes).GroupOwner);
+        Assert.Empty(services.VRChat.Actions);
+    }
+
+    [Fact]
+    public async Task TheOutOfStepListMarksOnlyTheOwner()
+    {
+        await using var services = await OnAsync(_db);
+        await StoreOwnerAsync(services);
+        await SyncSetUp.PairAsync(services, RoleSyncDecides.Discord, Ct);
+        await SyncSetUp.LinkAsync(services, Owner, OwnerDiscord, inGroup: [SyncSetUp.GroupRole], inServer: [], ct: Ct);
+        await SyncSetUp.LinkAsync(services, Person, Discord, inGroup: [SyncSetUp.GroupRole], inServer: [], ct: Ct);
+
+        var list = await SyncSetUp.OutOfStepAsync(services, Ct);
+
+        Assert.True(Assert.Single(list.Members, m => m.VRChatUserId == Owner).GroupOwner);
+        Assert.False(Assert.Single(list.Members, m => m.VRChatUserId == Person).GroupOwner);
+    }
+
+    /// <summary>Nothing asks for the owner's change any more, so nothing else would ever clear it.</summary>
+    [Fact]
+    public async Task TheOwnersOldRefusalIsTakenOffThePair_ButNotByADryRun()
+    {
+        await using var services = await OnAsync(_db);
+        await StoreOwnerAsync(services);
+        await SyncSetUp.PairAsync(services, RoleSyncDecides.Discord, Ct);
+        await RecordRefusalAsync(services, Owner, Refused);
+        await SetPairProblemAsync(services, Refused);
+
+        await SyncSetUp.RolePassAsync(services, new FakeGateway(), apply: false, Ct);
+        Assert.Equal(Refused, await PairProblemAsync(services));
+
+        await SyncSetUp.RolePassAsync(services, new FakeGateway(), apply: true, Ct);
+        Assert.Null(await PairProblemAsync(services));
+    }
+
+    [Fact]
+    public async Task ARefusalSomebodyElseMetSinceStaysOnThePair()
+    {
+        await using var services = await OnAsync(_db);
+        await StoreOwnerAsync(services);
+        await SyncSetUp.PairAsync(services, RoleSyncDecides.Discord, Ct);
+        await RecordRefusalAsync(services, Owner, Refused);
+        services.Clock.Advance(TimeSpan.FromMinutes(1));
+        await RecordRefusalAsync(services, Person, Refused);
+        await SetPairProblemAsync(services, Refused);
+
+        await SyncSetUp.RolePassAsync(services, new FakeGateway(), apply: true, Ct);
+
+        Assert.Equal(Refused, await PairProblemAsync(services));
+    }
+
+    [Fact]
+    public async Task AProblemThatIsNotTheOwnersRefusalStaysOnThePair()
+    {
+        await using var services = await OnAsync(_db);
+        await StoreOwnerAsync(services);
+        await SyncSetUp.PairAsync(services, RoleSyncDecides.Discord, Ct);
+        await RecordRefusalAsync(services, Owner, Refused);
+        await SetPairProblemAsync(services, "Missing Permissions");
+
+        await SyncSetUp.RolePassAsync(services, new FakeGateway(), apply: true, Ct);
+
+        Assert.Equal("Missing Permissions", await PairProblemAsync(services));
+    }
+
+    [Fact]
+    public async Task ARefusalMetInTheSamePassIsKept()
+    {
+        await using var services = await OnAsync(_db);
+        await StoreOwnerAsync(services);
+        await SyncSetUp.PairAsync(services, RoleSyncDecides.Discord, Ct);
+        await SyncSetUp.LinkAsync(services, Owner, OwnerDiscord, inGroup: [], inServer: [SyncSetUp.DiscordRole], ct: Ct);
+        await SyncSetUp.LinkAsync(services, Person, Discord, inGroup: [], inServer: [SyncSetUp.DiscordRole], ct: Ct);
+        await RecordRefusalAsync(services, Owner, Refused);
+        await SetPairProblemAsync(services, Refused);
+        services.VRChat.Error = Refused;
+
+        var pass = await SyncSetUp.RolePassAsync(services, new FakeGateway(), apply: true, Ct);
+
+        Assert.Equal(Refused, pass.Problem);
+        Assert.Equal(Refused, await PairProblemAsync(services));
+    }
+
     // ── Unlinking takes back what Modbot gave ──────────────────────────────────────────────
 
     /// <summary>The Discord role Modbot gave a linked person, held now, with the link since ended.</summary>

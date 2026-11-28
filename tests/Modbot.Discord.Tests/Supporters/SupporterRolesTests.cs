@@ -441,6 +441,173 @@ public class SupporterRolesTests
         Assert.Null((await ReadAsync(setup)).Problem);
     }
 
+    // ── The group owner's group roles are left alone ───────────────────────────────────────
+
+    /// <summary>The group info Modbot has stored, naming <paramref name="ownerId"/> as the owner.</summary>
+    private static Task StoreOwnerAsync(TestServices services, string ownerId)
+        => services.ConfigureAsync(s => s.GroupInfoSnapshot = $$"""{"OwnerId":"{{ownerId}}"}""", Ct);
+
+    /// <summary>The supporter's Discord account, linked to a different VRChat account from now on.</summary>
+    private static async Task LinkToAsync(Setup setup, string vrchatUserId)
+    {
+        await SyncSetUp.UnlinkAsync(setup.Services, Member, Ct);
+        await SyncSetUp.RelinkAsync(setup.Services, vrchatUserId, Member, Ct);
+    }
+
+    [Fact]
+    public async Task TheOwnerIsNotGivenTheVRChatRole_AndEverythingElseGoesOn()
+    {
+        await using var setup = await SetUpAsync();
+        await StoreOwnerAsync(setup.Services, VRChatUser);
+        var gateway = new FakeGateway();
+
+        var pass = await PassAsync(setup.Services, gateway);
+
+        Assert.Equal(1, pass.Given);
+        Assert.Empty(setup.Services.VRChat.Actions);
+        Assert.Single(gateway.RoleChanges);
+        Assert.Single(gateway.DirectMessages);
+        var supporter = await ReadAsync(setup);
+        Assert.Null(supporter.GivenVRChatRoleId);
+        Assert.Null(supporter.GivenVRChatUserId);
+        Assert.Null(supporter.Problem);
+        Assert.Null(supporter.TryAgainAt);
+    }
+
+    [Fact]
+    public async Task SomebodyWhoIsNotTheOwnerIsStillGivenTheVRChatRole()
+    {
+        await using var setup = await SetUpAsync();
+        await StoreOwnerAsync(setup.Services, "usr_owner");
+
+        await PassAsync(setup.Services, new FakeGateway());
+
+        Assert.Equal(("role-given", VRChatUser, SyncSetUp.GroupRole), Assert.Single(setup.Services.VRChat.Actions));
+    }
+
+    [Fact]
+    public async Task TheRecordOfARoleStillWantedOnTheOwnerIsKept_AndTakenBackIfTheOwnerChanges()
+    {
+        await using var setup = await SetUpAsync();
+        var gateway = new FakeGateway();
+        await PassAsync(setup.Services, gateway);
+        await StoreOwnerAsync(setup.Services, VRChatUser);
+        setup.Services.VRChat.Actions.Clear();
+
+        await PassAsync(setup.Services, gateway);
+
+        Assert.Empty(setup.Services.VRChat.Actions);
+        Assert.Equal(SyncSetUp.GroupRole, (await ReadAsync(setup)).GivenVRChatRoleId);
+
+        await StoreOwnerAsync(setup.Services, "usr_owner");
+        setup.Services.Clock.Advance(TimeSpan.FromDays(90));
+        await PassAsync(setup.Services, gateway);
+
+        Assert.Equal(("role-taken", VRChatUser, SyncSetUp.GroupRole), Assert.Single(setup.Services.VRChat.Actions));
+        Assert.Null((await ReadAsync(setup)).GivenVRChatRoleId);
+    }
+
+    [Fact]
+    public async Task ARoleNoLongerWantedOnTheOwnerIsForgotten_WithoutAskingVRChat()
+    {
+        await using var setup = await SetUpAsync();
+        var gateway = new FakeGateway();
+        await PassAsync(setup.Services, gateway);
+        await StoreOwnerAsync(setup.Services, VRChatUser);
+        setup.Services.VRChat.Actions.Clear();
+        setup.Services.Clock.Advance(TimeSpan.FromDays(90));
+
+        var pass = await PassAsync(setup.Services, gateway);
+
+        Assert.Equal(1, pass.Taken);
+        Assert.Contains(gateway.RoleChanges, c => !c.Added && c.UserId == Member);
+        Assert.Empty(setup.Services.VRChat.Actions);
+        var supporter = await ReadAsync(setup);
+        Assert.Null(supporter.GivenVRChatRoleId);
+        Assert.Null(supporter.GivenVRChatUserId);
+        Assert.Null(supporter.Problem);
+        Assert.Null(supporter.TryAgainAt);
+    }
+
+    [Fact]
+    public async Task ForgettingTheOwnersRoleLetsItBeGivenToAnotherAccount()
+    {
+        await using var setup = await SetUpAsync();
+        var gateway = new FakeGateway();
+        await PassAsync(setup.Services, gateway);
+        await StoreOwnerAsync(setup.Services, VRChatUser);
+        setup.Services.VRChat.Actions.Clear();
+        await LinkToAsync(setup, "usr_second");
+
+        await PassAsync(setup.Services, gateway);
+
+        Assert.Equal(("role-given", "usr_second", SyncSetUp.GroupRole), Assert.Single(setup.Services.VRChat.Actions));
+        Assert.Equal("usr_second", (await ReadAsync(setup)).GivenVRChatUserId);
+    }
+
+    [Fact]
+    public async Task MovingToTheOwnersAccountStillTakesTheRoleFromTheOtherOne()
+    {
+        await using var setup = await SetUpAsync();
+        var gateway = new FakeGateway();
+        await PassAsync(setup.Services, gateway);
+        await StoreOwnerAsync(setup.Services, "usr_owner");
+        setup.Services.VRChat.Actions.Clear();
+        await LinkToAsync(setup, "usr_owner");
+
+        await PassAsync(setup.Services, gateway);
+
+        Assert.Equal(("role-taken", VRChatUser, SyncSetUp.GroupRole), Assert.Single(setup.Services.VRChat.Actions));
+        var supporter = await ReadAsync(setup);
+        Assert.Null(supporter.GivenVRChatRoleId);
+        Assert.Null(supporter.Problem);
+    }
+
+    [Fact]
+    public async Task WithNoDiscordAccountARoleRecordedOnTheOwnerIsCleared_WithoutAskingVRChat()
+    {
+        await using var setup = await SetUpAsync();
+        var gateway = new FakeGateway();
+        await PassAsync(setup.Services, gateway);
+        await StoreOwnerAsync(setup.Services, VRChatUser);
+        setup.Services.VRChat.Actions.Clear();
+
+        await using (var db = setup.Services.Database.NewContext())
+        {
+            await db.Supporters.ExecuteUpdateAsync(u => u.SetProperty(s => s.DiscordUserId, (string?)null), Ct);
+        }
+
+        await PassAsync(setup.Services, gateway);
+
+        Assert.Empty(setup.Services.VRChat.Actions);
+        var supporter = await ReadAsync(setup);
+        Assert.Null(supporter.GivenVRChatRoleId);
+        Assert.Null(supporter.GivenVRChatUserId);
+        Assert.Null(supporter.Problem);
+        Assert.Null(supporter.TryAgainAt);
+    }
+
+    /// <summary>VRChat refused before the owner was left out: the refusal goes once the wait is over.</summary>
+    [Fact]
+    public async Task AnOldRefusalForTheOwnerIsClearedOnceTheWaitIsOver()
+    {
+        await using var setup = await SetUpAsync();
+        var gateway = new FakeGateway();
+        setup.Services.VRChat.Error = "Forbidden";
+        await PassAsync(setup.Services, gateway);
+        Assert.Equal("Forbidden", (await ReadAsync(setup)).Problem);
+
+        setup.Services.VRChat.Error = null;
+        await StoreOwnerAsync(setup.Services, VRChatUser);
+        setup.Services.Clock.Advance(SupporterRoles.TryAgainAfter + TimeSpan.FromMinutes(1));
+        await PassAsync(setup.Services, gateway);
+
+        Assert.Empty(setup.Services.VRChat.Actions);
+        var supporter = await ReadAsync(setup);
+        Assert.Null(supporter.Problem);
+        Assert.Null(supporter.TryAgainAt);
+    }
+
     [Fact]
     public async Task WithNoThankYouMessageNoneIsSent_AndNobodyIsThankedLaterForOldPayments()
     {
