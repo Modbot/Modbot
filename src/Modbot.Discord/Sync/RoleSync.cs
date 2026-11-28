@@ -156,6 +156,10 @@ public sealed class RoleSync
 
         var ownerId = StoredGroupOwner.ReadId(settings!.GroupInfoSnapshot);
 
+        // Before anything is asked for, so that a refusal this pass meets is written afterwards.
+        if (apply && ownerId is not null)
+            await ForgetOwnersRefusalsAsync(pairs, ownerId, ct).ConfigureAwait(false);
+
         var changes = new List<PlannedChange>();
         var tally = new Tally();
 
@@ -630,6 +634,44 @@ public sealed class RoleSync
         }
 
         return said;
+    }
+
+    /// <summary>
+    /// Takes off a pair a refusal that came from a change to the owner's group roles. Such a change
+    /// is no longer asked for, so on a quiet pair nothing else would ever take it off.
+    /// </summary>
+    /// <remarks>
+    /// The copy records say whose refusal it was: the owner's, in the same words as the pair's, with
+    /// nobody else refused that group role since. Anybody else's stays. Somebody refused in the same
+    /// words just before the owner is asked again while they are still out of step, which puts it
+    /// back.
+    /// </remarks>
+    private async Task ForgetOwnersRefusalsAsync(
+        IReadOnlyList<DiscordRolePair> pairs, string ownerId, CancellationToken ct)
+    {
+        foreach (var pair in pairs)
+        {
+            if (pair.Problem is not { } problem)
+                continue;
+
+            var refusals = _db.CopiedActions.AsNoTracking()
+                .Where(c => c.Direction == CopyDirections.ToVRChat
+                            && c.RoleId == pair.VRChatRoleId
+                            && c.Done == false);
+
+            var ownersLast = await refusals
+                .Where(c => c.SubjectId == ownerId && c.Error == problem)
+                .MaxAsync(c => (DateTimeOffset?)c.StartedAt, ct)
+                .ConfigureAwait(false);
+
+            if (ownersLast is not { } at)
+                continue;
+
+            if (await refusals.AnyAsync(c => c.SubjectId != ownerId && c.StartedAt >= at, ct).ConfigureAwait(false))
+                continue;
+
+            await SetPairProblemAsync(pair.Id, null, ct).ConfigureAwait(false);
+        }
     }
 
     private Task SetPairProblemAsync(Guid pairId, string? problem, CancellationToken ct)
