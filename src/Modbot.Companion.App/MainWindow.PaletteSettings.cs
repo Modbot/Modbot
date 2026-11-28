@@ -199,7 +199,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Opens a setting's page, then shows the setting once the page has been laid out.</summary>
-    internal void JumpTo(SettingEntry entry)
+    private void JumpTo(SettingEntry entry)
     {
         GoTo(entry.Page);
         Dispatcher.UIThread.Post(() => ShowSetting(entry), DispatcherPriority.Background);
