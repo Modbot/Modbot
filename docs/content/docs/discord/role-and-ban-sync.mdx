@@ -68,6 +68,10 @@ Pick a **group role** and a **Discord role**. A role can be in one pair only, an
 Start on **Nobody** if you are not sure. You can see the differences it finds in the audit log and
 change your mind later.
 
+VRChat doesn't allow changing the group owner's roles, so Modbot leaves the group owner's group roles
+alone. **Show what would change** lists such a change as **Group owner** and does not count it in the
+changes found. The owner's Discord roles are kept in step like anybody else's.
+
 </Step>
 
 <Step>
@@ -95,7 +99,8 @@ Optional. Type what your group calls this level, such as *Owner*, *Moderator* or
 **Show who is out of step** lists every linked person who holds a paired role on one side and not
 the other, grouped by rank, with the role and the side they hold it on. Pairs with no rank come last,
 under **No rank**. It lists people on pairs that are switched on, whoever decides them, and changes
-nothing.
+nothing. A row for the group owner ends in **Group owner**: VRChat doesn't allow changing the owner's
+group roles.
 
 It reads what Modbot has already stored. Only people who have
 [linked their accounts](/discord/account-linking) can be compared, so with nobody linked it says

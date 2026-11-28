@@ -540,7 +540,8 @@ Name: `ManageGroupRoles`
   group's roles on VRChat: their names, descriptions and permissions. See
   [The VRChat group page](/analytics/vrchat-group#roles).
 - Gives a member one of the group's roles, or takes one away, through the API
-  (`PUT` and `DELETE /api/group/members/{userId}/roles/{roleId}`).
+  (`PUT` and `DELETE /api/group/members/{userId}/roles/{roleId}`). VRChat doesn't allow changing
+  the group owner's roles, so Modbot refuses both for the owner.
 
 These are the group's roles on VRChat, not Modbot's own roles on this page. Modbot's VRChat account
 needs **Manage Group Roles** in the group's roles on VRChat, and **Assign Group Roles** to give
