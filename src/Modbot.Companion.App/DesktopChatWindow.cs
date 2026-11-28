@@ -257,7 +257,7 @@ internal sealed class DesktopChatWindow : Window
         WatchTheMouseWhileNeeded();
     }
 
-    /// <summary>Draws the window in the look the desktop overlay is in.</summary>
+    /// <summary>Draws the window in the colours the desktop overlay is in.</summary>
     public void UseLook(OverlayLook look)
     {
         ArgumentNullException.ThrowIfNull(look);
@@ -368,22 +368,12 @@ internal sealed class DesktopChatWindow : Window
         PaintFoot();
     }
 
-    /// <summary>The foot's text box and Send in the look in use: the same colours as the strip's buttons.</summary>
+    /// <summary>The foot's text box and Send in the colours in use: the same as the strip's buttons.</summary>
     private void PaintFoot()
     {
         var v = _look.VRChat;
 
-        _foot.Background = v is null ? Ui.T.Surface2Brush : v.Bar(_settings.Alpha);
-
-        if (v is null)
-        {
-            _input.Background = Ui.T.BackgroundBrush;
-            _input.Foreground = Ui.T.TextBrush;
-            _input.BorderBrush = Ui.T.Border2Brush;
-            Ui.SetPrimary(_send, true);
-            return;
-        }
-
+        _foot.Background = v.Bar(_settings.Alpha);
         _input.Background = v.Button;
         _input.Foreground = v.Text;
         _input.BorderBrush = v.RaisedEdge;
@@ -427,36 +417,21 @@ internal sealed class DesktopChatWindow : Window
         ApplyStyle();
     }
 
-    /// <summary>The ground and the strip, in the look in use: VRChat's panel and bar, or the plain thinned-out ground.</summary>
+    /// <summary>The ground and the strip: the panel and the title bar, in the colours in use.</summary>
     private void PaintGround()
     {
-        if (_look.VRChat is { } v)
-        {
-            var round = CanRoundTheCorners;
-            _frame.Background = v.Panel(_settings.Alpha);
-            _frame.BorderBrush = v.Edge;
-            _frame.BorderThickness = new Thickness(VRChatLook.EdgeWidth);
-            _frame.CornerRadius = round ? new CornerRadius(VRChatLook.FrameRadius) : default;
+        var v = _look.VRChat;
+        var round = CanRoundTheCorners;
+        _frame.Background = v.Panel(_settings.Alpha);
+        _frame.BorderBrush = v.Edge;
+        _frame.BorderThickness = new Thickness(VRChatLook.EdgeWidth);
+        _frame.CornerRadius = round ? new CornerRadius(VRChatLook.FrameRadius) : default;
 
-            var inner = round ? VRChatLook.FrameRadius - VRChatLook.EdgeWidth : 0;
-            _strip.Background = v.Bar(_settings.Alpha);
-            _strip.BorderThickness = default;
-            _strip.CornerRadius = new CornerRadius(inner, inner, 0, 0);
-            _strip.Padding = new Thickness(14, 8);
-            return;
-        }
-
-        var ground = Ui.T.Palette.Background;
-        _frame.Background = new SolidColorBrush(Color.FromArgb(_settings.Alpha, ground.R, ground.G, ground.B));
-        _frame.BorderBrush = null;
-        _frame.BorderThickness = default;
-        _frame.CornerRadius = default;
-
-        _strip.Background = Ui.T.Surface2Brush;
-        _strip.BorderBrush = Ui.T.BorderBrush;
-        _strip.BorderThickness = new Thickness(0, 0, 0, Ui.T.Density.Hairline);
-        _strip.CornerRadius = default;
-        _strip.Padding = new Thickness(12, 8);
+        var inner = round ? VRChatLook.FrameRadius - VRChatLook.EdgeWidth : 0;
+        _strip.Background = v.Bar(_settings.Alpha);
+        _strip.BorderThickness = default;
+        _strip.CornerRadius = new CornerRadius(inner, inner, 0, 0);
+        _strip.Padding = new Thickness(14, 8);
     }
 
     /// <summary>The strip's buttons: the lock and the hand as the desktop overlay's own, and the X.</summary>
@@ -465,30 +440,24 @@ internal sealed class DesktopChatWindow : Window
         var v = _look.VRChat;
 
         foreach (var button in new[] { _lockButton, _throughButton, _closeButton })
-            button.Classes.Set("vrchat", v is not null);
+            button.Classes.Set("vrchat", true);
 
         PaintButton(_lockButton, _settings.Locked, on => PanelFrame.LockIcon(on, Ink(on)));
         PaintButton(_throughButton, _settings.ClickThrough, on => PanelFrame.HandIcon(on, Ink(on), Fill(on)));
         PaintButton(_closeButton, false, _ => DesktopOverlayWindow.CloseIcon(Ink(false)));
 
-        IBrush Ink(bool on) => v is null
-            ? on ? Ui.T.AccentForegroundBrush : Ui.T.TextBrush
-            : on ? v.SelectedText : v.Icon;
+        IBrush Ink(bool on) => on ? v.SelectedText : v.Icon;
 
-        IBrush Fill(bool on) => v is null
-            ? on ? Ui.T.AccentBrush : Ui.T.Surface2Brush
-            : on ? v.Selected : v.Button;
+        IBrush Fill(bool on) => on ? v.Selected : v.Button;
 
         void PaintButton(Button button, bool on, Func<bool, Control> icon)
         {
             button.Background = Fill(on);
-            button.BorderBrush = v is null
-                ? on ? Ui.T.AccentBrush : Ui.T.Border2Brush
-                : on ? v.RaisedBrightEdge : v.RaisedEdge;
-            button.Width = button.Height = v is null ? Ui.T.Density.ControlHeight : VRChatLook.RoundButton;
-            button.CornerRadius = new CornerRadius(v is null ? Ui.T.Density.Radius : VRChatLook.RoundButton / 2);
-            button.BorderThickness = new Thickness(v is null ? Ui.T.Density.Hairline : VRChatLook.EdgeWidth);
-            button.Padding = new Thickness(v is null ? 6 : 9);
+            button.BorderBrush = on ? v.RaisedBrightEdge : v.RaisedEdge;
+            button.Width = button.Height = VRChatLook.RoundButton;
+            button.CornerRadius = new CornerRadius(VRChatLook.RoundButton / 2);
+            button.BorderThickness = new Thickness(VRChatLook.EdgeWidth);
+            button.Padding = new Thickness(9);
             button.Content = new Viewbox { Child = icon(on) };
         }
     }
@@ -501,8 +470,7 @@ internal sealed class DesktopChatWindow : Window
 
         _hoverStyles.Clear();
 
-        if (_look.VRChat is not { } v)
-            return;
+        var v = _look.VRChat;
 
         foreach (var state in new[] { ":pointerover", ":pressed" })
         {
@@ -519,7 +487,7 @@ internal sealed class DesktopChatWindow : Window
     {
         _switches.IsVisible = _editMode;
         _grip.IsVisible = _editMode && !_settings.Locked && !_settings.ClickThrough;
-        ResizeCorner.Ink(_grip, _look.VRChat?.Icon ?? Ui.T.TextDimBrush);
+        ResizeCorner.Ink(_grip, _look.VRChat.Icon);
     }
 
     private void GripPressed(object? sender, PointerPressedEventArgs e)

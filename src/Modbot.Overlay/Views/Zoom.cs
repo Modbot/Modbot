@@ -5,7 +5,7 @@ using Avalonia.Media;
 namespace Modbot.Overlay.Views;
 
 /// <summary>
-/// Lays its child out at a smaller size and draws it bigger: the headset's VRChat look is the desktop
+/// Lays its child out at a smaller size and draws it bigger: the headset's panel is the desktop
 /// window's layout, one design size, drawn at the size a texture of the headset's needs.
 /// </summary>
 /// <remarks>

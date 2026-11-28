@@ -252,8 +252,8 @@ public sealed class ChatHost : IDisposable
     }
 
     /// <summary>
-    /// How the panel is drawn: the Modbot look or VRChat's colours, the same choice the other
-    /// panels make. Drawn again at once when it changes. UI thread only.
+    /// The colours the panel is drawn in, the same choice the other panels make. Drawn again at once
+    /// when they change. UI thread only.
     /// </summary>
     public OverlayLook Look
     {

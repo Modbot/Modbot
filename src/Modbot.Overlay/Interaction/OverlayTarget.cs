@@ -226,7 +226,7 @@ public readonly record struct PlacedTarget(OverlayTarget Target, Rect Bounds);
 /// </summary>
 /// <remarks>
 /// Each control's <c>Bounds</c> is relative to its parent, so the walk keeps a running offset.
-/// The panel uses no render transforms except two: the headset's VRChat look is drawn bigger than it
+/// The panel uses no render transforms except two: the headset's panel is drawn bigger than it
 /// is laid out (<see cref="Views.Zoom"/>), and the walk multiplies by its scale on the way in; and a
 /// list is drawn scrolled (<see cref="Views.ScrollingList"/>), and the walk moves its rows by that
 /// and cuts them to the room the list has. The deepest target under the point wins, which is how a row inside the roster beats the roster itself.

@@ -65,14 +65,13 @@ namespace Modbot.Companion.App;
 /// bring back. It is saved in <see cref="DesktopOverlaySettings"/>.</para>
 /// <para><strong>VRChat's colours.</strong> When the person using this PC has a colour palette
 /// selected in VRChat and the client knows who they are from VRChat's log, the window is drawn in
-/// the look of VRChat's own menu in that palette; with none it looks as it always did. The palette
-/// is one value in the Windows registry, read when the window opens and every two seconds while it
-/// is up (<see cref="VRChatPaletteRegistry"/>), so a palette changed in VRChat shows here a moment
-/// later. Nothing is written back and nothing is sent. Only this window is drawn so: the headset
-/// panel is built from the same screens and never asks for it. While the client does not know who
+/// that palette; with none it is drawn in Modbot's colours. The layout is the same in both. The
+/// palette is one value in the Windows registry, read when the window opens and every two seconds
+/// while it is up (<see cref="VRChatPaletteRegistry"/>), so a palette changed in VRChat shows here a
+/// moment later. Nothing is written back and nothing is sent. While the client does not know who
 /// the moderator is yet and VRChat is up, the window stays hidden and looks again, until the palette
-/// is found or <see cref="OverlayOpening.LongestWait"/> has passed, so it does not open in the usual
-/// look and change; the escape bubble never waits (<see cref="OverlayOpening"/>).</para>
+/// is found or <see cref="OverlayOpening.LongestWait"/> has passed, so it does not open in one set
+/// of colours and change; the escape bubble never waits (<see cref="OverlayOpening"/>).</para>
 /// </remarks>
 internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
 {
@@ -122,8 +121,8 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
 
     private DesktopOverlaySettings _settings = DesktopOverlaySettings.Default;
 
-    // How the panel is drawn now: the headset's look, which is what this window always had, until
-    // a palette has been read from VRChat's settings.
+    // The colours the panel is drawn in now: Modbot's, until a palette has been read from VRChat's
+    // settings.
     private OverlayLook _look = OverlayLook.Headset;
     private OverlayColours? _colours;
     private readonly Border _frame = new();
@@ -255,11 +254,12 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         ShowActivated = true;
         WindowStartupLocation = WindowStartupLocation.Manual;
 
-        // The ground thins out with the opacity setting while the text stays solid, which is what
-        // a panel over a game is for. Where a machine cannot do a transparent window it comes out
-        // opaque and everything still works.
+        // The window is clear: the panel inside paints its own ground, with rounded corners, which
+        // thins out with the opacity setting while the text stays solid, which is what a panel over a
+        // game is for. Where a machine cannot do a transparent window it comes out opaque and
+        // everything still works.
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
-        Background = GroundBrush();
+        Background = Brushes.Transparent;
 
         // The panel is laid out at its own size and then drawn bigger or smaller by the scaler, so
         // layout, scrolling and clicking all work at any size (the transform is undone for a click).
@@ -404,22 +404,20 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
     }
 
     /// <summary>
-    /// The window's ground, and the panel drawn again when what it is framed with has changed: the look, the
-    /// opacity (VRChat's look), or whether the corners can be rounded.
+    /// The frame, the corner and the bar, and the panel drawn again when what it is framed with has
+    /// changed: the colours, the opacity, or whether the corners can be rounded.
     /// </summary>
     private void PaintGround()
     {
-        Background = GroundBrush();
-
         // One width for the panel on every tab and in every state: the window's own, less the room the
         // shadow falls into. Not left to what happens to be on the screen.
         PaintFrameWidth();
         _frame.HorizontalAlignment = HorizontalAlignment.Left;
 
-        // Where the window can be see-through the panel is drawn a little in from the window's edge (VRChat's
-        // look), with a soft shadow falling into the room that leaves; where it cannot, the shadow would be a
-        // dark square, so it has neither.
-        _frame.Margin = _look.VRChat is not null && CanRoundTheCorners ? new Thickness(VRChatLook.ShadowRoom) : default;
+        // Where the window can be see-through the panel is drawn a little in from the window's edge, with a
+        // soft shadow falling into the room that leaves; where it cannot, the shadow would be a dark square,
+        // so it has neither.
+        _frame.Margin = CanRoundTheCorners ? new Thickness(VRChatLook.ShadowRoom) : default;
 
         PaintCorner();
         PaintBar();
@@ -437,13 +435,13 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
     /// whatever the scaler does to it, which is why the ordinary width is the design width.
     /// </summary>
     private void PaintFrameWidth()
-        => _frame.Width = (PanelWidth * _wide) - (_look.VRChat is not null && CanRoundTheCorners ? 2 * VRChatLook.ShadowRoom : 0);
+        => _frame.Width = (PanelWidth * _wide) - (CanRoundTheCorners ? 2 * VRChatLook.ShadowRoom : 0);
 
     /// <summary>The resize corner: there in edit mode while the window is neither locked nor click-through, as on the headset's panels.</summary>
     private void PaintCorner()
     {
         _corner.IsVisible = _editMode && !_settings.Locked && !_settings.ClickThrough;
-        ResizeCorner.Ink(_corner, _look.VRChat?.Icon ?? Ui.T.TextDimBrush);
+        ResizeCorner.Ink(_corner, _look.VRChat.Icon);
     }
 
     private void CornerPressed(object? sender, PointerPressedEventArgs e)
@@ -895,9 +893,9 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
 
     /// <summary>
     /// Whether the roster's first row is the moderator's own, held at the top in a banner while the rest
-    /// scrolls: while this window is up in VRChat's look.
+    /// scrolls: while this window is up.
     /// </summary>
-    public bool PinsModeratorRow => IsVisible && _look.VRChat is not null;
+    public bool PinsModeratorRow => IsVisible;
 
     private bool _redrawQueued;
 
@@ -1551,16 +1549,5 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
                 e.Handled = true;
                 break;
         }
-    }
-
-    private IBrush GroundBrush()
-    {
-        // In VRChat's look the panel inside paints its own ground, with rounded corners, and the
-        // window behind it is clear.
-        if (_look.VRChat is not null)
-            return Brushes.Transparent;
-
-        var ground = Ui.T.Palette.Background;
-        return new SolidColorBrush(Color.FromArgb(_settings.Alpha, ground.R, ground.G, ground.B));
     }
 }

@@ -81,7 +81,7 @@ internal sealed class DesktopNotifyWindow : Window
 
     private NotificationScreen _drawn = NotificationScreen.Empty;
     private DesktopNotifySettings _settings = DesktopNotifySettings.Default;
-    private OverlayLook? _look;
+    private OverlayLook _look = OverlayLook.Headset;
 
     // What the mouse is on and lights up, by the same rule the headset's laser lights things by.
     private readonly Lit _lit = new();
@@ -195,11 +195,10 @@ internal sealed class DesktopNotifyWindow : Window
     public Visual? PlaceNear { get; set; }
 
     /// <summary>
-    /// How the pop-ups are drawn: VRChat's colours and cards when it is given its look, and the
-    /// desktop's own look as it has always been when it is given none or the plain one. Drawn again
-    /// at once while something is up.
+    /// The colours the pop-ups are drawn in: Modbot's own until others are given. Drawn again at
+    /// once while something is up.
     /// </summary>
-    public OverlayLook? Look
+    public OverlayLook Look
     {
         get => _look;
         set
@@ -219,11 +218,9 @@ internal sealed class DesktopNotifyWindow : Window
         }
     }
 
-    /// <summary>The cards in the look in use. The desktop's palette and density: the headset's is sized for a panel a metre away, and a card that size on a monitor would cover a corner of the game.</summary>
+    /// <summary>The cards in the colours in use. Drawn smaller than the headset's, which are sized for a panel a metre away: a card that size on a monitor would cover a corner of the game.</summary>
     private Control Cards(NotificationScreen screen)
-        => _look is { VRChat: not null } look
-            ? NotificationView.Build(screen, look, NotificationView.DesktopScale)
-            : NotificationView.Build(screen, DesignTokens.Desktop);
+        => NotificationView.Build(screen, _look, NotificationView.DesktopScale);
 
     /// <summary>The corner, the seconds, and whether it may be up at all.</summary>
     public void Apply(DesktopNotifySettings settings)
@@ -480,7 +477,7 @@ internal sealed class DesktopNotifyWindow : Window
     private void PaintCorner()
     {
         _corner.IsVisible = _editMode;
-        ResizeCorner.Ink(_corner, _look?.VRChat?.Icon ?? DesignTokens.Desktop.TextDimBrush);
+        ResizeCorner.Ink(_corner, _look.VRChat.Icon);
     }
 
     /// <summary>Starts or stops watching the mouse for the corner, which a click-through window cannot hear.</summary>
@@ -622,7 +619,7 @@ internal sealed class DesktopNotifyWindow : Window
     private void ShowLit()
     {
         if (_cards.Content is Visual root)
-            _lit.Show(root, _litTarget, _look is { VRChat: not null } look ? look.Tokens : DesignTokens.Desktop);
+            _lit.Show(root, _litTarget, _look.Tokens);
     }
 
     private void OnCardsPressed(object? sender, PointerPressedEventArgs e)

@@ -60,13 +60,13 @@ public class NotificationViewTests
         var joined = new PopUp("joined:usr_rin", "Joined", "Rin", null, PopUpTone.Plain, TrustRank.TrustedUser, EighteenPlus: true);
         var plain = new PopUp("joined:usr_rin", "Joined", "Rin", null, PopUpTone.Plain);
 
-        foreach (var tokens in new[] { DesignTokens.Vr, DesignTokens.Desktop })
+        foreach (var scale in new[] { 1, NotificationView.DesktopScale })
         {
             var (marked, bare) = AvaloniaTestHost.Run(() =>
             {
                 using var renderer = new AvaloniaFrameRenderer(Size, Size);
-                var one = renderer.Render(NotificationView.Build(new NotificationScreen([joined]), tokens)).ToArray();
-                var two = renderer.Render(NotificationView.Build(new NotificationScreen([plain]), tokens)).ToArray();
+                var one = renderer.Render(NotificationView.Build(new NotificationScreen([joined]), OverlayLook.Headset, scale)).ToArray();
+                var two = renderer.Render(NotificationView.Build(new NotificationScreen([plain]), OverlayLook.Headset, scale)).ToArray();
                 return (one, two);
             });
 
@@ -84,13 +84,13 @@ public class NotificationViewTests
         var marked = new PopUp(id, heading, "Rin", detail, tone, TrustRank.KnownUser, EighteenPlus: true, SubjectId: "usr_rin");
         var bare = marked with { Rank = null, EighteenPlus = false };
 
-        foreach (var tokens in new[] { DesignTokens.Vr, DesignTokens.Desktop })
+        foreach (var scale in new[] { 1, NotificationView.DesktopScale })
         {
             var (withMarks, without) = AvaloniaTestHost.Run(() =>
             {
                 using var renderer = new AvaloniaFrameRenderer(Size, Size);
-                var one = renderer.Render(NotificationView.Build(new NotificationScreen([marked]), tokens)).ToArray();
-                var two = renderer.Render(NotificationView.Build(new NotificationScreen([bare]), tokens)).ToArray();
+                var one = renderer.Render(NotificationView.Build(new NotificationScreen([marked]), OverlayLook.Headset, scale)).ToArray();
+                var two = renderer.Render(NotificationView.Build(new NotificationScreen([bare]), OverlayLook.Headset, scale)).ToArray();
                 return (one, two);
             });
 

@@ -233,8 +233,8 @@ public sealed class ButtonHost : IDisposable
     public OverlayTarget? LitUp => _drawnLit;
 
     /// <summary>
-    /// How the button is drawn: the Modbot look or VRChat's, the same choice the panels make. Drawn
-    /// again at once when it changes. UI thread only, like <see cref="Update"/>.
+    /// The colours the button is drawn in, the same choice the panels make. Drawn again at once when
+    /// they change. UI thread only, like <see cref="Update"/>.
     /// </summary>
     public OverlayLook Look
     {

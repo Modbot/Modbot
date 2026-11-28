@@ -1397,7 +1397,7 @@ public sealed partial class OverlayView
     }
 
     /// <summary>
-    /// A card in VRChat's look that says one thing large: "Nothing yet", or why the list is empty.
+    /// A card that says one thing large: "Nothing yet", or why the list is empty.
     /// </summary>
     private Control InfoCard(string big)
     {

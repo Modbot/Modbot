@@ -828,7 +828,7 @@ public sealed class OverlayDriver : IDisposable
 
     /// <summary>
     /// Whether a panel keeps the moderator's own row at the top, in a banner, and scrolls only the
-    /// rest under it (the desktop window in VRChat's look). Set by the companion while that window is up.
+    /// rest under it (the desktop window). Set by the companion while that window is up.
     /// </summary>
     /// <remarks>
     /// Such a panel's scrolling counts the rows under the banner, so the roster's own count leaves the

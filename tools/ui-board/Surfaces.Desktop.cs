@@ -66,7 +66,7 @@ internal static partial class Surfaces
         var window = new DesktopOverlayWindow();
 
         // The look comes from VRChat's palette in the real client; the made-up palette stands in for it.
-        window.UseColours(look.VRChat is null ? null : Looks.VRChatColours);
+        window.UseColours(ReferenceEquals(look, OverlayLook.Headset) ? null : Looks.VRChatColours);
         window.Apply(new DesktopOverlaySettings(true, DesktopOverlaySettings.DefaultShortcut, DesktopOverlaySettings.MaximumOpacity));
         window.SetDictate(dictate);
         window.Update(screen);
@@ -92,7 +92,7 @@ internal static partial class Surfaces
     {
         var window = new DesktopNotifyWindow();
 
-        window.Look = look.VRChat is null ? null : look;
+        window.Look = look;
         window.Apply(DesktopNotifySettings.Default);
         window.Update(cards);
         return window;

@@ -106,7 +106,7 @@ internal static class Program
         var cards = Samples.Notification();
         var nh = Save(Draw(HeadsetNotification(cards, headset), OverlayHost.DefaultNotificationResolution, OverlayHost.DefaultNotificationResolution), folder, "notification-headset.png");
         var nhv = Save(Draw(HeadsetNotification(cards, desktop), OverlayHost.DefaultNotificationResolution, OverlayHost.DefaultNotificationResolution), folder, "notification-headset-vrchat.png");
-        var nd = Save(DrawToContent(NotificationView.Build(cards, DesignTokens.Desktop), DesktopNotifyWidth), folder, "notification-desktop.png");
+        var nd = Save(DrawToContent(NotificationView.Build(cards, headset, NotificationView.DesktopScale), DesktopNotifyWidth), folder, "notification-desktop.png");
         var ndv = Save(DrawToContent(NotificationView.Build(cards, desktop, NotificationView.DesktopScale), DesktopNotifyWidth), folder, "notification-desktop-vrchat.png");
         rows.Add(("Notification",
         [

@@ -10,13 +10,10 @@ using Modbot.Shared.HeadsUps;
 namespace Modbot.Overlay.Views;
 
 /// <summary>
-/// The people rows of the desktop window's look: the roster under "Users" and the Audit Log, drawn the
-/// way VRChat's own Users list is, as cards with a picture, a name and a line under it.
+/// The people rows, on the headset and on the desktop: the roster under "Users" and the Audit Log, drawn
+/// the way VRChat's own Users list is, as cards with a picture, a name and a line under it.
 /// </summary>
 /// <remarks>
-/// <para>Only the VRChat look draws these. The headset's rows are the ones they always were
-/// (<see cref="RosterRow"/>, <see cref="EventRow"/>), and nothing here is reached while the screen is drawn the
-/// headset's way.</para>
 /// <para>The panel's width is the window's and the rows fit it: the text column takes what is left
 /// of a card and cuts what does not fit with an ellipsis, so no name, mark or line of words can make a
 /// card, and with it the panel, wider than it is.</para>
@@ -457,7 +454,7 @@ public sealed partial class OverlayView
     }
 
     /// <summary>
-    /// A card in VRChat's look: the picture at the left, the name and the line under it in the middle,
+    /// A person's card: the picture at the left, the name and the line under it in the middle,
     /// then what goes at the end and the square button after it. A card with somebody behind it opens
     /// their card when pressed, and is lit under the mouse.
     /// </summary>

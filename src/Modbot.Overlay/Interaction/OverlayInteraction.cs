@@ -248,8 +248,8 @@ public sealed class OverlayInteraction
 
     /// <summary>
     /// How much of the panel's width the drawn panel takes across, asked by the host that drew it: 1 when it
-    /// is as wide as the square it is drawn in, and less when it is drawn narrower (the main panel's frame in
-    /// VRChat's look is 520 of the 600 its words are sized against). The corner moves that much in the room
+    /// is as wide as the square it is drawn in, and less when it is drawn narrower (the main panel's frame
+    /// is 520 of the 600 its words are sized against). The corner moves that much in the room
     /// for each step of the width, so the width is dragged by it for the corner to stay under the ray.
     /// Null counts 1.
     /// </summary>

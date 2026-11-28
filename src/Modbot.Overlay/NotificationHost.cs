@@ -217,9 +217,8 @@ public sealed class NotificationHost : IDisposable
     public OverlayTarget? LitUp => _drawnLit;
 
     /// <summary>
-    /// How the pop-ups are drawn: the Modbot look they have always had, or VRChat's colours and
-    /// cards, the same choice the main panel makes. Drawn again at once when it changes. UI thread
-    /// only, like <see cref="Update"/>.
+    /// The colours the pop-ups are drawn in, the same choice the main panel makes. Drawn again at
+    /// once when they change. UI thread only, like <see cref="Update"/>.
     /// </summary>
     public OverlayLook Look
     {
