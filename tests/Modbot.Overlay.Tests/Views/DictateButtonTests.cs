@@ -93,13 +93,13 @@ public class DictateButtonTests
     }
 
     [Fact]
-    public void TheCloseButtonIsThereWithDictateNotOfferedAndNotInTheModbotLook()
+    public void TheCloseButtonIsThereWithDictateNotOfferedInBothSetsOfColours()
     {
         var vrchat = Targets(() => OverlayView.BuildForHeadset(Screen(null), null, VRChatLook(), 1024));
-        var modbot = Targets(() => OverlayView.BuildForHeadset(Screen(Offered), null, OverlayLook.Headset, 1024));
+        var modbot = Targets(() => OverlayView.BuildForHeadset(Screen(null), null, OverlayLook.Headset, 1024));
 
         Assert.Single(vrchat, t => t.Target is OverlayTarget.ClosePanel);
-        Assert.DoesNotContain(modbot, t => t.Target is OverlayTarget.ClosePanel);
+        Assert.Single(modbot, t => t.Target is OverlayTarget.ClosePanel);
     }
 
     [Fact]

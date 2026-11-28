@@ -152,7 +152,7 @@ public class NotificationViewTests
     });
 
     [Fact]
-    public void TheModbotLookDrawsWhatItAlwaysDid()
+    public void WithNoLookGivenThePopUpsAreInModbotColours()
     {
         var screen = new NotificationScreen([Flagged()]);
 

@@ -97,10 +97,16 @@ public class SameLayoutInBothColoursTests
             Walk(child, depth + 1, lines);
     }
 
-    private static List<string> Layout(OverlayLook look, IImage picture)
+    private static List<string> Layout(OverlayLook look, IImage picture, List<string?> asked)
         => AvaloniaTestHost.Run(() =>
         {
-            var root = OverlayView.BuildFramed(Screen(), _ => picture, look);
+            IImage? Cache(string? address)
+            {
+                asked.Add(address);
+                return picture;
+            }
+
+            var root = OverlayView.BuildFramed(Screen(), Cache, look);
             root.Measure(new Size(PanelWidth, PanelHeight));
             root.Arrange(new Rect(0, 0, PanelWidth, PanelHeight));
 
@@ -114,8 +120,14 @@ public class SameLayoutInBothColoursTests
     {
         var picture = AvaloniaTestHost.Run(() => new RenderTargetBitmap(new PixelSize(8, 8)));
 
-        var modbot = Layout(OverlayLook.Headset, picture);
-        var vrchat = Layout(AuditLogRowsTests.VRChatLook(), picture);
+        var asked = new List<string?>();
+        var modbot = Layout(OverlayLook.Headset, picture, asked);
+        var vrchat = Layout(AuditLogRowsTests.VRChatLook(), picture, []);
+
+        // The callback answers every address, the group's icon included, so an Image alone would not show
+        // that the rows ask: Modbot's colours ask for every person's picture, the one who just left too.
+        Assert.NotEmpty(Screen().PictureAddresses());
+        Assert.All(Screen().PictureAddresses(), address => Assert.Contains(address, asked));
 
         // Guards against two trees that match because there is nothing in them.
         Assert.Contains(modbot, line => line.TrimStart().StartsWith("Image;", StringComparison.Ordinal));

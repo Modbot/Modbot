@@ -429,18 +429,22 @@ public class VRChatPeopleRowsTests
     [Theory]
     [InlineData(Modbot.Core.Users.TrustRank.KnownUser)]
     [InlineData(Modbot.Core.Users.TrustRank.TrustedUser)]
-    public void ARowShowsARankAsOnlyItsColouredDotAndTheHeadsetRowStillSaysTheName(Modbot.Core.Users.TrustRank rank)
+    public void ARowShowsARankAsOnlyItsColouredDotInBothSetsOfColours(Modbot.Core.Users.TrustRank rank)
     {
         var name = Modbot.Core.Users.TrustRanks.Name(rank);
         var colour = Color.Parse(Modbot.Core.Users.TrustRanks.Colour(rank));
         var screen = Screen([Kai with { TrustRank = rank }]);
 
-        var dots = Draw(screen, root => root.GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>()
-            .Count(e => e.Fill is ISolidColorBrush brush && brush.Color == colour));
+        int Dots(OverlayLook? look = null) => Draw(
+            screen,
+            root => root.GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>()
+                .Count(e => e.Fill is ISolidColorBrush brush && brush.Color == colour),
+            look: look);
 
-        Assert.True(dots >= 1, "The rank's coloured dot is not on the row.");
+        Assert.True(Dots() >= 1, "The rank's coloured dot is not on the row in VRChat's colours.");
+        Assert.True(Dots(OverlayLook.Headset) >= 1, "The rank's coloured dot is not on the row in Modbot's colours.");
         Assert.DoesNotContain(name, Texts(screen));
-        Assert.Contains(name, Texts(screen, OverlayLook.Headset));
+        Assert.DoesNotContain(name, Texts(screen, OverlayLook.Headset));
     }
 
     private static int CompanionMarks(OverlayScreen screen)
@@ -783,22 +787,27 @@ public class VRChatPeopleRowsTests
     }
 
     [Fact]
-    public void TheHeadsetNeverAsksForAPerson()
+    public void InModbotsColoursThePictureTheRosterNamesIsAskedOfTheCacheAndShownToo()
     {
+        var withPicture = Person("Kai", "https://cats.example/api/v1/companion/picture/usr_Kai?v=1");
         var asked = new List<string?>();
 
-        Draw(
-            Screen([Person("Kai", "https://cats.example/api/v1/companion/picture/usr_Kai?v=1")]),
-            _ => 0,
-            address =>
-            {
-                asked.Add(address);
-                return null;
-            },
+        var picture = AvaloniaTestHost.Run(() => new RenderTargetBitmap(new PixelSize(8, 8)));
+
+        IImage? Cache(string? address)
+        {
+            asked.Add(address);
+            return address == withPicture.PictureUrl ? picture : null;
+        }
+
+        var shown = Draw(
+            Screen([withPicture, Jo]),
+            root => root.GetLogicalDescendants().OfType<Image>().Count(image => ReferenceEquals(image.Source, picture)),
+            Cache,
             OverlayLook.Headset);
 
-        // The group's own icon is asked for, as it always was; no person's picture is.
-        Assert.DoesNotContain(asked, address => address is not null && address.Contains("/companion/picture/", StringComparison.Ordinal));
+        Assert.Equal(1, shown);
+        Assert.Equal([withPicture.PictureUrl], asked.Distinct());
     }
 
     [Fact]

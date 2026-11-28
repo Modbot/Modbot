@@ -8,9 +8,10 @@ using Modbot.Overlay.Views;
 namespace Modbot.Overlay.Tests.Views;
 
 /// <summary>
-/// The header buttons (the tabs, then the filters) sit on a slim backing, in both looks: a ray
-/// between two buttons is still on the panel, so the cursor stays and the press is caught instead
-/// of passing through to VRChat. Space beside a row stays clear.
+/// The header buttons (the tabs, then the filters) sit on a slim backing, in both sets of colours: a
+/// ray between two buttons is still on the panel, so the cursor stays and the press is caught instead
+/// of passing through to VRChat. The tabs' backing spreads across the panel. Without the frame the
+/// panel's own ground is clear, and so is the space beside the shut filter row.
 /// </summary>
 public class HeaderBackingTests
 {
@@ -91,7 +92,7 @@ public class HeaderBackingTests
             t => t is OverlayTarget.Filter));
 
     [Fact]
-    public void TheBackingIsAsWideAsTheTabsAndNoWiderInTheHeadsetLook()
+    public void TheShutFilterRowsBackingIsAsWideAsItsButtonAndNoWider()
     {
         var (beside, on) = AvaloniaTestHost.Run(() =>
         {
@@ -99,12 +100,11 @@ public class HeaderBackingTests
             var root = OverlayView.Build(Screen(OverlayPage.Instance));
             renderer.Render(root);
 
-            var tabs = OverlayTargets.Find(root).Where(t => t.Target is OverlayTarget.GoTo).Select(t => t.Bounds).ToList();
-            var last = tabs.MaxBy(b => b.Right);
+            var toggle = Assert.Single(OverlayTargets.Find(root), t => t.Target is OverlayTarget.FiltersToggle).Bounds;
 
             return (
-                OverlayTargets.Drawn(root, new Point(last.Right + 60, last.Center.Y)),
-                OverlayTargets.Drawn(root, new Point(last.Right + 2, last.Center.Y)));
+                OverlayTargets.Drawn(root, new Point(toggle.Right + 60, toggle.Center.Y)),
+                OverlayTargets.Drawn(root, new Point(toggle.Right + 2, toggle.Center.Y)));
         });
 
         Assert.True(on);

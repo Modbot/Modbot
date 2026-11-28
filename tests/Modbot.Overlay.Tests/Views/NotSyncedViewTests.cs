@@ -56,43 +56,52 @@ public class NotSyncedViewTests
         => Draw<IReadOnlyList<OverlayTarget>>(screen, look ?? OverlayLook.Headset, root =>
             [.. root.GetLogicalDescendants().OfType<Border>().Select(b => b.Tag).OfType<OverlayTarget>()]);
 
-    [Fact]
-    public void TheNoteIsSaidOnceUnderTheHeadingInTheHeadsetLook()
-    {
-        var texts = Texts(Screen(notSynced: true));
-
-        Assert.Single(texts, "Not synced with the group");
-        Assert.Contains("Not in a group instance", texts);
-    }
+    /// <summary>The words on the panel in its frame, title strip included.</summary>
+    private static IReadOnlyList<string?> FramedTexts(OverlayScreen screen, OverlayLook? look = null)
+        => AvaloniaTestHost.Run<IReadOnlyList<string?>>(() =>
+            [.. OverlayView.BuildFramed(screen, null, look ?? OverlayLook.Headset).GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text)]);
 
     [Fact]
     public void InAnotherGroupsInstanceTheHeadingSaysSo()
     {
-        var texts = Texts(Screen(notSynced: true) with { OtherGroup = true });
+        var texts = FramedTexts(Screen(notSynced: true) with { OtherGroup = true });
 
         Assert.Single(texts, "Not synced with the group");
         Assert.Contains("Another group's instance", texts);
         Assert.DoesNotContain("Not in a group instance", texts);
     }
 
-    [Fact]
-    public void InVRChatsLookTheNoteIsATagInTheTitleStripAndNotOnThePanel()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheNoteIsATagInTheTitleStripAndNotOnThePanel(bool inVRChatLook)
     {
-        // The window's strip draws the tag (DesktopOverlayWindow); the panel keeps the one heading.
-        var texts = Texts(Screen(notSynced: true), VRChatLook());
+        var look = inVRChatLook ? VRChatLook() : OverlayLook.Headset;
 
-        Assert.DoesNotContain("Not synced with the group", texts);
-        Assert.Single(texts, "Not in a group instance");
+        // The frame's strip draws the tag; the panel keeps the one heading.
+        var panel = Texts(Screen(notSynced: true), look);
+        var framed = FramedTexts(Screen(notSynced: true), look);
+
+        Assert.DoesNotContain("Not synced with the group", panel);
+        Assert.Single(panel, "Not in a group instance");
+        Assert.Single(framed, "Not synced with the group");
     }
 
-    [Fact]
-    public void InVRChatsLookAGroupsNameIsInTheStripAndNotAlsoHeadingThePanel()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AGroupsNameIsInTheStripAndNotAlsoHeadingThePanel(bool inVRChatLook)
     {
+        var look = inVRChatLook ? VRChatLook() : OverlayLook.Headset;
         var group = Screen(notSynced: false) with { GroupLabel = "Thy Kingdom" };
 
-        Assert.DoesNotContain("Thy Kingdom", Texts(group, VRChatLook()));
-        Assert.DoesNotContain("Not in a group instance", Texts(group, VRChatLook()));
-        Assert.Contains("Thy Kingdom", Texts(group));
+        var panel = Texts(group, look);
+        var framed = FramedTexts(group, look);
+
+        Assert.DoesNotContain("Thy Kingdom", panel);
+        Assert.DoesNotContain("Not in a group instance", panel);
+        Assert.Single(framed, "Thy Kingdom");
+        Assert.DoesNotContain("Not in a group instance", framed);
     }
 
     [Fact]
@@ -117,8 +126,8 @@ public class NotSyncedViewTests
     public void TheNoteIsTheOnlyNewWordOnThePanel()
     {
         // Every word on the log's panel is a word the group's panel already has, bar the note.
-        var synced = Texts(Screen(notSynced: false));
-        var local = Texts(Screen(notSynced: true));
+        var synced = FramedTexts(Screen(notSynced: false));
+        var local = FramedTexts(Screen(notSynced: true));
 
         Assert.Equal(["Not synced with the group"], local.Except(synced));
     }

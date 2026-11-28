@@ -88,12 +88,13 @@ public class WindowFrameTests
         Assert.Equal(1, count);
     }
 
-    [Fact]
-    public void TheModbotLookIsStillNotFramedWithoutTheWindow()
+    [Theory]
+    [MemberData(nameof(Looks))]
+    public void TheListIsFramedWithoutTheWindowInBothSetsOfColours(bool vrchat)
     {
-        var targets = Targets(() => OverlayView.BuildFramed(Screen(), null, OverlayLook.Headset));
+        var targets = Targets(() => OverlayView.BuildFramed(Screen(), null, Look(vrchat)));
 
-        Assert.DoesNotContain(targets, t => t.Target is OverlayTarget.ClosePanel);
+        Assert.Single(targets, t => t.Target is OverlayTarget.ClosePanel);
     }
 
     [Theory]

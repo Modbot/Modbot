@@ -93,10 +93,20 @@ public class SharedOverlayTests
     [Fact]
     public void TheHeadsetDrawsTheSamePanelInEitherSetOfColours()
     {
-        var modbot = AvaloniaTestHost.Run(() => OverlayView.BuildForHeadset(Instance(), null, OverlayLook.Headset, 1024));
-        var vrchat = AvaloniaTestHost.Run(() => OverlayView.BuildForHeadset(Instance(), null, VRChatLook(), 1024));
+        (Type Root, Size Size, IReadOnlyList<string?> Texts) Panel(OverlayLook look)
+            => AvaloniaTestHost.Run(() =>
+            {
+                var root = OverlayView.BuildForHeadset(Instance(), null, look, 1024);
+                root.Measure(new Size(1024, 1024));
+                return (root.GetType(), root.DesiredSize, Texts(root));
+            });
 
-        Assert.Equal(vrchat.GetType(), modbot.GetType());
+        var modbot = Panel(OverlayLook.Headset);
+        var vrchat = Panel(VRChatLook());
+
+        Assert.Equal(vrchat.Root, modbot.Root);
+        Assert.Equal(vrchat.Size, modbot.Size);
+        Assert.Equal(vrchat.Texts, modbot.Texts);
     }
 
     [Fact]
