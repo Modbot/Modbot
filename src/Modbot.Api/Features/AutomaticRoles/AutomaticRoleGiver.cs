@@ -29,9 +29,9 @@ namespace Modbot.Api.Features.AutomaticRoles;
 /// <para>
 /// <strong>The group's owner.</strong> The VRChat half is always skipped for whoever owns the VRChat
 /// group, by the stored group info: no role is given or taken. The owner holds every permission
-/// whatever their roles, and VRChat only lets a member change the roles of members ranked below
-/// them, so the call would be refused and stop VRChat for everyone else in the pass. The Discord
-/// half is treated like anyone's.
+/// whatever their roles, so there is nothing to give or take. On 2026-11-28 live VRChat answered
+/// Forbidden to giving the owner a role, and a failed call stops VRChat calls for everyone else in
+/// the pass. The Discord half is treated like anyone's.
 /// </para>
 /// <para>
 /// <strong>No retry.</strong> Every call is made once. After a VRChat call fails, no more VRChat

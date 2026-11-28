@@ -428,8 +428,8 @@ public static class AutomaticRoleSettingsEndpoints
                 "Modbot accounts that hold the rule's role in Modbot's copy of the group and server members, "
                 + "and accounts the rule applies to that do not hold it. A rule that gives both a VRChat and a "
                 + "Discord role lists each account once per role. `given` says whether Modbot has an open grant "
-                + "for the role (`byModbot`), not (`byHand`), or the account does not hold it (`notHeld`). A VRChat "
-                + "role of the account that owns the VRChat group is `groupOwner`, held or not: Modbot never gives or takes it. "
+                + "for the role (`ByModbot`), not (`ByHand`), or the account does not hold it (`NotHeld`). A VRChat "
+                + "role of the account that owns the VRChat group is `GroupOwner`, held or not: Modbot never gives or takes it. "
                 + "`ruleMet` says whether every condition is met, and `conditions` lists each condition the rule "
                 + "switches on with whether it is met and the numbers behind it.")
             .Produces<AutomaticRoleHolderList>()

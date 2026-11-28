@@ -92,6 +92,7 @@ public class AutomaticRoleGiverTests
         var settings = await db.GetSettingsAsync(ct);
         settings.ManagedGroupId = Group;
         settings.GroupInfoSnapshot = null;
+        settings.DiscordGuildId = null;
         await db.SaveChangesAsync(ct);
 
         var moderator = await TestAccounts.CreateAsync(
