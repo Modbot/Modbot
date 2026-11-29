@@ -73,6 +73,14 @@ public sealed class ListScroll
         Goal = Math.Clamp((Goal ?? Offset) + by, 0, Math.Max(0, max));
     }
 
+    /// <summary>Sends the list gliding back to its top from wherever it is: what the back-to-top arrow does.</summary>
+    public void GlideToTop()
+    {
+        Velocity = 0;
+        _samples.Clear();
+        Goal = 0;
+    }
+
     /// <summary>
     /// Lets a glide go on for <paramref name="seconds"/>: the list covers the same share of what is left
     /// every moment, so it starts quick and settles softly, and never goes past its goal. Returns whether

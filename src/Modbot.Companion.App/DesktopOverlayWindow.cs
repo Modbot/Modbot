@@ -1471,7 +1471,7 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
 
             if (_panel.Content is Control tree)
             {
-                scroll.GlideBy(-(scroll.Goal ?? scroll.Offset), OverlayView.MaxScroll(tree));
+                scroll.GlideToTop();
                 StartGliding();
             }
 

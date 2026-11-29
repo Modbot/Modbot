@@ -301,10 +301,11 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     public double ListOffset => ShownScroll.Offset;
 
     /// <summary>
-    /// Whether a list is moving now, by a drag, a stick or a fling that goes on after a drag was let go. While it is,
-    /// the caller reads the controllers and draws at the headset's rate instead of the slow one.
+    /// Whether a list is moving now, by a drag, a stick, a fling that goes on after a drag was let go or a glide
+    /// back to its top. While it is, the caller reads the controllers and draws at the headset's rate instead of
+    /// the slow one.
     /// </summary>
-    public bool Scrolling => (_dragging && _dragOnList) || _stickScrolling || ShownScroll.Flinging;
+    public bool Scrolling => (_dragging && _dragOnList) || _stickScrolling || ShownScroll.Flinging || ShownScroll.Gliding;
 
     private ListScroll ShownScroll => (_drawn ?? _live)?.Page is OverlayPage.Events ? _eventScroll : _rosterScroll;
 
@@ -569,12 +570,12 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
                     Switch(Placement with { ClickThrough = !Placement.ClickThrough });
                     break;
 
-                // The list's own arrow: this panel's business too, the list goes back to its top.
+                // The list's own arrow: this panel's business too, the list glides back to its top, moved by the
+                // polls that follow.
                 case OverlayTarget.BackToTop:
                     // A press that stopped a moving list is spent on the arrow, not kept for the next tap on the list.
                     _swallowTap = false;
-                    ShownScroll.Reset();
-                    DrawScrolled();
+                    ShownScroll.GlideToTop();
                     break;
 
                 // Dictate is the companion's business, not the drive loop's: it starts the microphone.
@@ -637,7 +638,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         if (result.Touched)
         {
             // A press that stops a moving list only stops it, as on a phone: its release taps nothing.
-            _swallowTap = scroll.Flinging;
+            _swallowTap = scroll.Flinging || scroll.Gliding;
             scroll.Touch();
         }
 
@@ -669,7 +670,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
                 _stickScrolling = true;
                 scroll.Push(-result.Scroll.Y, seconds, max);
             }
-            else
+            else if (!scroll.Glide(seconds))
             {
                 scroll.Step(seconds, max);
             }

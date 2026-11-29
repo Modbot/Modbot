@@ -396,12 +396,20 @@ public class OverlayHostInputTests
             runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(arrow.Across, arrow.Down), click: true));
             host.PollInput(TimeSpan.FromMilliseconds(310));
 
-            Assert.Equal(0, host.ListOffset);
-            Assert.False(host.Scrolling);
+            // The arrow glides: nothing has jumped yet, and the list counts as moving.
+            var from = host.ListOffset;
+            Assert.True(from > 0);
+            Assert.True(host.Scrolling);
 
             runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(arrow.Across, arrow.Down)));
-            host.PollInput(TimeSpan.FromMilliseconds(320));
+            host.PollInput(TimeSpan.FromMilliseconds(343));
 
+            Assert.InRange(host.ListOffset, 0.001, from - 0.001);
+
+            for (var i = 2; i < 120 && host.Scrolling; i++)
+                host.PollInput(TimeSpan.FromMilliseconds(310 + (i * 33)));
+
+            Assert.False(host.Scrolling);
             Assert.Equal(0, host.ListOffset);
             Assert.Empty(taps);
         });
