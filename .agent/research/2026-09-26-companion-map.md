@@ -1029,7 +1029,7 @@ There are no companion plans in `.agent/plans/`.
 | 2 | Shift F ("Remove the last filter") can never fire; it adds a filter instead. | `MW.Events:138`, `Shortcuts.cs:67` |
 | 3 | The shortcut recorder accepts Alt+F4, Alt+Space and similar; records the Windows key as Ctrl; can't record Shift+letter and just keeps waiting. | `DesktopOverlaySettings.cs:68-101`, `MW.Keyboard:187` |
 | 4 | Hotkey register/release block the UI thread up to 5 s / 2 s; a timeout is reported as "already taken by another program". | `DesktopOverlayShortcut.cs:124, 154, 138` |
-| 5 | The monitor pop-up window sets `WS_EX_TRANSPARENT` without `WS_EX_LAYERED`, which usually does not let clicks through. Check by hand that clicks reach VRChat. | `DesktopNotifyWindow.cs:206` |
+| 5 | The monitor pop-up window sets `WS_EX_TRANSPARENT` without `WS_EX_LAYERED`, which usually does not let clicks through. Check by hand that clicks reach VRChat. **Fixed 2026-11-29** for this window. Measured on the real window over another program's window, with `WindowFromPoint` from a third process at 81 points and no input sent: slashed hand without the layered bit, all 81 hit the pop-up; with it, all 81 hit the window behind; plain hand, all 81 hit the pop-up. Copies of the pop-up's own screen area before and after were identical. Not checked: a real click, and VRChat. The overlay, bubble and chat windows also set the one bit without the other; they were not measured or changed. | `DesktopNotifyWindow.cs` `ApplyStyle` |
 | 6 | Picker "is none of" before ticking a value does nothing. | `MW.Events:580` |
 | 7 | "Saved a clip…" is journalled before the save is known to work. | `P:1084` |
 | 8 | Quit/Restart lose a voice or placement change made in the last half second. | `P:2569-2597` |
@@ -1100,5 +1100,6 @@ There are no companion plans in `.agent/plans/`.
 
 - Whether Escape really fails to close the palette and filter picker, or whether that was my
   automation (§2.8). Needs one press by hand.
-- Whether clicks pass through the monitor pop-up window (§8.5 #5).
+- Whether a real click passes through the monitor pop-up window to VRChat (§8.5 #5: the hit test was
+  measured and fixed 2026-11-29).
 - The production server refusing batches as malformed (§3.3), seen live on 2026-09-26.

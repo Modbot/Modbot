@@ -1,3 +1,12 @@
+using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Modbot.Companion.Overlay;
+using Modbot.Companion.Presentation;
+using Modbot.Overlay.Interaction;
+using Modbot.Overlay.Views;
+
 namespace Modbot.Companion.App.Tests;
 
 /// <summary>
@@ -48,6 +57,39 @@ public class DesktopNotifyClicksTests
         var clicks = new DesktopNotifyClicks(clickThrough, EditMode: true, locked, AskUp: false);
 
         Assert.True(clicks.TakesClicks(clicks.IsPart(overBar: true, overCards: false)));
+    }
+
+    /// <summary>
+    /// The window itself asks the record: a press on its Yes button is answered with the plain hand
+    /// and not with the slashed one. What Windows then does with the click is not checked here.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APressOnTheWindowsButtonIsAnsweredOnlyWithThePlainHand(bool clickThrough)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var window = new DesktopNotifyWindow();
+            var answers = new List<(string Id, bool Yes)>();
+            window.PopUpAnswered += (id, yes) => answers.Add((id, yes));
+            window.Apply(DesktopNotifySettings.Default with { ClickThrough = clickThrough });
+            window.Update(new NotificationScreen(
+            [
+                new PopUp("ask:test", "Heading", "Body", null, PopUpTone.Problem, Ask: new PopUpAsk("Yes", "No")),
+            ]));
+            Dispatcher.UIThread.RunJobs();
+
+            var button = Assert.Single(
+                OverlayTargets.Find(window),
+                placed => placed.Target is OverlayTarget.AnswerPopUp { Yes: true }).Bounds.Center;
+            window.MouseDown(button, MouseButton.Left);
+            window.MouseUp(button, MouseButton.Left);
+            window.Clear();
+
+            (string, bool)[] expected = clickThrough ? [] : [("ask:test", true)];
+            Assert.Equal(expected, answers);
+        });
     }
 
     [Theory]

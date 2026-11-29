@@ -68,8 +68,18 @@ internal sealed class DesktopNotifyWindow : Window
 
     private const int GwlExStyle = -20;
 
-    /// <summary>A click goes through to whatever is underneath, which is the game.</summary>
+    /// <summary>A click goes through to whatever is underneath, which is the game. Only with <see cref="WsExLayered"/>.</summary>
     private const long WsExTransparent = 0x00000020;
+
+    /// <summary>
+    /// Without this, <see cref="WsExTransparent"/> does not let a click reach another program's
+    /// window (measured 2026-11-29: .agent/research/2026-09-26-companion-map.md §8.5). It stays on;
+    /// only the other bit is switched.
+    /// </summary>
+    private const long WsExLayered = 0x00080000;
+
+    /// <summary>Tells Windows a layered window's solidity is one number for the whole window.</summary>
+    private const uint LwaAlpha = 0x00000002;
 
     /// <summary>Clicking it never brings it to the front, so VRChat keeps the keyboard.</summary>
     private const long WsExNoActivate = 0x08000000;
@@ -636,11 +646,17 @@ internal sealed class DesktopNotifyWindow : Window
         try
         {
             var style = (long)GetWindowLongPtrW(handle, GwlExStyle);
-            var wanted = (style | WsExNoActivate | WsExToolWindow) & ~WsExTransparent;
+            var wanted = (style | WsExNoActivate | WsExToolWindow | WsExLayered) & ~WsExTransparent;
             if (!TakesClicks)
                 wanted |= WsExTransparent;
 
             SetWindowLongPtrW(handle, GwlExStyle, (IntPtr)wanted);
+
+            // Windows wants to be told once how solid a newly layered window is before it counts on
+            // drawing it. All of it: the see-through ground is still what Avalonia draws.
+            if ((style & WsExLayered) == 0)
+                SetLayeredWindowAttributes(handle, 0, byte.MaxValue, LwaAlpha);
+
             return true;
         }
         catch (EntryPointNotFoundException)
@@ -993,4 +1009,8 @@ internal sealed class DesktopNotifyWindow : Window
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr SetWindowLongPtrW(IntPtr window, int index, IntPtr value);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetLayeredWindowAttributes(IntPtr window, uint colourKey, byte alpha, uint flags);
 }

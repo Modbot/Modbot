@@ -142,9 +142,11 @@ public class PopUpClickThroughTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void WithTheSlashedHandTheUpdateCardsButtonsLetTheHandThrough(bool editMode)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void WithTheSlashedHandTheUpdateCardsButtonsLetTheHandThrough(bool editMode, bool locked)
     {
         AvaloniaTestHost.Run(() =>
         {
@@ -154,7 +156,7 @@ public class PopUpClickThroughTests
                 runtime,
                 new FakeSurface(Texture),
                 new AvaloniaFrameRenderer(Texture, Texture),
-                NotifyOverlaySettings.Default.ToPlacement() with { ClickThrough = true });
+                NotifyOverlaySettings.Default.ToPlacement() with { ClickThrough = true, Locked = locked });
             var answers = new List<(string Id, bool Yes)>();
             host.PopUpAnswered += (id, yes) => answers.Add((id, yes));
             runtime.Start();
