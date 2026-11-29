@@ -470,14 +470,25 @@ public class OverlayHostInputTests
             host.PollInput(TimeSpan.FromMilliseconds(110));
             runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(arrow.Across, arrow.Down)));
             host.PollInput(TimeSpan.FromMilliseconds(120));
-            Assert.Equal(0, host.ListOffset);
             Assert.Empty(taps);
 
-            // The next tap on a row is a tap.
-            runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(row.Across, row.Down), click: true));
-            host.PollInput(TimeSpan.FromMilliseconds(200));
-            runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(row.Across, row.Down)));
-            host.PollInput(TimeSpan.FromMilliseconds(250));
+            // The arrow glides, so the list gets to its top over the polls that follow.
+            Assert.True(host.Scrolling);
+
+            for (var i = 1; i < 120 && host.Scrolling; i++)
+                host.PollInput(TimeSpan.FromMilliseconds(120 + (i * 33)));
+
+            Assert.False(host.Scrolling);
+            Assert.Equal(0, host.ListOffset);
+
+            // The next tap on a row is a tap, aimed at the middle of the row.
+            var (across, down) = FindTarget(host, t => t is OverlayTarget.Person { SubjectId: "usr_1" })
+                ?? throw new InvalidOperationException("No row for usr_1 on the panel.");
+
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(across, down), click: true));
+            host.PollInput(TimeSpan.FromMilliseconds(5000));
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(across, down)));
+            host.PollInput(TimeSpan.FromMilliseconds(5050));
 
             Assert.Equal([new OverlayTarget.Person("usr_1")], taps);
         });
@@ -494,15 +505,26 @@ public class OverlayHostInputTests
             runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(arrow.Across, arrow.Down), click: true));
             host.PollInput(TimeSpan.FromMilliseconds(310));
 
-            // The ray goes up the panel with the trigger held, which would carry a list with it.
+            var from = host.ListOffset;
+            Assert.True(from > 0);
+
+            // The ray goes up the panel with the trigger held, which would carry a list with it further from its
+            // top. The list only gets nearer to it, on the arrow's glide.
             for (var i = 1; i <= 5; i++)
             {
+                var before = host.ListOffset;
                 runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(arrow.Across, arrow.Down - (0.04f * i)), click: true));
                 host.PollInput(TimeSpan.FromMilliseconds(310 + (10 * i)));
+
+                Assert.InRange(host.ListOffset, 0, before - 0.001);
             }
 
-            Assert.Equal(0, host.ListOffset);
+            // The trigger stays held and the ray still until the glide is over.
+            for (var i = 1; i < 120 && host.Scrolling; i++)
+                host.PollInput(TimeSpan.FromMilliseconds(360 + (i * 33)));
+
             Assert.False(host.Scrolling);
+            Assert.Equal(0, host.ListOffset);
         });
     }
 
