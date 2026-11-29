@@ -2861,7 +2861,9 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (shared != old.SharedOverlay && !CompanionSettings.SaveSharedOverlay(_settingsPath, shared))
             Log.Warning("Could not save what the headset and the desktop share to {Path}", _settingsPath);
 
-        if (changed.NotifyOverlay.Placed != old.NotifyOverlay.Placed
+        if ((changed.NotifyOverlay.Placed != old.NotifyOverlay.Placed
+                || changed.NotifyOverlay.ResizeAcross != old.NotifyOverlay.ResizeAcross
+                || changed.NotifyOverlay.ResizeDown != old.NotifyOverlay.ResizeDown)
             && !CompanionSettings.SaveNotifyOverlay(_settingsPath, changed.NotifyOverlay))
         {
             Log.Warning("The notification overlay's settings could not be saved to {Path}", _settingsPath);

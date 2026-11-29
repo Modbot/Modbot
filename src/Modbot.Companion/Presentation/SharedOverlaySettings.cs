@@ -64,11 +64,17 @@ public sealed record SharedOverlaySettings(
         return desktop with { Opacity = ClampOpacity(Opacity), ShowButton = ShowButton };
     }
 
-    /// <summary>The headset's pop-ups with the shared values in them. Where a hand put the panel is left alone.</summary>
+    /// <summary>
+    /// The headset's pop-ups with the shared values in them. Where a hand put the panel is left
+    /// alone, except that a saved place that is only the spot itself is taken off
+    /// (<see cref="NotifyOverlaySettings.OnItsSpot"/>). Asked here because the spot is not saved with
+    /// the panel, so this is where a loaded file first has both.
+    /// </summary>
     public NotifyOverlaySettings Feed(NotifyOverlaySettings headset)
     {
         ArgumentNullException.ThrowIfNull(headset);
-        return headset with { Spot = PopUpSpot, Seconds = ClampSeconds(PopUpSeconds), Opacity = OpacityFraction };
+        var fed = headset with { Spot = PopUpSpot, Seconds = ClampSeconds(PopUpSeconds), Opacity = OpacityFraction };
+        return fed.OnItsSpot();
     }
 
     /// <summary>The pop-ups on a monitor with the shared values in them.</summary>

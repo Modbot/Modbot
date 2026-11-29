@@ -144,7 +144,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
 
         return moved with
         {
-            NotifyOverlay = moved.NotifyOverlay with { Placed = null },
+            NotifyOverlay = moved.NotifyOverlay with { Placed = null, ResizeAcross = 0f, ResizeDown = 0f },
             DesktopNotifyOverlay = moved.DesktopNotifyOverlay with { Placed = null },
         };
     }

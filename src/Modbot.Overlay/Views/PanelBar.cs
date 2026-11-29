@@ -18,7 +18,8 @@ namespace Modbot.Overlay.Views;
 /// <param name="ClickThrough">The panel lets rays through to VRChat; only the bar, the X and Dictate still answer.</param>
 /// <param name="Hints">
 /// The controller hints, or null for none. The main panel draws them beside the bar; the
-/// notification panel, which has no room beside its bar, draws them over the foot of its box.
+/// notification panel, which has no room beside its bar, draws them over its box: at its foot, or
+/// at its top while the cards sit at the foot.
 /// </param>
 /// <param name="WidthInMetres">
 /// How long the panel's square is on a side in the room, so the bar and the hints can be drawn the same physical size
@@ -672,10 +673,10 @@ public static class PanelFrame
     }
 
     /// <summary>
-    /// The hints over the foot of the notification box, one pill under another. The bar's row has
-    /// no room for them: it is about two thirds the width of the box, and the longest hint is not
-    /// much narrower than the box. A pill that would run past the box wraps instead. These are the
-    /// pills every panel's hints are sized after (<see cref="HintScale"/>).
+    /// The hints over the notification box, at its foot or its top, one pill under another. The
+    /// bar's row has no room for them: it is about two thirds the width of the box, and the longest
+    /// hint is not much narrower than the box. A pill that would run past the box wraps instead.
+    /// These are the pills every panel's hints are sized after (<see cref="HintScale"/>).
     /// </summary>
     private static Control BoxHints(ControlHints hints, double boxSide, double scale, bool atTop = false)
     {

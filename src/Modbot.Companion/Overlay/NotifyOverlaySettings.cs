@@ -58,12 +58,20 @@ public enum ScreenSpot
 /// Where the panel was put by hand in the headset, relative to the head, or null while it sits on
 /// its spot. Once there is one it is where the panel goes instead of the spot: the distance moves
 /// it along the line from the head to it, and across and down nudge it from there. Choosing a
-/// spot, or putting it back, clears it.
+/// spot, or putting it back, clears it. Changing only the size of a panel on its spot does not make
+/// one (<paramref name="ResizeAcross"/>).
 /// </param>
 /// <param name="Locked">The panel cannot be picked up, moved or resized.</param>
 /// <param name="ClickThrough">The panel lets controller rays through; only its bar answers.</param>
 /// <param name="Wide">How many times wider than ordinary the panel is drawn, 1 to 2; the pop-ups keep their size only while they all fit in the panel.</param>
 /// <param name="Tall">How many times taller than ordinary the panel is drawn, 1 to 2; it shows more pop-ups.</param>
+/// <param name="ResizeAcross">
+/// How far in metres the resize corner has moved the middle of a panel on its spot, positive right:
+/// the corner keeps the top left still, so the middle moves as the panel grows or shrinks. Kept
+/// apart from <paramref name="Across"/>, which is the moderator's own slider, and zero once the
+/// panel is moved by hand or sent home, or a spot is chosen.
+/// </param>
+/// <param name="ResizeDown">The same as <paramref name="ResizeAcross"/>, positive down.</param>
 public sealed record NotifyOverlaySettings(
     bool On = true,
     ScreenSpot Spot = ScreenSpot.TopRight,
@@ -77,7 +85,9 @@ public sealed record NotifyOverlaySettings(
     bool Locked = false,
     bool ClickThrough = false,
     float Wide = 1f,
-    float Tall = 1f)
+    float Tall = 1f,
+    float ResizeAcross = 0f,
+    float ResizeDown = 0f)
 {
     public const float DefaultDistance = 1.0f;
 
@@ -134,6 +144,13 @@ public sealed record NotifyOverlaySettings(
     /// </summary>
     public const float PanelPerBox = PanelPixels / (float)BoxPixels;
 
+    /// <summary>
+    /// How near, in metres, a resize must come to the move the resize corner makes. Wider than
+    /// <see cref="Same"/>'s ordinary reach, since a step too small to count as a move is only taken
+    /// with the next one.
+    /// </summary>
+    private const float ResizeNear = 0.001f;
+
     public static NotifyOverlaySettings Default { get; } = new();
 
     /// <summary>The same settings with every number inside its bounds.</summary>
@@ -147,6 +164,8 @@ public sealed record NotifyOverlaySettings(
         Seconds = Clamp(Seconds, MinSeconds, MaxSeconds),
         Wide = Clamp(Wide, OverlayPlacement.MinShape, OverlayPlacement.MaxShape),
         Tall = Clamp(Tall, OverlayPlacement.MinShape, OverlayPlacement.MaxShape),
+        ResizeAcross = Clamp(ResizeAcross, -MaxFine, MaxFine),
+        ResizeDown = Clamp(ResizeDown, -MaxFine, MaxFine),
     };
 
     /// <summary>How long one pop-up stays.</summary>
@@ -169,9 +188,33 @@ public sealed record NotifyOverlaySettings(
 
     /// <summary>
     /// Whether the pop-ups sit on the foot of their box: on a bottom spot, so they stay at the edge
-    /// of the view the spot names. Not once the panel has been put somewhere by hand.
+    /// of the view the spot names. Not once the panel has been put somewhere by hand; changing only
+    /// its size is not that.
     /// </summary>
     public bool KeepsToBottom => Placed is null && DownOf(Spot) < 0f;
+
+    /// <summary>
+    /// These settings with a saved place that is only the spot itself taken off, so the panel counts
+    /// as on its spot. An earlier build saved one when the lock or the hand was pressed. The panel
+    /// stays exactly where it was: the distance becomes the one the spot needs for that, and across
+    /// and down are kept. One saved while across or down was not zero cannot be told from a move,
+    /// and is left as it is.
+    /// </summary>
+    public NotifyOverlaySettings OnItsSpot()
+    {
+        if (Placed is not { } placed || !(placed.Z < -0.001f))
+            return this;
+
+        var ahead = -placed.Z;
+        var spot = new OverlayPose(
+            AcrossOf(Spot) * AcrossFraction * ahead,
+            DownOf(Spot) * DownFraction * ahead,
+            -ahead);
+
+        return Same(placed, spot)
+            ? this with { Placed = null, Distance = Clamp(Distance * ahead / Length(placed), MinDistance, MaxDistance) }
+            : this;
+    }
 
     /// <summary>The spot in plain words, for the settings page.</summary>
     public static string Name(ScreenSpot spot) => spot switch
@@ -213,8 +256,8 @@ public sealed record NotifyOverlaySettings(
                 Tall: settings.Tall);
         }
 
-        var x = (AcrossOf(settings.Spot) * AcrossFraction * settings.Distance) + settings.Across;
-        var y = (DownOf(settings.Spot) * DownFraction * settings.Distance) - settings.Down;
+        var x = (AcrossOf(settings.Spot) * AcrossFraction * settings.Distance) + settings.Across + settings.ResizeAcross;
+        var y = (DownOf(settings.Spot) * DownFraction * settings.Distance) - settings.Down - settings.ResizeDown;
 
         return new OverlayPlacement(
             OverlayAnchor.Head,
@@ -231,8 +274,18 @@ public sealed record NotifyOverlaySettings(
     /// Where the spot alone puts the panel, at the default distance and ignoring where it was put
     /// by hand: where two quick grips send it home to.
     /// </summary>
-    public OverlayPlacement SpotPlacement()
-        => (this with { Placed = null, Across = 0f, Down = 0f, Distance = DefaultDistance }).ToPlacement();
+    public OverlayPlacement SpotPlacement() => BackOnSpot().ToPlacement();
+
+    /// <summary>These settings with the panel on its spot and nothing moving it off.</summary>
+    private NotifyOverlaySettings BackOnSpot() => this with
+    {
+        Placed = null,
+        Across = 0f,
+        Down = 0f,
+        Distance = DefaultDistance,
+        ResizeAcross = 0f,
+        ResizeDown = 0f,
+    };
 
     /// <summary>
     /// These settings with the panel where a hand left it: a head-fixed placement becomes the
@@ -244,7 +297,12 @@ public sealed record NotifyOverlaySettings(
     /// it passes through while being carried; only the switches are taken from it.</para>
     /// <para>A panel that has not moved stays where the settings have it, so pressing the lock or the
     /// hand on a panel on its spot does not count as putting it there by hand; and one two quick grips
-    /// sent back to its spot is on the spot again.</para>
+    /// sent back to its spot is on the spot again, whatever place the settings had saved.</para>
+    /// <para>Nor does the resize corner on a panel on its spot. It keeps the top left still, so a
+    /// panel that grows or shrinks on its longer side has its middle moved by half the change, right
+    /// and down. Exactly that move, with the shape changed, is kept as
+    /// <see cref="ResizeAcross"/> and <see cref="ResizeDown"/>. Anything else is a move by hand, and
+    /// a panel already moved by hand stays moved however it is resized.</para>
     /// </remarks>
     public NotifyOverlaySettings WithPlacement(OverlayPlacement placement)
     {
@@ -262,11 +320,30 @@ public sealed record NotifyOverlaySettings(
 
         var offset = placement.Offset;
         var sized = switched with { Width = placement.Width / PanelPerBox };
-        if (Same(offset, ToPlacement().Offset))
+
+        // Asked first, so a saved place that is the spot itself is cleared by two quick grips too.
+        if (Same(offset, SpotPlacement().Offset))
+            return sized.BackOnSpot().Clamped();
+
+        var now = ToPlacement();
+        if (Same(offset, now.Offset))
             return sized.Clamped();
 
-        if (Same(offset, SpotPlacement().Offset))
-            return (sized with { Placed = null, Across = 0f, Down = 0f, Distance = DefaultDistance }).Clamped();
+        if (Placed is null && (placement.Wide != Wide || placement.Tall != Tall))
+        {
+            // One width on both sides of the sum: a panel's has a higher floor than these settings'.
+            var half = (placement.Side - (placement.Width * now.Longest)) / 2f;
+            var resized = now.Offset with { X = now.Offset.X + half, Y = now.Offset.Y - half };
+
+            if (Same(offset, resized, ResizeNear))
+            {
+                return (sized with
+                {
+                    ResizeAcross = ResizeAcross + (offset.X - now.Offset.X),
+                    ResizeDown = ResizeDown + (now.Offset.Y - offset.Y),
+                }).Clamped();
+            }
+        }
 
         return (sized with
         {
@@ -274,17 +351,16 @@ public sealed record NotifyOverlaySettings(
             Across = 0f,
             Down = 0f,
             Distance = Length(offset),
+            ResizeAcross = 0f,
+            ResizeDown = 0f,
         }).Clamped();
     }
 
     /// <summary>Whether two poses are one place, give or take what the sums lose in rounding.</summary>
-    private static bool Same(OverlayPose a, OverlayPose b)
-    {
-        const float Near = 0.0001f;
-        return MathF.Abs(a.X - b.X) < Near && MathF.Abs(a.Y - b.Y) < Near && MathF.Abs(a.Z - b.Z) < Near
-            && MathF.Abs(a.QX - b.QX) < Near && MathF.Abs(a.QY - b.QY) < Near
-            && MathF.Abs(a.QZ - b.QZ) < Near && MathF.Abs(a.QW - b.QW) < Near;
-    }
+    private static bool Same(OverlayPose a, OverlayPose b, float near = 0.0001f)
+        => MathF.Abs(a.X - b.X) < near && MathF.Abs(a.Y - b.Y) < near && MathF.Abs(a.Z - b.Z) < near
+            && MathF.Abs(a.QX - b.QX) < near && MathF.Abs(a.QY - b.QY) < near
+            && MathF.Abs(a.QZ - b.QZ) < near && MathF.Abs(a.QW - b.QW) < near;
 
     private static float Length(OverlayPose pose)
         => MathF.Sqrt((pose.X * pose.X) + (pose.Y * pose.Y) + (pose.Z * pose.Z));
@@ -308,6 +384,8 @@ public sealed record NotifyOverlaySettings(
             ["clickThrough"] = settings.ClickThrough,
             ["wide"] = settings.Wide,
             ["tall"] = settings.Tall,
+            ["resizeAcross"] = settings.ResizeAcross,
+            ["resizeDown"] = settings.ResizeDown,
         };
 
         if (settings.Placed is { } placed)
@@ -354,7 +432,9 @@ public sealed record NotifyOverlaySettings(
             Flag(json, "locked", false),
             Flag(json, "clickThrough", false),
             Number(json, "wide", 1f),
-            Number(json, "tall", 1f)).Clamped();
+            Number(json, "tall", 1f),
+            Number(json, "resizeAcross", 0f),
+            Number(json, "resizeDown", 0f)).Clamped();
     }
 
     /// <summary>The placed pose, or null when there is none or it is not a pose at all.</summary>

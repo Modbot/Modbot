@@ -28,8 +28,8 @@ namespace Modbot.Overlay;
 /// and the bar comes up. While it can be moved the whole box is the panel as far as a ray is
 /// concerned, so it can be taken anywhere on it, between the cards or with none up.</para>
 /// <para><strong>Hints for the hands.</strong> A hand pointing at the box, or holding it, shows
-/// the same grip hints as the main panel, drawn over the foot of the box because the bar's row has
-/// no room for them.</para>
+/// the same grip hints as the main panel, drawn over the box because the bar's row has no room for
+/// them: at its foot, or at its top while the cards sit at the foot.</para>
 /// <para><strong>Nothing here makes a network request</strong>, and nothing here can be told what
 /// to do by a server: it draws pop-ups the client made out of what it already holds.</para>
 /// <para><strong>It works without a headset.</strong> With no SteamVR, and no WiVRn or Monado
@@ -88,7 +88,10 @@ public sealed class NotificationHost : IDisposable
                 return;
 
             _editMode = value;
-            Redraw();
+
+            // Not Redraw: where the cards stop changes with edit mode even when the bar and
+            // everything else it watches stay the same.
+            Draw();
         }
     }
 
