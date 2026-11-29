@@ -48,6 +48,7 @@ public sealed class ChatSession
     private CancellationTokenSource _cancel = new();
     private int _generation;
     private Guid? _conversationId;
+    private bool _ended;
 
     /// <param name="client">The way to AI Chat.</param>
     /// <param name="pairing">The server the messages go to.</param>
@@ -102,7 +103,7 @@ public sealed class ChatSession
     /// <summary>
     /// Puts <paramref name="text"/> on the panel, with the typing animation under it, sends it, and
     /// lets the answer grow in that line. Finishes when the answer has, or has failed, or the panel
-    /// was closed.
+    /// was closed. After <see cref="End"/> nothing is shown or sent.
     /// </summary>
     public async Task AskAsync(string text)
     {
@@ -110,17 +111,28 @@ public sealed class ChatSession
         if (text.Length == 0)
             return;
 
-        Entry answer;
-        int generation;
-        CancellationToken token;
+        Entry? answer = null;
+        var generation = 0;
+        CancellationToken token = default;
 
         lock (_lock)
         {
-            generation = _generation;
-            token = _cancel.Token;
-            _entries.Add(new Entry(true, text, ChatLineState.Done));
-            answer = new Entry(false, string.Empty, ChatLineState.Typing);
-            _entries.Add(answer);
+            if (!_ended)
+            {
+                generation = _generation;
+                token = _cancel.Token;
+                _entries.Add(new Entry(true, text, ChatLineState.Done));
+                answer = new Entry(false, string.Empty, ChatLineState.Typing);
+                _entries.Add(answer);
+            }
+        }
+
+        if (answer is null)
+        {
+            // A microphone still writing out its words when the chat went: it must not stay on Sending.
+            Note("the message was not sent: the chat was closed");
+            AnswerStarted?.Invoke(null);
+            return;
         }
 
         Changed?.Invoke();
@@ -184,6 +196,18 @@ public sealed class ChatSession
         old.Cancel();
         old.Dispose();
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// <see cref="Close"/> for good: the panel is gone, so words that arrive later, typed or still
+    /// being written out from the microphone, are not sent.
+    /// </summary>
+    public void End()
+    {
+        lock (_lock)
+            _ended = true;
+
+        Close();
     }
 
     private async Task SendAsync(string text, Entry answer, int generation, CancellationToken token)

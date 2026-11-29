@@ -90,7 +90,7 @@ public sealed class ChatPopups
                 return false;
         }
 
-        popup.Session.Close();
+        popup.Session.End();
         Closed?.Invoke(popup);
 
         return true;

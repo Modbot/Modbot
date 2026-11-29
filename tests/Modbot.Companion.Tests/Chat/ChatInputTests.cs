@@ -83,6 +83,24 @@ public class ChatInputTests
         Assert.Equal(1, recorder.Starts);
     }
 
+    [Fact]
+    public async Task AChatClosedBeforeItsMicrophonesWordsAreWrittenSendsNothing()
+    {
+        var (chat, client) = Chat("too late");
+
+        // Ended before the stop tap, so the words are certain to arrive after it.
+        chat.Input.Dictation.Toggle();
+        await chat.Input.Dictation.WhenSettled;
+        chat.Session.End();
+        chat.Input.Dictation.Toggle();
+        await chat.Input.Dictation.WhenSettled;
+        await chat.Input.SendAsync("typed too late");
+
+        Assert.Empty(client.Texts);
+        Assert.Empty(chat.Session.Lines);
+        Assert.Equal(DictationState.Idle, chat.Input.Dictation.State);
+    }
+
     private static async Task Say(OneChat chat)
     {
         chat.Input.Dictation.Toggle();
