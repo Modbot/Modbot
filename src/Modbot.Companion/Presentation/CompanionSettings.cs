@@ -238,6 +238,12 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             ? this with { DesktopChatSpot = spot }
             : this with { DesktopChatSpots = DesktopChatSpots.With(number, spot.Clamped()) };
 
+    /// <summary>These settings with pop-up chat <paramref name="number"/>'s window back to no saved spot.</summary>
+    public CompanionSettings WithoutDesktopChatSpot(int number)
+        => number == 1
+            ? this with { DesktopChatSpot = null }
+            : this with { DesktopChatSpots = DesktopChatSpots.Without(number) };
+
     /// <summary>
     /// Modbot's button and Dictate's on a monitor: where a hand left the pair, and its lock and
     /// hand. Saved as the <c>desktopBubble</c> object.
@@ -849,6 +855,9 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         ArgumentNullException.ThrowIfNull(spot);
         return SaveField(path, DesktopChatSpotField, spot.ToJson());
     }
+
+    /// <summary>Takes the <c>desktopChatSpot</c> object out of the file, keeping every other field: the first chat window is back to its first spot and size.</summary>
+    public static bool ForgetDesktopChatSpot(string path) => SaveField(path, DesktopChatSpotField, null);
 
     /// <summary>Writes where the later pop-up chats were left in the headset as the <c>overlayChatSpots</c> object, keeping every other field.</summary>
     public static bool SaveOverlayChatSpots(string path, ChatSpots<OverlayPlacement> spots)

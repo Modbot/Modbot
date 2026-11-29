@@ -130,6 +130,7 @@ internal sealed partial class CompanionHost
             window.TextSent += text => _ = CrashGuard.RunAsync("asking AI Chat", () => panels.Input!.SendAsync(text));
 
             window.SpotChanged += spot => DesktopChatSpotChanged(number, spot);
+            window.SpotCleared += () => DesktopChatSpotCleared(number);
         }
 
         // Attached now, not at the next look, so the panel is up when the words are. A failure ends the

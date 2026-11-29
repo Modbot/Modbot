@@ -35,6 +35,10 @@ public sealed class ChatSpots<T> where T : class
         return new ChatSpots<T>(_byNumber.SetItem(number, spot));
     }
 
+    /// <summary>The same spots with this number's spot forgotten: that number then opens at its cascade spot.</summary>
+    public ChatSpots<T> Without(int number)
+        => _byNumber.ContainsKey(number) ? new ChatSpots<T>(_byNumber.Remove(number)) : this;
+
     /// <summary>The same numbers with every spot changed.</summary>
     public ChatSpots<T> Map(Func<T, T> change)
     {

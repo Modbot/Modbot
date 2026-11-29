@@ -2976,6 +2976,27 @@ internal sealed partial class CompanionHost : IOverlayListener
         _desktopChatSpotSave.Start();
     }
 
+    /// <summary>Pop-up chat <paramref name="number"/>'s window was put back to its first spot and size: the saved spot goes, at once.</summary>
+    private void DesktopChatSpotCleared(int number)
+    {
+        if (_state is null)
+            return;
+
+        _state.Settings = _state.Settings.WithoutDesktopChatSpot(number);
+
+        // A save still waiting goes now, with the other chats' spots in it.
+        _desktopChatSpotSave.Stop();
+        SaveDesktopChatSpot();
+
+        // That one writes only the spots there are, so taking this one out is written here.
+        var forgotten = number == 1
+            ? CompanionSettings.ForgetDesktopChatSpot(_settingsPath)
+            : CompanionSettings.SaveDesktopChatSpots(_settingsPath, _state.Settings.DesktopChatSpots);
+
+        if (!forgotten)
+            Log.Warning("The chat window's old spot could not be taken out of {Path}", _settingsPath);
+    }
+
     /// <summary>Writes every pop-up chat's headset spot: the first one's own field, and the later ones' object when there is one.</summary>
     private void SaveOverlayChatSpots()
     {

@@ -238,6 +238,9 @@ internal sealed class DesktopChatWindow : Window
     /// <summary>The window was moved or resized, and where it is now.</summary>
     public event Action<DesktopChatSpot>? SpotChanged;
 
+    /// <summary>The resize corner, clicked twice: the window is back at its first size and spot, and has no saved one.</summary>
+    public event Action? SpotCleared;
+
     /// <summary>Whether the window is put away.</summary>
     public bool Hidden => !IsVisible;
 
@@ -504,9 +507,28 @@ internal sealed class DesktopChatWindow : Window
         if (_settings.Locked || !e.GetCurrentPoint(_grip).Properties.IsLeftButtonPressed)
             return;
 
+        e.Handled = true;
+
+        // Two quick clicks: the ordinary size, where a window nobody has moved opens.
+        if (e.ClickCount >= 2)
+        {
+            _resizing = null;
+            e.Pointer.Capture(null);
+            UseTheFirstSpot();
+            return;
+        }
+
         _resizing = (this.PointToScreen(e.GetPosition(this)), Width, Height);
         e.Pointer.Capture(_grip);
-        e.Handled = true;
+    }
+
+    private void UseTheFirstSpot()
+    {
+        Width = DesktopChatSpot.DefaultWidth;
+        Height = DesktopChatSpot.DefaultHeight;
+        _spot = null;
+        Place();
+        SpotCleared?.Invoke();
     }
 
     private void GripMoved(object? sender, PointerEventArgs e)
