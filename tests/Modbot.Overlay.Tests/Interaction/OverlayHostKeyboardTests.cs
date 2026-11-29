@@ -78,7 +78,7 @@ public class OverlayHostKeyboardTests
 
         public bool CanType => true;
 
-        public bool ShowKeyboard(string text)
+        public bool ShowKeyboard(string text, int longest = IOverlayKeyboard.LongestName)
         {
             Shown.Add(text);
             return true;

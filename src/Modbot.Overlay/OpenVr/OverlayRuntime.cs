@@ -75,8 +75,14 @@ public interface IOverlayKeyboard
     /// <summary>Whether a keyboard can be put up right now.</summary>
     bool CanType { get; }
 
-    /// <summary>Puts the keyboard up with <paramref name="text"/> in it. False when it could not.</summary>
-    bool ShowKeyboard(string text);
+    /// <summary>The most a name typed on the keyboard can hold, in characters.</summary>
+    const int LongestName = 32;
+
+    /// <summary>
+    /// Puts the keyboard up with <paramref name="text"/> in it, holding at most
+    /// <paramref name="longest"/> characters. False when it could not.
+    /// </summary>
+    bool ShowKeyboard(string text, int longest = LongestName);
 
     /// <summary>
     /// What was typed, once Done has been pressed; null when nothing has been since the last
@@ -171,8 +177,8 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
     /// <summary>What was typed on SteamVR's keyboard and not yet asked for.</summary>
     private string? _typed;
 
-    /// <summary>The most a name typed on the keyboard can hold, in characters.</summary>
-    private const uint LongestTyped = 32;
+    /// <summary>The most the keyboard last put up can hold, in characters; it sizes the room its text is read into.</summary>
+    private int _longestTyped = IOverlayKeyboard.LongestName;
 
     /// <param name="kind">Which panel this is; it decides the key, the name and the sort order.</param>
     /// <param name="overlayName">What SteamVR calls it in its own lists. Null takes the kind's name.</param>
@@ -295,8 +301,12 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
         FollowTheHand();
     }
 
-    /// <summary>The main panel can type; the notification panel has nothing to type into.</summary>
-    public bool CanType => _handle != 0 && _kind is OverlayKind.Main;
+    /// <summary>
+    /// The main panel and the chats can type; the notification panel and the button have nothing to
+    /// type into. SteamVR says Done to the overlay the keyboard was put up for, and each of these is
+    /// an overlay of its own, so what is typed for one panel is never heard by another.
+    /// </summary>
+    public bool CanType => _handle != 0 && _kind is OverlayKind.Main or OverlayKind.Chat;
 
     /// <summary>
     /// SteamVR's own keyboard, for this overlay, with <paramref name="text"/> already in it.
@@ -306,7 +316,7 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
     /// once, and <see cref="Poll"/> reads the whole of it then. The description is empty, because
     /// the box on the panel already names what is being typed.
     /// </remarks>
-    public unsafe bool ShowKeyboard(string text)
+    public unsafe bool ShowKeyboard(string text, int longest = IOverlayKeyboard.LongestName)
     {
         ArgumentNullException.ThrowIfNull(text);
 
@@ -320,15 +330,21 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
         fixed (byte* describe = description)
         {
             var show = (delegate* unmanaged[Stdcall]<ulong, int, int, uint, byte*, uint, byte*, ulong, int>)Slot(OverlaySlot.ShowKeyboardForOverlay);
-            return show(
+            var shown = show(
                 _handle,
                 OpenVrInterop.KeyboardNormalSingleLine,
                 OpenVrInterop.KeyboardNormalSingleLine,
                 OpenVrInterop.KeyboardModal,
                 describe,
-                LongestTyped,
+                (uint)longest,
                 existingText,
                 0) == 0;
+
+            // A refused keyboard (one is up already) leaves the room for the one that is up.
+            if (shown)
+                _longestTyped = longest;
+
+            return shown;
         }
     }
 
@@ -343,7 +359,7 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
     private unsafe string KeyboardText()
     {
         // Four bytes a character is the most UTF-8 needs, and one more for the end.
-        var buffer = new byte[(LongestTyped * 4) + 1];
+        var buffer = new byte[(_longestTyped * 4) + 1];
         fixed (byte* text = buffer)
         {
             var get = (delegate* unmanaged[Stdcall]<byte*, uint, uint>)Slot(OverlaySlot.GetKeyboardText);
@@ -495,6 +511,7 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
         }
 
         _handle = 0;
+        _typed = null;
     }
 
     private unsafe OverlayRuntimeStatus? CreateOverlay()

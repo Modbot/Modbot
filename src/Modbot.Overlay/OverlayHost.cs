@@ -923,7 +923,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
 
         if (target is OverlayTarget.TypeHeadsUp words)
         {
-            if (keyboard.ShowKeyboard(words.Text))
+            if (keyboard.ShowKeyboard(words.Text, Modbot.Shared.HeadsUps.HeadsUpRules.MaxTextLength))
             {
                 _typingHeadsUp = true;
                 _typingFor = null;

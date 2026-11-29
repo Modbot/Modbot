@@ -182,7 +182,7 @@ public sealed class FallbackOverlayRuntime : IOverlayRuntime, IOverlayKeyboard, 
     /// <summary>Whether the attached runtime has a keyboard: SteamVR's does, OpenXR has none.</summary>
     public bool CanType => _attached is IOverlayKeyboard { CanType: true };
 
-    public bool ShowKeyboard(string text) => _attached is IOverlayKeyboard keyboard && keyboard.ShowKeyboard(text);
+    public bool ShowKeyboard(string text, int longest = IOverlayKeyboard.LongestName) => _attached is IOverlayKeyboard keyboard && keyboard.ShowKeyboard(text, longest);
 
     public string? TakeTyped() => (_attached as IOverlayKeyboard)?.TakeTyped();
 
