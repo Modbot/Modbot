@@ -163,8 +163,8 @@ public sealed partial class OverlayView
     /// <para>Without a moderator's own card (their id is not known, or the filters have hidden them) there is
     /// no banner and no label, and everybody is under the heading as one list.</para>
     /// <para>The banner and the label go in <paramref name="pinned"/> and the others in <paramref name="rows"/>: the same panel where
-    /// the list is drawn whole and the headset scrolls the banner away with the rest, the heading's panel where the desktop window
-    /// keeps the banner at the top while the others scroll under it. The count in the label is
+    /// the list is drawn whole, the heading's panel where it is scrolled by pixels and the banner stays at
+    /// the top while the others scroll under it. The count in the label is
     /// of the people present, as the heading's is: somebody who has just left is a row and not a person
     /// counted.</para>
     /// </remarks>

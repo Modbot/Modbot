@@ -122,8 +122,8 @@ public enum OverlayPage
 /// </param>
 /// <param name="PinOwnRow">
 /// With <paramref name="ScrollOffset"/> set: the moderator's own row (and the "Other users" label under it)
-/// stays at the top of the Instance list while the rows under it scroll. The desktop window sets it; the
-/// headset never does, and its banner scrolls away with the list.
+/// stays at the top of the Instance list while the rows under it scroll. The headset panel and the desktop
+/// window both set it.
 /// </param>
 /// <param name="ModeratorArrived">
 /// When the moderator got into this instance, from this PC's own copy of VRChat's log, or null when it

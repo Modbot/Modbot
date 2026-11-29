@@ -9,10 +9,10 @@ using Modbot.Overlay.Views;
 namespace Modbot.Overlay.Tests.Views;
 
 /// <summary>
-/// The desktop window's Instance list drawn whole and moved by pixels: the moderator's own row stays at the
-/// top while the others scroll under it (and scrolls away with them when nobody asked for it to stay, as on
-/// the headset), the helpers the window moves the list with, and the plus in VRChat's square button being in
-/// the middle of it.
+/// The Instance list drawn whole and moved by pixels, as the headset panel and the desktop window draw it:
+/// the moderator's own row stays at the top while the others scroll under it (and scrolls away with them when
+/// nobody asked for it to stay), the helpers the desktop window moves the list with, and the plus in VRChat's
+/// square button being in the middle of it.
 /// </summary>
 public class PinnedOwnRowTests
 {

@@ -833,7 +833,7 @@ public sealed class OverlayDriver : IDisposable
     /// <remarks>
     /// Such a panel's scrolling counts the rows under the banner, so the roster's own count leaves the
     /// moderator's row out and the last row can be reached without a wheel step that does nothing. The
-    /// headset's list does not pin it, and counts every row, as it always did.
+    /// headset pins the row too, but moves its list by pixels and ignores the rows skipped here.
     /// </remarks>
     public bool PinsModeratorRow { get; set; }
 

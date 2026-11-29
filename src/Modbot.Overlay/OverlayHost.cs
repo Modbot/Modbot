@@ -1156,7 +1156,12 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
                 _eventScroll.Reset();
             }
 
-            next = next with { ScrollOffset = (next.Page is OverlayPage.Events ? _eventScroll : _rosterScroll).Offset };
+            // The moderator's own row stays at the top while the others scroll under it, as in the desktop window.
+            next = next with
+            {
+                ScrollOffset = (next.Page is OverlayPage.Events ? _eventScroll : _rosterScroll).Offset,
+                PinOwnRow = true,
+            };
         }
 
         // Worn on a wrist, the panel is a sixth of the width it is in front of the head, and the
