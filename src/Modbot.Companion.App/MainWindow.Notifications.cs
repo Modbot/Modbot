@@ -27,8 +27,7 @@ public sealed partial class MainWindow
     // Built once, like the Voice card's: a slider being dragged dies under a rebuild, and so does
     // a button in the middle of being pressed twice.
     private readonly CheckBox _bleepOn = new();
-    private readonly Slider _bleepVolume = new();
-    private readonly TextBlock _bleepVolumeValue = Ui.Text("", Ui.T.Density.TextSmall, Ui.T.TextDimBrush, wrap: false, mono: true);
+    private readonly SliderRow _bleepVolume = new(0, NotificationSettings.MaxVolume, 1, v => $"{(int)v}");
     /// <summary>
     /// One button per sound rather than one button that cycles. A button that plays a different
     /// thing each press cannot say which one it played without a sentence explaining itself, and
@@ -54,20 +53,7 @@ public sealed partial class MainWindow
         _bleepOn.Content = Ui.Text("Sound on", Ui.T.Density.TextSmall, Ui.T.TextBrush);
         _bleepOn.IsCheckedChanged += (_, _) => NotificationsChanged();
 
-        _bleepVolumeValue.VerticalAlignment = VerticalAlignment.Center;
-        _bleepVolumeValue.Width = 32;
-
-        _bleepVolume.Minimum = 0;
-        _bleepVolume.Maximum = NotificationSettings.MaxVolume;
-        _bleepVolume.TickFrequency = 1;
-        _bleepVolume.IsSnapToTickEnabled = true;
-        _bleepVolume.Width = 220;
-        _bleepVolume.VerticalAlignment = VerticalAlignment.Center;
-        _bleepVolume.ValueChanged += (_, _) =>
-        {
-            _bleepVolumeValue.Text = $"{(int)_bleepVolume.Value}";
-            NotificationsChanged();
-        };
+        _bleepVolume.Slider.ValueChanged += (_, _) => NotificationsChanged();
 
         foreach (var (tune, button) in _bleepTests)
             button.Click += (_, _) => _actions.TestBleep(tune);
@@ -94,7 +80,7 @@ public sealed partial class MainWindow
         _actions.SetNotifications(_snapshot.NotificationsOrDefault with
         {
             Bleep = _bleepOn.IsChecked == true,
-            Volume = (int)_bleepVolume.Value,
+            Volume = (int)_bleepVolume.Slider.Value,
         });
     }
 
@@ -103,10 +89,7 @@ public sealed partial class MainWindow
     {
         _bleepOn.IsChecked = notifications.Bleep;
 
-        if (!_bleepVolume.IsPointerOver && !_bleepVolume.IsFocused)
-            _bleepVolume.Value = NotificationSettings.ClampVolume(notifications.Volume);
-
-        _bleepVolumeValue.Text = $"{(int)_bleepVolume.Value}";
+        _bleepVolume.Follow(NotificationSettings.ClampVolume(notifications.Volume));
 
         foreach (var (_, button) in _bleepTests)
             button.IsEnabled = _snapshot.VoiceOrNone.HasOutput;
@@ -125,7 +108,7 @@ public sealed partial class MainWindow
     {
         foreach (var control in new Control[]
         {
-            _bleepOn, _bleepVolume, _bleepVolumeValue,
+            _bleepOn,
             _bleepFileBox, _bleepFileSave, _bleepFileReset, _bleepFileProblem,
         })
         {
@@ -145,12 +128,7 @@ public sealed partial class MainWindow
             Children =
             {
                 _bleepOn,
-                Ui.Field("Volume", new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 8,
-                    Children = { _bleepVolume, _bleepVolumeValue },
-                }),
+                _bleepVolume.Build("Volume"),
                 Ui.Field("Sound file", new StackPanel
                 {
                     Spacing = 8,

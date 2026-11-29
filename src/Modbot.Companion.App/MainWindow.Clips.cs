@@ -33,8 +33,7 @@ public sealed partial class MainWindow
     private readonly CheckBox _clipsDiscordSound = new();
     private readonly CheckBox _clipsTellServer = new();
     private readonly CheckBox _clipsSendForActions = new();
-    private readonly Slider _clipsMinutes = new();
-    private readonly TextBlock _clipsMinutesValue = Ui.Text("", Ui.T.Density.TextSmall, Ui.T.TextDimBrush, wrap: false, mono: true);
+    private readonly SliderRow _clipsMinutes = new(ClipSettings.MinMinutes, ClipSettings.MaxMinutes, 1, v => $"{(int)v}");
     private readonly TextBox _clipsFolderBox = Ui.Input();
     private readonly Button _clipsFolderSave = Ui.Button("Save");
     private readonly Button _clipsFolderReset = Ui.Button("Use the usual folder");
@@ -95,20 +94,7 @@ public sealed partial class MainWindow
         _clipsSendForActions.Content = Ui.Text("Send clips for my actions automatically", Ui.T.Density.TextSmall, Ui.T.TextBrush);
         _clipsSendForActions.IsCheckedChanged += (_, _) => ClipsChanged();
 
-        _clipsMinutesValue.VerticalAlignment = VerticalAlignment.Center;
-        _clipsMinutesValue.Width = 32;
-
-        _clipsMinutes.Minimum = ClipSettings.MinMinutes;
-        _clipsMinutes.Maximum = ClipSettings.MaxMinutes;
-        _clipsMinutes.TickFrequency = 1;
-        _clipsMinutes.IsSnapToTickEnabled = true;
-        _clipsMinutes.Width = 220;
-        _clipsMinutes.VerticalAlignment = VerticalAlignment.Center;
-        _clipsMinutes.ValueChanged += (_, _) =>
-        {
-            _clipsMinutesValue.Text = $"{(int)_clipsMinutes.Value}";
-            ClipsChanged();
-        };
+        _clipsMinutes.Slider.ValueChanged += (_, _) => ClipsChanged();
 
         _clipsFolderBox.FontFamily = Ui.Mono;
 
@@ -132,7 +118,7 @@ public sealed partial class MainWindow
         _actions.SetClips(_snapshot.ClipsOrNone.Settings with
         {
             On = _clipsOn.IsChecked == true,
-            Minutes = (int)_clipsMinutes.Value,
+            Minutes = (int)_clipsMinutes.Slider.Value,
             DiscordSound = _clipsDiscordSound.IsChecked == true,
             TellServer = _clipsTellServer.IsChecked == true,
             SendForActions = _clipsSendForActions.IsChecked == true,
@@ -147,10 +133,7 @@ public sealed partial class MainWindow
         _clipsTellServer.IsChecked = clips.Settings.TellServer;
         _clipsSendForActions.IsChecked = clips.Settings.SendForActions;
 
-        if (!_clipsMinutes.IsPointerOver && !_clipsMinutes.IsFocused)
-            _clipsMinutes.Value = ClipSettings.ClampMinutes(clips.Settings.Minutes);
-
-        _clipsMinutesValue.Text = $"{(int)_clipsMinutes.Value}";
+        _clipsMinutes.Follow(ClipSettings.ClampMinutes(clips.Settings.Minutes));
 
         // Only refilled while nobody is typing in it: the window redraws on a timer.
         if (!_clipsFolderBox.IsFocused)
@@ -168,7 +151,7 @@ public sealed partial class MainWindow
         _clipsDiscordSound.IsEnabled = clips.Supported;
         _clipsTellServer.IsEnabled = clips.Supported;
         _clipsSendForActions.IsEnabled = clips.Supported;
-        _clipsMinutes.IsEnabled = clips.Supported;
+        _clipsMinutes.Slider.IsEnabled = clips.Supported;
         _clipsFolderBox.IsEnabled = clips.Supported;
 
         // A label names a control and an error says what failed; this card's sentences are the
@@ -182,7 +165,7 @@ public sealed partial class MainWindow
     {
         foreach (var control in new Control[]
         {
-            _clipsOn, _clipsDiscordSound, _clipsTellServer, _clipsSendForActions, _clipsMinutes, _clipsMinutesValue, _clipsFolderBox,
+            _clipsOn, _clipsDiscordSound, _clipsTellServer, _clipsSendForActions, _clipsFolderBox,
             _clipsFolderSave, _clipsFolderReset, _clipsSave, _clipsLine, _clipsProblem,
         })
         {
@@ -200,12 +183,7 @@ public sealed partial class MainWindow
                 _clipsDiscordSound,
                 _clipsTellServer,
                 _clipsSendForActions,
-                Ui.Field("Minutes", new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 8,
-                    Children = { _clipsMinutes, _clipsMinutesValue },
-                }),
+                _clipsMinutes.Build("Minutes"),
                 Ui.Field("Folder", new StackPanel
                 {
                     Spacing = 8,

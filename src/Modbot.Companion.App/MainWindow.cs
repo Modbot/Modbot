@@ -167,8 +167,7 @@ public sealed partial class MainWindow : Window
     // The Voice card, built once too: a slider being dragged and a list being opened both die
     // under a rebuild.
     private readonly CheckBox _voiceOn;
-    private readonly Slider _voiceVolume;
-    private readonly TextBlock _voiceVolumeValue;
+    private readonly SliderRow _voiceVolume = new(0, VoiceSettings.MaxVolume, 1, v => $"{(int)v}");
     private readonly ComboBox _voiceDevice;
     private readonly ComboBox _voiceName;
     private readonly TextBlock _voiceLine;
@@ -251,23 +250,7 @@ public sealed partial class MainWindow : Window
         _widthSlider = PlacementSlider(OverlayPlacement.MinWidth, OverlayPlacement.MaxWidth, 0.05, (p, v) => p with { Width = (float)v });
         _curveSlider = PlacementSlider(0, 1, 0.05, (p, v) => p with { Curve = (float)v });
         _voiceOn = Switch("Voice on");
-        _voiceVolumeValue = Ui.Text("", Ui.T.Density.TextSmall, Ui.T.TextDimBrush, wrap: false, mono: true);
-        _voiceVolumeValue.VerticalAlignment = VerticalAlignment.Center;
-        _voiceVolumeValue.Width = 32;
-        _voiceVolume = new Slider
-        {
-            Minimum = 0,
-            Maximum = VoiceSettings.MaxVolume,
-            TickFrequency = 1,
-            IsSnapToTickEnabled = true,
-            Width = 220,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        _voiceVolume.ValueChanged += (_, _) =>
-        {
-            _voiceVolumeValue.Text = $"{(int)_voiceVolume.Value}";
-            VoiceChanged();
-        };
+        _voiceVolume.Slider.ValueChanged += (_, _) => VoiceChanged();
         _voiceDevice = VoiceDropDown();
         _voiceName = VoiceDropDown();
         _voiceLine = Ui.Faint("");
@@ -357,7 +340,7 @@ public sealed partial class MainWindow : Window
         _actions.SetVoice(_snapshot.VoiceOrNone.Settings with
         {
             On = _voiceOn.IsChecked == true,
-            Volume = (int)_voiceVolume.Value,
+            Volume = (int)_voiceVolume.Slider.Value,
             OutputDeviceId = device,
             VoiceName = name,
         });
@@ -1473,10 +1456,7 @@ public sealed partial class MainWindow : Window
         var settings = voice.Settings;
         _voiceOn.IsChecked = settings.On;
 
-        if (!_voiceVolume.IsPointerOver && !_voiceVolume.IsFocused)
-            _voiceVolume.Value = VoiceSettings.ClampVolume(settings.Volume);
-
-        _voiceVolumeValue.Text = $"{(int)_voiceVolume.Value}";
+        _voiceVolume.Follow(VoiceSettings.ClampVolume(settings.Volume));
 
         var ids = new List<string?> { null };
         var names = new List<string> { OperatingSystem.IsWindows() ? "Windows default" : "System default" };
@@ -1524,7 +1504,7 @@ public sealed partial class MainWindow : Window
 
         var enabled = voice.HasOutput;
         _voiceOn.IsEnabled = enabled;
-        _voiceVolume.IsEnabled = enabled;
+        _voiceVolume.Slider.IsEnabled = enabled;
         _voiceDevice.IsEnabled = enabled;
         _voiceName.IsEnabled = enabled;
         _voiceTest.IsEnabled = enabled && !voice.IsDownloading;
@@ -1549,7 +1529,7 @@ public sealed partial class MainWindow : Window
     private Control VoiceSettingsCard()
     {
         foreach (var control in new Control[]
-                 { _voiceOn, _voiceVolume, _voiceVolumeValue, _voiceDevice, _voiceName, _voiceLine, _voiceTest })
+                 { _voiceOn, _voiceDevice, _voiceName, _voiceLine, _voiceTest })
         {
             DetachFromParent(control);
         }
@@ -1560,12 +1540,7 @@ public sealed partial class MainWindow : Window
             Children =
             {
                 _voiceOn,
-                Ui.Field("Volume", new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 8,
-                    Children = { _voiceVolume, _voiceVolumeValue },
-                }),
+                _voiceVolume.Build("Volume"),
                 Ui.Field("Voice", _voiceName),
                 Ui.Field("Output device", _voiceDevice),
                 new StackPanel
