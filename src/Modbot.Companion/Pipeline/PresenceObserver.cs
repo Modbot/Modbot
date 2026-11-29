@@ -5,11 +5,32 @@ using Modbot.Core.Time;
 
 namespace Modbot.Companion.Pipeline;
 
+/// <summary>One running VRChat client, as its own log describes it right now.</summary>
+/// <param name="LogFile">The log it writes.</param>
+/// <param name="Instance">Where it is, or null while that is not known.</param>
+/// <param name="WorldName">The readable name of that world, or null while it is not known.</param>
+/// <param name="Roster">The ids of the people the log says are there.</param>
+/// <param name="People">The same people with the names the log gave them.</param>
+/// <param name="ArrivedAt">When each got here. See <see cref="InstanceSessionTracker.ArrivedAt"/>.</param>
+/// <param name="ModeratorId">The VRChat id this client is signed in as, or null until its log says.</param>
+/// <param name="ModeratorName">The display name it is signed in as, or null until its log says.</param>
+/// <param name="IsMain">Whether this is the main client. See <see cref="PresenceObserver"/>.</param>
+public sealed record RunningClient(
+    string LogFile,
+    InstanceLocation? Instance,
+    string? WorldName,
+    IReadOnlyCollection<string> Roster,
+    IReadOnlyList<PersonHere> People,
+    IReadOnlyDictionary<string, DateTime?> ArrivedAt,
+    string? ModeratorId,
+    string? ModeratorName,
+    bool IsMain);
+
 /// <summary>
-/// The reading half of the client: log file in, presence facts out.
+/// The reading half of the client: log files in, presence facts out.
 /// </summary>
 /// <remarks>
-/// <para><strong>The whole of what this observes.</strong> It pulls new lines from VRChat's own log
+/// <para><strong>The whole of what this observes.</strong> It pulls new lines from VRChat's own logs
 /// (<see cref="VRChatLogTail"/>), keeps the <c>[Behaviour]</c> ones, recognises a short list of
 /// shapes among those (<see cref="BehaviourEventParser"/>), and works out which of the recognised
 /// arrivals and departures actually happened (<see cref="InstanceSessionTracker"/>).</para>
@@ -17,7 +38,7 @@ namespace Modbot.Companion.Pipeline;
 /// still on the moderator's machine, still unfiltered by group, and still in the machine's own
 /// local time. Routing decides who is entitled to hear about any of it, and drops everything that
 /// is not a group instance.</para>
-/// <para><strong>Lines already in the file when Modbot started are read but not reported.</strong>
+/// <para><strong>Lines already in a file when Modbot started are read but not reported.</strong>
 /// They are needed — they are how the client works out which instance the moderator is sitting in
 /// right now — but reporting them would re-submit hours of old observations on every restart.</para>
 /// <para><strong>The people those lines leave behind are reported, once.</strong> An evening's
@@ -26,6 +47,24 @@ namespace Modbot.Companion.Pipeline;
 /// them. So the first line written <em>after</em> the client caught up restates them as "already
 /// here" — the same restatement a resumed log gets, for the same reason, and the reason it waits
 /// for a live line is that a log VRChat stopped writing days ago must restate nobody.</para>
+/// <para><strong>Several clients at once.</strong> Each log is its own VRChat client, with its own
+/// instance, roster and signed-in account. Nothing learned from one log is ever applied to another,
+/// and a log is never forgotten for going quiet: one that grows again carries on as it was.</para>
+/// <para><strong>Which logs are live.</strong> VRChat writes a line about every ten seconds while it
+/// runs, so a log is live while a line has been read from it within
+/// <see cref="InstanceStaleAfter"/>. That is the whole rule on every system, Linux under Proton
+/// included. Two things end it sooner, so that restarting VRChat does not leave the old session
+/// standing for two minutes: when a new log appears, an older one that gained nothing in the same
+/// pass and that no program holds open for writing is set aside; and so is every such log but the
+/// newest one at the first look. A set-aside log is live again with its next new line. Linux cannot
+/// say whether a file is held open, so there an older client that is still running is set aside for
+/// the few seconds until it next writes.</para>
+/// <para><strong>The main client.</strong> Where only one instance can be used, it is the live
+/// client whose log does not show <c>--no-vr</c>, and among several or none of those, the one whose
+/// log started first. Neither fact changes while a client runs, so taking turns to write never moves
+/// it. With no live client it is the one that wrote last.</para>
+/// <para><strong>Two clients in one instance see the same things.</strong> Each arrival, departure
+/// and avatar change is reported once, whichever logs it is written in.</para>
 /// </remarks>
 public sealed class PresenceObserver
 {
@@ -55,9 +94,98 @@ public sealed class PresenceObserver
     /// </remarks>
     public static readonly TimeSpan InstanceStaleAfter = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// How far apart two logs may date one happening. Both are written by one machine's clock about
+    /// something the same server told both clients.
+    /// </summary>
+    private static readonly TimeSpan SameHappeningWithin = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    /// How long before a client started joining an instance something may have happened there and
+    /// still be in that client's log.
+    /// </summary>
+    private static readonly TimeSpan BeforeJoiningSlack = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long a reported happening is kept for a second log to be matched against.</summary>
+    private static readonly TimeSpan HappeningsKeptFor = TimeSpan.FromMinutes(5);
+
+    /// <summary>The argument VRChat logs when a client was started for the desktop only.</summary>
+    private const string DesktopOnlyArgument = "Arg: --no-vr";
+
+    /// <summary>Everything held about one log, which is one run of one VRChat client.</summary>
+    private sealed class ClientLog(string file)
+    {
+        public string File { get; } = file;
+
+        public InstanceSessionTracker Tracker { get; } = new();
+
+        /// <summary>When a line was last read from it, by this program's clock.</summary>
+        public DateTimeOffset? LastLineAt;
+
+        /// <summary>VRChat's own timestamp on its first line.</summary>
+        public DateTime? FirstWritten;
+
+        /// <summary>VRChat's own timestamp on the last line read, of any tag. What a stop is dated at.</summary>
+        public DateTime? LastLineWritten;
+
+        /// <summary>VRChat's own timestamp on its latest <c>Joining</c> line.</summary>
+        public DateTime? EnteredAt;
+
+        public bool DesktopOnly;
+
+        /// <summary>Taken to be over before its silence says so. Its next new line undoes it.</summary>
+        public bool SetAside;
+
+        /// <summary>
+        /// Whether a line written <em>after</em> startup has been read from it. Replayed history is
+        /// how the client learns where the moderator is, but a log that was already dead when
+        /// Modbot started is not a log that stopped while anyone was watching.
+        /// </summary>
+        public bool SawLiveLine;
+
+        /// <summary>
+        /// Whether this stop has already been dealt with. A stopped log is reported once, not once
+        /// per poll: this is not a heartbeat, and a client that repeated it would be one.
+        /// </summary>
+        public bool StopReported;
+
+        /// <summary>
+        /// Whether the people the replayed history left standing in the instance have been
+        /// reported. Once per log: it says who was there when this client caught up.
+        /// </summary>
+        public bool ReportedPeopleAlreadyHere;
+
+        /// <summary>
+        /// The people this log has said are here in new lines, whether or not another log had said
+        /// it first. Not the roster, which also holds people only history has mentioned.
+        /// </summary>
+        public HashSet<string> Told { get; } = new(StringComparer.Ordinal);
+    }
+
+    /// <summary>An arrival, departure or avatar change that has been reported, and the logs it was read in.</summary>
+    private sealed record Happening(
+        PresenceKind Kind,
+        string SubjectId,
+        string? AvatarName,
+        DateTime WrittenAt,
+        DateTimeOffset ReportedAt,
+        string ReportedFrom)
+    {
+        public HashSet<string> ReadIn { get; } = new(StringComparer.OrdinalIgnoreCase) { ReportedFrom };
+    }
+
     private readonly VRChatLogTail _tail;
-    private readonly InstanceSessionTracker _tracker;
     private readonly IModbotClock _clock;
+
+    /// <summary>Replaced, never changed in place: other threads read it.</summary>
+    private volatile ClientLog[] _clients = [];
+
+    private readonly Dictionary<(string World, string Instance), List<Happening>> _happenings = [];
+
+    /// <summary>Instances whose stopping has been reported and about which nothing has been said since.</summary>
+    private readonly HashSet<(string World, string Instance)> _stoppedInstances = [];
+
+    private int _redirections;
 
     private long _behaviourLines;
     private long _recognisedEvents;
@@ -73,36 +201,10 @@ public sealed class PresenceObserver
     private DateTimeOffset? _lastTimestampedLineAt;
     private DateTimeOffset? _lastBehaviourLineAt;
 
-    /// <summary>VRChat's own timestamp on the last line read, of any tag. What a stop is dated at.</summary>
-    private DateTime? _lastLineWritten;
-
-    /// <summary>
-    /// Whether a line written <em>after</em> startup has been read from the current file. Replayed
-    /// history is how the client learns where the moderator is, but a log that was already dead
-    /// when Modbot started is not a log that stopped while anyone was watching.
-    /// </summary>
-    private bool _sawLiveLine;
-
-    /// <summary>
-    /// Whether this stop has already been reported. A stopped log is reported once, not once per
-    /// poll: this is not a heartbeat, and a client that repeated it would be one.
-    /// </summary>
-    private bool _stopReported;
-
-    /// <summary>
-    /// Whether the people the replayed history left standing in the instance have been reported.
-    /// </summary>
-    /// <remarks>
-    /// One report per log file, not per poll: it says who was there when this client caught up,
-    /// and repeating it would be a heartbeat, which the client does not send.
-    /// </remarks>
-    private bool _reportedPeopleAlreadyHere;
-
-    public PresenceObserver(VRChatLogTail tail, IModbotClock clock, InstanceSessionTracker? tracker = null)
+    public PresenceObserver(VRChatLogTail tail, IModbotClock clock)
     {
         _tail = tail;
         _clock = clock;
-        _tracker = tracker ?? new InstanceSessionTracker();
     }
 
     /// <summary>
@@ -113,10 +215,11 @@ public sealed class PresenceObserver
     /// because the timestamps in the file are a wall clock with no offset and this question is
     /// about the here and now.
     /// </remarks>
-    public bool LogIsLive => _lastLineAt is { } last && _clock.UtcNow - last <= InstanceStaleAfter;
+    public bool LogIsLive => Main is { } main && IsLive(main);
 
     /// <summary>
-    /// The instance the moderator is standing in, or <c>null</c> when that is not known.
+    /// The instance the moderator is standing in, or <c>null</c> when that is not known. With
+    /// several clients running, the main one's.
     /// </summary>
     /// <remarks>
     /// Null covers four different situations that all mean the same thing to a caller: VRChat is
@@ -125,35 +228,78 @@ public sealed class PresenceObserver
     /// another, or the log named a location this client could not read. The overlay treats every
     /// one of them as "nowhere to be": the idle screen, with nobody contacted.
     /// </remarks>
-    public InstanceLocation? CurrentInstance => LogIsLive ? _tracker.CurrentInstance : null;
+    public InstanceLocation? CurrentInstance => Main is { } main && IsLive(main) ? main.Tracker.CurrentInstance : null;
 
     /// <summary>
     /// The readable name of the world the moderator is in, or null when it is not known. Used to
     /// name a saved clip and for nothing else; see <see cref="InstanceSessionTracker.WorldName"/>.
     /// </summary>
-    public string? CurrentWorldName => LogIsLive ? _tracker.WorldName : null;
+    public string? CurrentWorldName => Main is { } main && IsLive(main) ? main.Tracker.WorldName : null;
 
     /// <summary>
     /// The moderator's own VRChat id, once the log has said which of the people in it is them, or
-    /// null until then. The voice uses it to keep quiet about the moderator's own comings and goings.
+    /// null until then. With several clients running, the main one's; see <see cref="OwnIds"/>.
     /// </summary>
-    public string? ModeratorId => _tracker.LocalUserId;
+    public string? ModeratorId => Main?.Tracker.LocalUserId;
+
+    /// <summary>
+    /// Every VRChat id the running clients are signed in as. The voice and the pop-ups use it to
+    /// keep quiet about the moderator's own comings and goings, whichever account they are.
+    /// </summary>
+    public IReadOnlyCollection<string> OwnIds
+    {
+        get
+        {
+            var main = Main;
+            return [.. _clients
+                .Where(c => c == main || IsLive(c))
+                .Select(c => c.Tracker.LocalUserId)
+                .OfType<string>()
+                .Distinct(StringComparer.Ordinal)];
+        }
+    }
 
     /// <summary>The moderator's own display name, as the log last said it, or null until it has.</summary>
-    public string? ModeratorName => _tracker.LocalDisplayName;
+    public string? ModeratorName => Main?.Tracker.LocalDisplayName;
 
     /// <summary>Who is in it. Used by the overlay, which renders from local state only.</summary>
-    public IReadOnlyCollection<string> Roster => _tracker.Roster;
+    public IReadOnlyCollection<string> Roster => Main?.Tracker.Roster ?? [];
 
     /// <summary>
     /// Who is in the instance, with the name the log gave each, while the log is live: the same
     /// answer as <see cref="Roster"/>, with names. Read by the overlay's list for an instance no
     /// group owns, and never sent.
     /// </summary>
-    public IReadOnlyList<PersonHere> PeopleHere => LogIsLive ? _tracker.People : [];
+    public IReadOnlyList<PersonHere> PeopleHere => Main is { } main && IsLive(main) ? main.Tracker.People : [];
 
     /// <summary>When each person in the instance got here. See <see cref="InstanceSessionTracker.ArrivedAt"/>.</summary>
-    public IReadOnlyDictionary<string, DateTime?> ArrivedAt => _tracker.ArrivedAt;
+    public IReadOnlyDictionary<string, DateTime?> ArrivedAt =>
+        Main?.Tracker.ArrivedAt ?? new Dictionary<string, DateTime?>();
+
+    /// <summary>
+    /// Every client that is running, the main one first. Empty while VRChat is not running. Read on
+    /// this PC only and never sent.
+    /// </summary>
+    public IReadOnlyList<RunningClient> Clients
+    {
+        get
+        {
+            var main = Main;
+            return [.. _clients
+                .Where(IsLive)
+                .Order(Comparer<ClientLog>.Create(Rank))
+                .Select(c => new RunningClient(
+                    c.File,
+                    c.Tracker.CurrentInstance,
+                    c.Tracker.WorldName,
+                    [.. c.Tracker.Roster],
+                    c.Tracker.People,
+                    new Dictionary<string, DateTime?>(c.Tracker.ArrivedAt, StringComparer.Ordinal),
+                    c.Tracker.LocalUserId,
+                    c.Tracker.LocalDisplayName,
+                    c == main))];
+        }
+    }
 
     /// <summary>
     /// The instance and the people in it as VRChat's log last described them, whether or not the
@@ -166,10 +312,12 @@ public sealed class PresenceObserver
     /// writing. It goes blank when VRChat opens a new log, which is a new session.</para>
     /// <para>Nothing is sent from it. The moderator copies it, and pastes it where they choose.</para>
     /// </remarks>
-    public CrashScene LastLoggedScene => new(_tracker.WorldName, _tracker.CurrentInstance, _tracker.People);
+    public CrashScene LastLoggedScene => Main is { } main
+        ? new(main.Tracker.WorldName, main.Tracker.CurrentInstance, main.Tracker.People)
+        : new(null, null, []);
 
-    /// <summary>The VRChat log file being read, or null before one has been found.</summary>
-    public string? LogFile => _tail.CurrentFile;
+    /// <summary>The main client's log, or null before one has been found.</summary>
+    public string? LogFile => Main?.File ?? _tail.CurrentFile;
 
     public LogHealth Health => new(
         _tail.LinesRead,
@@ -182,109 +330,268 @@ public sealed class PresenceObserver
 
     /// <summary>
     /// Reads whatever VRChat has written since the last call and returns the facts it completes.
-    /// Safe to call as often as you like; it does no work when the file has not grown.
+    /// Safe to call as often as you like; it does no work when no file has grown.
     /// </summary>
     public IReadOnlyList<ObservedPresence> Poll()
     {
         var observations = new List<ObservedPresence>();
+        var batches = _tail.ReadLogs();
 
-        var previousFile = _tail.CurrentFile;
-        var pending = _tail.ReadPending();
-
-        // VRChat opens a new log on every launch, so the file changing under us is the one signal
-        // that says plainly "the previous session is over". Everything learned from it is dropped
-        // rather than carried into the new one -- otherwise the client would spend the minute
-        // between VRChat launching and the first world load reporting the moderator as still being
-        // wherever they were last night.
-        //
-        // No "was there a file before" test: pointing the reader at a different folder leaves it
-        // following nothing, and the log sitting in that folder is then a fresh start in every
-        // sense -- replayed as history, and owed the same one report of who it leaves standing
-        // there. On the genuine first pass there is nothing yet to forget and this costs nothing.
-        if (!string.Equals(previousFile, _tail.CurrentFile, StringComparison.OrdinalIgnoreCase))
+        // Pointing the reader at a different folder is a fresh start in every sense: the logs
+        // sitting in it are replayed as history, and owed the same one report of who they leave
+        // standing there.
+        if (_redirections != _tail.Redirections)
         {
-            _tracker.ForgetSession();
-
-            // A new file is a new session. Whatever the old one's stop was, it is not owed a resume:
-            // the people it listed are not in this session's roster, and the new session reports
-            // its own arrival burst.
-            _sawLiveLine = false;
-            _stopReported = false;
-            _reportedPeopleAlreadyHere = false;
+            _redirections = _tail.Redirections;
+            _clients = [];
+            _happenings.Clear();
+            _stoppedInstances.Clear();
         }
 
-        foreach (var line in pending)
+        ForgetOldHappenings();
+
+        var read = Match(batches);
+        SetAsideFinishedLogs(read);
+
+        foreach (var (log, batch) in read)
         {
-            _lastLineAt = _clock.UtcNow;
-
-            if (!VRChatLogLineParser.TryParse(line.Text, out var parsed))
-                continue;
-
-            _lastLineWritten = parsed.Timestamp;
-            _lastTimestampedLineAt = _clock.UtcNow;
-
-            if (!line.IsReplay)
-            {
-                _sawLiveLine = true;
-
-                // The history this client replayed to find out where the moderator is standing
-                // also told it who is standing there with them. Those people are here now, and
-                // nothing later in the log will mention them again -- a moderator who started
-                // Modbot in a busy instance would otherwise be reported as alone in it until
-                // somebody happened to walk in. So they are restated once, as "already here",
-                // which is all that is known: they arrived at some earlier time nobody saw.
-                //
-                // Held until a live line rather than done the moment the replay runs out, because
-                // a log VRChat stopped writing on Friday still ends with a roster, and restating
-                // it on Monday would put people in an instance that closed days ago.
-                if (!_reportedPeopleAlreadyHere)
-                {
-                    _reportedPeopleAlreadyHere = true;
-                    observations.AddRange(_tracker.SeenAgain(parsed.Timestamp));
-                }
-
-                // The log had stopped and this client said so; now it is growing again -- a slept
-                // laptop woke, a paused VM resumed. The server ended the watch at the stop, so the
-                // instance is restated once, dated at this line. Before this line's own event is
-                // applied, so that a leave on this very line still takes effect afterwards.
-                if (_stopReported)
-                {
-                    _stopReported = false;
-                    observations.AddRange(_tracker.SeenAgain(parsed.Timestamp));
-                }
-            }
-
-            // The tag filter. Every other tag in the file -- tracking, asset downloads, OSC, Steam,
-            // VRChat's own HTTP -- is skipped here, unread. That is roughly 96% of the file.
-            if (!string.Equals(parsed.Tag, "Behaviour", StringComparison.Ordinal))
-                continue;
-
-            _behaviourLines++;
-            _lastBehaviourLineAt = _clock.UtcNow;
-
-            if (BehaviourEventParser.Parse(parsed) is not { } logEvent)
-                continue;
-
-            _recognisedEvents++;
-            _lastRecognisedAt = _clock.UtcNow;
-
-            foreach (var observation in _tracker.Observe(logEvent))
-            {
-                // Replayed history rebuilds the tracker's state and is then discarded. The client
-                // reports what it sees happen, not what it finds already written down.
-                if (!line.IsReplay)
-                    observations.Add(observation);
-            }
+            foreach (var line in batch.Lines)
+                Take(log, line, observations);
         }
 
-        if (StoppedJustNow() is { } stopped)
-            observations.Add(stopped);
+        // Only once every log has been read: whether a stop is worth reporting depends on whether
+        // another client is still in that instance.
+        ReportStops(observations);
 
         return observations;
     }
 
+    private List<(ClientLog Log, LogBatch Batch)> Match(IReadOnlyList<LogBatch> batches)
+    {
+        var clients = _clients.ToList();
+        var read = new List<(ClientLog, LogBatch)>(batches.Count);
+
+        foreach (var batch in batches)
+        {
+            var log = clients.Find(c => string.Equals(c.File, batch.File, StringComparison.OrdinalIgnoreCase));
+            if (log is null)
+            {
+                log = new ClientLog(batch.File);
+                clients.Add(log);
+            }
+
+            read.Add((log, batch));
+        }
+
+        if (clients.Count != _clients.Length)
+            _clients = [.. clients];
+
+        return read;
+    }
+
     /// <summary>
-    /// The one report that the log has stopped, or null when there is nothing to say.
+    /// VRChat opens a new log on every launch, and there is a minute or two between that and the
+    /// first world load. A log it replaced must not go on placing the moderator in last session's
+    /// instance for that long. See "Which logs are live" above.
+    /// </summary>
+    private void SetAsideFinishedLogs(List<(ClientLog Log, LogBatch Batch)> read)
+    {
+        foreach (var (log, batch) in read)
+        {
+            if (!batch.IsNew)
+                continue;
+
+            if (batch.AtStartup
+                && !string.Equals(batch.File, _tail.CurrentFile, StringComparison.OrdinalIgnoreCase)
+                && !_tail.IsHeldByWriter(batch.File))
+            {
+                log.SetAside = true;
+            }
+
+            if (!batch.Launched)
+                continue;
+
+            foreach (var other in _clients)
+            {
+                if (other != log
+                    && IsLive(other)
+                    && !read.Any(r => r.Log == other && r.Batch.Grew)
+                    && !_tail.IsHeldByWriter(other.File))
+                {
+                    other.SetAside = true;
+                }
+            }
+        }
+    }
+
+    private void Take(ClientLog log, TailedLine line, List<ObservedPresence> observations)
+    {
+        log.LastLineAt = _clock.UtcNow;
+        _lastLineAt = _clock.UtcNow;
+
+        if (!VRChatLogLineParser.TryParse(line.Text, out var parsed))
+            return;
+
+        log.FirstWritten ??= parsed.Timestamp;
+        log.LastLineWritten = parsed.Timestamp;
+        _lastTimestampedLineAt = _clock.UtcNow;
+
+        if (!line.IsReplay)
+        {
+            log.SetAside = false;
+            log.SawLiveLine = true;
+
+            // The history this client replayed to find out where the moderator is standing also
+            // told it who is standing there with them. Those people are here now, and nothing
+            // later in the log will mention them again -- a moderator who started Modbot in a busy
+            // instance would otherwise be reported as alone in it until somebody happened to walk
+            // in. So they are restated once, as "already here", which is all that is known: they
+            // arrived at some earlier time nobody saw.
+            //
+            // Held until a live line rather than done the moment the replay runs out, because a
+            // log VRChat stopped writing on Friday still ends with a roster, and restating it on
+            // Monday would put people in an instance that closed days ago.
+            if (!log.ReportedPeopleAlreadyHere)
+            {
+                log.ReportedPeopleAlreadyHere = true;
+                Report(log, log.Tracker.SeenAgain(parsed.Timestamp), observations);
+            }
+
+            // The log had stopped and this client said so; now it is growing again -- a slept
+            // laptop woke, a paused VM resumed. The server ended the watch at the stop, so the
+            // instance is restated once, dated at this line. Before this line's own event is
+            // applied, so that a leave on this very line still takes effect afterwards.
+            if (log.StopReported)
+            {
+                log.StopReported = false;
+                Report(log, log.Tracker.SeenAgain(parsed.Timestamp), observations);
+            }
+        }
+
+        if (parsed.Tag is null && parsed.Message.Trim() == DesktopOnlyArgument)
+            log.DesktopOnly = true;
+
+        // The tag filter. Every other tag in the file -- tracking, asset downloads, OSC, Steam,
+        // VRChat's own HTTP -- is skipped here, unread. That is roughly 96% of the file.
+        if (!string.Equals(parsed.Tag, "Behaviour", StringComparison.Ordinal))
+            return;
+
+        _behaviourLines++;
+        _lastBehaviourLineAt = _clock.UtcNow;
+
+        if (BehaviourEventParser.Parse(parsed) is not { } logEvent)
+            return;
+
+        _recognisedEvents++;
+        _lastRecognisedAt = _clock.UtcNow;
+
+        var completed = log.Tracker.Observe(logEvent).ToList();
+
+        // Replayed history rebuilds the tracker's state and is then discarded. The client reports
+        // what it sees happen, not what it finds already written down.
+        if (!line.IsReplay)
+            Report(log, completed, observations);
+
+        if (logEvent is JoiningInstanceEvent or LocalPlayerLeftRoomEvent)
+            log.Told.Clear();
+
+        if (logEvent is JoiningInstanceEvent)
+            log.EnteredAt = parsed.Timestamp;
+    }
+
+    /// <summary>Passes on what one log completed, leaving out what another log already said.</summary>
+    private void Report(ClientLog log, IEnumerable<ObservedPresence> completed, List<ObservedPresence> observations)
+    {
+        foreach (var observation in completed)
+        {
+            var repeated = observation.Kind is PresenceKind.PresenceObserved
+                ? AlreadyKnownHere(log, observation)
+                : ReadInAnotherLog(log, observation);
+
+            if (observation.Kind is PresenceKind.Joined or PresenceKind.PresenceObserved)
+                log.Told.Add(observation.SubjectId);
+            else if (observation.Kind is PresenceKind.Left)
+                log.Told.Remove(observation.SubjectId);
+
+            if (repeated)
+                continue;
+
+            _stoppedInstances.Remove(Place(observation.Instance));
+            observations.Add(observation);
+        }
+    }
+
+    /// <summary>
+    /// Whether "this person is here" adds nothing: another running client in the same instance has
+    /// said so, or another log has since said they left.
+    /// </summary>
+    private bool AlreadyKnownHere(ClientLog log, ObservedPresence observation)
+    {
+        var place = Place(observation.Instance);
+
+        if (_clients.Any(other => other != log
+            && IsLiveIn(other, place)
+            && other.Told.Contains(observation.SubjectId)))
+        {
+            return true;
+        }
+
+        return _happenings.TryGetValue(place, out var past)
+            && past.Any(h => h.Kind is PresenceKind.Left
+                && string.Equals(h.SubjectId, observation.SubjectId, StringComparison.Ordinal)
+                && !string.Equals(h.ReportedFrom, log.File, StringComparison.OrdinalIgnoreCase)
+                && h.WrittenAt >= observation.OccurredAtLocal);
+    }
+
+    /// <summary>
+    /// Whether this happening has been reported from another client's log in the same instance. Each
+    /// log claims one reported happening at most once, oldest first, so somebody who really leaves
+    /// and comes back is reported each time. A happening seen for the first time is remembered.
+    /// </summary>
+    private bool ReadInAnotherLog(ClientLog log, ObservedPresence observation)
+    {
+        var place = Place(observation.Instance);
+        if (!_happenings.TryGetValue(place, out var past))
+        {
+            past = [];
+            _happenings[place] = past;
+        }
+
+        var match = past.Find(h => h.Kind == observation.Kind
+            && string.Equals(h.SubjectId, observation.SubjectId, StringComparison.Ordinal)
+            && string.Equals(h.AvatarName, observation.AvatarName, StringComparison.Ordinal)
+            && !h.ReadIn.Contains(log.File)
+            && (observation.OccurredAtLocal - h.WrittenAt).Duration() <= SameHappeningWithin
+            && (log.EnteredAt is not { } entered || h.WrittenAt >= entered - BeforeJoiningSlack));
+
+        if (match is not null)
+        {
+            match.ReadIn.Add(log.File);
+            return true;
+        }
+
+        past.Add(new Happening(
+            observation.Kind,
+            observation.SubjectId,
+            observation.AvatarName,
+            observation.OccurredAtLocal,
+            _clock.UtcNow,
+            log.File));
+        return false;
+    }
+
+    private void ForgetOldHappenings()
+    {
+        foreach (var (place, past) in _happenings.ToList())
+        {
+            past.RemoveAll(h => _clock.UtcNow - h.ReportedAt > HappeningsKeptFor);
+            if (past.Count == 0)
+                _happenings.Remove(place);
+        }
+    }
+
+    /// <summary>
+    /// The one report that a log has stopped, for each client that has one to make.
     /// </summary>
     /// <remarks>
     /// <para><strong>Once per stop.</strong> The client says the log stopped and then says nothing
@@ -293,23 +600,71 @@ public sealed class PresenceObserver
     /// (see <c>DeviceLocations</c> on the server, which records why that was rejected).</para>
     /// <para><strong>Only a stop worth reporting.</strong> The log must have grown while this client
     /// was running, the moderator must be settled in an instance, and their own id must be known --
-    /// otherwise there is no watch on the server for this to end, and no subject to name.</para>
+    /// otherwise there is no watch on the server for this to end, and no subject to name. A log set
+    /// aside because VRChat was started again reports nothing.</para>
+    /// <para><strong>Once per instance.</strong> While another running client is still in the
+    /// instance, it is still being watched, so the report waits. When several logs for one
+    /// instance have stopped, one report is made, from the one that wrote last.</para>
     /// <para>Dated at VRChat's own timestamp on the last line, which is the last moment anything
     /// was actually seen, rather than two minutes later when the silence was noticed.</para>
     /// </remarks>
-    private ObservedPresence? StoppedJustNow()
+    private void ReportStops(List<ObservedPresence> observations)
     {
-        if (_stopReported || !_sawLiveLine || LogIsLive)
-            return null;
-
-        if (_lastLineWritten is not { } lastWritten
-            || _tracker.CurrentInstance is not { } instance
-            || _tracker.LocalUserId is not { } moderator)
+        foreach (var log in _clients.OrderByDescending(c => c.LastLineWritten))
         {
-            return null;
-        }
+            if (log.StopReported || !log.SawLiveLine || log.SetAside || IsLive(log))
+                continue;
 
-        _stopReported = true;
-        return new ObservedPresence(PresenceKind.LogStopped, lastWritten, moderator, _tracker.LocalDisplayName, instance);
+            if (log.LastLineWritten is not { } lastWritten
+                || log.Tracker.CurrentInstance is not { } instance
+                || log.Tracker.LocalUserId is not { } moderator)
+            {
+                continue;
+            }
+
+            var place = Place(instance);
+            if (_clients.Any(other => other != log && IsLiveIn(other, place)))
+                continue;
+
+            log.StopReported = true;
+            log.Told.Clear();
+
+            if (_stoppedInstances.Add(place))
+            {
+                observations.Add(new ObservedPresence(
+                    PresenceKind.LogStopped, lastWritten, moderator, log.Tracker.LocalDisplayName, instance));
+            }
+        }
     }
+
+    private ClientLog? Main
+    {
+        get
+        {
+            var clients = _clients;
+
+            return clients.Where(IsLive).Order(Comparer<ClientLog>.Create(Rank)).FirstOrDefault()
+                ?? Array.Find(clients, c => string.Equals(c.File, _tail.CurrentFile, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    /// <summary>The order the main client is picked in: not desktop-only first, then the log that started first.</summary>
+    private static int Rank(ClientLog first, ClientLog second)
+    {
+        var byDevice = first.DesktopOnly.CompareTo(second.DesktopOnly);
+        if (byDevice != 0)
+            return byDevice;
+
+        var byStart = (first.FirstWritten ?? DateTime.MaxValue).CompareTo(second.FirstWritten ?? DateTime.MaxValue);
+        return byStart != 0 ? byStart : StringComparer.OrdinalIgnoreCase.Compare(first.File, second.File);
+    }
+
+    private bool IsLive(ClientLog log) =>
+        !log.SetAside && log.LastLineAt is { } last && _clock.UtcNow - last <= InstanceStaleAfter;
+
+    private bool IsLiveIn(ClientLog log, (string World, string Instance) place) =>
+        IsLive(log) && log.Tracker.CurrentInstance is { } instance && Place(instance) == place;
+
+    private static (string World, string Instance) Place(InstanceLocation instance) =>
+        (instance.WorldId, instance.InstanceId);
 }

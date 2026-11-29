@@ -127,6 +127,16 @@ public sealed class CompanionEngine
     /// <summary>The moderator's own display name as the log last said it, or null while unknown.</summary>
     public string? ModeratorName => _observer.ModeratorName;
 
+    /// <summary>Every VRChat id the running clients are signed in as. See <see cref="PresenceObserver.OwnIds"/>.</summary>
+    public IReadOnlyCollection<string> OwnIds => _observer.OwnIds;
+
+    /// <summary>
+    /// Every running VRChat client and the instance each is in, the main one first. The other
+    /// answers here (<see cref="CurrentInstance"/> and the rest) are the main one's. See
+    /// <see cref="PresenceObserver.Clients"/>.
+    /// </summary>
+    public IReadOnlyList<RunningClient> Clients => _observer.Clients;
+
     /// <summary>
     /// Who is in the moderator's instance, with the names the log gave them. Like
     /// <see cref="CurrentInstance"/>, read by the overlay and never sent. See
