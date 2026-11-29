@@ -140,7 +140,17 @@ internal sealed class EscapeBubbleWindow : Window
         RenderOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
 
         _line.Foreground = new SolidColorBrush(PillText);
-        _lineHost.Child = _line;
+
+        // On the pill's own ground: pale words straight on the faint panel are lost over a bright world.
+        _lineHost.Child = new Border
+        {
+            Background = new SolidColorBrush(PillOff),
+            CornerRadius = new CornerRadius(3),
+            Padding = new Thickness(4, 0),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = _line,
+        };
 
         Content = new Canvas
         {
