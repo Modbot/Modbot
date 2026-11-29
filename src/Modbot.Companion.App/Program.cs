@@ -4112,23 +4112,34 @@ internal sealed partial class CompanionHost : IOverlayListener
             }
 
             // The instance the log reader last understood. The overlay follows the moderator: the
-            // server that manages this instance is the only one it reads from or speaks for.
-            _overlay.EnteredInstance(CurrentInstance);
+            // server that manages the instance it shows is the only one it reads from or speaks
+            // for. With VRChat running, it is told about every running client and shows one of
+            // them; each brings its own arrivals, account and people. None of that is sent.
+            if (_engine?.Clients is { Count: > 0 } clients)
+            {
+                _overlay.FollowClients(clients);
+            }
+            else
+            {
+                _overlay.EnteredInstance(CurrentInstance);
 
-            // When each person got here, from the same read of the same log. The panel shows it
-            // on the Instance list and filters by it; it is never sent.
-            _overlay.ArrivedAt = _engine?.ArrivedAt;
+                // When each person got here, from the same read of the same log. The panel shows
+                // it on the Instance list and filters by it; it is never sent.
+                _overlay.ArrivedAt = _engine?.ArrivedAt;
 
-            // And who the moderator is in it, so their own arrival can be told from everybody's: a
-            // person already here has been here at least that long. Never sent.
-            _overlay.ModeratorId = _engine?.ModeratorId;
+                // And who the moderator is in it, so their own arrival can be told from
+                // everybody's: a person already here has been here at least that long. Never sent.
+                _overlay.ModeratorId = _engine?.ModeratorId;
+
+                // And who they are, by the name the log gave them: the Instance list in an
+                // instance no paired server manages, where no server has a roster to give. Never
+                // sent.
+                _overlay.PeopleHere = _engine?.PeopleHere;
+            }
 
             // Whether a banner holds that row at the top, so scrolling counts the rows under it.
             _overlay.PinsModeratorRow = _desktopOverlay?.PinsModeratorRow is true;
 
-            // And who they are, by the name the log gave them: the Instance list in an instance
-            // no paired server manages, where no server has a roster to give. Never sent.
-            _overlay.PeopleHere = _engine?.PeopleHere;
             await _overlay.TickAsync();
 
             // The pop-ups, after the tick that may have made one: what is still within its time,
