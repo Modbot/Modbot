@@ -44,7 +44,7 @@ public sealed record OverlayPose(float X, float Y, float Z, float QX = 0f, float
 /// is, and a restart finds the panel as it was left in both.</para>
 /// </remarks>
 /// <param name="Locked">The panel cannot be picked up, moved or resized; taps still work.</param>
-/// <param name="ClickThrough">The panel lets controller rays through to VRChat; only its bar answers.</param>
+/// <param name="ClickThrough">The panel lets controller rays through to VRChat; only its bar, and an X or Dictate it has, answer.</param>
 /// <param name="Wide">How many times wider than its ordinary shape the panel is drawn, 1 to 2. The text keeps its size; the panel shows more.</param>
 /// <param name="Tall">How many times taller than its ordinary shape the panel is drawn, 1 to 2.</param>
 public sealed record OverlayPlacement(

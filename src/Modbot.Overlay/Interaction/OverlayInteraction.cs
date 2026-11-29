@@ -25,8 +25,8 @@ public readonly record struct PanelDrag(Pointer From, float Down);
 /// <param name="Scroll">Scrolling with the right stick while pointing and not holding, for the lists; zero otherwise.</param>
 /// <param name="Holding">The hand holding the panel, or null.</param>
 /// <param name="Passing">
-/// A ray on a panel that lets rays through, away from its bar: nothing happens on the panel, but
-/// the bar is shown so it can be switched back. Null otherwise.
+/// A ray on a panel that lets rays through, away from its bar, X and Dictate: nothing happens on
+/// the panel, but the bar is shown so it can be switched back. Null otherwise.
 /// </param>
 /// <param name="Drag">The trigger held down and dragged on a list this poll, or null.</param>
 /// <param name="Touched">The trigger went down on a list this poll, before it is known whether it is a tap or a drag.</param>

@@ -19,7 +19,7 @@ namespace Modbot.Overlay;
 /// and two quick grips send it back to its place's own spot (<see cref="OverlayButton.ToPlacement"/>).
 /// A click on its face raises <see cref="Pressed"/> and nothing else: what a press means, showing or
 /// hiding the headset panel, is the companion's to decide, because the panel belongs to another
-/// host. With the hand on, a ray passes through the face, so only the bar answers.</para>
+/// host. With the hand on, a ray passes through the show and hide face; only the bar and Dictate answer.</para>
 /// <para><strong>The card does not move when edit mode comes on</strong> (user, 2026-10-18; the bar used
 /// to take a row of the card). The picture is a square with the card in the middle and clear ground
 /// around it, and the bar has the strip of ground under the card; with edit mode off that strip is

@@ -14,7 +14,8 @@ namespace Modbot.Companion.App;
 /// <remarks>
 /// It shows the frame as it was drawn (premultiplied alpha), the copy taken before it is turned
 /// into the straight alpha the headset is handed, not a second drawing of the same screen, so what
-/// appears here is what a headset would show, including whether anything was drawn at all. Refreshed by the same timer as the main window and only when a new frame has been drawn.
+/// appears here is what a headset would show, including whether anything was drawn at all.
+/// Refreshed by the same timer as the main window and only when a new frame has been drawn.
 /// It reads nothing and sends nothing.
 /// </remarks>
 internal sealed class OverlayPreviewWindow : Window
