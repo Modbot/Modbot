@@ -161,9 +161,9 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     public bool OverlayOn { get; init; } = true;
 
     /// <summary>
-    /// Whether the headset panels and the desktop overlay window show the lock and the hand, which
-    /// is what the SteamVR page's <strong>Edit mode</strong> switch writes as
-    /// <c>"overlayEditMode"</c>. Off unless it says otherwise: once a panel is where its moderator
+    /// Whether the headset panels, the desktop overlay window, the desktop pop-ups and the desktop
+    /// bubble show the lock and the hand, which is what the SteamVR page's <strong>Edit
+    /// mode</strong> switch writes as <c>"overlayEditMode"</c>. Off unless it says otherwise: once a panel is where its moderator
     /// wants it, the bar is only in the way.
     /// </summary>
     public bool OverlayEditMode { get; init; }

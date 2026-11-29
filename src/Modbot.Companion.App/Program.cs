@@ -3336,7 +3336,8 @@ internal sealed partial class CompanionHost : IOverlayListener
 
     /// <summary>
     /// The SteamVR page's <strong>Edit mode</strong> switch: whether the lock and the hand show
-    /// under the headset panels and on the desktop overlay window. Saved, then acted on at once.
+    /// under the headset panels, on the desktop overlay window, on the desktop pop-ups and on the
+    /// desktop bubble. Saved, then acted on at once.
     /// </summary>
     private void SetOverlayEditMode(bool on)
     {

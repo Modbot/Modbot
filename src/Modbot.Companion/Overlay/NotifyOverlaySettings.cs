@@ -125,7 +125,11 @@ public sealed record NotifyOverlaySettings(
     /// <summary>The same for a top or bottom spot: about 15°.</summary>
     public const float DownFraction = 0.26f;
 
-    /// <summary>At most this many pop-ups are drawn at once; older ones fall off the bottom.</summary>
+    /// <summary>
+    /// The least room there is for pop-ups: this many, on a surface of ordinary height. A taller
+    /// desktop window draws more, up to 6 (<see cref="MostPopUpsFor"/>); older ones fall off the
+    /// bottom.
+    /// </summary>
     public const int MostPopUpsAtOnce = 3;
 
     /// <summary>

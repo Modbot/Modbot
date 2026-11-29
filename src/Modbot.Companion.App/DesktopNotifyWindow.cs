@@ -101,7 +101,8 @@ internal sealed class DesktopNotifyWindow : Window
     private readonly Border _barHost = new()
     {
         IsVisible = false,
-        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+        // As wide as the window, so the strips beside the bar drag it too; the bar itself stays centred.
+        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
         Background = Brushes.Transparent,
     };
 
@@ -122,8 +123,8 @@ internal sealed class DesktopNotifyWindow : Window
     private Point? _mouse;
     private bool _styled;
 
-    // With the hand on, whether the mouse is over a part that still answers: the bar, or a card's
-    // button. A click-through window cannot hear the mouse, so it is watched.
+    // While only parts of the window take clicks, whether the mouse is over one of them. A window
+    // that passes clicks through cannot hear the mouse, so it is watched.
     private bool _overPart;
     private readonly DispatcherTimer _throughWatch = new() { Interval = TimeSpan.FromMilliseconds(50) };
 
@@ -552,12 +553,19 @@ internal sealed class DesktopNotifyWindow : Window
     private bool AskUp => _drawn.PopUps.Any(p => p.Ask is not null);
 
     /// <summary>
-    /// Whether a click lands on the window now; otherwise it goes through to the game. With the hand
-    /// off, in edit mode or while a card with buttons is up. With it on, only over the bar or a card's
-    /// button. And for the whole of a drag or a resize. It is never activated either way.
+    /// Whether only parts of the window take clicks: with the hand on, or locked in edit mode, when
+    /// the empty parts of the window have nothing to answer with.
+    /// </summary>
+    private bool PartsOnly => _settings.ClickThrough || (_editMode && _settings.Locked);
+
+    /// <summary>
+    /// Whether a click lands on the window now; otherwise it goes through to the game. In edit mode
+    /// or while a card with buttons is up. With the hand on, only over the bar or a card's button;
+    /// locked in edit mode, only over the bar and the cards. And for the whole of a drag or a
+    /// resize. It is never activated either way.
     /// </summary>
     private bool TakesClicks
-        => _drag is not null || _resizing is not null || (_settings.ClickThrough ? _overPart : _editMode || AskUp);
+        => _drag is not null || _resizing is not null || (PartsOnly ? _overPart : _editMode || AskUp);
 
     /// <summary>Asks Windows for what <see cref="TakesClicks"/> now says, and lets go of any light once the mouse can no longer be heard.</summary>
     private void PassOrTakeClicks()
@@ -574,12 +582,12 @@ internal sealed class DesktopNotifyWindow : Window
     }
 
     /// <summary>
-    /// Starts or stops watching the mouse, which is only needed with the hand on and something up that
-    /// still answers.
+    /// Starts or stops watching the mouse, which is only needed while only parts of the window take
+    /// clicks and something is up that still answers.
     /// </summary>
     private void WatchTheMouseWhileNeeded()
     {
-        if (IsVisible && _settings.ClickThrough && (_editMode || AskUp) && OperatingSystem.IsWindows())
+        if (IsVisible && PartsOnly && (_editMode || AskUp) && OperatingSystem.IsWindows())
         {
             _throughWatch.Start();
             WatchTheMouse();
@@ -598,7 +606,9 @@ internal sealed class DesktopNotifyWindow : Window
         if (!GetCursorPos(out var mouse))
             return;
 
-        var over = Over(_barHost, mouse) || OverAButton(mouse);
+        var over = (_barHost.IsVisible && _barHost.Child is { } bar && Over(bar, mouse))
+            || OverAButton(mouse)
+            || (!_settings.ClickThrough && _cards.Content is not null && Over(_cards, mouse));
         if (_overPart == over)
             return;
 
