@@ -423,6 +423,9 @@ for it being a separate thing is word for word the argument in the two overlay m
   you use.
   *(Narrowed 2026-10-18: it takes clicks on the update prompt's two buttons while that card is up,
   and is click-through again after; update checking design §10.)*
+  *(Narrowed again 2026-11-29, by the user's decision: it takes those clicks only while the pop-ups'
+  hand is plain. With the hand struck through a click passes through the buttons too, as on the
+  headset's pop-up panel; only the edit mode bar still takes clicks.)*
 - **It never takes the keyboard from VRChat.** It is shown without being activated
   (`ShowActivated = false`), and on Windows it is additionally marked `WS_EX_NOACTIVATE`,
   `WS_EX_TRANSPARENT` and `WS_EX_TOOLWINDOW` — so it cannot be brought to the front by a click, a

@@ -355,12 +355,18 @@ This narrows two rules that said the pop-ups could not be pressed, and only for 
   ray through to VRChat, so Update and Later cannot be pressed in the headset until it is turned
   off; the update prompt does not override that, and the sidebar button and installing on the next
   start remain.
+  *(Made the rule for both surfaces, 2026-11-29, by the user's decision: the hand's icon decides.
+  Plain, the pop-up and all its buttons take clicks; struck through, a click passes through the
+  pop-up, its buttons included, in the headset and on a monitor alike. Only the edit mode bar
+  always takes clicks. The corner window had gone on answering Update and Later with the hand
+  struck through.)*
 - Desktop overlay §7.1 ("There is nothing on it to press"): the corner window takes clicks only
   while the update card is showing, by dropping `WS_EX_TRANSPARENT` and putting it back when the
   card is answered. It keeps `WS_EX_NOACTIVATE` throughout and answers `WM_MOUSEACTIVATE`
   with `MA_NOACTIVATE` while it takes clicks, so a click on it never takes the keyboard from VRChat.
   Only a left click on a button answers the question. While the card is up the whole window, not just the buttons, takes the
   click, so the other cards in the corner cannot be clicked through to the game for that time.
+  All of this is with the plain hand; with it struck through the card takes no click (2026-11-29).
   VRChat may hold the mouse while someone is playing, in which case the buttons need the cursor to
   be free first (the Escape menu); nothing here frees it.
 
