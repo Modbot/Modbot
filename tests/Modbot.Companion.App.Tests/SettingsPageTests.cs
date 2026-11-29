@@ -7,6 +7,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Modbot.Companion.Clips;
 using Modbot.Companion.Listening;
+using Modbot.Companion.Overlay;
 using Modbot.Companion.Presentation;
 
 namespace Modbot.Companion.App.Tests;
@@ -101,6 +102,22 @@ public sealed class SettingsPageTests
             Window.Show();
             Window.Render(Snapshot, Actions);
             Dispatcher.UIThread.RunJobs();
+        }
+
+        /// <summary>
+        /// Opens the SteamVR page on a snapshot that already has both panels' status, as the
+        /// client's does, so that a later change is compared with one the page was drawn from.
+        /// </summary>
+        public void OpenSteamVr()
+        {
+            Snapshot = Snapshot with
+            {
+                Overlay = OverlayStatus.None with { Placement = OverlayPlacement.MainPanelDefault },
+                NotifyOverlay = NotifyOverlayStatus.None with { Settings = NotifyOverlaySettings.Default },
+            };
+
+            Open();
+            Press("SteamVR");
         }
 
         /// <summary>Presses a sidebar row, the way a person gets to a page.</summary>
@@ -281,6 +298,119 @@ public sealed class SettingsPageTests
         });
     }
 
+    [Fact]
+    public void AStatsChangeOnSteamVrKeepsTheSameCardsAndSlidersAndShowsTheNewNumbers()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.OpenSteamVr();
+
+            var cards = SteamVrCards(harness);
+            var sliders = Sliders(harness);
+
+            harness.ChangeElsewhere(n => n with
+            {
+                Overlay = OverlayStatus.None with
+                {
+                    Attached = true,
+                    State = "attached",
+                    Detail = "The panel is up in SteamVR.",
+                    FramesDrawn = 4312,
+                    People = 37,
+                    RosterAge = "2 s ago",
+                },
+                NotifyOverlay = NotifyOverlayStatus.None with { Attached = true, State = "attached", FramesDrawn = 1286 },
+            });
+
+            AssertSame(cards, SteamVrCards(harness));
+            AssertSame(sliders, Sliders(harness));
+
+            var shown = harness.Headings();
+            Assert.Contains("The panel is up in SteamVR.", shown);
+            Assert.Contains($"{4312:N0}", shown);
+            Assert.Contains($"{37:N0}", shown);
+            Assert.Contains("2 s ago", shown);
+            Assert.Contains($"{1286:N0}", shown);
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void PushSpeedWidthAndAcrossFollowAChangeMadeElsewhere()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.OpenSteamVr();
+
+            var pushSpeed = SliderLabelled(harness.Card("SteamVR"), "Push speed");
+            var width = SliderLabelled(harness.Card("Placement"), "Width");
+            var across = SliderLabelled(harness.Card("Notification overlay"), "Across");
+            var cards = SteamVrCards(harness);
+
+            harness.ChangeElsewhere(n => n with
+            {
+                OverlayPushSpeed = CompanionSettings.MaxPushSpeed,
+                Overlay = OverlayStatus.None with { Placement = OverlayPlacement.MainPanelDefault with { Width = 0.8f } },
+                NotifyOverlay = NotifyOverlayStatus.None with { Settings = NotifyOverlaySettings.Default with { Across = 0.2f } },
+            });
+
+            AssertSame(cards, SteamVrCards(harness));
+            Assert.Same(pushSpeed, SliderLabelled(harness.Card("SteamVR"), "Push speed"));
+            Assert.Same(width, SliderLabelled(harness.Card("Placement"), "Width"));
+            Assert.Same(across, SliderLabelled(harness.Card("Notification overlay"), "Across"));
+            Assert.Equal(CompanionSettings.MaxPushSpeed, pushSpeed.Value);
+            Assert.Equal(0.8, width.Value, 2);
+            Assert.Equal(0.2, across.Value, 2);
+            Assert.Contains($"{0.8:0.00} m", harness.Headings());
+            Assert.Contains($"{0.2:0.00} m", harness.Headings());
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void AnAnchorChangeOrAnOverlaySwitchStillUpdatesTheSteamVrControls()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.OpenSteamVr();
+
+            Assert.False(Chosen(harness.Card("Placement"), "Left wrist"));
+
+            harness.ChangeElsewhere(n => n with
+            {
+                Overlay = OverlayStatus.None with
+                {
+                    Placement = OverlayPlacement.MainPanelDefault with { Anchor = OverlayAnchor.LeftHand },
+                },
+            });
+
+            Assert.True(Chosen(harness.Card("Placement"), "Left wrist"));
+
+            harness.ChangeElsewhere(n => n with { Overlay = OverlayStatus.Off });
+
+            Assert.False(Switch(harness.Card("SteamVR")).IsChecked);
+            Assert.DoesNotContain("Showing", harness.Headings());
+            Assert.DoesNotContain("Look for SteamVR now", harness.Headings());
+
+            harness.ChangeElsewhere(n => n with { Overlay = OverlayStatus.None });
+
+            Assert.True(Switch(harness.Card("SteamVR")).IsChecked);
+            Assert.Contains("Showing", harness.Headings());
+            Assert.Contains("Look for SteamVR now", harness.Headings());
+
+            harness.ChangeElsewhere(n => n with
+            {
+                NotifyOverlay = NotifyOverlayStatus.None with { Settings = NotifyOverlaySettings.Default with { On = false } },
+            });
+
+            Assert.False(Switch(harness.Card("Notification overlay")).IsChecked);
+            Assert.Empty(harness.Writes);
+        });
+    }
+
     [Theory]
     [InlineData("Servers")]
     [InlineData("Audit Log")]
@@ -303,6 +433,33 @@ public sealed class SettingsPageTests
     }
 
     private static Slider Slider(Control card) => card.GetLogicalDescendants().OfType<Slider>().First();
+
+    private static Slider SliderLabelled(Control card, string label)
+        => card.GetLogicalDescendants()
+            .OfType<Slider>()
+            .Single(slider => slider.Parent?.Parent is StackPanel field && field.Children[0] is TextBlock name && name.Text == label);
+
+    private static Control[] Sliders(Harness harness) => [.. harness.Window.GetLogicalDescendants().OfType<Slider>()];
+
+    private static Control[] SteamVrCards(Harness harness)
+        => [harness.Card("Showing"), harness.Card("SteamVR"), harness.Card("Placement"), harness.Card("Notification overlay")];
+
+    private static void AssertSame(Control[] before, Control[] after)
+    {
+        Assert.Equal(before.Length, after.Length);
+
+        for (var index = 0; index < before.Length; index++)
+            Assert.Same(before[index], after[index]);
+    }
+
+    /// <summary>The card's first switch: Overlay on, or Notification overlay on.</summary>
+    private static CheckBox Switch(Control card) => card.GetLogicalDescendants().OfType<CheckBox>().First();
+
+    private static bool Chosen(Control card, string caption)
+        => card.GetLogicalDescendants()
+            .OfType<Button>()
+            .Single(button => button.Content is TextBlock text && text.Text == caption)
+            .Classes.Contains(Ui.ChosenClass);
 
     /// <summary>The Overlay card's two sliders on the open page: Pop-up stays, then Opacity.</summary>
     private static IEnumerable<double> SharedValues(Harness harness)
