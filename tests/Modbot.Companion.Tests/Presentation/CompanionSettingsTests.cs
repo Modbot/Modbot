@@ -398,4 +398,34 @@ public class CompanionSettingsTests : IDisposable
         Assert.True(CompanionSettings.SaveSwitch(Path_, CompanionSettings.CloseToTrayField, true));
         Assert.True(CompanionSettings.Load(Path_, NoEnvironment).CloseToTray);
     }
+
+    [Theory]
+    [InlineData("""{ "pairingPage": "https://modbot.example/pair" }""")]
+    [InlineData("{}")]
+    public void AFileWithoutDebugPageReadsAsOff(string json)
+    {
+        Write(json);
+
+        Assert.False(CompanionSettings.Load(Path_, NoEnvironment).DebugPage);
+    }
+
+    [Fact]
+    public void AMissingFileReadsDebugPageAsOff()
+        => Assert.False(CompanionSettings.Load(Path_, NoEnvironment).DebugPage);
+
+    [Fact]
+    public void DebugPageIsSavedAndReadBackWithEveryOtherFieldKept()
+    {
+        Write("""{ "pairingPage": "https://modbot.example/pair", "checkForUpdates": false }""");
+
+        Assert.True(CompanionSettings.SaveSwitch(Path_, CompanionSettings.DebugPageField, true));
+
+        var on = CompanionSettings.Load(Path_, NoEnvironment);
+        Assert.True(on.DebugPage);
+        Assert.False(on.CheckForUpdates);
+        Assert.Equal(new Uri("https://modbot.example/pair"), on.PairingPage);
+
+        Assert.True(CompanionSettings.SaveSwitch(Path_, CompanionSettings.DebugPageField, false));
+        Assert.False(CompanionSettings.Load(Path_, NoEnvironment).DebugPage);
+    }
 }

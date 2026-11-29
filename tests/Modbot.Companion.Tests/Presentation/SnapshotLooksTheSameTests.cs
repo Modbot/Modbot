@@ -197,6 +197,7 @@ public class SnapshotLooksTheSameTests : IDisposable
         // field added to the snapshot later is compared without anybody remembering to come here.
         Assert.False(Snapshot().LooksTheSameAs(Snapshot() with { LogFolder = "C:\\elsewhere" }));
         Assert.False(Snapshot().LooksTheSameAs(Snapshot() with { DebugMode = true }));
+        Assert.False(Snapshot().LooksTheSameAs(Snapshot() with { DebugPage = true }));
         Assert.False(Snapshot().LooksTheSameAs(
             Snapshot() with { LastPairing = new PairingNotice(PairingNoticeKind.Succeeded, "Paired") }));
         Assert.False(Snapshot().LooksTheSameAs(Snapshot() with { LogStatus = LogHealthStatus.NotUnderstood }));

@@ -109,6 +109,7 @@ internal static class Names
         Card("Listening", "listening"),
         Card("Talk in Discord or VRChat", "talk"),
         Card("VRChat log folder", "log-folder"),
+        Card("Advanced", "advanced"),
         Card("Restart", "restart"),
     ];
 
@@ -167,6 +168,7 @@ internal static class Names
             One("companion-audit-log", "Audit Log"),
             One("companion-steamvr", "SteamVR"),
             One("companion-log", "Log"),
+            One("companion-debug", "Debug"),
             One("companion-credits", "Credits"),
             .. SettingsCards.Select(card => One(card.Id, card.Name)),
         ]),

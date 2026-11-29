@@ -1,5 +1,8 @@
+using Modbot.Companion.Journal;
+using Modbot.Companion.Presentation;
 using Modbot.Companion.Startup;
 using Modbot.Companion.TestRemote;
+using Modbot.TestSupport;
 
 namespace Modbot.Companion.Tests.TestRemote;
 
@@ -33,6 +36,19 @@ public class TestRemoteSwitchTests
         var pipe = TestRemoteSwitch.PipeName(Env(folder is null ? null : TestFolder, debug), AppData);
 
         Assert.Null(pipe);
+    }
+
+    [Fact]
+    public void TheDebugPageSwitchNeverOpensOne()
+    {
+        var clock = new FakeClock();
+        var state = new CompanionAppState(clock, new SentJournal(Path.Combine(TestFolder, "sent.jsonl"), clock));
+        state.Settings = state.Settings with { DebugPage = true };
+        var testCopy = new DataFolder(TestFolder, IsTestCopy: true);
+
+        Assert.True(state.DebugPageOn);
+        Assert.Null(TestRemoteSwitch.PipeName(testCopy, state.DebugMode));
+        Assert.Null(TestRemoteSwitch.PipeName(Env(TestFolder, null), AppData));
     }
 
     [Theory]

@@ -40,6 +40,7 @@ public sealed class SettingsPageTests
         "Clips",
         "Listening",
         "VRChat log folder",
+        "Advanced",
         "Restart",
     ];
 
@@ -85,6 +86,7 @@ public sealed class SettingsPageTests
                 SetOverlayEditMode = on => Wrote("edit mode", n => n with { OverlayEditMode = on }),
                 SetOverlayButtonOn = on => Wrote("Modbot button", n => n with { OverlayButtonOn = on }),
                 SetVRChatColours = on => Wrote("colours", n => n with { VRChatColours = on }),
+                SetDebugPage = on => Wrote("debug page", n => n with { DebugPage = on }),
             };
         }
 
@@ -130,6 +132,12 @@ public sealed class SettingsPageTests
             row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
         }
+
+        /// <summary>A sidebar row, shown or not.</summary>
+        public Button SidebarRow(string label)
+            => Window.GetLogicalDescendants()
+                .OfType<Button>()
+                .First(button => button.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == label));
 
         /// <summary>A timer tick: the same snapshot drawn again.</summary>
         public void Tick()
@@ -408,6 +416,69 @@ public sealed class SettingsPageTests
             });
 
             Assert.False(Switch(harness.Card("Notification overlay")).IsChecked);
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void TheDebugPageSwitchShowsAndHidesThePageInTheSidebar()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+
+            Assert.False(harness.SidebarRow("Debug").IsVisible);
+
+            Switch(harness.Card("Advanced")).IsChecked = true;
+
+            Assert.True(harness.SidebarRow("Debug").IsVisible);
+
+            Switch(harness.Card("Advanced")).IsChecked = false;
+
+            Assert.False(harness.SidebarRow("Debug").IsVisible);
+            Assert.Equal(["debug page", "debug page"], harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void TurningTheDebugPageOffWhileItIsOpenLeavesIt()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.ChangeElsewhere(n => n with { DebugPage = true });
+            harness.Press("Debug");
+
+            Assert.NotNull(harness.Card("Overlay"));
+            Assert.DoesNotContain("VRChat log folder", harness.Headings());
+
+            harness.ChangeElsewhere(n => n with { DebugPage = false });
+
+            Assert.False(harness.SidebarRow("Debug").IsVisible);
+            Assert.DoesNotContain("Show escape bubble", harness.Headings());
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void TheEnvironmentVariableLeavesTheDebugPageSwitchOnAndGreyed(bool variable, bool canChange)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.ChangeElsewhere(n => n with { DebugPage = true, DebugMode = variable });
+            harness.Press("Settings");
+
+            var box = Switch(harness.Card("Advanced"));
+
+            Assert.True(box.IsChecked);
+            Assert.Equal(canChange, box.IsEnabled);
             Assert.Empty(harness.Writes);
         });
     }

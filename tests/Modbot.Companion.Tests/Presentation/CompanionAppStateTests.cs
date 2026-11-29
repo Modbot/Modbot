@@ -303,6 +303,25 @@ public class CompanionAppStateTests : IDisposable
         Assert.True(snapshot.DebugMode);
     }
 
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public void TheDebugPageShowsForTheSwitchOrTheVariable(bool saved, bool variable, bool shown)
+    {
+        var state = State();
+        state.Settings = state.Settings with { DebugPage = saved };
+        state.DebugMode = variable;
+
+        var snapshot = state.Snapshot();
+
+        Assert.Equal(shown, snapshot.DebugPage);
+
+        // The variable's own answer, which greys the switch and never follows it.
+        Assert.Equal(variable, snapshot.DebugMode);
+    }
+
     [Fact]
     public void SwitchedOffAndCouldNotBeSetUpAreDifferentAnswers()
     {
