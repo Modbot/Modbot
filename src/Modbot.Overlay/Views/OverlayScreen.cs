@@ -12,9 +12,13 @@ public readonly record struct PanelCursor(float Across, float Down);
 /// The client that choosing this entry follows, named by its log file. Handed back to the drive loop;
 /// never drawn.
 /// </param>
-/// <param name="Label">The world's name, with the instance number when two names are the same.</param>
+/// <param name="Label">The world's name.</param>
 /// <param name="Shown">Whether this is the instance the panel is showing.</param>
-public sealed record InstanceChoice(string Client, string Label, bool Shown);
+/// <param name="Number">
+/// The instance number, only when two names are the same. Kept apart from the name so that cutting a
+/// long name short can never cut off the one part that tells the two apart.
+/// </param>
+public sealed record InstanceChoice(string Client, string Label, bool Shown, string? Number = null);
 
 /// <summary>Which screen of the main panel is showing.</summary>
 /// <remarks>

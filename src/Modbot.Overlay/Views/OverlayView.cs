@@ -675,10 +675,13 @@ public sealed partial class OverlayView
     /// <summary>How many instance tabs stand side by side before the next ones wrap under them.</summary>
     private const int InstanceTabsAcross = 2;
 
+    /// <summary>The most of a tab an instance number may take, so the name beside it keeps some room.</summary>
+    private const double WidestInstanceNumber = 110;
+
     /// <summary>
     /// One tab for each instance there is to choose between, the one showing marked as the chosen page
     /// tab is. Two to a row, so that each keeps room for a world's name; a longer name is cut with an
-    /// ellipsis inside its own half.
+    /// ellipsis inside its own half, in front of the instance number where there is one.
     /// </summary>
     private Control InstanceTabs(OverlayScreen screen, VRChatLook v)
     {
@@ -695,7 +698,23 @@ public sealed partial class OverlayView
                 grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
 
             var instance = instances[i];
-            var label = TabLabel(v, instance.Label, instance.Shown);
+            Control label = TabLabel(v, instance.Label, instance.Shown);
+
+            if (instance.Number is { } number)
+            {
+                // Docked first, so it is measured first and the name is cut to what is left.
+                var end = TabLabel(v, $" · {number}", instance.Shown);
+                end.MaxWidth = WidestInstanceNumber;
+                DockPanel.SetDock(end, Avalonia.Controls.Dock.Right);
+
+                label = new DockPanel
+                {
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    LastChildFill = true,
+                    Children = { end, label },
+                };
+            }
+
             var tab = TabButton(v, instance.Shown, new OverlayTarget.ShowInstance(instance.Client), label);
 
             Grid.SetRow(tab, i / across);

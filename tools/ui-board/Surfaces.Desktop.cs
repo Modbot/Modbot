@@ -34,6 +34,9 @@ internal static partial class Surfaces
         Overlay("overlay-instance", Samples.Roster());
         Overlay("overlay-auditlog", Samples.AuditLog());
         Overlay("overlay-choices", Samples.RosterWithChoices());
+        Overlay("overlay-two-instances", Samples.RosterTwoInstances());
+        Overlay("overlay-four-instances", Samples.RosterFourInstances());
+        Overlay("overlay-between-worlds", Samples.BetweenWorlds());
 
         // Edit mode on: the lock and the hand are on the bar below the list, and the resize corner shows.
         Both("overlay-instance-edit", look => Drawing.OfWindow(OverlayWindow(Samples.Roster(), ready, look, editMode: true)));

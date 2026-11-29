@@ -292,7 +292,7 @@ public class OverlayDriverClientsTests
         var screen = await Tick(driver, presenter);
 
         Assert.Equal(
-            ["The Pub · 1", "The Pub · 2", "wrld_nameless"],
-            screen.Instances!.Select(choice => choice.Label));
+            [("The Pub", "1"), ("The Pub", "2"), ("wrld_nameless", (string?)null)],
+            screen.Instances!.Select(choice => (choice.Label, choice.Number)));
     }
 }

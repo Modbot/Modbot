@@ -31,6 +31,9 @@ internal static partial class Surfaces
         Overlay("overlay-instance", Samples.Roster());
         Overlay("overlay-auditlog", Samples.AuditLog());
         Overlay("overlay-choices", Samples.RosterWithChoices());
+        Overlay("overlay-two-instances", Samples.RosterTwoInstances());
+        Overlay("overlay-four-instances", Samples.RosterFourInstances());
+        Overlay("overlay-between-worlds", Samples.BetweenWorlds());
 
         void Button(string id, ButtonScreen screen)
             => Both(id, look => Drawing.Draw(ButtonView.Build(screen, look), OverlayButton.PanelPixels, OverlayButton.PanelPixels));

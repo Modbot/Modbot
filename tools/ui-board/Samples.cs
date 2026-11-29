@@ -52,6 +52,40 @@ internal static class Samples
     /// <summary>The Instance list: seven people here, one just left.</summary>
     public static OverlayScreen Roster() => Screen(OverlayPage.Instance);
 
+    /// <summary>The Instance list with two VRChat clients running, each in its own instance.</summary>
+    public static OverlayScreen RosterTwoInstances() => Roster() with
+    {
+        Instances =
+        [
+            new InstanceChoice("client-1", "Blue Meadow", true),
+            new InstanceChoice("client-2", "Quiet Harbor", false),
+        ],
+    };
+
+    private const string LongWorld = "The Very Long Rooftop Garden Lounge For Sleepy Cats";
+
+    /// <summary>Four instances, two of them in one long-named world, told apart by their instance numbers.</summary>
+    public static OverlayScreen RosterFourInstances() => Roster() with
+    {
+        Instances =
+        [
+            new InstanceChoice("client-1", LongWorld, true, Instance),
+            new InstanceChoice("client-2", LongWorld, false, "52087"),
+            new InstanceChoice("client-3", "Blue Meadow", false),
+            new InstanceChoice("client-4", "Quiet Harbor", false),
+        ],
+    };
+
+    /// <summary>The shown client between worlds while two others are in instances: the tabs and nothing to list.</summary>
+    public static OverlayScreen BetweenWorlds() => OverlayScreen.Idle with
+    {
+        Instances =
+        [
+            new InstanceChoice("client-2", "Blue Meadow", false),
+            new InstanceChoice("client-3", "Quiet Harbor", false),
+        ],
+    };
+
     /// <summary>The Instance list with the Rank filter's choices open and one rank picked.</summary>
     public static OverlayScreen RosterWithChoices() => Roster() with
     {

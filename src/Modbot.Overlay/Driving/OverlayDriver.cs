@@ -459,10 +459,11 @@ public sealed class OverlayDriver : IDisposable
 
         return [.. entries.Select(entry => new InstanceChoice(
             entry.Client,
+            entry.Name,
+            Equals(entry.Instance, _instance),
             entries.Count(other => other.Name == entry.Name) > 1
-                ? $"{entry.Name} · {CleanLabel(entry.Instance.InstanceId, LongestInstanceNumber)}"
-                : entry.Name,
-            Equals(entry.Instance, _instance)))];
+                ? CleanLabel(entry.Instance.InstanceId, LongestInstanceNumber)
+                : null))];
     }
 
     private const int LongestWorldName = 64;
