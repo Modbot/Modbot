@@ -209,6 +209,53 @@ public class JoinCardInfoTests
         Assert.Equal([flaggedFromBefore, problem], popUps.Current());
     }
 
+    private ObservedPresence SeenElsewhere(string id, string name)
+    {
+        Assert.True(InstanceLocation.TryParse("wrld_4b34:50022~group(grp_cats)~region(use)", out var other));
+        return new(PresenceKind.Joined, _clock.UtcNow.DateTime, id, name, other);
+    }
+
+    [Fact]
+    public void AJoinNothingWillBeReadForDoesNotWaitOrTakeTheShownInstancesInfo()
+    {
+        var shown = new List<PopUp>();
+        var notifier = new EventNotifier(
+            () => null,
+            (card, _) => shown.Add(card),
+            // What the shown instance would answer. The per-instance questions below replace both.
+            infoOf: _ => new PersonInfo(TrustRank.TrustedUser, true),
+            clock: _clock,
+            infoComing: () => true,
+            infoFor: seen => seen.Instance.InstanceId == Instance().InstanceId ? Rank(TrustRank.User) : null,
+            infoComingFor: seen => seen.Instance.InstanceId == Instance().InstanceId);
+
+        var elsewhere = SeenElsewhere("usr_rin", "Rin");
+        notifier.Offer([elsewhere]);
+
+        Assert.Equal(0, notifier.Waiting);
+        var card = Assert.Single(shown);
+        Assert.False(card.HasPersonInfo);
+        Assert.Equal(elsewhere.Instance, card.Instance);
+    }
+
+    [Fact]
+    public void LaterInfoIsAskedForTheInstanceEachCardIsAbout()
+    {
+        var popUps = new PopUps(_clock);
+        var here = Seen(PresenceKind.Joined, "usr_kai", "Kai");
+        var elsewhere = SeenElsewhere("usr_rin", "Rin");
+        popUps.Show(EventNotifier.Card(here, NotificationKind.Joined));
+        popUps.Show(EventNotifier.Card(elsewhere, NotificationKind.Joined));
+
+        EventNotifier.AddInfo(
+            popUps,
+            (_, instance) => Equals(instance, here.Instance) ? Rank(TrustRank.TrustedUser) : null);
+
+        var up = popUps.Current();
+        Assert.Equal(TrustRank.TrustedUser, up.Single(card => card.SubjectId == "usr_kai").Rank);
+        Assert.False(up.Single(card => card.SubjectId == "usr_rin").HasPersonInfo);
+    }
+
     private sealed class Waits
     {
         public readonly List<PopUp> Shown = [];
