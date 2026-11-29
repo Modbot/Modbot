@@ -859,6 +859,15 @@ internal sealed class DesktopNotifyWindow : Window
         e.Handled = true;
     }
 
+    /// <summary>One resize by a hand, as <see cref="DragByHand"/> is one drag: the size it leaves is saved when the hand lets go.</summary>
+    /// <param name="resize">What the hand does to the size; it returns when the hand lets go.</param>
+    internal void ResizeByHand(Action resize)
+    {
+        _resizing = (default, _wide, _tall);
+        resize();
+        EndResize();
+    }
+
     /// <summary>
     /// The size after the corner has been pulled this far from where it was taken hold of. Counted
     /// from the size then, not from the window's height now, which is as tall as the cards in it: so a
