@@ -108,6 +108,24 @@ public class ChatSessionTests
     }
 
     [Fact]
+    public async Task ClosingBeforeTheFirstAnswerSaysThatNothingIsWaitingAnyMore()
+    {
+        var client = new FakeClient();
+        var session = new ChatSession(client, () => Pairing);
+        var reports = new List<string?>();
+        session.AnswerStarted += reports.Add;
+
+        var asking = session.AskAsync("one");
+        await client.Started.Task;
+
+        session.Close();
+        await asking;
+
+        // Dictate's button waits on this one report to leave Sending.
+        Assert.Equal([null], reports);
+    }
+
+    [Fact]
     public async Task AProblemReplacesTheAnswerWithOneLine()
     {
         var client = new FakeClient { Immediate = new ChatSendResult(ChatProblems.SpendLimit) };
