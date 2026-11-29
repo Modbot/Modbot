@@ -39,6 +39,14 @@ public class OverlayButtonOnSettingTests : IDisposable
     }
 
     [Fact]
+    public void AnOldFileWithTheHeadsetSwitchOffReadsAsOff()
+    {
+        Write("""{ "overlayButtonOn": false }""");
+
+        Assert.False(CompanionSettings.Load(SettingsPath, NoEnvironment).SharedOverlay.ShowButton);
+    }
+
+    [Fact]
     public void TheSwitchIsSavedAndReadBackWithTheRestOfTheFileKept()
     {
         Write("""{ "overlayButtonPlace": "wrist" }""");

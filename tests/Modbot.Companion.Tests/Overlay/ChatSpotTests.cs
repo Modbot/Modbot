@@ -49,7 +49,8 @@ public class ChatSpotTests : IDisposable
         Assert.True(CompanionSettings.SaveOverlayChatSpot(SettingsPath, Moved));
 
         var loaded = CompanionSettings.Load(SettingsPath, NoEnvironment);
-        Assert.Equal(Moved, loaded.OverlayChatSpot);
+        // A loaded panel has the shared opacity, whatever it was saved with.
+        Assert.Equal(SharedOverlaySettings.Default.Feed(Moved), loaded.OverlayChatSpot);
         Assert.False(loaded.OverlayOn);
         Assert.Equal(7, loaded.OverlayPushSpeed);
     }

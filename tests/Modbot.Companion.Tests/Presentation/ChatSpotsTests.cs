@@ -63,8 +63,9 @@ public class ChatSpotsTests : IDisposable
         Assert.True(CompanionSettings.SaveOverlayChatSpots(SettingsPath, spots));
 
         var loaded = CompanionSettings.Load(SettingsPath, NoEnvironment);
-        Assert.Equal(Moved, loaded.OverlayChatSpotFor(2));
-        Assert.Equal(MovedAgain, loaded.OverlayChatSpotFor(5));
+        // A loaded panel has the shared opacity, whatever it was saved with.
+        Assert.Equal(SharedOverlaySettings.Default.Feed(Moved), loaded.OverlayChatSpotFor(2));
+        Assert.Equal(SharedOverlaySettings.Default.Feed(MovedAgain), loaded.OverlayChatSpotFor(5));
         Assert.Null(loaded.OverlayChatSpotFor(3));
         Assert.False(loaded.OverlayOn);
         Assert.Equal(7, loaded.OverlayPushSpeed);
@@ -128,7 +129,9 @@ public class ChatSpotsTests : IDisposable
 
         foreach (var number in new[] { 1, 3 })
         {
-            Assert.Equal(settings.OverlayChatSpotFor(number), loaded.OverlayChatSpotFor(number));
+            Assert.Equal(
+                SharedOverlaySettings.Default.Feed(settings.OverlayChatSpotFor(number)!),
+                loaded.OverlayChatSpotFor(number));
             Assert.Equal(settings.DesktopChatSpotFor(number), loaded.DesktopChatSpotFor(number));
         }
 

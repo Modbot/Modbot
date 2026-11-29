@@ -104,8 +104,9 @@ public class DesktopOverlayShortcutTests
 public class DesktopOverlaySettingsTests
 {
     [Theory]
-    [InlineData(0, 20)]
-    [InlineData(-5, 20)]
+    [InlineData(0, 10)]
+    [InlineData(-5, 10)]
+    [InlineData(10, 10)]
     [InlineData(20, 20)]
     [InlineData(65, 65)]
     [InlineData(100, 100)]
@@ -120,7 +121,7 @@ public class DesktopOverlaySettingsTests
         Assert.Equal(127, (DesktopOverlaySettings.Default with { Opacity = 50 }).Alpha);
 
         // Out of range in the file still lands inside the range on screen.
-        Assert.Equal(51, (DesktopOverlaySettings.Default with { Opacity = 0 }).Alpha);
+        Assert.Equal(25, (DesktopOverlaySettings.Default with { Opacity = 0 }).Alpha);
     }
 
     [Fact]

@@ -39,7 +39,9 @@ public class DesktopOverlayFileTests : IDisposable
     [Fact]
     public void AFileThatSaysNothingLeavesItOff()
     {
-        Assert.Equal(DesktopOverlaySettings.Default, CompanionSettings.Load(Path_, NoEnvironment).DesktopOverlay);
+        Assert.Equal(
+            SharedOverlaySettings.Default.Feed(DesktopOverlaySettings.Default),
+            CompanionSettings.Load(Path_, NoEnvironment).DesktopOverlay);
     }
 
     [Fact]
@@ -82,7 +84,28 @@ public class DesktopOverlayFileTests : IDisposable
         var saved = new DesktopOverlaySettings(true, "mod+alt+k", 40);
 
         Assert.True(CompanionSettings.SaveDesktopOverlay(Path_, saved));
+        Assert.True(CompanionSettings.SaveSharedOverlay(Path_, new SharedOverlaySettings(Opacity: 40)));
         Assert.Equal(saved, CompanionSettings.Load(Path_, NoEnvironment).DesktopOverlay);
+    }
+
+    [Fact]
+    public void WhereAHandLeftTheMainWindowIsKept()
+    {
+        var saved = new DesktopOverlaySettings(true, "mod+alt+m", 90, Placed: new DesktopPoint(-640, 120));
+
+        Assert.True(CompanionSettings.SaveDesktopOverlay(Path_, saved));
+        Assert.Equal(new DesktopPoint(-640, 120), CompanionSettings.Load(Path_, NoEnvironment).DesktopOverlay.Placed);
+
+        Assert.True(CompanionSettings.SaveDesktopOverlay(Path_, saved with { Placed = null }));
+        Assert.Null(CompanionSettings.Load(Path_, NoEnvironment).DesktopOverlay.Placed);
+    }
+
+    [Fact]
+    public void AnUnreadablePlaceMeansTheUsualSpot()
+    {
+        Write("""{ "desktopOverlay": { "on": true, "placed": { "left": 10, "top": "no" } } }""");
+
+        Assert.Null(CompanionSettings.Load(Path_, NoEnvironment).DesktopOverlay.Placed);
     }
 
     [Fact]
@@ -121,6 +144,7 @@ public class DesktopOverlayFileTests : IDisposable
         var saved = new DesktopOverlaySettings(true, "mod+alt+m", 90, ShowButton: false);
 
         Assert.True(CompanionSettings.SaveDesktopOverlay(Path_, saved));
+        Assert.True(CompanionSettings.SaveSharedOverlay(Path_, new SharedOverlaySettings(ShowButton: false)));
         Assert.False(CompanionSettings.Load(Path_, NoEnvironment).DesktopOverlay.ShowButton);
     }
 
@@ -205,6 +229,7 @@ public class DesktopOverlayFileTests : IDisposable
             """);
 
         Assert.True(CompanionSettings.SaveDesktopOverlay(Path_, new DesktopOverlaySettings(true, "mod+alt+m", 70)));
+        Assert.True(CompanionSettings.SaveSharedOverlay(Path_, new SharedOverlaySettings(Opacity: 70)));
 
         var settings = CompanionSettings.Load(Path_, NoEnvironment);
 

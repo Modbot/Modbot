@@ -71,7 +71,7 @@ public class CompanionSettingsTests : IDisposable
         // VRChat's.
         var expected = CompanionSettings.Default with
         {
-            DesktopNotifyOverlay = DesktopNotifySettings.NotAskedFor,
+            DesktopNotifyOverlay = SharedOverlaySettings.Default.Feed(DesktopNotifySettings.NotAskedFor),
             VRChatColours = true,
         };
 
@@ -174,8 +174,9 @@ public class CompanionSettingsTests : IDisposable
     {
         Write("""{ "overlay": "sideways" }""");
 
-        Assert.Equal(Modbot.Companion.Overlay.OverlayPlacement.MainPanelDefault, CompanionSettings.Load(Path_, NoEnvironment).Overlay);
-        Assert.Equal(Modbot.Companion.Overlay.OverlayPlacement.MainPanelDefault, CompanionSettings.Default.Overlay);
+        var untouched = SharedOverlaySettings.Default.Feed(Modbot.Companion.Overlay.OverlayPlacement.MainPanelDefault);
+        Assert.Equal(untouched, CompanionSettings.Load(Path_, NoEnvironment).Overlay);
+        Assert.Equal(untouched, CompanionSettings.Default.Overlay);
 
         // The main panel starts in the desktop window's portrait shape; the everyday default stays square.
         Assert.Equal(Modbot.Companion.Overlay.OverlayPlacement.MainPanelTall, Modbot.Companion.Overlay.OverlayPlacement.MainPanelDefault.Tall);
@@ -194,7 +195,8 @@ public class CompanionSettingsTests : IDisposable
         var loaded = CompanionSettings.Load(Path_, NoEnvironment);
         Assert.Equal(new Uri("https://modbot.example/pair"), loaded.PairingPage);
         Assert.False(loaded.CheckForUpdates);
-        Assert.Equal(placement, loaded.Overlay);
+        // The opacity is shared and not saved with the panel.
+        Assert.Equal(SharedOverlaySettings.Default.Feed(placement), loaded.Overlay);
     }
 
     [Fact]

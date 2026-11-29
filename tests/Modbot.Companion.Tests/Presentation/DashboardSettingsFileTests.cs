@@ -47,6 +47,8 @@ public class DashboardSettingsFileTests : IDisposable
 
         Assert.True(CompanionSettings.SaveSwitch(Path_, CompanionSettings.OverlayOnField, false));
         Assert.True(CompanionSettings.SaveNotifyOverlay(Path_, notify));
+        Assert.True(CompanionSettings.SaveSharedOverlay(
+            Path_, new SharedOverlaySettings(PopUpSeconds: 9, Opacity: 60, PopUpSpot: ScreenSpot.BottomLeft)));
         Assert.True(CompanionSettings.SaveNotificationFilters(Path_, filters));
         Assert.True(CompanionSettings.SaveOverlay(Path_, OverlayPlacement.Default with { Anchor = OverlayAnchor.World }));
 

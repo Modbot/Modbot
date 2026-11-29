@@ -201,7 +201,7 @@ public class DashboardHostTests
     }
 
     [Fact]
-    public void ChoosingASpotPutsThePopUpsBackOnIt()
+    public void ChoosingASpotAsksForThatSpotEvenWhenItIsTheOneAlreadyChosen()
     {
         AvaloniaTestHost.Run(() =>
         {
@@ -211,14 +211,16 @@ public class DashboardHostTests
                 Notify = NotifyOverlaySettings.Default with { Placed = new OverlayPose(0.1f, 0.1f, -1f) },
             });
 
-            NotifyOverlaySettings? asked = null;
-            host.NotifyOverlayChanged += settings => asked = settings;
+            var chosen = new List<ScreenSpot>();
+            var notify = 0;
+            host.PopUpSpotChosen += spot => chosen.Add(spot);
+            host.NotifyOverlayChanged += _ => notify++;
 
             Press(host, Middle(host, new DashboardTarget.Spot(ScreenSpot.BottomMiddle)));
+            Press(host, Middle(host, new DashboardTarget.Spot(ScreenSpot.TopRight)));
 
-            Assert.NotNull(asked);
-            Assert.Equal(ScreenSpot.BottomMiddle, asked.Spot);
-            Assert.Null(asked.Placed);
+            Assert.Equal([ScreenSpot.BottomMiddle, ScreenSpot.TopRight], chosen);
+            Assert.Equal(0, notify);
         });
     }
 

@@ -46,7 +46,7 @@ public class DesktopNotifyFileTests : IDisposable
         var settings = CompanionSettings.Load(Path_, NoEnvironment);
 
         Assert.True(settings.DesktopNotifyOverlay.On);
-        Assert.Equal(DesktopNotifySettings.Default, settings.DesktopNotifyOverlay);
+        Assert.Equal(SharedOverlaySettings.Default.Feed(DesktopNotifySettings.Default), settings.DesktopNotifyOverlay);
 
         // And the headset's, which did not move.
         Assert.True(settings.NotifyOverlay.On);
@@ -63,7 +63,7 @@ public class DesktopNotifyFileTests : IDisposable
         var settings = CompanionSettings.Load(Path_, NoEnvironment);
 
         Assert.False(settings.DesktopNotifyOverlay.On);
-        Assert.Equal(DesktopNotifySettings.NotAskedFor, settings.DesktopNotifyOverlay);
+        Assert.Equal(SharedOverlaySettings.Default.Feed(DesktopNotifySettings.NotAskedFor), settings.DesktopNotifyOverlay);
 
         // The headset's panel is not treated the same way, and that asymmetry is the point: a
         // panel somebody has to be wearing a headset to see interrupts nothing.
@@ -98,8 +98,37 @@ public class DesktopNotifyFileTests : IDisposable
         var settings = CompanionSettings.Load(Path_, NoEnvironment).DesktopNotifyOverlay;
 
         Assert.True(settings.On);
-        Assert.Equal(DesktopNotifySettings.Default.Spot, settings.Spot);
-        Assert.Equal(DesktopNotifySettings.DefaultSeconds, settings.Seconds);
+        Assert.Equal(SharedOverlaySettings.Default.PopUpSpot, settings.Spot);
+        Assert.Equal(SharedOverlaySettings.Default.PopUpSeconds, settings.Seconds);
+    }
+
+    [Fact]
+    public void TheHandPlacedSpotTheLockAndTheHandAreKept()
+    {
+        var saved = DesktopNotifySettings.Default with
+        {
+            Placed = new DesktopPoint(1920, -40),
+            Locked = true,
+            ClickThrough = true,
+        };
+
+        Assert.True(CompanionSettings.SaveDesktopNotifyOverlay(Path_, saved));
+
+        var read = CompanionSettings.Load(Path_, NoEnvironment).DesktopNotifyOverlay;
+        Assert.Equal(new DesktopPoint(1920, -40), read.Placed);
+        Assert.True(read.Locked);
+        Assert.True(read.ClickThrough);
+    }
+
+    [Fact]
+    public void AnOlderFileLeavesThePopUpsUnplacedAndBothSwitchesOff()
+    {
+        Write("""{ "desktopNotifyOverlay": { "on": true } }""");
+
+        var read = CompanionSettings.Load(Path_, NoEnvironment).DesktopNotifyOverlay;
+        Assert.Null(read.Placed);
+        Assert.False(read.Locked);
+        Assert.False(read.ClickThrough);
     }
 
     [Fact]
@@ -164,8 +193,11 @@ public class DesktopNotifyFileTests : IDisposable
         var settings = CompanionSettings.Load(Path_, NoEnvironment);
 
         Assert.True(settings.DesktopNotifyOverlay.On);
-        Assert.Equal(ScreenSpot.BottomLeft, settings.DesktopNotifyOverlay.Spot);
-        Assert.Equal(9f, settings.DesktopNotifyOverlay.Seconds);
+
+        // The spot and the seconds are shared and not saved with this window, so it reads the
+        // headset's saved spot and the ordinary seconds.
+        Assert.Equal(ScreenSpot.TopRight, settings.DesktopNotifyOverlay.Spot);
+        Assert.Equal(SharedOverlaySettings.Default.PopUpSeconds, settings.DesktopNotifyOverlay.Seconds);
 
         // And nothing else moved.
         Assert.Equal("https://cats.example/pair", settings.PairingPage.ToString());

@@ -203,12 +203,14 @@ public sealed record SharedOverlaySettings(
         if (lost.Count > 0)
         {
             notes?.Add(
-                $"{name} was saved more than once: kept the {won.Where}'s {say(won.Value!.Value)}, not "
-                + string.Join(" or ", lost.Select(place => $"the {place.Where}'s {say(place.Value!.Value)}")));
+                $"{name} was saved more than once: kept the {Owner(won.Where)} {say(won.Value!.Value)}, not "
+                + string.Join(" or ", lost.Select(place => $"the {Owner(place.Where)} {say(place.Value!.Value)}")));
         }
 
         return won.Value;
     }
+
+    private static string Owner(string where) => where.EndsWith('s') ? $"{where}'" : $"{where}'s";
 
     private static float? Seconds(JsonObject? json)
         => Number(json, "seconds") is { } seconds ? ClampSeconds(seconds) : null;

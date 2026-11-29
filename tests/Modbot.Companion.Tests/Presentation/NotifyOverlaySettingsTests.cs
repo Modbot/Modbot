@@ -40,7 +40,7 @@ public class NotifyOverlaySettingsTests : IDisposable
 
         var settings = CompanionSettings.Load(Path_, NoEnvironment).NotifyOverlay;
 
-        Assert.Equal(NotifyOverlaySettings.Default, settings);
+        Assert.Equal(SharedOverlaySettings.Default.Feed(NotifyOverlaySettings.Default), settings);
         Assert.True(settings.On);
         Assert.Equal(ScreenSpot.TopRight, settings.Spot);
     }
@@ -59,8 +59,10 @@ public class NotifyOverlaySettingsTests : IDisposable
             Seconds: 12f);
 
         Assert.True(CompanionSettings.SaveNotifyOverlay(Path_, chosen));
+        Assert.True(CompanionSettings.SaveSharedOverlay(
+            Path_, new SharedOverlaySettings(PopUpSeconds: 12f, Opacity: 60, PopUpSpot: ScreenSpot.BottomLeft)));
 
-        Assert.Equal(chosen, CompanionSettings.Load(Path_, NoEnvironment).NotifyOverlay);
+        Assert.Equal(chosen,CompanionSettings.Load(Path_, NoEnvironment).NotifyOverlay);
     }
 
     [Fact]
@@ -78,6 +80,7 @@ public class NotifyOverlaySettingsTests : IDisposable
         """);
 
         Assert.True(CompanionSettings.SaveNotifyOverlay(Path_, NotifyOverlaySettings.Default with { Spot = ScreenSpot.TopLeft }));
+        Assert.True(CompanionSettings.SaveSharedOverlay(Path_, new SharedOverlaySettings(PopUpSpot: ScreenSpot.TopLeft)));
 
         var settings = CompanionSettings.Load(Path_, NoEnvironment);
         Assert.Equal(new Uri("https://modbot.example/pair"), settings.PairingPage);
