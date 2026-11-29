@@ -150,6 +150,9 @@ public sealed class ChatHost : IDisposable
         keepAnchor: OverlayAnchor.Head)
     {
         IsOnBar = (across, down) => EditMode && TargetAt(across, down) is OverlayTarget.Bar or OverlayTarget.Lock or OverlayTarget.ClickThrough,
+
+        // The chat's microphone is its Dictate button.
+        IsOnCloseOrDictate = (across, down) => TargetAt(across, down) is OverlayTarget.CloseChat or OverlayTarget.ChatMic,
         IsOnCorner = (across, down) => EditMode && TargetAt(across, down) is OverlayTarget.ResizeCorner,
         ShapeShare = (float)PanelFrame.ChatBoxShare,
 

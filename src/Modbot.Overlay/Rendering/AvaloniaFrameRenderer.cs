@@ -30,9 +30,10 @@ public interface IFrameRenderer : IDisposable
 /// MAUI have no supported path from rendered UI to a GPU texture at all; Avalonia does because its
 /// rendering backend is swappable rather than fixed.</para>
 /// <para><strong>The pixel format is chosen to avoid a conversion.</strong> Avalonia's Skia
-/// backend produces premultiplied BGRA, which is exactly what
-/// <see cref="D3D11OverlaySurface"/> asks Direct3D for, so nothing between here and the headset
-/// has to touch the bytes.</para>
+/// backend produces premultiplied BGRA, which is the byte order
+/// <see cref="D3D11OverlaySurface"/> asks Direct3D for. The main panel, the pop-ups and the chats
+/// have <see cref="OverlayCompositor"/> turn the bytes into straight alpha on the way to the headset,
+/// because their ground is see-through; the others take them as drawn.</para>
 /// <para><strong>It draws, and does not look.</strong> This renders a visual tree built from data
 /// a paired Modbot server already sent this client. It does not capture the screen, read another
 /// window, or sample anything the machine is displaying — and there is no code path here that

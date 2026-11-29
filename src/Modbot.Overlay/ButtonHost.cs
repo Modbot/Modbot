@@ -150,6 +150,9 @@ public sealed class ButtonHost : IDisposable
     {
         IsOnBar = (across, down) => EditMode && IsBar(TargetAt(across, down)),
 
+        // Dictate answers with the hand on; the show and hide button itself lets rays through.
+        IsOnCloseOrDictate = (across, down) => TargetAt(across, down) is OverlayTarget.DictateButton,
+
         // A ray on the clear ground around the card is looking past it; the bar counts while it can be used.
         IsDrawnAt = (across, down) =>
             (EditMode && IsBar(TargetAt(across, down)))

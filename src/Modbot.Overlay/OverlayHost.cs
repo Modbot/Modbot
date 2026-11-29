@@ -180,7 +180,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         Width = surface.Width;
         Height = surface.Height;
         _compositor = new OverlayCompositor(new FrameKeeper(renderer, this), surface, straightAlpha: true);
-        _interaction = new OverlayInteraction(placement ?? OverlayPlacement.Default) { IsOnBar = IsOnBar, IsOnCorner = IsOnCorner, IsDrawnAt = IsDrawnAt, IsScrollableAt = IsListAt, AcrossShare = PanelAcrossShare };
+        _interaction = new OverlayInteraction(placement ?? OverlayPlacement.Default) { IsOnBar = IsOnBar, IsOnCloseOrDictate = IsOnCloseOrDictate, IsOnCorner = IsOnCorner, IsDrawnAt = IsDrawnAt, IsScrollableAt = IsListAt, AcrossShare = PanelAcrossShare };
         _runtime.Place(_interaction.Placement);
     }
 
@@ -224,7 +224,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             }
         };
 
-        _interaction = new OverlayInteraction(placement ?? OverlayPlacement.Default) { IsOnBar = IsOnBar, IsOnCorner = IsOnCorner, IsDrawnAt = IsDrawnAt, IsScrollableAt = IsListAt, AcrossShare = PanelAcrossShare };
+        _interaction = new OverlayInteraction(placement ?? OverlayPlacement.Default) { IsOnBar = IsOnBar, IsOnCloseOrDictate = IsOnCloseOrDictate, IsOnCorner = IsOnCorner, IsDrawnAt = IsDrawnAt, IsScrollableAt = IsListAt, AcrossShare = PanelAcrossShare };
         _runtime.Place(_interaction.Placement);
     }
 
@@ -968,6 +968,9 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
 
     private bool IsOnBar(float across, float down)
         => EditMode && TargetAt(across, down) is OverlayTarget.Bar or OverlayTarget.Lock or OverlayTarget.ClickThrough;
+
+    private bool IsOnCloseOrDictate(float across, float down)
+        => TargetAt(across, down) is OverlayTarget.ClosePanel or OverlayTarget.DictateButton;
 
     private bool IsOnCorner(float across, float down)
         => EditMode && TargetAt(across, down) is OverlayTarget.ResizeCorner;

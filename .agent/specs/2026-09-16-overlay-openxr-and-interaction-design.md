@@ -101,6 +101,10 @@ the runtime lists. A frame with nothing pending resubmits the image already ther
 is the only work that depends on content, and it happens only when the compositor drew.
 `Hide` submits no layers; `Show` submits the quad again.
 
+*Changed 2026-11-28:* Opacity now fades only a panel's background, drawn see-through in the picture.
+The main panel, the pop-ups and the chats send straight alpha, so their layers add
+`UNPREMULTIPLIED_ALPHA`; the show and hide button's picture stays premultiplied.
+
 `Submit(surface)` from the UI thread copies `surface.Pixels` into the pending buffer under a
 lock and returns; the frame thread picks it up. On Linux the surface is
 `MemoryOverlaySurface`, so `Pixels` is always there. A Direct3D surface is never paired with
@@ -158,6 +162,10 @@ applies it: OpenVR uses `SetOverlayTransformTrackedDeviceRelative` (head, either
 or `SetOverlayTransformAbsolute` (world), `SetOverlayWidthInMeters`, `SetOverlayAlpha`,
 `SetOverlayCurvature`; OpenXR picks the space (`VIEW`, the hand's aim action space, `LOCAL`)
 and the quad's pose and size, and uses the cylinder layer when curved.
+
+*Changed 2026-11-28:* `SetOverlayAlpha` is no longer called and OpenXR has no colour scale. The
+runtimes' fade took the text with the background; **opacity** is now drawn into the panel's
+background only.
 
 ### 4.3 Holding it
 
