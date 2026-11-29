@@ -128,6 +128,13 @@ public sealed record NotifyOverlaySettings(
     /// <summary>At most this many pop-ups are drawn at once; older ones fall off the bottom.</summary>
     public const int MostPopUpsAtOnce = 3;
 
+    /// <summary>
+    /// How many pop-ups a surface drawn this many times taller than ordinary has room for: 3 times
+    /// its height, and never under 3.
+    /// </summary>
+    public static int MostPopUpsFor(double tall)
+        => Math.Max(MostPopUpsAtOnce, (int)Math.Round(MostPopUpsAtOnce * tall, MidpointRounding.AwayFromZero));
+
     /// <summary>The square box the pop-ups stack in, in the panel's pixels.</summary>
     public const int BoxPixels = 256;
 

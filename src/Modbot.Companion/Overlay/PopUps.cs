@@ -159,7 +159,8 @@ public sealed class PopUps
     public TimeSpan Dwell { get; set; } = NotifyOverlaySettings.Default.Dwell;
 
     /// <summary>
-    /// At most this many are kept at once. It follows how tall the headset's panel has been made.
+    /// At most this many are kept at once. It follows how tall the taller pop-up panel, the
+    /// headset's or the screen's, has been made.
     /// </summary>
     public int MostAtOnce { get; set; } = NotifyOverlaySettings.MostPopUpsAtOnce;
 
@@ -264,8 +265,8 @@ public sealed class PopUps
     /// The same, for a surface with room for only <paramref name="most"/> cards: the newest ones.
     /// </summary>
     /// <remarks>
-    /// The headset's panel can be made taller, and then it has room for more than the desktop's
-    /// does. The cards the smaller surface has no room for stay up here until their time is up.
+    /// Either panel can be made taller, and then it has room for more than the other does. The
+    /// cards the smaller surface has no room for stay up here until their time is up.
     /// </remarks>
     public IReadOnlyList<PopUp> Current(TimeSpan dwell, int most)
     {

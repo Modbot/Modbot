@@ -4125,17 +4125,16 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (_popUps is null)
             return;
 
-        // A taller headset panel has room for more cards, up to twice as many at its tallest; the
-        // desktop screen keeps its three.
-        var most = Math.Max(
-            NotifyOverlaySettings.MostPopUpsAtOnce,
-            (int)Math.Round(NotifyOverlaySettings.MostPopUpsAtOnce * (_state?.Settings.NotifyOverlay.Tall ?? 1f), MidpointRounding.AwayFromZero));
-        _popUps.MostAtOnce = most;
+        // A taller panel has room for more cards, up to twice as many at its tallest, on the
+        // headset and on the screen alike. The list keeps as many as the one with more room.
+        var headset = NotifyOverlaySettings.MostPopUpsFor(_state?.Settings.NotifyOverlay.Tall ?? 1f);
+        var desktop = NotifyOverlaySettings.MostPopUpsFor(_state?.Settings.DesktopNotifyOverlay.Tall ?? 1);
+        _popUps.MostAtOnce = Math.Max(headset, desktop);
 
         if (_notifyHost is not null)
         {
             _notifyHost.Update(new NotificationScreen(
-                _popUps.Current(_state?.Settings.NotifyOverlay.Dwell ?? NotifyOverlaySettings.Default.Dwell, most)));
+                _popUps.Current(_state?.Settings.NotifyOverlay.Dwell ?? NotifyOverlaySettings.Default.Dwell, headset)));
         }
 
         if (_desktopNotify is not null)
@@ -4143,7 +4142,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             _desktopNotify.Update(new NotificationScreen(
                 _popUps.Current(
                     _state?.Settings.DesktopNotifyOverlay.Dwell ?? DesktopNotifySettings.Default.Dwell,
-                    NotifyOverlaySettings.MostPopUpsAtOnce)));
+                    desktop)));
         }
     }
 
