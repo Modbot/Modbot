@@ -141,7 +141,12 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     public CompanionSettings WithPopUpSpot(ScreenSpot spot)
     {
         var moved = WithSharedOverlay(SharedOverlay with { PopUpSpot = spot });
-        return moved with { NotifyOverlay = moved.NotifyOverlay with { Placed = null } };
+
+        return moved with
+        {
+            NotifyOverlay = moved.NotifyOverlay with { Placed = null },
+            DesktopNotifyOverlay = moved.DesktopNotifyOverlay with { Placed = null },
+        };
     }
 
     /// <summary>
