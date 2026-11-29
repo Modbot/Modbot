@@ -74,6 +74,9 @@ public class OverlayHostKeyboardTests
     {
         public List<string> Shown { get; } = [];
 
+        /// <summary>The most each keyboard put up could hold, in the order of <see cref="Shown"/>.</summary>
+        public List<int> Longest { get; } = [];
+
         public string? Typed { get; set; }
 
         public bool CanType => true;
@@ -81,6 +84,7 @@ public class OverlayHostKeyboardTests
         public bool ShowKeyboard(string text, int longest = IOverlayKeyboard.LongestName)
         {
             Shown.Add(text);
+            Longest.Add(longest);
             return true;
         }
 
@@ -112,6 +116,28 @@ public class OverlayHostKeyboardTests
         host.Start();
         host.Update(screen);
         return host;
+    }
+
+    [Fact]
+    public void TheHeadsUpKeyboardHoldsAWholeHeadsUpAndDoneIsHeardWithoutAPoll()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var runtime = new TypingRuntime();
+            var host = Build(runtime, Roster() with { Draft = new HeadsUpDraft("usr_0", "Person 0", Text: "Watch") });
+            var typed = new List<string>();
+            host.HeadsUpTyped += typed.Add;
+
+            Tap(host, runtime, Find(host, t => t is OverlayTarget.TypeHeadsUp));
+
+            Assert.Equal(["Watch"], runtime.Shown);
+            Assert.Equal([140], runtime.Longest);
+
+            runtime.Typed = "Watch the door";
+            host.HearTyping();
+
+            Assert.Equal(["Watch the door"], typed);
+        });
     }
 
     [Fact]

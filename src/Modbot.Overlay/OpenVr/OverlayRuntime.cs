@@ -534,7 +534,10 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard, IK
         if (_generation == _session.Generation)
             DestroyHandle();
         else
+        {
             _handle = 0;
+            ForgetKeyboard();
+        }
 
         if (_holdsSession)
         {
