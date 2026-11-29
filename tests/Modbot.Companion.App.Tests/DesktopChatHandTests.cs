@@ -40,6 +40,39 @@ public sealed class DesktopChatHandTests
                 button => button.Content is Viewbox));
 
             Assert.Equal(clickThrough ? 0 : 1, presses);
+            window.Dismiss();
+            window.Close();
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheTitleStripDragsTheWindowOnlyWithThePlainHand(bool clickThrough)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var window = Shown(clickThrough);
+
+            // The left end of the strip, level with the X: nothing there but the handle.
+            var x = Assert.Single(
+                window.GetLogicalDescendants().OfType<Button>(),
+                button => button.Content is Viewbox);
+            var level = x.TranslatePoint(new Point(0, x.Bounds.Height / 2), window);
+            Assert.NotNull(level);
+            var at = new Point(20, level.Value.Y);
+
+            // Windows' own drag cannot be made up. A window off every screen shows that one was
+            // started, as every drag ends by putting the window back on a screen.
+            var away = new PixelPoint(-20000, -20000);
+            window.Position = away;
+
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(clickThrough, window.Position == away);
+            window.Dismiss();
             window.Close();
         });
     }
@@ -60,6 +93,7 @@ public sealed class DesktopChatHandTests
                 text => text.Text == Mic.Label));
 
             Assert.Equal(clickThrough ? 0 : 1, presses);
+            window.Dismiss();
             window.Close();
         });
     }
@@ -82,6 +116,7 @@ public sealed class DesktopChatHandTests
 
             string[] expected = clickThrough ? [] : ["hello"];
             Assert.Equal(expected, sent);
+            window.Dismiss();
             window.Close();
         });
     }
@@ -105,6 +140,7 @@ public sealed class DesktopChatHandTests
             Dispatcher.UIThread.RunJobs();
 
             Assert.Equal(!clickThrough, Assert.Single(saved).ClickThrough);
+            window.Dismiss();
             window.Close();
         });
     }

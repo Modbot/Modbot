@@ -1204,6 +1204,10 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
     /// </remarks>
     private void PassClicks(bool pass)
     {
+        // Once clicks go through, the bar can no longer hear the mouse leave it.
+        if (pass)
+            LightBar(null);
+
         if (!OperatingSystem.IsWindows())
             return;
 

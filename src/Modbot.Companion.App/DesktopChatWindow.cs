@@ -767,6 +767,9 @@ internal sealed class DesktopChatWindow : Window
     {
         _passingClicks = pass;
 
+        // Once clicks go through, the bar can no longer hear the mouse leave it.
+        if (pass)
+            LightBar(null);
 
         if (_styled)
             ApplyStyle();

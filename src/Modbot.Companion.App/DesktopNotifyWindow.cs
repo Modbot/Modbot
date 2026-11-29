@@ -143,6 +143,9 @@ internal sealed class DesktopNotifyWindow : Window
     private bool _overPart;
     private readonly DispatcherTimer _throughWatch = new() { Interval = TimeSpan.FromMilliseconds(50) };
 
+    // Runs only after Windows has refused the layered bit, until a pass gets it on.
+    private readonly DispatcherTimer _layeredRetry = new() { Interval = TimeSpan.FromMilliseconds(50) };
+
     // The resize corner at the bottom right, shown in edit mode, and the resize that is under way:
     // where the mouse was on the screen, and the size then.
     private readonly Border _corner = ResizeCorner.Create();
@@ -190,6 +193,13 @@ internal sealed class DesktopNotifyWindow : Window
         _corner.PointerReleased += CornerReleased;
         _corner.PointerCaptureLost += (_, _) => EndResize();
         _throughWatch.Tick += (_, _) => WatchTheMouse();
+        _layeredRetry.Tick += (_, _) =>
+        {
+            _layeredRetry.Stop();
+
+            if (IsVisible)
+                PassOrTakeClicks();
+        };
         _followWatch.Tick += (_, _) => FollowVRChat();
         PaintCorner();
         PaintBar();
@@ -419,6 +429,7 @@ internal sealed class DesktopNotifyWindow : Window
         EndResize();
 
         _throughWatch.Stop();
+        _layeredRetry.Stop();
         _followWatch.Stop();
         _overPart = false;
 
@@ -659,9 +670,13 @@ internal sealed class DesktopNotifyWindow : Window
             // Windows wants to be told once how solid a newly layered window is before it counts on
             // drawing it. All of it: the see-through ground is still what Avalonia draws.
             // A layered window never told may not draw at all, so if telling it fails the bit comes off
-            // again, and the next pass adds it and tells Windows afresh.
+            // again, and the next pass adds it and tells Windows afresh. Nothing else may ask for that
+            // pass, and without the bit no click goes through, so one is set up here.
             if ((style & WsExLayered) == 0 && !SetLayeredWindowAttributes(handle, 0, byte.MaxValue, LwaAlpha))
+            {
                 SetWindowLongPtrW(handle, GwlExStyle, (IntPtr)(wanted & ~WsExLayered));
+                _layeredRetry.Start();
+            }
         }
         catch (EntryPointNotFoundException)
         {

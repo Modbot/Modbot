@@ -1,7 +1,9 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.Presentation;
 using Modbot.Overlay.Interaction;
@@ -34,6 +36,7 @@ public sealed class DesktopOverlayHandTests
             Press(window, target => target is OverlayTarget.DictateButton);
 
             Assert.Equal(clickThrough ? 0 : 1, presses);
+            window.Dismiss();
             window.Close();
         });
     }
@@ -50,6 +53,36 @@ public sealed class DesktopOverlayHandTests
             Press(window, target => target is OverlayTarget.ClosePanel);
 
             Assert.Equal(clickThrough, window.IsVisible);
+            window.Dismiss();
+            window.Close();
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheTitleStripDragsTheWindowOnlyWithThePlainHand(bool clickThrough)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var window = Shown(clickThrough);
+            var strip = Assert.Single(
+                window.GetVisualDescendants().OfType<Control>(),
+                control => control.Name == OverlayView.TitleStripName);
+            var at = strip.TranslatePoint(new Point(4, strip.Bounds.Height / 2), window);
+            Assert.NotNull(at);
+
+            // Windows' own drag cannot be made up. A window off every screen shows that one was
+            // started, as every drag ends by putting the window back on a screen.
+            var away = new PixelPoint(-20000, -20000);
+            window.Position = away;
+
+            window.MouseDown(at.Value, MouseButton.Left);
+            window.MouseUp(at.Value, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(clickThrough, window.Position == away);
+            window.Dismiss();
             window.Close();
         });
     }
@@ -68,6 +101,7 @@ public sealed class DesktopOverlayHandTests
             Press(window, target => target is OverlayTarget.ClickThrough);
 
             Assert.Equal(!clickThrough, Assert.Single(saved).ClickThrough);
+            window.Dismiss();
             window.Close();
         });
     }

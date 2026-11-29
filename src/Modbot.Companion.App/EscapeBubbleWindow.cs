@@ -135,6 +135,9 @@ internal sealed class EscapeBubbleWindow : Window
     // that passes clicks through cannot hear the mouse, so it is watched.
     private bool _overPart;
     private readonly DispatcherTimer _throughWatch = new() { Interval = TimeSpan.FromMilliseconds(50) };
+
+    // Runs only after Windows has refused the layered bit, until a pass gets it on.
+    private readonly DispatcherTimer _layeredRetry = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private bool _styled;
     private bool _closed;
 
@@ -189,6 +192,13 @@ internal sealed class EscapeBubbleWindow : Window
             PaintMic();
         };
         _throughWatch.Tick += (_, _) => WatchTheMouse();
+        _layeredRetry.Tick += (_, _) =>
+        {
+            _layeredRetry.Stop();
+
+            if (IsVisible)
+                PassOrTakeClicks();
+        };
 
         // While clicks land on it, the style bit alone is not the only guard: a click is also
         // answered "do not activate" when Windows asks, so it can never take VRChat's focus.
@@ -205,6 +215,7 @@ internal sealed class EscapeBubbleWindow : Window
             _closed = true;
             _frames.Stop();
             _throughWatch.Stop();
+            _layeredRetry.Stop();
         };
 
         PaintBar();
@@ -738,9 +749,13 @@ internal sealed class EscapeBubbleWindow : Window
             // Windows wants to be told once how solid a newly layered window is before it counts on
             // drawing it: all of it, as the see-through ground is still what Avalonia draws. A layered
             // window never told may not draw at all, so if telling it fails the bit comes off again, and
-            // the next pass adds it and tells Windows afresh.
+            // the next pass adds it and tells Windows afresh. Nothing else may ask for that pass, and
+            // without the bit no click goes through, so one is set up here.
             if ((style & WsExLayered) == 0 && !SetLayeredWindowAttributes(handle, 0, byte.MaxValue, LwaAlpha))
+            {
                 SetWindowLongPtrW(handle, GwlExStyle, (IntPtr)(wanted & ~WsExLayered));
+                _layeredRetry.Start();
+            }
 
             return true;
         }
