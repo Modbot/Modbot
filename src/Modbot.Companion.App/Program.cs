@@ -4943,17 +4943,23 @@ internal sealed partial class CompanionHost : IOverlayListener
 
         // Later on the test update card closes it and puts back a real one it had replaced. Only
         // while the card showing is the test one: a real question is never answered from here.
-        if (_updatePrompt is { } prompt
-            && _popUps?.Current().Any(card => card.Id == UpdatePrompt.CardId
-                && card.Body.Contains(TestEvents.TestUpdateVersion, StringComparison.Ordinal)) is true)
+        if (_updatePrompt is { } prompt && _popUps?.Current().Any(TestEvents.IsTestUpdateCard) is true)
         {
             _ = prompt.AnsweredAsync(UpdatePrompt.CardId, false);
         }
 
         _overlay?.ForgetTestEvents();
 
-        // The live screen first, while the picture is still kept.
-        PinOverlaySample(null);
+        // The live screen first, while the picture is still kept. That draws, so a graphics card
+        // can throw here as well; a panel that failed is put away, and there is no picture to drop.
+        try
+        {
+            PinOverlaySample(null);
+        }
+        catch (Exception ex) when (PanelRetries.IsPanelFailure(ex))
+        {
+            OverlayFailed(ex);
+        }
 
         if (_overlayHost is not null)
             _overlayHost.KeepLastFrame = false;

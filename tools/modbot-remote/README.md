@@ -23,7 +23,8 @@ $env:MODBOT_DEBUG_MODE = "1"
 ```
 
 The log says `Test remote: listening on a pipe only this Windows account can open`. Any other
-start (the real copy, or a test copy without debug mode) has no remote: nothing listens.
+start (the real copy, or a test copy without `MODBOT_DEBUG_MODE=1`) has no remote: nothing listens.
+The **Debug page** box does not open it.
 
 ## Commands
 

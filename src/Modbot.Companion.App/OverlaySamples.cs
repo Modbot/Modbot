@@ -54,7 +54,7 @@ internal static class OverlaySamples
             new Cached<InstanceContext>(Roster(), Freshness.Fresh, TimeSpan.Zero),
             Freshness.Fresh,
             Alert: new FlaggedJoinAlert(
-                "sample-alert", Rin, "Rin Sample",Instance, "2 kicks or bans · 5 warns", 2, DateTimeOffset.UnixEpoch,
+                "sample-alert", Rin, "Rin Sample", Instance, "2 kicks or bans · 5 warns", 2, DateTimeOffset.UnixEpoch,
                 TrustRank.NewUser)),
 
         OverlaySample.Problem => new OverlayScreen(

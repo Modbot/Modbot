@@ -92,6 +92,36 @@ public class TestEventsTests
     }
 
     [Fact]
+    public void TheTestUpdateCardIsToldApart()
+    {
+        var popUps = new PopUps(_clock);
+        var prompt = new UpdatePrompt(popUps, _clock, () => Task.FromResult(true));
+
+        prompt.ShowTest(TestEvents.TestUpdateVersion);
+
+        Assert.True(TestEvents.IsTestUpdateCard(Assert.Single(popUps.Current())));
+    }
+
+    [Fact]
+    public void ARealUpdateCardIsNotTheTestOne()
+    {
+        var popUps = new PopUps(_clock);
+        var prompt = new UpdatePrompt(popUps, _clock, () => Task.FromResult(true));
+
+        prompt.Tick("2026.10.3");
+
+        Assert.False(TestEvents.IsTestUpdateCard(Assert.Single(popUps.Current())));
+    }
+
+    [Fact]
+    public void AnotherCardIsNotTheTestUpdateCardEvenWhenItNamesTheTestVersion()
+    {
+        var card = new PopUp("other", "Modbot", $"Update {TestEvents.TestUpdateVersion} is ready", null, PopUpTone.Plain);
+
+        Assert.False(TestEvents.IsTestUpdateCard(card));
+    }
+
+    [Fact]
     public void AModerationRowGoesToTheOverlaysLoopWithASentenceAndAnOriginAndNothingElse()
     {
         var wired = Wire();

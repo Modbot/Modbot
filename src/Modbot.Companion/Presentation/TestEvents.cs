@@ -80,6 +80,14 @@ public sealed class TestEvents
     /// <summary>The version a test update card names.</summary>
     public const string TestUpdateVersion = "9.9.9-test";
 
+    /// <summary>Whether a pop-up is the test update card: the update card, naming <see cref="TestUpdateVersion"/>.</summary>
+    public static bool IsTestUpdateCard(PopUp card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+
+        return card.Id == UpdatePrompt.CardId && card.Body.Contains(TestUpdateVersion, StringComparison.Ordinal);
+    }
+
     /// <summary>The time between the steps of <see cref="Run"/>.</summary>
     public static readonly TimeSpan RunGap = TimeSpan.FromSeconds(3);
 
