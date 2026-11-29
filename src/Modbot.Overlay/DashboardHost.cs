@@ -132,7 +132,7 @@ public sealed class DashboardHost : IDisposable
     /// <summary>The <strong>Overlay on</strong> switch was pressed: the main panel, on or off.</summary>
     public event Action<bool>? OverlayOnChanged;
 
-    /// <summary>The <strong>Show VR button</strong> switch was pressed: the show and hide button, on or off.</summary>
+    /// <summary>The <strong>Show Modbot button</strong> switch was pressed: Modbot's button, in the headset and on the desktop.</summary>
     public event Action<bool>? ButtonOnChanged;
 
     /// <summary>The <strong>Edit mode</strong> switch was pressed: the lock and the hand under the headset panels, on or off.</summary>

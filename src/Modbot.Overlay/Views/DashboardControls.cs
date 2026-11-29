@@ -40,7 +40,7 @@ public static class DashboardControls
     public static string LabelOf(DashboardTarget target) => target switch
     {
         DashboardTarget.Toggle { Which: DashboardSwitch.Overlay } => "Overlay on",
-        DashboardTarget.Toggle { Which: DashboardSwitch.Button } => "Show VR button",
+        DashboardTarget.Toggle { Which: DashboardSwitch.Button } => "Show Modbot button",
         DashboardTarget.Toggle { Which: DashboardSwitch.EditMode } => "Edit mode",
         DashboardTarget.Toggle => "Notification overlay on",
         DashboardTarget.FixTo fix => fix.Anchor switch
@@ -132,7 +132,7 @@ public static class DashboardControls
             DashboardTarget.Toggle { Which: DashboardSwitch.EditMode } => new(label, "switch", screen.EditMode, null, placed.Bounds, target),
             DashboardTarget.Toggle => new(label, "switch", notify.On, null, placed.Bounds, target),
             DashboardTarget.FixTo fix => new(label, "choice", fix.Anchor == screen.Anchor, null, placed.Bounds, target),
-            DashboardTarget.Spot spot => new(label, "choice", spot.Where == notify.Spot && notify.Placed is null, null, placed.Bounds, target),
+            DashboardTarget.Spot spot => new(label, "choice", screen.SpotLit(spot.Where), null, placed.Bounds, target),
             DashboardTarget.PopUp tick => new(label, "tick", screen.Filters.PopUpShows(tick.Kind), null, placed.Bounds, target),
             DashboardTarget.Step => new(label, "step", null, null, placed.Bounds, target),
             DashboardTarget.Track track => new(label, "slider", null, Math.Round(DashboardEdits.ValueOf(screen, track.Which), 3), placed.Bounds, target),

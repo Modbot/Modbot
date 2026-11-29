@@ -23,6 +23,7 @@ namespace Modbot.Overlay.Views;
 /// <param name="ButtonOn">Whether the show and hide button is in the headset (<c>overlayButtonOn</c>).</param>
 /// <param name="GripSensitivity">How lightly a squeeze takes hold of a panel, 1 to 14 (<c>overlayGripSensitivity</c>).</param>
 /// <param name="EditMode">Whether the lock and the hand show under the headset panels (<c>overlayEditMode</c>).</param>
+/// <param name="DesktopPopUpsMoved">Whether the pop-ups on the monitor were put somewhere by hand (<c>desktopNotifyOverlay.placed</c>).</param>
 public sealed record DashboardScreen(
     bool OverlayOn,
     OverlayAnchor Anchor,
@@ -30,8 +31,15 @@ public sealed record DashboardScreen(
     NotificationFilters Filters,
     bool ButtonOn = true,
     int GripSensitivity = CompanionSettings.DefaultGripSensitivity,
-    bool EditMode = false)
+    bool EditMode = false,
+    bool DesktopPopUpsMoved = false)
 {
+    /// <summary>
+    /// Whether a spot is lit, as on the window's Overlay card: pop-ups that either surface has been
+    /// moved off the spot are on no spot.
+    /// </summary>
+    public bool SpotLit(ScreenSpot spot) => spot == Notify.Spot && Notify.Placed is null && !DesktopPopUpsMoved;
+
     /// <summary>Everything at its default, for a tab drawn before the settings have been read.</summary>
     public static DashboardScreen Default { get; } = new(
         true,
@@ -146,11 +154,11 @@ public static class DashboardTargets
 /// </summary>
 /// <remarks>
 /// The sliders' bounds and steps are the window's: the notification overlay's own limits, moved
-/// by the same step the window's minus and plus move them.
+/// by the same step the window's minus and plus move them (<see cref="ButtonStepOf"/>).
 /// </remarks>
 public static class DashboardEdits
 {
-    /// <summary>A slider's lowest and highest value, and how far one step moves it.</summary>
+    /// <summary>A slider's lowest and highest value, and the step its track snaps to.</summary>
     public readonly record struct Range(double Minimum, double Maximum, double Step)
     {
         /// <summary>A value inside the range, on a step.</summary>
@@ -177,10 +185,17 @@ public static class DashboardEdits
         DashboardSlider.Down => new(-NotifyOverlaySettings.MaxFine, NotifyOverlaySettings.MaxFine, 0.02),
         DashboardSlider.Distance => new(NotifyOverlaySettings.MinDistance, NotifyOverlaySettings.MaxDistance, 0.05),
         DashboardSlider.Width => new(NotifyOverlaySettings.MinWidth, NotifyOverlaySettings.MaxWidth, 0.05),
-        DashboardSlider.Opacity => new(NotifyOverlaySettings.MinOpacity, 1, 0.05),
+        DashboardSlider.Opacity => new(NotifyOverlaySettings.MinOpacity, 1, 0.01),
         DashboardSlider.Grip => new(CompanionSettings.MinGripSensitivity, CompanionSettings.MaxGripSensitivity, 1),
         _ => new(NotifyOverlaySettings.MinSeconds, NotifyOverlaySettings.MaxSeconds, 1),
     };
+
+    /// <summary>
+    /// How far a slider's minus and plus move it. The opacity's move 5% while its track snaps to
+    /// 1%, as on the window's Overlay card; every other slider moves by its track's step.
+    /// </summary>
+    public static double ButtonStepOf(DashboardSlider slider)
+        => slider is DashboardSlider.Opacity ? 0.05 : RangeOf(slider).Step;
 
     /// <summary>A notification slider's value as the settings hold it. Not for <see cref="DashboardSlider.Grip"/>.</summary>
     public static double ValueOf(NotifyOverlaySettings settings, DashboardSlider slider)
@@ -231,7 +246,7 @@ public static class DashboardEdits
 
     /// <summary>The settings with a slider moved one step up (+1) or down (-1).</summary>
     public static NotifyOverlaySettings Stepped(NotifyOverlaySettings settings, DashboardSlider slider, int by)
-        => With(settings, slider, ValueOf(settings, slider) + (Math.Sign(by) * RangeOf(slider).Step));
+        => With(settings, slider, ValueOf(settings, slider) + (Math.Sign(by) * ButtonStepOf(slider)));
 
     /// <summary>Any slider's label with its value, as the tab's settings hold it.</summary>
     public static string Label(DashboardScreen screen, DashboardSlider slider)

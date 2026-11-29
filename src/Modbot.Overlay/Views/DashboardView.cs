@@ -65,7 +65,7 @@ public static class DashboardView
                 Card("Placement", PlacementLines(screen)),
                 Card("Button",
                 [
-                    Switch(DashboardSwitch.Button, "Show VR button", screen.ButtonOn),
+                    Switch(DashboardSwitch.Button, "Show Modbot button", screen.ButtonOn),
                     Switch(DashboardSwitch.EditMode, "Edit mode", screen.EditMode),
                 ]),
             },
@@ -134,7 +134,7 @@ public static class DashboardView
         var spots = Enum.GetValues<ScreenSpot>().Select(spot => (
             Target: (DashboardTarget)new DashboardTarget.Spot(spot),
             Caption: NotifyOverlaySettings.Name(spot),
-            Chosen: spot == notify.Spot && notify.Placed is null));
+            Chosen: screen.SpotLit(spot)));
 
         // Two across, so the longest name ("Changed avatar") is never cut short.
         const int across = 2;
@@ -161,7 +161,7 @@ public static class DashboardView
         return
         [
             Switch(DashboardSwitch.Notifications, "Notification overlay on", notify.On),
-            Field("Where on the screen", Choices(spots, 3)),
+            Field("Where pop-ups appear", Choices(spots, 3)),
             Field(NotificationFilters.Label(NotificationWay.PopUp), ticks),
         ];
     }

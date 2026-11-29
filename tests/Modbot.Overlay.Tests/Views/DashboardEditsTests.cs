@@ -53,6 +53,27 @@ public class DashboardEditsTests
     }
 
     [Fact]
+    public void TheOpacityMovesFiveByItsButtonsAndOneAlongItsTrack()
+    {
+        var start = NotifyOverlaySettings.Default with { Opacity = 0.93f };
+
+        Assert.Equal(0.88f, DashboardEdits.Stepped(start, DashboardSlider.Opacity, -1).Opacity, 3);
+        Assert.Equal(0.98f, DashboardEdits.Stepped(start, DashboardSlider.Opacity, 1).Opacity, 3);
+        Assert.Equal(0.57f, DashboardEdits.With(start, DashboardSlider.Opacity, 0.5712).Opacity, 3);
+        Assert.Equal("Opacity 93%", DashboardEdits.Label(start, DashboardSlider.Opacity));
+    }
+
+    [Fact]
+    public void NoSpotIsLitOnceEitherSurfacesPopUpsWereMovedByHand()
+    {
+        var screen = DashboardScreen.Default;
+
+        Assert.True(screen.SpotLit(screen.Notify.Spot));
+        Assert.False((screen with { DesktopPopUpsMoved = true }).SpotLit(screen.Notify.Spot));
+        Assert.False((screen with { Notify = screen.Notify with { Placed = new OverlayPose(0, 0, -1, 0, 0, 0, 1) } }).SpotLit(screen.Notify.Spot));
+    }
+
+    [Fact]
     public void ASliderChangesItsOwnFieldAndNoOther()
     {
         var start = NotifyOverlaySettings.Default;

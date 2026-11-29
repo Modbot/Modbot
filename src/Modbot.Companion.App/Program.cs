@@ -3947,7 +3947,8 @@ internal sealed partial class CompanionHost : IOverlayListener
                 _state.Settings.NotificationFilters,
                 _state.Settings.SharedOverlay.ShowButton,
                 _state.Settings.OverlayGripSensitivity,
-                _state.Settings.OverlayEditMode);
+                _state.Settings.OverlayEditMode,
+                _state.Settings.DesktopNotifyOverlay.Placed is not null);
 
     private void DashboardTick()
     {
