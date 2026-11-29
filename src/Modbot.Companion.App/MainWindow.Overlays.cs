@@ -24,10 +24,10 @@ public sealed partial class MainWindow
     // Built once and re-attached on every render, like the other switches and sliders: the window
     // redraws on a timer, and a control rebuilt every second loses the click or the drag on it.
     private readonly CheckBox _notifyOnBox = new();
-    private Slider _notifyAcross = null!;
-    private Slider _notifyDown = null!;
-    private Slider _notifyDistance = null!;
-    private Slider _notifyWidth = null!;
+    private SliderRow _notifyAcross = null!;
+    private SliderRow _notifyDown = null!;
+    private SliderRow _notifyDistance = null!;
+    private SliderRow _notifyWidth = null!;
     private bool _notifyWired;
 
     private NotifyOverlaySettings NotifySettings => _snapshot.NotifyOverlayOrNone.SettingsOrDefault;
@@ -43,17 +43,13 @@ public sealed partial class MainWindow
         Quietly(() =>
         {
             _notifyOnBox.IsChecked = settings.On;
-            Refill(_notifyAcross, settings.Across);
-            Refill(_notifyDown, settings.Down);
-            Refill(_notifyDistance, settings.Distance);
-            Refill(_notifyWidth, settings.Width);
+            _notifyAcross.Follow(settings.Across);
+            _notifyDown.Follow(settings.Down);
+            _notifyDistance.Follow(settings.Distance);
+            _notifyWidth.Follow(settings.Width);
         });
 
-        foreach (var control in new Control[]
-            { _notifyOnBox, _notifyAcross, _notifyDown, _notifyDistance, _notifyWidth })
-        {
-            DetachFromParent(control);
-        }
+        DetachFromParent(_notifyOnBox);
 
         var pill = !settings.On
             ? Ui.Pill("Off", Ui.T.Palette.TextFaint, Ui.T.Palette.Surface2)
@@ -93,10 +89,10 @@ public sealed partial class MainWindow
             lines.Children.Add(stats);
         }
 
-        lines.Children.Add(Ui.Field($"Across {settings.Across:0.00} m", Stepper(_notifyAcross, 0.02)));
-        lines.Children.Add(Ui.Field($"Down {settings.Down:0.00} m", Stepper(_notifyDown, 0.02)));
-        lines.Children.Add(Ui.Field($"Distance {settings.Distance:0.00} m", Stepper(_notifyDistance, 0.05)));
-        lines.Children.Add(Ui.Field($"Width {settings.Width:0.00} m", Stepper(_notifyWidth, 0.05)));
+        lines.Children.Add(_notifyAcross.Build("Across"));
+        lines.Children.Add(_notifyDown.Build("Down"));
+        lines.Children.Add(_notifyDistance.Build("Distance"));
+        lines.Children.Add(_notifyWidth.Build("Width"));
 
         var reset = Ui.Button("Put it back");
         // Where the panel was put is what goes back; the spot, the time and the opacity are the
@@ -134,26 +130,16 @@ public sealed partial class MainWindow
         };
     }
 
-    private Slider NotifySlider(double minimum, double maximum, double step, Func<NotifyOverlaySettings, double, NotifyOverlaySettings> change)
+    private SliderRow NotifySlider(double minimum, double maximum, double step, Func<NotifyOverlaySettings, double, NotifyOverlaySettings> change)
     {
-        var slider = new Slider
-        {
-            Minimum = minimum,
-            Maximum = maximum,
-            TickFrequency = step,
-            IsSnapToTickEnabled = true,
-            Width = 300,
-            MinHeight = 40,
-            VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
+        var row = new SliderRow(minimum, maximum, step, v => $"{v:0.00} m", buttonStep: step);
 
-        slider.ValueChanged += (_, e) =>
+        row.Slider.ValueChanged += (_, e) =>
         {
             if (!Quiet)
                 _actions.SetNotifyOverlay(change(NotifySettings, e.NewValue));
         };
 
-        return slider;
+        return row;
     }
 }

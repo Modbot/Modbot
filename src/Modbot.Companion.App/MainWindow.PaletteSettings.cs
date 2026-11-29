@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
@@ -129,12 +128,12 @@ public sealed partial class MainWindow
         switch (control)
         {
             case { Tag: FieldMark field }:
-                yield return (WithoutValue(field.Label.Text), field.Input);
+                yield return (field.Label.Text ?? "", field.Input);
                 break;
 
             case CheckBox box:
                 if ((box.Content as string ?? (box.Content as TextBlock)?.Text) is { } text)
-                    yield return (WithoutValue(text), box);
+                    yield return (text, box);
                 yield break;
 
             case ComboBox or TextBox or Slider:
@@ -152,7 +151,7 @@ public sealed partial class MainWindow
                     b => b.IsVisible && b.Content is null && Grid.GetRow(b) == Grid.GetRow(name));
 
                 if (box is not null)
-                    yield return (WithoutValue((name.Tag as LabelMark)?.Text ?? name.Text), box);
+                    yield return ((name.Tag as LabelMark)?.Text ?? name.Text ?? "", box);
             }
         }
 
@@ -165,19 +164,13 @@ public sealed partial class MainWindow
                 && children[index + 1] is ComboBox or TextBox or Slider or CheckBox
                 && children[index + 1].IsVisible)
             {
-                yield return (WithoutValue(mark.Text), children[index + 1]);
+                yield return (mark.Text, children[index + 1]);
             }
 
             foreach (var found in SettingsIn(children[index]))
                 yield return found;
         }
     }
-
-    /// <summary>A label without the value some of them end in, so "Opacity 80%" is "Opacity".</summary>
-    private static string WithoutValue(string? label) => TrailingValue().Replace((label ?? "").Trim(), "");
-
-    [GeneratedRegex(@"\s+%?\s*[-−+]?\d+([.,]\d+)?\s*(%|m|s)?$")]
-    private static partial Regex TrailingValue();
 
     private IEnumerable<PaletteItem> SettingItems() => _settingEntries.Select(entry => new PaletteItem(
         "Settings",
@@ -256,7 +249,7 @@ public sealed partial class MainWindow
     /// </summary>
     private static Control? InChoiceRow(Control? first)
     {
-        if (first?.Parent is not Panel row ||!row.Classes.Contains(Ui.ChoiceRowClass))
+        if (first?.Parent is not Panel row || !row.Classes.Contains(Ui.ChoiceRowClass))
             return first;
 
         if (row.Children.OfType<Button>().FirstOrDefault(b => b.Classes.Contains(Ui.ChosenClass)) is { } current)

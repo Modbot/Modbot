@@ -133,37 +133,20 @@ public sealed partial class MainWindow : Window
     private readonly CheckBox _overlayOnBox;
 
     /// <summary>How fast the thumbstick pushes and pulls a carried panel, 1 to 10. Kept, like the sliders under it.</summary>
-    private readonly Slider _pushSpeed = new()
-    {
-        Minimum = CompanionSettings.MinPushSpeed,
-        Maximum = CompanionSettings.MaxPushSpeed,
-        TickFrequency = 1,
-        IsSnapToTickEnabled = true,
-        Width = 220,
-        VerticalAlignment = VerticalAlignment.Center,
-    };
-
-    private readonly TextBlock _pushSpeedLabel = Ui.Dim("");
+    private readonly SliderRow _pushSpeed = new(
+        CompanionSettings.MinPushSpeed, CompanionSettings.MaxPushSpeed, 1, v => $"{(int)v}", buttonStep: 1);
 
     /// <summary>How lightly a squeeze takes hold of a panel, 1 to 14; the right end is the lightest.</summary>
-    private readonly Slider _gripSensitivity = new()
-    {
-        Minimum = CompanionSettings.MinGripSensitivity,
-        Maximum = CompanionSettings.MaxGripSensitivity,
-        TickFrequency = 1,
-        IsSnapToTickEnabled = true,
-        Width = 220,
-        VerticalAlignment = VerticalAlignment.Center,
-    };
+    private readonly SliderRow _gripSensitivity = new(
+        CompanionSettings.MinGripSensitivity, CompanionSettings.MaxGripSensitivity, 1, v => $"{(int)v}", buttonStep: 1);
 
-    private readonly TextBlock _gripSensitivityLabel = Ui.Dim("");
     private readonly TextBox _logFolderBox;
     private readonly TextBlock _logFolderWatching = Ui.Faint("");
 
     // The panel's size and curve: sliders, built once so a drag is not cut short by the
     // timer, and only refilled while nobody is on them.
-    private readonly Slider _widthSlider;
-    private readonly Slider _curveSlider;
+    private readonly SliderRow _widthSlider;
+    private readonly SliderRow _curveSlider;
     // The Voice card, built once too: a slider being dragged and a list being opened both die
     // under a rebuild.
     private readonly CheckBox _voiceOn;
@@ -230,16 +213,14 @@ public sealed partial class MainWindow : Window
                 _actions.SetOverlayOn(_overlayOnBox.IsChecked == true);
         };
 
-        _pushSpeed.ValueChanged += (_, e) =>
+        _pushSpeed.Slider.ValueChanged += (_, e) =>
         {
-            _pushSpeedLabel.Text = $"Push speed {(int)e.NewValue}";
             if (!Quiet)
                 _actions.SetOverlayPushSpeed((int)e.NewValue);
         };
 
-        _gripSensitivity.ValueChanged += (_, e) =>
+        _gripSensitivity.Slider.ValueChanged += (_, e) =>
         {
-            _gripSensitivityLabel.Text = $"Grip sensitivity {(int)e.NewValue}";
             if (!Quiet)
                 _actions.SetOverlayGripSensitivity((int)e.NewValue);
         };
@@ -247,8 +228,8 @@ public sealed partial class MainWindow : Window
         _logFolderBox = Ui.Input();
         _logFolderBox.FontFamily = Ui.Mono;
 
-        _widthSlider = PlacementSlider(OverlayPlacement.MinWidth, OverlayPlacement.MaxWidth, 0.05, (p, v) => p with { Width = (float)v });
-        _curveSlider = PlacementSlider(0, 1, 0.05, (p, v) => p with { Curve = (float)v });
+        _widthSlider = PlacementSlider(OverlayPlacement.MinWidth, OverlayPlacement.MaxWidth, 0.05, v => $"{v:0.00} m", (p, v) => p with { Width = (float)v });
+        _curveSlider = PlacementSlider(0, 1, 0.05, v => $"{v:0%}", (p, v) => p with { Curve = (float)v });
         _voiceOn = Switch("Voice on");
         _voiceVolume.Slider.ValueChanged += (_, _) => VoiceChanged();
         _voiceDevice = VoiceDropDown();
@@ -1613,23 +1594,11 @@ public sealed partial class MainWindow : Window
         Quietly(() =>
         {
             _overlayOnBox.IsChecked = overlay.On;
-            // Not refilled under the pointer: a slider being dragged is not pulled back by a tick.
-            if (!_pushSpeed.IsPointerOver && !_pushSpeed.IsFocused)
-                _pushSpeed.Value = _snapshot.OverlayPushSpeed;
-
-            _pushSpeedLabel.Text = $"Push speed {(int)_pushSpeed.Value}";
-
-            if (!_gripSensitivity.IsPointerOver && !_gripSensitivity.IsFocused)
-                _gripSensitivity.Value = _snapshot.OverlayGripSensitivity;
-
-            _gripSensitivityLabel.Text = $"Grip sensitivity {(int)_gripSensitivity.Value}";
+            _pushSpeed.Follow(_snapshot.OverlayPushSpeed);
+            _gripSensitivity.Follow(_snapshot.OverlayGripSensitivity);
         });
 
         DetachFromParent(_overlayOnBox);
-        DetachFromParent(_pushSpeed);
-        DetachFromParent(_pushSpeedLabel);
-        DetachFromParent(_gripSensitivity);
-        DetachFromParent(_gripSensitivityLabel);
 
         var pill = !overlay.On
             ? Ui.Pill("Off", Ui.T.Palette.TextFaint, Ui.T.Palette.Surface2)
@@ -1649,7 +1618,7 @@ public sealed partial class MainWindow : Window
         var top = new StackPanel
         {
             Spacing = 12,
-            Children = { _overlayOnBox, Ui.Field("Button place", ButtonPlaceChoices(_snapshot.OverlayButtonPlace)), Ui.Field("Shortcut", ShortcutChoices(_snapshot.OverlayButtonShortcut)), Ui.Field("Hold time", HoldChoices(_snapshot.OverlayButtonShortcut)), Ui.Field(_pushSpeedLabel, _pushSpeed), Ui.Field(_gripSensitivityLabel, _gripSensitivity) },
+            Children = { _overlayOnBox, Ui.Field("Button place", ButtonPlaceChoices(_snapshot.OverlayButtonPlace)), Ui.Field("Shortcut", ShortcutChoices(_snapshot.OverlayButtonShortcut)), Ui.Field("Hold time", HoldChoices(_snapshot.OverlayButtonShortcut)), _pushSpeed.Build("Push speed"), _gripSensitivity.Build("Grip sensitivity") },
         };
         Control header = pill;
 
@@ -1781,12 +1750,9 @@ public sealed partial class MainWindow : Window
     {
         Quietly(() =>
         {
-            Refill(_widthSlider, placement.Width);
-            Refill(_curveSlider, placement.Curve);
+            _widthSlider.Follow(placement.Width);
+            _curveSlider.Follow(placement.Curve);
         });
-
-        DetachFromParent(_widthSlider);
-        DetachFromParent(_curveSlider);
 
         var anchors = Ui.ChoiceRow();
         foreach (var (anchor, caption) in new[]
@@ -1820,8 +1786,8 @@ public sealed partial class MainWindow : Window
             {
                 Ui.Field("Fixed to", anchors),
                 Line("Offset", where),
-                Ui.Field($"Width {placement.Width:0.00} m", Stepper(_widthSlider, 0.05)),
-                Ui.Field($"Curve {placement.Curve:0%}", Stepper(_curveSlider, 0.05)),
+                _widthSlider.Build("Width"),
+                _curveSlider.Build("Curve"),
                 Line("Picture", $"{OverlayHost.DefaultResolution}×{OverlayHost.DefaultResolution}"),
                 reset,
             },
@@ -1833,64 +1799,18 @@ public sealed partial class MainWindow : Window
         return lines;
     }
 
-    /// <summary>
-    /// A slider between a minus and a plus, for a hand in a headset that cannot land a thumb: the
-    /// buttons are large, each one moves the value by a step, and the slider is there for a
-    /// mouse. The buttons and slider are rebuilt around the one slider that is kept.
-    /// </summary>
-    private static Control Stepper(Slider slider, double step)
+    private SliderRow PlacementSlider(
+        double minimum, double maximum, double step, Func<double, string> text, Func<OverlayPlacement, double, OverlayPlacement> change)
     {
-        var minus = StepButton("−", () => slider.Value = Math.Max(slider.Minimum, slider.Value - step));
-        var plus = StepButton("+", () => slider.Value = Math.Min(slider.Maximum, slider.Value + step));
+        var row = new SliderRow(minimum, maximum, step, text, buttonStep: step);
 
-        return new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 10,
-            Children = { minus, slider, plus },
-        };
-    }
-
-    private static Button StepButton(string caption, Action press)
-    {
-        var button = Ui.Button(caption);
-        button.Width = 48;
-        button.Height = 40;
-        button.FontSize = Ui.T.Density.TextBase * 1.3;
-        button.HorizontalContentAlignment = HorizontalAlignment.Center;
-        button.VerticalAlignment = VerticalAlignment.Center;
-        button.Click += (_, _) => press();
-        return button;
-    }
-
-    private Slider PlacementSlider(double minimum, double maximum, double step, Func<OverlayPlacement, double, OverlayPlacement> change)
-    {
-        var slider = new Slider
-        {
-            Minimum = minimum,
-            Maximum = maximum,
-            TickFrequency = step,
-            IsSnapToTickEnabled = true,
-            Width = 300,
-            MinHeight = 40,
-            VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
-
-        slider.ValueChanged += (_, e) =>
+        row.Slider.ValueChanged += (_, e) =>
         {
             if (!Quiet)
                 _actions.PlaceOverlay(change(_snapshot.OverlayOrNone.PlacementOrDefault, e.NewValue));
         };
 
-        return slider;
-    }
-
-    /// <summary>Only refilled while nobody is on the slider: the window redraws on a timer.</summary>
-    private static void Refill(Slider slider, double value)
-    {
-        if (!slider.IsPointerOver && !slider.IsFocused && Math.Abs(slider.Value - value) > 0.001)
-            slider.Value = value;
+        return row;
     }
 
     /// <summary>Only with <c>MODBOT_DEBUG_MODE=1</c>: the overlay's picture on the desktop, and sample screens to pin into it.</summary>

@@ -29,23 +29,24 @@ public sealed partial class MainWindow
 
         private readonly TextBlock _number = Ui.Text("", Ui.T.Density.TextSmall, Ui.T.TextDimBrush, wrap: false, mono: true);
         private readonly Func<double, string> _text;
-        private readonly double _step;
-        private readonly bool _stepButtons;
+        private readonly double? _buttonStep;
 
         /// <summary>The pointer that last pressed the slider, to ask whether it still holds it.</summary>
         private IPointer? _pointer;
 
-        public SliderRow(double minimum, double maximum, double step, Func<double, string> text, bool stepButtons = false)
+        /// <param name="tick">What the thumb snaps to.</param>
+        /// <param name="text">The number beside the slider, unit and all.</param>
+        /// <param name="buttonStep">How far minus and plus move the value; null for a slider without them.</param>
+        public SliderRow(double minimum, double maximum, double tick, Func<double, string> text, double? buttonStep = null)
         {
             _text = text;
-            _step = step;
-            _stepButtons = stepButtons;
+            _buttonStep = buttonStep;
 
             Slider = new Slider
             {
                 Minimum = minimum,
                 Maximum = maximum,
-                TickFrequency = step,
+                TickFrequency = tick,
                 IsSnapToTickEnabled = true,
                 Width = SliderWidth,
                 MinHeight = 40,
@@ -78,14 +79,14 @@ public sealed partial class MainWindow
 
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
 
-            if (_stepButtons)
-                row.Children.Add(StepButton("−", () => Slider.Value = Math.Max(Slider.Minimum, Slider.Value - _step)));
+            if (_buttonStep is { } down)
+                row.Children.Add(StepButton("−", () => Slider.Value = Math.Max(Slider.Minimum, Slider.Value - down)));
 
             row.Children.Add(Slider);
             row.Children.Add(_number);
 
-            if (_stepButtons)
-                row.Children.Add(StepButton("+", () => Slider.Value = Math.Min(Slider.Maximum, Slider.Value + _step)));
+            if (_buttonStep is { } up)
+                row.Children.Add(StepButton("+", () => Slider.Value = Math.Min(Slider.Maximum, Slider.Value + up)));
 
             return Ui.Field(label, row);
         }

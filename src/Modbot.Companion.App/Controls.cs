@@ -238,18 +238,17 @@ internal static class Ui
         VerticalContentAlignment = VerticalAlignment.Center,
     };
 
-    internal static Control Field(string label, Control input) => Field(Dim(label), input);
-
-    /// <summary>
-    /// <see cref="Field(string, Control)"/> with a label the caller keeps, for a label that says a
-    /// value and is changed in place.
-    /// </summary>
-    internal static Control Field(TextBlock label, Control input) => new StackPanel
+    internal static Control Field(string label, Control input)
     {
-        Spacing = 4,
-        Children = { label, input },
-        Tag = new FieldMark(label, input),
-    };
+        var name = Dim(label);
+
+        return new StackPanel
+        {
+            Spacing = 4,
+            Children = { name, input },
+            Tag = new FieldMark(name, input),
+        };
+    }
 
     /// <summary>A hairline between two things, the web app's <c>--hairline</c> border.</summary>
     internal static Control Hairline() => new Border

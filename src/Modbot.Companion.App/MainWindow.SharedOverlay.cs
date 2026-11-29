@@ -1,9 +1,5 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
-using Avalonia.VisualTree;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.Presentation;
 
@@ -50,28 +46,17 @@ public sealed partial class MainWindow
         private readonly Button _modbotColours = Ui.Button("Modbot");
         private readonly Button _vrchatColours = Ui.Button("VRChat");
         private readonly CheckBox _showButton = new();
-        private readonly TextBlock _secondsLabel = Ui.Dim("");
-        private readonly Slider _seconds = SharedSlider(NotifyOverlaySettings.MinSeconds, NotifyOverlaySettings.MaxSeconds);
-        private readonly TextBlock _opacityLabel = Ui.Dim("");
-        private readonly Slider _opacity = SharedSlider(SharedOverlaySettings.MinimumOpacity, SharedOverlaySettings.MaximumOpacity);
-        private readonly Dictionary<ScreenSpot, Button> _spots = [];
+        private readonly SliderRow _seconds = new(
+            NotifyOverlaySettings.MinSeconds, NotifyOverlaySettings.MaxSeconds, 1, v => $"{v:0} s", buttonStep: 1);
 
-        /// <summary>The pointer that last pressed one of the sliders, to ask whether it still holds it.</summary>
-        private IPointer? _pointer;
+        private readonly SliderRow _opacity = new(
+            SharedOverlaySettings.MinimumOpacity, SharedOverlaySettings.MaximumOpacity, 1, v => $"{Math.Round(v):0}%", buttonStep: 5);
+
+        private readonly Dictionary<ScreenSpot, Button> _spots = [];
 
         public SharedOverlayCopy(MainWindow window)
         {
             _window = window;
-
-            // On the way down, because the slider marks a press on its track as handled.
-            foreach (var slider in new[] { _seconds, _opacity })
-            {
-                slider.AddHandler(
-                    InputElement.PointerPressedEvent,
-                    (_, e) => _pointer = e.Pointer,
-                    RoutingStrategies.Tunnel,
-                    handledEventsToo: true);
-            }
 
             _editMode.Content = Ui.Text("Edit mode", Ui.T.Density.TextSmall, Ui.T.TextBrush);
             _editMode.VerticalAlignment = VerticalAlignment.Center;
@@ -92,19 +77,16 @@ public sealed partial class MainWindow
                     _window._actions.SetOverlayButtonOn(_showButton.IsChecked == true);
             };
 
-            _seconds.ValueChanged += (_, e) =>
+            _seconds.Slider.ValueChanged += (_, e) =>
             {
-                _secondsLabel.Text = SecondsText((float)e.NewValue);
                 if (!_window.Quiet)
                     _window._actions.SetSharedOverlay(_window._snapshot.SharedOverlay with { PopUpSeconds = (float)e.NewValue });
             };
 
-            _opacity.ValueChanged += (_, e) =>
+            _opacity.Slider.ValueChanged += (_, e) =>
             {
-                var percent = (int)Math.Round(e.NewValue);
-                _opacityLabel.Text = OpacityText(percent);
                 if (!_window.Quiet)
-                    _window._actions.SetSharedOverlay(_window._snapshot.SharedOverlay with { Opacity = percent });
+                    _window._actions.SetSharedOverlay(_window._snapshot.SharedOverlay with { Opacity = (int)Math.Round(e.NewValue) });
             };
 
             foreach (var spot in Enum.GetValues<ScreenSpot>())
@@ -120,7 +102,7 @@ public sealed partial class MainWindow
         public Control Build()
         {
             foreach (var control in new Control[]
-                     { _editMode, _modbotColours, _vrchatColours, _showButton, _secondsLabel, _seconds, _opacityLabel, _opacity })
+                     { _editMode, _modbotColours, _vrchatColours, _showButton })
             {
                 DetachFromParent(control);
             }
@@ -146,8 +128,8 @@ public sealed partial class MainWindow
                     _editMode,
                     Ui.Field("Colours", colours),
                     _showButton,
-                    Ui.Field(_secondsLabel, Stepper(_seconds, 1)),
-                    Ui.Field(_opacityLabel, Stepper(_opacity, 5)),
+                    _seconds.Build("Pop-up stays"),
+                    _opacity.Build("Opacity"),
                     Ui.Field("Where pop-ups appear", spots),
                 },
             };
@@ -164,10 +146,8 @@ public sealed partial class MainWindow
             Ui.SetPrimary(_vrchatColours, snapshot.VRChatColours);
             _showButton.IsChecked = snapshot.OverlayButtonOn;
 
-            Follow(_seconds, shared.PopUpSeconds);
-            _secondsLabel.Text = SecondsText(shared.PopUpSeconds);
-            Follow(_opacity, shared.Opacity);
-            _opacityLabel.Text = OpacityText(shared.Opacity);
+            _seconds.Follow(shared.PopUpSeconds);
+            _opacity.Follow(shared.Opacity);
 
             // Pop-ups that either surface has been moved off the spot are on no spot, so none is
             // lit; choosing one, the saved one included, puts both back on it.
@@ -177,39 +157,5 @@ public sealed partial class MainWindow
             foreach (var (spot, button) in _spots)
                 Ui.SetPrimary(button, spot == shared.PopUpSpot && !movedByHand);
         });
-
-        /// <summary>
-        /// Puts a slider's thumb where the value is, unless it is being dragged right now.
-        /// </summary>
-        /// <remarks>
-        /// Not <see cref="Refill"/>: a slider keeps focus after a click, and its thumb would then
-        /// stay behind a change made elsewhere, with minus and plus stepping from the old value.
-        /// An arrow key, minus or plus saves its value before this runs again, so there is nothing
-        /// for it to pull back.
-        /// </remarks>
-        private void Follow(Slider slider, double value)
-        {
-            var dragged = _pointer?.Captured is Visual held
-                && (ReferenceEquals(held, slider) || slider.IsVisualAncestorOf(held));
-
-            if (!dragged && Math.Abs(slider.Value - value) > 0.001)
-                slider.Value = value;
-        }
-
-        private static string SecondsText(float seconds) => $"Pop-up stays {seconds:0} s";
-
-        private static string OpacityText(int percent) => $"Opacity {percent}%";
-
-        private static Slider SharedSlider(double minimum, double maximum) => new()
-        {
-            Minimum = minimum,
-            Maximum = maximum,
-            TickFrequency = 1,
-            IsSnapToTickEnabled = true,
-            Width = 300,
-            MinHeight = 40,
-            VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
     }
 }
