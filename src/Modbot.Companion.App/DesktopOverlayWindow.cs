@@ -46,10 +46,10 @@ namespace Modbot.Companion.App;
 /// now — its own window, in a corner, which this one neither owns nor summons (§7).</para>
 /// <para><strong>The lock and the hand.</strong> In edit mode the bar under the panel carries the
 /// same two switches as the bar under a headset panel. Locked, neither the title strip nor the bar
-/// drags the window. Click-through, a click on the panel goes to the game underneath instead; the
-/// title strip and the bar go on answering, so the switch can be turned back off. Windows decides
-/// where a click goes before this program hears of it, so the window watches where the mouse is and
-/// lets clicks through everywhere but the strip and the bar.</para>
+/// drags the window. Click-through, a click on the panel goes to the game underneath instead, its
+/// title strip and every button included; only the bar goes on answering, so the switch can be
+/// turned back off. Windows decides where a click goes before this program hears of it, so the
+/// window watches where the mouse is and lets clicks through everywhere but the bar.</para>
 /// <para><strong>Beside VRChat's menu.</strong> When VRChat's window is there, it sits in the free
 /// strip to the right of VRChat's Esc menu, under its top-right column, as wide as that strip allows and
 /// the whole way down to VRChat's bottom edge: the panel is laid out at its own width, taller than its own
@@ -101,9 +101,6 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
     private readonly Border _barHost = new() { IsVisible = false, HorizontalAlignment = HorizontalAlignment.Center, Background = Brushes.Transparent };
     private readonly Lit _barLit = new();
     private OverlayTarget? _barLitTarget;
-
-    // The title strip of the tree drawn now, for the click-through region.
-    private Control? _strip;
 
     // What the tree was last drawn with, so a different look, opacity or corner draws it again.
     private (OverlayLook Look, OverlayView.WindowFrame Frame)? _drawnWith;
@@ -188,10 +185,9 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         }
     }
 
-    // While click-through is on: where the mouse is, looked at often enough that reaching for the
-    // strip or the bar finds it answering, and whether clicks are going through right now.
+    // While the hand is slashed: where the mouse is, looked at often enough that reaching for the bar
+    // finds it answering.
     private readonly DispatcherTimer _throughWatch = new() { Interval = TimeSpan.FromMilliseconds(50) };
-    private bool _passingClicks;
 
     // While the window is up: VRChat's window looked at four times a second, so the panel can sit
     // beside VRChat's own menu and follow it when it moves or is resized.
@@ -672,7 +668,6 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
             _look,
             window: options);
 
-        _strip = built.GetLogicalDescendants().OfType<Control>().FirstOrDefault(c => c.Name == OverlayView.TitleStripName);
         _panel.Content = built;
 
         // The list's room is only known once it is laid out; a list that has got shorter is held inside it.
@@ -1008,6 +1003,10 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         _wide = wide;
         _tall = tall;
 
+        // With the slashed hand nothing on the panel answers: not its buttons, its title strip, its lists
+        // or a text box. The bar under it is outside the panel and always answers.
+        _panel.IsHitTestVisible = !settings.ClickThrough;
+
         PaintGround();
         WatchTheMouseWhileNeeded();
 
@@ -1164,6 +1163,9 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
     {
         if (_settings.ClickThrough && IsVisible && OperatingSystem.IsWindows())
         {
+            // A bar just drawn again has no size until it is laid out, and would read as not under the
+            // mouse until a later look, letting a quick second press through to the game.
+            UpdateLayout();
             _throughWatch.Start();
             WatchTheMouse();
             return;
@@ -1174,19 +1176,20 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
     }
 
     /// <summary>
-    /// Clicks go through everywhere but the title strip and the bar under the panel (while it shows): over
-    /// those the window takes them, so the hand can be pressed again, and anywhere else the game gets them.
+    /// With the slashed hand a click goes through everywhere, the panel's title strip and buttons
+    /// included, to whatever is underneath. Only over the bar under the panel (while it shows) does the
+    /// window take it, so the hand can be pressed again.
     /// </summary>
     private void WatchTheMouse()
     {
         if (!GetCursorPos(out var mouse))
             return;
 
-        PassClicks(!(Over(_strip, mouse) || Over(_barHost, mouse)));
+        PassClicks(!Over(_barHost, mouse));
 
-        static bool Over(Control? part, MousePoint at)
+        static bool Over(Control part, MousePoint at)
         {
-            if (part is not { IsVisible: true } || part.GetVisualRoot() is null)
+            if (!part.IsVisible || part.GetVisualRoot() is null)
                 return false;
 
             var topLeft = part.PointToScreen(new Point(0, 0));
@@ -1195,9 +1198,13 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         }
     }
 
+    /// <remarks>
+    /// Windows only lets a click through a window to another program when the window is layered as well
+    /// as transparent, so the layered bit goes on with the first pass and stays on.
+    /// </remarks>
     private void PassClicks(bool pass)
     {
-        if (_passingClicks == pass || !OperatingSystem.IsWindows())
+        if (!OperatingSystem.IsWindows())
             return;
 
         if (TryGetPlatformHandle()?.Handle is not { } handle || handle == IntPtr.Zero)
@@ -1206,9 +1213,21 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         try
         {
             var style = (long)GetWindowLongPtrW(handle, GwlExStyle);
-            style = pass ? style | WsExTransparent : style & ~WsExTransparent;
-            SetWindowLongPtrW(handle, GwlExStyle, (IntPtr)style);
-            _passingClicks = pass;
+            var wanted = (style | WsExLayered) & ~WsExTransparent;
+            if (pass)
+                wanted |= WsExTransparent;
+
+            if (wanted == style)
+                return;
+
+            SetWindowLongPtrW(handle, GwlExStyle, (IntPtr)wanted);
+
+            // Windows wants to be told once how solid a newly layered window is before it counts on
+            // drawing it: all of it, as the see-through ground is still what Avalonia draws. A layered
+            // window never told may not draw at all, so if telling it fails the bit comes off again, and
+            // the next pass adds it and tells Windows afresh.
+            if ((style & WsExLayered) == 0 && !SetLayeredWindowAttributes(handle, 0, byte.MaxValue, LwaAlpha))
+                SetWindowLongPtrW(handle, GwlExStyle, (IntPtr)(wanted & ~WsExLayered));
         }
         catch (EntryPointNotFoundException)
         {
@@ -1218,6 +1237,12 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
 
     private const int GwlExStyle = -20;
     private const long WsExTransparent = 0x00000020;
+    private const long WsExLayered = 0x00080000;
+    private const uint LwaAlpha = 0x00000002;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetLayeredWindowAttributes(IntPtr window, uint colourKey, byte alpha, uint flags);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MousePoint
