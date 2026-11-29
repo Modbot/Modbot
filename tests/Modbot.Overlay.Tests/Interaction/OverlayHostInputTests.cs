@@ -639,7 +639,7 @@ public class OverlayHostInputTests
             var scrolledTo = host.ListOffset;
             Assert.True(scrolledTo > 0);
 
-            host.Update(LongCard("usr_0") with { AvatarProblem = "Could not mark the avatar." });
+            host.Update(LongCard("usr_0") with { AvatarProblem = "Could not mark that avatar." });
             Assert.Equal(scrolledTo, host.ListOffset, 3);
 
             host.Update(LongCard("usr_1"));
@@ -647,11 +647,15 @@ public class OverlayHostInputTests
         });
     }
 
+    /// <summary>A card with every line it can have, under the health banner: more than the panel has room for.</summary>
     private static OverlayScreen LongCard(string subjectId) => Roster(3) with
     {
+        Health = "Modbot cannot reach the server.",
         Page = OverlayPage.Person,
-        Person = new UserSummary(subjectId, "Someone", RosterStanding.Flagged, 0, null,
-            [.. Enumerable.Range(0, 150).Select(i => $"A reason to look at them, number {i}")], []),
+        Person = new UserSummary(subjectId, "Someone", RosterStanding.Flagged, 0, DateTimeOffset.UnixEpoch, ["Kicked before"], ["Visitor"],
+            TimesSeen: 12, FirstSeenAt: DateTimeOffset.UnixEpoch, NoteCount: 2, LastAction: "Ban", LastActionAt: DateTimeOffset.UnixEpoch,
+            Watched: true, AvatarName: "An avatar", AvatarListed: true),
+        AvatarProblem = "Could not mark the avatar.",
     };
 
     private static (float Across, float Down) FindCard(OverlayHost host)
