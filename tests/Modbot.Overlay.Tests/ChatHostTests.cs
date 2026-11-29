@@ -303,7 +303,7 @@ public class ChatHostTests
     }
 
     [Fact]
-    public void WithTheHandOnTheMicrophoneAndTheXStillAnswer()
+    public void WithTheHandOnTheMicrophoneAndTheXDoNotAnswerUntilItIsOff()
     {
         AvaloniaTestHost.Run(() =>
         {
@@ -317,6 +317,14 @@ public class ChatHostTests
 
             Press(host, runtime, Find(host, t => t is OverlayTarget.ChatMic)!.Value, at: 0);
             Press(host, runtime, Find(host, t => t is OverlayTarget.CloseChat)!.Value, at: 2);
+
+            Assert.Equal(0, taps);
+            Assert.Equal(0, closed);
+            Assert.False(host.Hidden);
+
+            host.Place(host.Placement with { ClickThrough = false });
+            Press(host, runtime, Find(host, t => t is OverlayTarget.ChatMic)!.Value, at: 4);
+            Press(host, runtime, Find(host, t => t is OverlayTarget.CloseChat)!.Value, at: 6);
 
             Assert.Equal(1, taps);
             Assert.Equal(1, closed);

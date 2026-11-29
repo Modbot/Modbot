@@ -717,7 +717,7 @@ public class ButtonHostTests
     }
 
     [Fact]
-    public void WithTheHandOnDictateIsStillPressedAndTheShowAndHideButtonIsNot()
+    public void WithTheHandOnNeitherDictateNorTheShowAndHideButtonIsPressedUntilItIsOff()
     {
         AvaloniaTestHost.Run(() =>
         {
@@ -733,9 +733,16 @@ public class ButtonHostTests
             Press(host, runtime, Find(host, t => t is OverlayTarget.DictateButton)!.Value, at: 0);
             Press(host, runtime, Find(host, t => t is OverlayTarget.PanelButton)!.Value, at: 2);
 
-            Assert.Equal(1, dictates);
+            Assert.Equal(0, dictates);
             Assert.Equal(0, presses);
             Assert.True(host.Placement.ClickThrough);
+
+            host.Place(ButtonPlace.Corner, host.Placement with { ClickThrough = false });
+            Press(host, runtime, Find(host, t => t is OverlayTarget.DictateButton)!.Value, at: 4);
+            Press(host, runtime, Find(host, t => t is OverlayTarget.PanelButton)!.Value, at: 6);
+
+            Assert.Equal(1, dictates);
+            Assert.Equal(1, presses);
         });
     }
 

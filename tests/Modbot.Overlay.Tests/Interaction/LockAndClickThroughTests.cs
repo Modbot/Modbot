@@ -122,9 +122,9 @@ public class LockAndClickThroughTests
     }
 
     [Fact]
-    public void TheXAndDictateStillAnswerWhileRaysGoThrough()
+    public void WithoutClickThroughAClickAwayFromTheBarLands()
     {
-        var interaction = new OverlayInteraction(Through) { IsOnBar = (_, _) => false, IsOnCloseOrDictate = (_, _) => true };
+        var interaction = new OverlayInteraction(OverlayPlacement.Default) { IsOnBar = (_, _) => false };
 
         var result = interaction.Update(Hands.RightOnly(Hands.Hand(Right, click: true)), At(0));
 
@@ -134,11 +134,11 @@ public class LockAndClickThroughTests
     }
 
     [Fact]
-    public void TheXAndDictateCannotBeUsedToMoveSizeOrScrollAPanelLettingRaysThrough()
+    public void TheBarCannotBeUsedToMoveSizeOrScrollAPanelLettingRaysThrough()
     {
         var interaction = new OverlayInteraction(Through)
         {
-            IsOnCloseOrDictate = (_, _) => true,
+            IsOnBar = (_, _) => true,
             IsOnCorner = (_, _) => true,
         };
 
@@ -156,13 +156,13 @@ public class LockAndClickThroughTests
     }
 
     [Fact]
-    public void ATriggerAlreadyDownWhenItSlidesOntoTheXDoesNotPressIt()
+    public void ATriggerAlreadyDownWhenItSlidesOntoTheBarDoesNotPressIt()
     {
-        var onX = false;
-        var interaction = new OverlayInteraction(Through) { IsOnCloseOrDictate = (_, _) => onX };
+        var onBar = false;
+        var interaction = new OverlayInteraction(Through) { IsOnBar = (_, _) => onBar };
 
         interaction.Update(Hands.RightOnly(Hands.Hand(Right, click: true)), At(0));
-        onX = true;
+        onBar = true;
         var result = interaction.Update(Hands.RightOnly(Hands.Hand(Right, click: true)), At(33));
 
         Assert.Empty(result.Clicks);

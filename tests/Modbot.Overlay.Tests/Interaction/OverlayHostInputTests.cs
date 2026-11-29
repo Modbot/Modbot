@@ -586,7 +586,7 @@ public class OverlayHostInputTests
     }
 
     [Fact]
-    public void WithTheHandOnTheXAndDictateStillAnswerAndNothingElseDoes()
+    public void WithTheHandOnNothingOnTheMainPanelAnswersUntilItIsOff()
     {
         AvaloniaTestHost.Run(() =>
         {
@@ -607,19 +607,30 @@ public class OverlayHostInputTests
             var row = FindRow(host, "usr_1");
 
             var at = 0;
-            foreach (var spot in new[] { (dictate.Across, dictate.Down), (close.Across, close.Down), (row.Across, row.Down) })
+            void PressAt(float across, float down)
             {
-                runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(spot.Item1, spot.Item2)));
+                runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(across, down)));
                 host.PollInput(TimeSpan.FromMilliseconds(at += 50));
-                runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(spot.Item1, spot.Item2), click: true));
+                runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(across, down), click: true));
                 host.PollInput(TimeSpan.FromMilliseconds(at += 50));
-                runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(spot.Item1, spot.Item2)));
+                runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(across, down)));
                 host.PollInput(TimeSpan.FromMilliseconds(at += 50));
             }
 
+            PressAt(dictate.Across, dictate.Down);
+            PressAt(close.Across, close.Down);
+            PressAt(row.Across, row.Down);
+
+            Assert.Equal(0, presses);
+            Assert.Equal(0, closes);
+            Assert.Empty(taps);
+
+            host.Place(host.Placement with { ClickThrough = false });
+            PressAt(dictate.Across, dictate.Down);
+            PressAt(close.Across, close.Down);
+
             Assert.Equal(1, presses);
             Assert.Equal(1, closes);
-            Assert.Empty(taps);
         });
     }
 

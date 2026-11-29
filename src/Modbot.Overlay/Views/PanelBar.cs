@@ -15,7 +15,7 @@ namespace Modbot.Overlay.Views;
 /// </summary>
 /// <param name="Showing">Up while a controller's ray is on the panel; drawn as nothing otherwise.</param>
 /// <param name="Locked">The panel cannot be picked up, moved or resized.</param>
-/// <param name="ClickThrough">The panel lets rays through to VRChat; only the bar, the X and Dictate still answer.</param>
+/// <param name="ClickThrough">The panel and its buttons let rays through to VRChat; only the bar still answers.</param>
 /// <param name="Hints">
 /// The controller hints, or null for none. The main panel draws them beside the bar; the
 /// notification panel, which has no room beside its bar, draws them over its box: at its foot, or

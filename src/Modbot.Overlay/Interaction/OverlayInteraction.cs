@@ -25,8 +25,8 @@ public readonly record struct PanelDrag(Pointer From, float Down);
 /// <param name="Scroll">Scrolling with the right stick while pointing and not holding, for the lists; zero otherwise.</param>
 /// <param name="Holding">The hand holding the panel, or null.</param>
 /// <param name="Passing">
-/// A ray on a panel that lets rays through, away from its bar, X and Dictate: nothing happens on
-/// the panel, but the bar is shown so it can be switched back. Null otherwise.
+/// A ray on a panel that lets rays through, away from its bar: nothing happens on the panel, but the
+/// bar is shown so it can be switched back. Null otherwise.
 /// </param>
 /// <param name="Drag">The trigger held down and dragged on a list this poll, or null.</param>
 /// <param name="Touched">The trigger went down on a list this poll, before it is known whether it is a tap or a drag.</param>
@@ -90,9 +90,9 @@ public sealed record InteractionResult(
 /// carrying, either stick pushing, pulling or resizing, the second hand's stretch, the double grip
 /// home — can happen. Pointing, clicking and scrolling go on as before.</item>
 /// <item><strong>Click-through.</strong> A panel letting rays through does nothing at all for a ray
-/// that lands on it, except on its bar (<see cref="IsOnBar"/>), where a click still lands so the
-/// switch can be turned back off, and on its X and Dictate (<see cref="IsOnCloseOrDictate"/>), where a
-/// click lands too. It is never picked up, sized or scrolled while it lets rays through.</item>
+/// that lands on it, its own buttons included, except on its bar (<see cref="IsOnBar"/>), where a click
+/// still lands so the switch can be turned back off. It is never picked up, sized or scrolled while it
+/// lets rays through. Without it, the whole panel and every button on it take clicks.</item>
 /// </list>
 /// </remarks>
 public sealed class OverlayInteraction
@@ -240,13 +240,6 @@ public sealed class OverlayInteraction
     public Func<float, float, bool>? IsOnBar { get; set; }
 
     /// <summary>
-    /// Whether a point on the panel, as fractions across and down, is on its X or its Dictate button,
-    /// which answer even while the panel lets rays through. Set by the host, which has the drawn frame to
-    /// look in; without it, or on a panel with neither, only the bar answers.
-    /// </summary>
-    public Func<float, float, bool>? IsOnCloseOrDictate { get; set; }
-
-    /// <summary>
     /// Whether a point on the panel, as fractions across and down, is on its resize corner. Set by the
     /// host, which has the drawn frame to look in; without it there is no corner to take hold of.
     /// </summary>
@@ -367,10 +360,9 @@ public sealed class OverlayInteraction
 
         if (_holding is null && Point(tracking, elsewhere) is { } pointing)
         {
-            var answers = (IsOnBar?.Invoke(pointing.Across, pointing.Down) ?? false)
-                || (IsOnCloseOrDictate?.Invoke(pointing.Across, pointing.Down) ?? false);
+            var onBar = IsOnBar?.Invoke(pointing.Across, pointing.Down) ?? false;
 
-            if (_placement.ClickThrough && !answers)
+            if (_placement.ClickThrough && !onBar)
             {
                 // Through to VRChat: no cursor, no click, no grip. Only the bar comes up.
                 passing = pointing;
