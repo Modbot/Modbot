@@ -98,7 +98,7 @@ public sealed class ChatHost : IDisposable
         ArgumentNullException.ThrowIfNull(renderer);
 
         _runtime = runtime;
-        _compositor = new OverlayCompositor(renderer, surface);
+        _compositor = new OverlayCompositor(renderer, surface, straightAlpha: true);
         Width = surface.Width;
         Height = surface.Height;
         _interaction = Interaction(placement);
@@ -127,7 +127,7 @@ public sealed class ChatHost : IDisposable
             var made = renderer();
             try
             {
-                return new OverlayCompositor(made, surface());
+                return new OverlayCompositor(made, surface(), straightAlpha: true);
             }
             catch
             {

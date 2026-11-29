@@ -168,7 +168,6 @@ internal static class OverlaySlot
     internal const int CreateOverlay = 1;
     internal const int DestroyOverlay = 3;
     internal const int SetOverlayFlag = 11;
-    internal const int SetOverlayAlpha = 16;
     internal const int SetOverlaySortOrder = 20;
     internal const int SetOverlayWidthInMeters = 22;
     internal const int SetOverlayCurvature = 24;

@@ -30,7 +30,15 @@ public sealed class OverlayCompositor : IDisposable
 
     private bool _dirty = true;
 
-    public OverlayCompositor(IFrameRenderer renderer, IOverlaySurface surface)
+    // Where a frame is turned to straight alpha, when it is asked for: the renderer's own is premultiplied.
+    private readonly bool _straightAlpha;
+    private byte[]? _straight;
+
+    /// <param name="straightAlpha">
+    /// Whether the surface is given straight alpha, as a panel with a see-through ground is: its colour is
+    /// then the same in SteamVR and in OpenXR. Otherwise the frame goes as drawn, premultiplied.
+    /// </param>
+    public OverlayCompositor(IFrameRenderer renderer, IOverlaySurface surface, bool straightAlpha = false)
     {
         ArgumentNullException.ThrowIfNull(renderer);
         ArgumentNullException.ThrowIfNull(surface);
@@ -45,6 +53,7 @@ public sealed class OverlayCompositor : IDisposable
 
         _renderer = renderer;
         _surface = surface;
+        _straightAlpha = straightAlpha;
     }
 
     /// <summary>The texture the frames land in, for the runtime to be handed.</summary>
@@ -70,10 +79,55 @@ public sealed class OverlayCompositor : IDisposable
         if (!_dirty)
             return false;
 
-        _surface.Upload(_renderer.Render(root));
+        var frame = _renderer.Render(root);
+        _surface.Upload(_straightAlpha ? Straight(frame) : frame);
         _dirty = false;
         FramesDrawn++;
         return true;
+    }
+
+    // Every colour at every alpha, worked out once (64 KB), so a frame costs no division and alpha 0
+    // is never divided by. The index is the alpha times 256 plus the premultiplied colour.
+    private static readonly byte[] Unpremultiplied = UnpremultipliedTable();
+
+    private static byte[] UnpremultipliedTable()
+    {
+        var table = new byte[256 * 256];
+
+        // Alpha 0 stays all zeroes: there is no colour to get back.
+        for (var alpha = 1; alpha < 256; alpha++)
+        {
+            for (var colour = 0; colour < 256; colour++)
+                table[(alpha << 8) | colour] = (byte)Math.Min(255, ((colour * 255) + (alpha / 2)) / alpha);
+        }
+
+        return table;
+    }
+
+    /// <summary>The premultiplied BGRA frame in straight alpha. Only a frame that is about to be uploaded comes here.</summary>
+    private ReadOnlySpan<byte> Straight(ReadOnlySpan<byte> premultiplied)
+    {
+        if (_straight is null || _straight.Length != premultiplied.Length)
+            _straight = new byte[premultiplied.Length];
+
+        premultiplied.CopyTo(_straight);
+        var table = Unpremultiplied;
+
+        for (var at = 0; at + 3 < _straight.Length; at += 4)
+        {
+            var alpha = _straight[at + 3];
+
+            // A solid pixel is already both.
+            if (alpha == 255)
+                continue;
+
+            var row = alpha << 8;
+            _straight[at] = table[row | _straight[at]];
+            _straight[at + 1] = table[row | _straight[at + 1]];
+            _straight[at + 2] = table[row | _straight[at + 2]];
+        }
+
+        return _straight;
     }
 
     public void Dispose()

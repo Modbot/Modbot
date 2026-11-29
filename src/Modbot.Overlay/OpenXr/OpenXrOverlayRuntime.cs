@@ -29,10 +29,10 @@ namespace Modbot.Overlay.OpenXr;
 /// <see cref="NotificationPanel"/> and <see cref="ButtonPanel"/> are two more onto the same
 /// session; the session is attached when the first of them starts and let go when the last is
 /// disposed, so any panel can be switched off without taking the others down (two overlay modes design §4.2).</para>
-/// <para><strong>Opacity and curve</strong> are two optional extensions. Opacity goes through
-/// <c>XR_KHR_composition_layer_color_scale_bias</c> and curve through
-/// <c>XR_KHR_composition_layer_cylinder</c>; each is asked for only when the runtime lists it,
-/// and without it the panel is simply drawn solid, or flat.</para>
+/// <para><strong>Curve</strong> is an optional extension, <c>XR_KHR_composition_layer_cylinder</c>,
+/// asked for only when the runtime lists it; without it the panel is simply drawn flat. Opacity needs
+/// nothing from the runtime: the panel's ground is drawn see-through in the picture itself, and the
+/// layer blends on its alpha (<see cref="LayerFlagsFor"/>).</para>
 /// <para><strong>Why OpenXR at all.</strong> On Linux, WiVRn and Monado users run OpenVR games
 /// through xrizer, which by design takes games only and refuses overlays. The OpenXR overlay
 /// extension is how desktop overlays work on those runtimes, so it is how this one does. On a
@@ -51,9 +51,6 @@ public sealed class OpenXrOverlayRuntime : IOverlayRuntime, IControllerKind
     public const string OverlayExtension = "XR_EXTX_overlay";
 
     public const string VulkanExtension = "XR_KHR_vulkan_enable2";
-
-    /// <summary>Opacity: a colour scale on the layer. Optional.</summary>
-    public const string ColorScaleExtension = "XR_KHR_composition_layer_color_scale_bias";
 
     /// <summary>Curve: the panel as a cylinder layer. Optional.</summary>
     public const string CylinderExtension = "XR_KHR_composition_layer_cylinder";
@@ -324,7 +321,7 @@ public sealed class OpenXrOverlayRuntime : IOverlayRuntime, IControllerKind
 
     /// <summary>
     /// Stored for the frame thread, which picks the space (VIEW for the head, a hand's aim space,
-    /// LOCAL for the world), the size, the opacity and the curve on its next frame. A hand anchor
+    /// LOCAL for the world), the size and the curve on its next frame. A hand anchor
     /// before the action set exists is shown on the head meanwhile.
     /// </summary>
     public void Place(OverlayPlacement placement) => PlacePanel(MainPanel, placement);
@@ -401,16 +398,13 @@ public sealed class OpenXrOverlayRuntime : IOverlayRuntime, IControllerKind
                 name is null ? "This OpenXR runtime does not draw through Vulkan." : $"{name} does not draw through Vulkan.");
         }
 
-        // The two optional ones are asked for only when listed: asking for an extension a runtime
-        // lacks fails xrCreateInstance outright, over a fade and a curve the panel can do without.
+        // The optional one is asked for only when listed: asking for an extension a runtime lacks
+        // fails xrCreateInstance outright, over a curve the panel can do without.
         var extensions = new List<string> { OverlayExtension, VulkanExtension };
         var attachment = new Attachment(xr)
         {
-            CanFade = available.Contains(ColorScaleExtension),
             CanCurve = available.Contains(CylinderExtension),
         };
-        if (attachment.CanFade)
-            extensions.Add(ColorScaleExtension);
         if (attachment.CanCurve)
             extensions.Add(CylinderExtension);
 
@@ -420,8 +414,7 @@ public sealed class OpenXrOverlayRuntime : IOverlayRuntime, IControllerKind
             attachment.RuntimeName = RuntimeName(xr, attachment.Instance, out var version);
             _log.Information("OpenXR instance created on {Runtime} {Version} with {Extensions}",
                 attachment.RuntimeName, version, extensions);
-            _log.Debug("Opacity {Fade} and curve {Curve} on {Runtime}",
-                attachment.CanFade ? "supported" : "not supported (panel drawn solid)",
+            _log.Debug("Curve {Curve} on {Runtime}",
                 attachment.CanCurve ? "supported" : "not supported (panel drawn flat)",
                 attachment.RuntimeName);
 
@@ -1035,7 +1028,6 @@ public sealed class OpenXrOverlayRuntime : IOverlayRuntime, IControllerKind
         // quad and its cylinder, and only the panels with something to show are counted in.
         var quads = stackalloc CompositionLayerQuad[panels.Length];
         var cylinders = stackalloc CompositionLayerCylinderKHR[panels.Length];
-        var fades = stackalloc CompositionLayerColorScaleBiasKHR[panels.Length];
         var layers = stackalloc nint[panels.Length];
         var shown = 0u;
 
@@ -1087,25 +1079,12 @@ public sealed class OpenXrOverlayRuntime : IOverlayRuntime, IControllerKind
                 ImageArrayIndex = 0,
             };
 
-            // Opacity, when the runtime can. The pixels are premultiplied and the layer blends on
-            // their alpha, so every channel is scaled together: scaling alpha alone would leave
-            // the colour at full strength over a fainter cut-out, which reads as a glow, not a
-            // fade.
-            fades[index] = new CompositionLayerColorScaleBiasKHR
-            {
-                Type = StructureType.CompositionLayerColorScaleBiasKhr,
-                ColorScale = new Color4f(placement.Opacity, placement.Opacity, placement.Opacity, placement.Opacity),
-                ColorBias = new Color4f(0f, 0f, 0f, 0f),
-            };
-            var next = a.CanFade ? &fades[index] : null;
-
             if (a.CanCurve && CurvedPanel.For(placement.Side, placement.Curve) is { } curved)
             {
                 cylinders[index] = new CompositionLayerCylinderKHR
                 {
                     Type = StructureType.CompositionLayerCylinderKhr,
-                    Next = next,
-                    LayerFlags = CompositionLayerFlags.BlendTextureSourceAlphaBit,
+                    LayerFlags = LayerFlagsFor(index),
                     Space = SpaceFor(a, placement.Anchor),
                     EyeVisibility = EyeVisibility.Both,
                     SubImage = subImage,
@@ -1121,8 +1100,7 @@ public sealed class OpenXrOverlayRuntime : IOverlayRuntime, IControllerKind
                 quads[index] = new CompositionLayerQuad
                 {
                     Type = StructureType.CompositionLayerQuad,
-                    Next = next,
-                    LayerFlags = CompositionLayerFlags.BlendTextureSourceAlphaBit,
+                    LayerFlags = LayerFlagsFor(index),
                     Space = SpaceFor(a, placement.Anchor),
                     EyeVisibility = EyeVisibility.Both,
                     SubImage = subImage,
@@ -1143,6 +1121,16 @@ public sealed class OpenXrOverlayRuntime : IOverlayRuntime, IControllerKind
         };
         CheckXr(a.Xr.EndFrame(a.Session, &endInfo), a.RuntimeName, "xrEndFrame");
     }
+
+    /// <summary>
+    /// How a panel's layer blends: on the picture's alpha. The main panel, the pop-ups and every chat
+    /// send straight alpha (their ground is see-through at the chosen opacity), so their layers say the
+    /// colour is not yet multiplied by it; the show and hide button's picture is premultiplied, as drawn.
+    /// </summary>
+    internal static CompositionLayerFlags LayerFlagsFor(int panel)
+        => panel == ButtonPanelIndex
+            ? CompositionLayerFlags.BlendTextureSourceAlphaBit
+            : CompositionLayerFlags.BlendTextureSourceAlphaBit | CompositionLayerFlags.UnpremultipliedAlphaBit;
 
     /// <summary>Gives a chat panel past the first its swapchain while it is wanted and takes it away when it is not.</summary>
     private void FollowChatPanel(Attachment a, PanelState state, Attachment.PanelGpu gpu, int index)
@@ -1267,7 +1255,6 @@ public sealed class OpenXrOverlayRuntime : IOverlayRuntime, IControllerKind
         public EnvironmentBlendMode BlendMode = EnvironmentBlendMode.Opaque;
         public OpenXrInput? Input;
         public bool InputFailed;
-        public bool CanFade;
         public bool CanCurve;
         public bool SessionRunning;
 

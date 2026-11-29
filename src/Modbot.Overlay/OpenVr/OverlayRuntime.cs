@@ -396,13 +396,12 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
     }
 
     /// <summary>
-    /// Width, opacity, curve and where: on the headset, on a controller, or fixed in the room
+    /// Width, curve and where: on the headset, on a controller, or fixed in the room
     /// (SteamVR's standing space, the one the room's poses are read in).
     /// </summary>
     private unsafe void Apply(OverlayPlacement placement)
     {
         ((delegate* unmanaged[Stdcall]<ulong, float, int>)Slot(OverlaySlot.SetOverlayWidthInMeters))(_handle, placement.Side);
-        ((delegate* unmanaged[Stdcall]<ulong, float, int>)Slot(OverlaySlot.SetOverlayAlpha))(_handle, placement.Opacity);
         ((delegate* unmanaged[Stdcall]<ulong, float, int>)Slot(OverlaySlot.SetOverlayCurvature))(_handle, placement.Curve);
 
         if (placement.Anchor is OverlayAnchor.World)

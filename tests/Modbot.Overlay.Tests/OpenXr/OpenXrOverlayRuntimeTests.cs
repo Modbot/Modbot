@@ -113,9 +113,8 @@ public class OpenXrOverlayRuntimeTests
     }
 
     [Fact]
-    public void OpacityAndCurveAreTheTwoOptionalExtensions()
+    public void CurveIsTheOptionalExtension()
     {
-        Assert.Equal("XR_KHR_composition_layer_color_scale_bias", OpenXrOverlayRuntime.ColorScaleExtension);
         Assert.Equal("XR_KHR_composition_layer_cylinder", OpenXrOverlayRuntime.CylinderExtension);
     }
 

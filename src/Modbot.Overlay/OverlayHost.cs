@@ -179,7 +179,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         _runtime = runtime;
         Width = surface.Width;
         Height = surface.Height;
-        _compositor = new OverlayCompositor(new FrameKeeper(renderer, this), surface);
+        _compositor = new OverlayCompositor(new FrameKeeper(renderer, this), surface, straightAlpha: true);
         _interaction = new OverlayInteraction(placement ?? OverlayPlacement.Default) { IsOnBar = IsOnBar, IsOnCorner = IsOnCorner, IsDrawnAt = IsDrawnAt, IsScrollableAt = IsListAt, AcrossShare = PanelAcrossShare };
         _runtime.Place(_interaction.Placement);
     }
@@ -213,7 +213,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             var made = renderer();
             try
             {
-                return new OverlayCompositor(new FrameKeeper(made, this), surface());
+                return new OverlayCompositor(new FrameKeeper(made, this), surface(), straightAlpha: true);
             }
             catch
             {

@@ -29,7 +29,10 @@ public interface IOverlaySurface : IDisposable
     /// </summary>
     ReadOnlyMemory<byte> Pixels { get; }
 
-    /// <summary>Uploads one frame of premultiplied BGRA, tightly packed, top row first.</summary>
+    /// <summary>
+    /// Uploads one frame of BGRA, tightly packed, top row first: premultiplied as drawn, or in straight
+    /// alpha where the compositor was asked for it.
+    /// </summary>
     void Upload(ReadOnlySpan<byte> bgra);
 
     /// <summary>
