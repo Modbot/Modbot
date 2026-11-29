@@ -465,6 +465,7 @@ internal sealed class DesktopChatWindow : Window
         _strip.BorderThickness = default;
         _strip.CornerRadius = new CornerRadius(inner, inner, 0, 0);
         _strip.Padding = new Thickness(14, 8);
+        _foot.CornerRadius = new CornerRadius(0, 0, inner, inner);
         _heading.Foreground = v.Text;
     }
 
@@ -568,6 +569,10 @@ internal sealed class DesktopChatWindow : Window
         _barHost.IsVisible = _editMode;
         _grip.IsVisible = _editMode && !_chat.Locked && !_chat.ClickThrough;
         ResizeCorner.Ink(_grip, _look.VRChat.Icon);
+
+        // The corner sits over the end of the foot, so the foot stops short of it and the microphone
+        // under it stays pressable. The foot's own right margin is 8.
+        _foot.Padding = new Thickness(0, 0, _grip.IsVisible ? ResizeCorner.Side - 8 : 0, 0);
     }
 
     private void GripPressed(object? sender, PointerPressedEventArgs e)
