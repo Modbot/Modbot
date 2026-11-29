@@ -3,7 +3,7 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.Tests.Presentation;
 
 /// <summary>
-/// The Show VR button switch, in <c>settings.json</c> as <c>overlayButtonOn</c>: on unless the file
+/// Modbot's button switch, in <c>settings.json</c> as <c>showModbotButton</c>: on unless the file
 /// says otherwise, written without losing the rest of the file.
 /// </summary>
 public class OverlayButtonOnSettingTests : IDisposable
@@ -32,10 +32,10 @@ public class OverlayButtonOnSettingTests : IDisposable
     [Fact]
     public void AFileFromBeforeTheSwitchReadsAsOn()
     {
-        Assert.True(CompanionSettings.Load(SettingsPath, NoEnvironment).OverlayButtonOn);
+        Assert.True(CompanionSettings.Load(SettingsPath, NoEnvironment).SharedOverlay.ShowButton);
 
         Write("""{ "overlayButtonPlace": "wrist", "overlayOn": true }""");
-        Assert.True(CompanionSettings.Load(SettingsPath, NoEnvironment).OverlayButtonOn);
+        Assert.True(CompanionSettings.Load(SettingsPath, NoEnvironment).SharedOverlay.ShowButton);
     }
 
     [Fact]
@@ -43,14 +43,14 @@ public class OverlayButtonOnSettingTests : IDisposable
     {
         Write("""{ "overlayButtonPlace": "wrist" }""");
 
-        Assert.True(CompanionSettings.SaveSwitch(SettingsPath, CompanionSettings.OverlayButtonOnField, false));
+        Assert.True(CompanionSettings.SaveSwitch(SettingsPath, CompanionSettings.ShowModbotButtonField, false));
 
         var off = CompanionSettings.Load(SettingsPath, NoEnvironment);
-        Assert.False(off.OverlayButtonOn);
+        Assert.False(off.SharedOverlay.ShowButton);
         Assert.Equal(Modbot.Companion.Overlay.ButtonPlace.Wrist, off.OverlayButtonPlace);
-        Assert.Contains("\"overlayButtonOn\": false", File.ReadAllText(SettingsPath));
+        Assert.Contains("\"showModbotButton\": false", File.ReadAllText(SettingsPath));
 
-        Assert.True(CompanionSettings.SaveSwitch(SettingsPath, CompanionSettings.OverlayButtonOnField, true));
-        Assert.True(CompanionSettings.Load(SettingsPath, NoEnvironment).OverlayButtonOn);
+        Assert.True(CompanionSettings.SaveSwitch(SettingsPath, CompanionSettings.ShowModbotButtonField, true));
+        Assert.True(CompanionSettings.Load(SettingsPath, NoEnvironment).SharedOverlay.ShowButton);
     }
 }
