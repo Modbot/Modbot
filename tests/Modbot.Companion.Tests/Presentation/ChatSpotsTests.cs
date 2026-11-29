@@ -160,6 +160,71 @@ public class ChatSpotsTests : IDisposable
         Assert.Null(loaded.DesktopChatSpotFor(3));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ForgettingAChatWindowsSpotDropsOnlyThatNumber(int forgotten)
+    {
+        var settings = CompanionSettings.Default
+            .WithDesktopChatSpot(1, Window)
+            .WithDesktopChatSpot(2, WindowAgain)
+            .WithDesktopChatSpot(3, Window)
+            .WithoutDesktopChatSpot(forgotten);
+
+        Assert.Null(settings.DesktopChatSpotFor(forgotten));
+        Assert.Equal(forgotten == 1 ? null : Window, settings.DesktopChatSpotFor(1));
+        Assert.Equal(forgotten == 2 ? null : WindowAgain, settings.DesktopChatSpotFor(2));
+        Assert.Equal(Window, settings.DesktopChatSpotFor(3));
+    }
+
+    [Fact]
+    public void TakingTheFirstChatWindowsSpotOutOfTheFileKeepsEveryOtherField()
+    {
+        Write("""{ "overlayOn": false, "overlayPushSpeed": 7 }""");
+        Assert.True(CompanionSettings.SaveDesktopChatSpot(SettingsPath, Window));
+        Assert.True(CompanionSettings.SaveDesktopChatSpots(
+            SettingsPath, ChatSpots<DesktopChatSpot>.None.With(2, WindowAgain)));
+
+        Assert.True(CompanionSettings.ForgetDesktopChatSpot(SettingsPath));
+
+        var loaded = CompanionSettings.Load(SettingsPath, NoEnvironment);
+        Assert.Null(loaded.DesktopChatSpotFor(1));
+        Assert.Equal(WindowAgain, loaded.DesktopChatSpotFor(2));
+        Assert.False(loaded.OverlayOn);
+        Assert.Equal(7, loaded.OverlayPushSpeed);
+    }
+
+    [Fact]
+    public void SavingTheSpotsOnceTheLastOneIsForgottenClearsTheOldSpot()
+    {
+        Write("""{ "overlayOn": false }""");
+        Assert.True(CompanionSettings.SaveDesktopChatSpots(
+            SettingsPath, ChatSpots<DesktopChatSpot>.None.With(2, Window)));
+
+        var emptied = CompanionSettings.Load(SettingsPath, NoEnvironment).WithoutDesktopChatSpot(2);
+        Assert.True(CompanionSettings.SaveDesktopChatSpots(SettingsPath, emptied.DesktopChatSpots));
+
+        var loaded = CompanionSettings.Load(SettingsPath, NoEnvironment);
+        Assert.Null(loaded.DesktopChatSpotFor(2));
+        Assert.Equal(0, loaded.DesktopChatSpots.Count);
+        Assert.False(loaded.OverlayOn);
+    }
+
+    [Fact]
+    public void AChatWindowWithSavedSwitchesIsLeftAloneByTheMainWindowsLock()
+    {
+        var settings = CompanionSettings.Default.WithDesktopChatSwitches(2, new ChatSwitches(Locked: false));
+
+        var changed = settings with
+        {
+            DesktopOverlay = settings.DesktopOverlay with { Locked = true, ClickThrough = true },
+        };
+
+        Assert.Equal(new ChatSwitches(false, false), changed.DesktopChatSwitchesFor(2));
+        // A number with none of its own yet still starts from the main window's.
+        Assert.Equal(new ChatSwitches(true, true), changed.DesktopChatSwitchesFor(3));
+    }
+
     [Fact]
     public void ASizeOutsideItsBoundsIsBroughtInsideWhenASpotIsKept()
     {
