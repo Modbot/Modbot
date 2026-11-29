@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -79,6 +80,34 @@ internal sealed class DesktopNotifyWindow : Window
 
     private readonly ContentControl _cards = new();
 
+    // The box the cards stack in, with its dashed outline and resize corner, and the bar with the
+    // lock and the hand under it. The bar and the outline show in edit mode only.
+    private readonly Grid _box = new() { Background = Brushes.Transparent };
+
+    private readonly Rectangle _outline = new()
+    {
+        Stroke = new SolidColorBrush(DesignTokens.Vr.Palette.TextDim, 0.7),
+        StrokeThickness = 2,
+        StrokeDashArray = [4, 3],
+        RadiusX = 6,
+        RadiusY = 6,
+        IsHitTestVisible = false,
+        IsVisible = false,
+    };
+
+    private readonly Border _barHost = new()
+    {
+        IsVisible = false,
+        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+        Background = Brushes.Transparent,
+    };
+
+    private readonly Lit _barLit = new();
+    private OverlayTarget? _barLitTarget;
+
+    // Whether the settings have been given yet: until then the empty box is not put up.
+    private bool _applied;
+
     private NotificationScreen _drawn = NotificationScreen.Empty;
     private DesktopNotifySettings _settings = DesktopNotifySettings.Default;
     private OverlayLook _look = OverlayLook.Headset;
@@ -141,8 +170,16 @@ internal sealed class DesktopNotifyWindow : Window
         _cornerWatch.Tick += (_, _) => WatchTheCorner();
         _followWatch.Tick += (_, _) => FollowVRChat();
         PaintCorner();
+        PaintBar();
 
-        Content = new Grid { Children = { _cards, _corner } };
+        _box.Children.AddRange([_outline, _cards, _corner]);
+        _barHost.PointerMoved += OnBarMoved;
+        _barHost.PointerExited += (_, _) => LightBar(null);
+
+        // The bar is docked first so the box fills what is above it.
+        DockPanel.SetDock(_barHost, Dock.Bottom);
+        Content = new DockPanel { Children = { _barHost, _box } };
+
         _cards.PointerPressed += OnCardsPressed;
         _cards.PointerMoved += OnCardsMoved;
         _cards.PointerExited += (_, _) =>
@@ -175,8 +212,8 @@ internal sealed class DesktopNotifyWindow : Window
     public event Action<DesktopNotifySettings>? SizeDragged;
 
     /// <summary>
-    /// The SteamVR page's Edit mode switch: whether the resize corner shows. It is only ever drawn
-    /// while pop-ups are up, because the window is hidden otherwise.
+    /// The Edit mode switch: the bar with the lock and the hand, the dashed outline and the resize
+    /// corner. With it on the window is up even with no pop-ups, so there is a box to drag.
     /// </summary>
     public bool EditMode
     {
@@ -187,8 +224,7 @@ internal sealed class DesktopNotifyWindow : Window
                 return;
 
             _editMode = value;
-            PaintCorner();
-            WatchTheCornerWhileNeeded();
+            Refresh();
         }
     }
 
@@ -250,7 +286,7 @@ internal sealed class DesktopNotifyWindow : Window
     private Control Cards(NotificationScreen screen)
         => NotificationView.Build(screen, _look, NotificationView.DesktopScale, (byte)(_groundOpacity * 255 / 100));
 
-    /// <summary>The corner, the seconds, and whether it may be up at all.</summary>
+    /// <summary>The spot, the size, the lock and the hand, and whether it may be up at all.</summary>
     public void Apply(DesktopNotifySettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -258,12 +294,8 @@ internal sealed class DesktopNotifyWindow : Window
         _settings = settings;
         _wide = DesktopPanelSize.Clamp(settings.Wide);
         _tall = DesktopPanelSize.Clamp(settings.Tall);
-
-        // The cards keep to the edge the window is anchored to, so a taller window does not leave a
-        // gap between them and the screen's edge.
-        _cards.VerticalAlignment = NotifyOverlaySettings.DownOf(settings.Spot) > 0f
-            ? Avalonia.Layout.VerticalAlignment.Top
-            : Avalonia.Layout.VerticalAlignment.Bottom;
+        _applied = true;
+        PaintBar();
 
         if (!settings.On)
         {
@@ -271,12 +303,12 @@ internal sealed class DesktopNotifyWindow : Window
             return;
         }
 
-        ApplySize();
+        Refresh();
     }
 
     /// <summary>
-    /// What is up right now, newest first. An empty stack hides the window; nothing is drawn for
-    /// nothing.
+    /// What is up right now, newest first. Outside edit mode an empty stack hides the window; nothing
+    /// is drawn for nothing.
     /// </summary>
     public bool Update(NotificationScreen screen)
     {
@@ -288,20 +320,46 @@ internal sealed class DesktopNotifyWindow : Window
             return false;
         }
 
-        if (_drawn.LooksTheSameAs(screen) && IsVisible == !screen.IsEmpty)
+        if (_drawn.LooksTheSameAs(screen) && IsVisible == (!screen.IsEmpty || _editMode))
             return false;
 
         _drawn = screen;
+        _cards.Content = screen.IsEmpty ? null : Cards(screen);
 
         if (screen.IsEmpty)
-        {
-            Clear();
-            return true;
-        }
+            ForgetTheMouse();
+        else
+            Relight();
 
-        _cards.Content = Cards(screen);
-        Relight();
         SetClickable(screen.PopUps.Any(p => p.Ask is not null));
+        Refresh();
+        return true;
+    }
+
+    /// <summary>Takes it away, edit mode or not: the switch turned off, or the window being closed.</summary>
+    public void Clear()
+    {
+        _drawn = NotificationScreen.Empty;
+        _cards.Content = null;
+        SetClickable(false);
+        PutAway();
+    }
+
+    /// <summary>
+    /// Shows or hides the window for what it holds now: up while it is on and has cards, or is in
+    /// edit mode, and put where it goes.
+    /// </summary>
+    private void Refresh()
+    {
+        _barHost.IsVisible = _editMode;
+        _outline.IsVisible = _editMode && !_settings.Locked;
+        PaintCorner();
+
+        if (!_settings.On || (_drawn.IsEmpty && !(_editMode && _applied)))
+        {
+            PutAway();
+            return;
+        }
 
         if (!IsVisible)
             Show();
@@ -309,19 +367,19 @@ internal sealed class DesktopNotifyWindow : Window
         ApplySize();
         WatchTheCornerWhileNeeded();
         FollowVRChatWhileUp();
-        return true;
     }
 
-    /// <summary>Takes it away: nothing to say, or the switch turned off.</summary>
-    public void Clear()
+    private void ForgetTheMouse()
     {
-        _drawn = NotificationScreen.Empty;
-        _cards.Content = null;
-        SetClickable(false);
-
         // Hiding under the mouse may raise no PointerExited, so the next card would light a stale spot.
         _mouse = null;
         _litTarget = null;
+        LightBar(null);
+    }
+
+    private void PutAway()
+    {
+        ForgetTheMouse();
 
         // A drag the window is hidden in the middle of ends where it got to.
         if (_resizing is not null)
@@ -377,8 +435,25 @@ internal sealed class DesktopNotifyWindow : Window
     /// </summary>
     private void FollowVRChat()
     {
-        if (ScreenToUse() is { } screen && screen.Bounds != _placedOn)
+        // A window a hand has put somewhere stays on that screen, wherever VRChat goes.
+        var screen = SavedSpot() is { } saved ? saved.On : ScreenToUse();
+
+        if (screen is not null && screen.Bounds != _placedOn)
             Place();
+    }
+
+    /// <summary>
+    /// The spot a hand left the window at and the screen it is on, while there is one. Null with no
+    /// saved spot, and with one that is on no screen there is now (a monitor unplugged or moved): the
+    /// window then goes to its chosen corner, and the spot stays saved for when its screen is back.
+    /// </summary>
+    private (PixelPoint At, Avalonia.Platform.Screen On)? SavedSpot()
+    {
+        if (_settings.Placed is not { } placed)
+            return null;
+
+        var at = new PixelPoint(placed.Left, placed.Top);
+        return Screens.ScreenFromPoint(at) is { } screen ? (at, screen) : null;
     }
 
     /// <summary>Watches for VRChat changing screen, only while the window is up.</summary>
@@ -391,12 +466,16 @@ internal sealed class DesktopNotifyWindow : Window
     }
 
     /// <summary>
-    /// Puts the window in its corner of the work area of <see cref="ScreenToUse"/>'s screen.
+    /// Puts the window where a hand left it, or in its corner of the work area of
+    /// <see cref="ScreenToUse"/>'s screen.
     /// </summary>
     /// <remarks>
-    /// The work area rather than the whole screen, so it does not sit on the taskbar. Which corner
-    /// lands where is <see cref="DesktopNotifySettings.Corner"/>, which is plain numbers and is
-    /// tested without a screen.
+    /// <para>The work area rather than the whole screen, so it does not sit on the taskbar. Which
+    /// corner lands where is <see cref="DesktopNotifySettings.Corner"/>, which is plain numbers and
+    /// is tested without a screen.</para>
+    /// <para>The saved spot is the window's top left, and nothing here saves it: a stack too tall to
+    /// hang below it pushes the window up only as far as it needs, and it is back on the spot when the
+    /// stack is shorter.</para>
     /// </remarks>
     private void Place()
     {
@@ -404,7 +483,18 @@ internal sealed class DesktopNotifyWindow : Window
         if (!IsVisible)
             return;
 
-        var screen = ScreenToUse();
+        var saved = SavedSpot();
+
+        // On a bottom spot the cards keep to the foot of the box, so a taller window does not leave a
+        // gap between them and the screen's edge. A window put somewhere by hand hangs them from the
+        // top, so they stay put as cards come and go.
+        var atBottom = saved is null && NotifyOverlaySettings.DownOf(_settings.Spot) < 0f;
+        _cards.VerticalAlignment = atBottom
+            ? Avalonia.Layout.VerticalAlignment.Bottom
+            : Avalonia.Layout.VerticalAlignment.Top;
+        _cards.Margin = new Thickness(0, 0, 0, atBottom && _corner.IsVisible ? ResizeCorner.Side + 4 : 0);
+
+        var screen = saved is { } kept ? kept.On : ScreenToUse();
 
         if (screen is null)
             return;
@@ -417,8 +507,10 @@ internal sealed class DesktopNotifyWindow : Window
         var height = (int)(Math.Max(Height, Bounds.Height) * scaling);
         var margin = (int)(DesktopNotifySettings.EdgeMargin * scaling);
 
-        var (x, y) = DesktopNotifySettings.Corner(
-            _settings.Spot, area.X, area.Y, area.Width, area.Height, width, height, margin);
+        var (x, y) = saved is { At: var at }
+            ? KeepOnScreen.Inside(new ScreenBox(at.X, at.Y, width, height), WindowSnap.Box(area))
+            : DesktopNotifySettings.Corner(
+                _settings.Spot, area.X, area.Y, area.Width, area.Height, width, height, margin);
 
         Position = new PixelPoint(x, y);
     }
@@ -497,15 +589,41 @@ internal sealed class DesktopNotifyWindow : Window
     private void ApplySize()
     {
         Width = PanelWidth * _wide;
-        MinHeight = _tall > DesktopPanelSize.Least ? OrdinaryHeight * _tall : 0;
+
+        // In edit mode the box has its size even with nothing in it, so there is something to drag.
+        _box.MinHeight = _editMode || _tall > DesktopPanelSize.Least ? OrdinaryHeight * _tall : 0;
         Place();
     }
 
-    /// <summary>The resize corner: there in edit mode, which is only ever seen while pop-ups are up.</summary>
+    /// <summary>The resize corner: there in edit mode, unless the window is locked or the hand is on.</summary>
     private void PaintCorner()
     {
-        _corner.IsVisible = _editMode;
+        _corner.IsVisible = _editMode && !_settings.Locked && !_settings.ClickThrough;
         ResizeCorner.Ink(_corner, _look.VRChat.Icon);
+    }
+
+    private void PaintBar()
+    {
+        _barHost.Child = PanelFrame.EditBar(_settings.Locked, _settings.ClickThrough);
+        _barLitTarget = null;
+    }
+
+    private void OnBarMoved(object? sender, PointerEventArgs e)
+    {
+        if (_barHost.Child is not Visual root)
+            return;
+
+        var under = OverlayTargets.At(root, e.GetPosition(root));
+        LightBar(Lit.Lights(under, editMode: true) ? under : null);
+    }
+
+    private void LightBar(OverlayTarget? target)
+    {
+        if (target == _barLitTarget || _barHost.Child is not Visual root)
+            return;
+
+        _barLitTarget = target;
+        _barLit.Show(root, target, DesignTokens.Vr);
     }
 
     /// <summary>Starts or stops watching the mouse for the corner, which a click-through window cannot hear.</summary>
