@@ -1311,7 +1311,10 @@ public sealed class OverlayDriver : IDisposable
             // Not in any paired group's instance: no roster or live read is made, and a link that
             // was open for the instance just left is closed.
             foreach (var paired in _servers)
+            {
+                FileQueued(paired, null);
                 paired.Link.Follow(null);
+            }
 
             ExpireAlert();
 
@@ -1324,7 +1327,10 @@ public sealed class OverlayDriver : IDisposable
         _lastGroupServer = server;
 
         foreach (var other in _servers.Where(s => s != server))
+        {
+            FileQueued(other, null);
             other.Link.Follow(null);
+        }
 
         // No ConfigureAwait(false) on these two, on purpose. What follows them builds Avalonia
         // controls, and Avalonia allows that only on the thread that owns them. The tick is called
@@ -1496,12 +1502,14 @@ public sealed class OverlayDriver : IDisposable
     {
         if (server.TokenRejected)
         {
+            FileQueued(server, null);
             server.Link.Follow(null);
             return false;
         }
 
         var asked = _shownChanges;
 
+        FileQueued(server, _instance);
         server.Link.Follow(_instance!.InstanceId, _instance.WorldId);
         await server.Link.PumpAsync(cancellationToken).ConfigureAwait(false);
 
@@ -1545,24 +1553,7 @@ public sealed class OverlayDriver : IDisposable
     {
         var raised = false;
 
-        // The Events screen. Only this instance's, newest first, and a fixed number of them:
-        // this is what just happened, not a record. The record is the server's audit log.
-        if (IsHere(@event.InstanceId, @event.WorldId))
-        {
-            Keep(@event);
-
-            if (@event.Person is { } person)
-                _known.Note(person.SubjectId, InfoOf(person));
-        }
-        else if (@event.IsModeration)
-        {
-            // A moderation row about somebody from this instance: the group they joined, the
-            // Discord they joined, a kick in another instance. It happened elsewhere, so it names
-            // no instance or another one; the server sent it for the one this link follows, and
-            // only because it is about somebody seen here. Nothing else is done with it: it is a
-            // line to read, never a roster change, a card or a keep-an-eye.
-            Keep(@event);
-        }
+        ListRow(@event, _instance, _state);
 
         // A flagged join is a card here even when this client reported the join itself. It
         // used to be skipped on the grounds that the reporting client "already knows", but
@@ -1589,17 +1580,81 @@ public sealed class OverlayDriver : IDisposable
         => _lookingSince is { } since && @event.At < since - LateAllowance;
 
     /// <summary>
-    /// Puts an event at the top of the Events screen, and drops the oldest past <see cref="MostEventsKept"/>.
+    /// Puts an event on the Events screen of the instance it belongs to: the one the link was
+    /// following when it names that, else another one a running client is in when it names that.
+    /// A moderation row naming neither stays with the one followed. Anything else is dropped.
+    /// </summary>
+    /// <remarks>
+    /// The link can still hold, or be sent, rows for the instance it followed before, and they must
+    /// not turn up under the one followed now.
+    /// </remarks>
+    private void ListRow(LiveEvent @event, InstanceLocation? followed, InstanceState followedState)
+    {
+        InstanceState state;
+
+        if (followed is not null && IsIn(followed, @event.InstanceId, @event.WorldId))
+        {
+            state = followedState;
+        }
+        else if (_live.FirstOrDefault(i => IsIn(i, @event.InstanceId, @event.WorldId)) is { } named)
+        {
+            state = StateOf(named);
+        }
+        else
+        {
+            // A moderation row about somebody from the instance followed: the group they joined,
+            // the Discord they joined, a kick in an instance no client of this PC is in. It names
+            // no instance or another one; the server sent it only because it is about somebody
+            // seen here. Nothing else is done with it: it is a line to read, never a roster
+            // change, a card or a keep-an-eye.
+            if (@event.IsModeration)
+                Keep(@event, followedState);
+
+            return;
+        }
+
+        // The Events screen. Newest first, and a fixed number of them: this is what just
+        // happened, not a record. The record is the server's audit log.
+        Keep(@event, state);
+
+        if (@event.Person is { } person)
+            state.Known.Note(person.SubjectId, InfoOf(person));
+    }
+
+    /// <summary>
+    /// Puts an event at the top of an Events screen, and drops the oldest past <see cref="MostEventsKept"/>.
     /// A moderation row the screen already has (the same event sent again after a reconnect) is not added twice.
     /// </summary>
-    private void Keep(LiveEvent @event)
+    private static void Keep(LiveEvent @event, InstanceState state)
     {
-        if (@event.IsModeration && _events.Any(kept => kept.IsModeration && string.Equals(kept.Id, @event.Id, StringComparison.Ordinal)))
+        var events = state.Events;
+
+        if (@event.IsModeration && events.Any(kept => kept.IsModeration && string.Equals(kept.Id, @event.Id, StringComparison.Ordinal)))
             return;
 
-        _events.Insert(0, @event);
-        if (_events.Count > MostEventsKept)
-            _events.RemoveRange(MostEventsKept, _events.Count - MostEventsKept);
+        events.Insert(0, @event);
+        if (events.Count > MostEventsKept)
+            events.RemoveRange(MostEventsKept, events.Count - MostEventsKept);
+    }
+
+    /// <summary>
+    /// Called before a link is told what to follow. Where it was following an instance that a
+    /// client is still in, what it has queued is put on that instance's list first, because
+    /// afterwards the moderation rows are dropped and the rest no longer counts as here. They are
+    /// only rows: no card is raised for an instance no longer followed.
+    /// </summary>
+    private void FileQueued(Server server, InstanceLocation? next)
+    {
+        var followed = server.Following;
+        server.Following = next;
+
+        if (followed is null || Equals(followed, next) || !_live.Contains(followed))
+            return;
+
+        var state = StateOf(followed);
+
+        foreach (var @event in server.Link.Drain())
+            ListRow(@event, followed, state);
     }
 
     /// <summary>
@@ -1960,6 +2015,9 @@ public sealed class OverlayDriver : IDisposable
 
         /// <summary>Live updates for this server: the socket first, long polling behind it.</summary>
         public required LiveLink Link { get; init; }
+
+        /// <summary>The instance <see cref="Link"/> was last told to follow, or null.</summary>
+        public InstanceLocation? Following { get; set; }
 
         /// <summary>Null when the roster is due now: never read, or a live event changed it.</summary>
         public DateTimeOffset? LastContextAttempt { get; set; }

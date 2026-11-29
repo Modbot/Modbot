@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using Modbot.Companion.Ingest;
 using Modbot.Companion.Instances;
 using Modbot.Companion.Overlay;
@@ -68,13 +69,47 @@ public class OverlayDriverClientSwitchTests
         }
     }
 
-    private static Setup Build()
+    /// <summary>A live socket the test writes to. It also stands in for the factory.</summary>
+    private sealed class Socket : ILiveSocket, ILiveSocketFactory
+    {
+        private readonly Channel<LiveSocketMessage> _messages = Channel.CreateUnbounded<LiveSocketMessage>();
+        private int _asked;
+
+        public Task<LiveConnect> ConnectAsync(ServerPairing pairing, string? instanceId, string? worldId, string? after, CancellationToken cancellationToken)
+            => Task.FromResult(new LiveConnect(LiveConnectOutcome.Connected, this));
+
+        public async Task<LiveSocketMessage?> ReceiveAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _asked);
+            return await _messages.Reader.ReadAsync(cancellationToken);
+        }
+
+        public Task SubscribeAsync(string instanceId, string? worldId, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task CloseAsync() => Task.CompletedTask;
+
+        public void Dispose()
+        {
+        }
+
+        /// <summary>Sends one event, and returns once the link has queued it and asked for the next.</summary>
+        public async Task Send(LiveEvent @event)
+        {
+            var before = Volatile.Read(ref _asked);
+            _messages.Writer.TryWrite(new LiveSocketMessage("event", @event));
+
+            while (Volatile.Read(ref _asked) == before)
+                await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+    }
+
+    private static Setup Build(ILiveSocketFactory? sockets = null)
     {
         var presenter = new RecordingPresenter();
         var reads = new Reads();
         var clock = new FakeClock();
         var popUps = new PopUps(clock);
-        var driver = new OverlayDriver(presenter, reads, clock, popUps: popUps);
+        var driver = new OverlayDriver(presenter, reads, clock, sockets: sockets, popUps: popUps);
         driver.Add(new ServerPairing("cats", new Uri("https://cats.example"), "token", "grp_cats"), "Cat Lounge");
 
         return new Setup(driver, presenter, reads, clock, popUps);
@@ -266,6 +301,7 @@ public class OverlayDriverClientSwitchTests
     public async Task AfterSwitchingBackWhatHappenedInBetweenIsListedAndRaisesNothing()
     {
         var setup = Build();
+        setup.Reads.Rosters["1"] = ["Jo"];
         setup.Driver.FollowClients([Client(Main, Location("1")), Client(Second, Location("2", synced: false))]);
         await setup.Tick();
         setup.Driver.ChooseInstance(Second);
@@ -297,6 +333,70 @@ public class OverlayDriverClientSwitchTests
         var screen = await Hear(setup, Flagged("Jo", "1", setup.Clock.UtcNow - TimeSpan.FromMinutes(20)));
 
         Assert.NotNull(screen.Alert);
+    }
+
+    private static LiveEvent Moderation(string id, DateTimeOffset at, string? instance = null)
+        => new(
+            id,
+            id,
+            "fact",
+            at,
+            instance,
+            null,
+            Flagged: false,
+            Reason: null,
+            ByThisDevice: false,
+            WorldId: instance is null ? null : World,
+            Sentence: "Kai joined the group.",
+            Origin: "VRChat");
+
+    private static async Task<(Setup Setup, Socket Socket)> Connected()
+    {
+        var socket = new Socket();
+        var setup = Build(socket);
+        setup.Driver.FollowClients([Client(Main, Location("1")), Client(Second, Location("2"))]);
+
+        // The first tick starts the connect, the second takes it.
+        await setup.Tick();
+        await setup.Tick();
+
+        return (setup, socket);
+    }
+
+    [Fact]
+    public async Task ARowNamingTheInstanceJustLeftIsNeverListedUnderTheOneNowShown()
+    {
+        var (setup, socket) = await Connected();
+        setup.Driver.ChooseInstance(Second);
+        await setup.Tick();
+
+        // Sent before the server heard of the switch.
+        await socket.Send(Moderation("kick", setup.Clock.UtcNow, "1"));
+        await setup.Tick();
+
+        Assert.Empty(setup.Driver.Events);
+
+        setup.Driver.ChooseInstance(Main);
+
+        Assert.Equal(["kick"], setup.Driver.Events.Select(e => e.Id));
+    }
+
+    [Fact]
+    public async Task RowsQueuedAtASwitchStayOnTheListOfTheInstanceTheyCameFor()
+    {
+        var (setup, socket) = await Connected();
+        var now = setup.Clock.UtcNow;
+        await socket.Send(Joined("Jo", now) with { InstanceId = "1", WorldId = World });
+        await socket.Send(Moderation("group", now));
+
+        setup.Driver.ChooseInstance(Second);
+        await setup.Tick();
+
+        Assert.Empty(setup.Driver.Events);
+
+        setup.Driver.ChooseInstance(Main);
+
+        Assert.Equal(["group", "row-Jo"], setup.Driver.Events.Select(e => e.Id));
     }
 
     [Fact]
