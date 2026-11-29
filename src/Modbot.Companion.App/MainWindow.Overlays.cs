@@ -30,64 +30,31 @@ public sealed partial class MainWindow
     private SliderRow _notifyWidth = null!;
     private bool _notifyWired;
 
+    // The places the last build of the card made for what changes.
+    private Border? _notifyPill;
+    private StackPanel? _notifyStatus;
+
     private NotifyOverlaySettings NotifySettings => _snapshot.NotifyOverlayOrNone.SettingsOrDefault;
 
     /// <summary>The notification overlay's card, added to the page under the main overlay's.</summary>
     private void RenderNotificationOverlay()
     {
-        var notifications = _snapshot.NotifyOverlayOrNone;
-        var settings = notifications.SettingsOrDefault;
+        var settings = NotifySettings;
 
         WireNotifyControls();
 
         Quietly(() =>
         {
             _notifyOnBox.IsChecked = settings.On;
-            _notifyAcross.Follow(settings.Across);
-            _notifyDown.Follow(settings.Down);
-            _notifyDistance.Follow(settings.Distance);
-            _notifyWidth.Follow(settings.Width);
+            FollowNotifySliders();
         });
 
         DetachFromParent(_notifyOnBox);
 
-        var pill = !settings.On
-            ? Ui.Pill("Off", Ui.T.Palette.TextFaint, Ui.T.Palette.Surface2)
-            : notifications.Attached
-                ? Ui.Pill("Attached", Ui.T.Palette.Ok, Ui.T.Palette.OkDim)
-                : notifications.State switch
-                {
-                    "refused" => Ui.Pill("Refused", Ui.T.Palette.Danger, Ui.T.Palette.DangerDim),
-                    OverlayStatus.CouldNotStartState => Ui.Pill("Could not start", Ui.T.Palette.Danger, Ui.T.Palette.DangerDim),
-                    "SteamVR not installed" or "not set up" => Ui.Pill("No SteamVR", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
-                    _ => Ui.Pill("Not running", Ui.T.Palette.Warn, Ui.T.Palette.WarnDim),
-                };
+        _notifyPill = new Border();
+        _notifyStatus = new StackPanel { Spacing = 12 };
 
-        var lines = new StackPanel { Spacing = 12, Children = { _notifyOnBox } };
-
-        // What failed, as the main panel's card says it under its own pill.
-        if (settings.On && notifications.State == OverlayStatus.CouldNotStartState)
-            lines.Children.Add(Ui.Text(notifications.Detail, Ui.T.Density.TextSmall, Ui.T.TextBrush));
-
-        // Only while something is running is there anything to say about it.
-        if (settings.On && notifications.Attached)
-        {
-            var stats = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 10 };
-            Control[] tiles =
-            [
-                Ui.Stat("attached since", Clock(notifications.AttachedAt)),
-                Ui.Stat("frames drawn", $"{notifications.FramesDrawn:N0}"),
-                Ui.Stat("pop-ups up", $"{notifications.PopUps:N0}"),
-            ];
-
-            for (var index = 0; index < tiles.Length; index++)
-            {
-                Grid.SetColumn(tiles[index], index);
-                stats.Children.Add(tiles[index]);
-            }
-
-            lines.Children.Add(stats);
-        }
+        var lines = new StackPanel { Spacing = 12, Children = { _notifyOnBox, _notifyStatus } };
 
         lines.Children.Add(_notifyAcross.Build("Across"));
         lines.Children.Add(_notifyDown.Build("Down"));
@@ -106,7 +73,49 @@ public sealed partial class MainWindow
         });
         lines.Children.Add(reset);
 
-        _body.Children.Add(Ui.Card(lines, "Notification overlay", pill));
+        _body.Children.Add(Ui.Card(lines, "Notification overlay", _notifyPill));
+
+        // Filled now as well as on each refresh: until it is, the pill and the status are empty.
+        FillNotifyStatus();
+    }
+
+    private void FollowNotifySliders()
+    {
+        var settings = NotifySettings;
+
+        _notifyAcross.Follow(settings.Across);
+        _notifyDown.Follow(settings.Down);
+        _notifyDistance.Follow(settings.Distance);
+        _notifyWidth.Follow(settings.Width);
+    }
+
+    /// <summary>The card's pill and status, put in where they stand.</summary>
+    private void FillNotifyStatus()
+    {
+        if (_notifyPill is null || _notifyStatus is null)
+            return;
+
+        var notifications = _snapshot.NotifyOverlayOrNone;
+        var on = notifications.SettingsOrDefault.On;
+
+        _notifyPill.Child = StatePill(on, notifications.Attached, notifications.State);
+        _notifyStatus.Children.Clear();
+
+        // What failed, as the main panel's status says it.
+        if (on && notifications.State == OverlayStatus.CouldNotStartState)
+            _notifyStatus.Children.Add(Ui.Text(notifications.Detail, Ui.T.Density.TextSmall, Ui.T.TextBrush));
+
+        // Only while something is running is there anything to say about it.
+        if (on && notifications.Attached)
+        {
+            _notifyStatus.Children.Add(StatTiles(
+                Ui.Stat("attached since", Clock(notifications.AttachedAt)),
+                Ui.Stat("frames drawn", $"{notifications.FramesDrawn:N0}"),
+                Ui.Stat("pop-ups up", $"{notifications.PopUps:N0}")));
+        }
+
+        // Hidden while empty, so it leaves no gap of its own.
+        _notifyStatus.IsVisible = _notifyStatus.Children.Count > 0;
     }
 
     private void WireNotifyControls()

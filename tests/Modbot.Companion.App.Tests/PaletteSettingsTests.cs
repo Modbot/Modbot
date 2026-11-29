@@ -191,9 +191,9 @@ public sealed class PaletteSettingsTests
             Pick(window, "push speed");
             var before = Card(window, "SteamVR");
 
-            // What the headset overlay does about once a second while it draws.
+            // What taking hold of the panel in the headset does.
             window.Render(
-                Snapshot with { Overlay = OverlayStatus.None with { FramesDrawn = 1 } },
+                Snapshot with { Overlay = OverlayStatus.None with { Holding = "Left hand" } },
                 MainWindowActions.None);
             Dispatcher.UIThread.RunJobs();
 

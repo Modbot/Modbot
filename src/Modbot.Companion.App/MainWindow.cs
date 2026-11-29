@@ -706,13 +706,13 @@ public sealed partial class MainWindow : Window
 
         var ignored = _page switch
         {
-            Page.Events => Parts.Log | Parts.Overlays | Parts.Settings,
-            Page.SteamVr => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared,
-            Page.Log => Parts.Events | Parts.Overlays | Parts.Servers,
+            Page.Events => Parts.Log | Parts.Overlays | Parts.Settings | Parts.Shared,
+            Page.SteamVr => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared | Parts.PanelStatus,
+            Page.Log => Parts.Events | Parts.Overlays | Parts.Servers | Parts.Shared,
             Page.Settings => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
-            Page.Credits => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers,
-            Page.Debug => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers,
-            _ => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings,
+            Page.Credits => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
+            Page.Debug => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared,
+            _ => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Shared,
         };
 
         return drawn.LooksTheSameAs(Ignoring(_snapshot, drawn, ignored));
@@ -741,9 +741,16 @@ public sealed partial class MainWindow : Window
 
         /// <summary>
         /// What the Overlay card shows, wherever the snapshot carries it. The Settings and SteamVR
-        /// pages put it into the card's kept controls, and no other card of theirs shows it.
+        /// pages put it into the card's kept controls, and no other card of theirs shows it. No
+        /// other page shows it at all.
         /// </summary>
         Shared = 32,
+
+        /// <summary>
+        /// The headset panels' status and what the SteamVR page's sliders are at. That page puts
+        /// them in where they stand (<see cref="RefreshSteamVr"/>).
+        /// </summary>
+        PanelStatus = 64,
     }
 
     /// <summary>
@@ -818,6 +825,10 @@ public sealed partial class MainWindow : Window
             };
         }
 
+        // After the shared values, which are kept in the same two rows.
+        if (parts.HasFlag(Parts.PanelStatus))
+            next = IgnoringPanelStatus(next, drawn);
+
         return next;
     }
 
@@ -853,6 +864,7 @@ public sealed partial class MainWindow : Window
                 break;
             case Page.SteamVr:
                 SharedOverlayOn(Page.SteamVr).Refresh();
+                RefreshSteamVr();
                 break;
             case Page.Events or Page.Log or Page.Credits or Page.Debug:
                 break;
@@ -1600,81 +1612,20 @@ public sealed partial class MainWindow : Window
 
         DetachFromParent(_overlayOnBox);
 
-        var pill = !overlay.On
-            ? Ui.Pill("Off", Ui.T.Palette.TextFaint, Ui.T.Palette.Surface2)
-            : overlay.Attached
-                ? Ui.Pill("Attached", Ui.T.Palette.Ok, Ui.T.Palette.OkDim)
-                : overlay.State switch
-                {
-                    "refused" => Ui.Pill("Refused", Ui.T.Palette.Danger, Ui.T.Palette.DangerDim),
-                    OverlayStatus.CouldNotStartState => Ui.Pill("Could not start", Ui.T.Palette.Danger, Ui.T.Palette.DangerDim),
-                    "SteamVR not installed" or "not set up" => Ui.Pill("No SteamVR", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
-                    _ => Ui.Pill("Not running", Ui.T.Palette.Warn, Ui.T.Palette.WarnDim),
-                };
+        RenderSteamVrStatus(overlay.On);
 
-        // The placement settings stay whichever way the switch is set: a moderator arranges where
+        _body.Children.Add(SharedOverlayCard(Page.SteamVr));
+
+        // The settings stay on the page whichever way the switch is set: a moderator arranges where
         // the panel will sit and then turns it on, not the other way round. What goes away while
         // it is off is only what there is nothing to report on.
-        var top = new StackPanel
+        var controls = new StackPanel
         {
             Spacing = 12,
             Children = { _overlayOnBox, Ui.Field("Button place", ButtonPlaceChoices(_snapshot.OverlayButtonPlace)), Ui.Field("Shortcut", ShortcutChoices(_snapshot.OverlayButtonShortcut)), Ui.Field("Hold time", HoldChoices(_snapshot.OverlayButtonShortcut)), _pushSpeed.Build("Push speed"), _gripSensitivity.Build("Grip sensitivity") },
         };
-        Control header = pill;
 
-        if (overlay.On)
-        {
-            var attach = Ui.Button("Look for SteamVR now");
-            attach.Click += (_, _) => _actions.AttachSteamVr();
-            header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { pill, attach } };
-
-            var stats = new Grid
-            {
-                ColumnDefinitions = new ColumnDefinitions("*,*,*"),
-                ColumnSpacing = 10,
-            };
-
-            Control[] tiles =
-            [
-                Ui.Stat("attached since", Clock(overlay.AttachedAt)),
-                Ui.Stat("frames drawn", $"{overlay.FramesDrawn:N0}"),
-                Ui.Stat("last drawn", Clock(overlay.LastDrawnAt)),
-            ];
-
-            for (var index = 0; index < tiles.Length; index++)
-            {
-                Grid.SetColumn(tiles[index], index);
-                stats.Children.Add(tiles[index]);
-            }
-
-            top.Children.Add(Ui.Text(overlay.Detail, Ui.T.Density.TextSmall, Ui.T.TextBrush));
-            top.Children.Add(stats);
-        }
-
-        _body.Children.Add(SharedOverlayCard(Page.SteamVr));
-        _body.Children.Add(Ui.Card(top, "SteamVR", header));
-
-        if (overlay.On)
-        {
-            var showing = new StackPanel
-            {
-                Spacing = 6,
-                Children =
-                {
-                    Line("Screen", overlay.Showing),
-                    Line("People", $"{overlay.People:N0}"),
-                    Line("Roster", overlay.RosterAge),
-                    Line("Alert", overlay.Alert ?? "none"),
-                    Line("Problem", overlay.Problem ?? "none"),
-                    Line("Reading from", overlay.FollowingServer ?? "no server"),
-                },
-            };
-
-            if (overlay.PinnedSample is { } pinned)
-                showing.Children.Add(Line("Pinned sample", pinned));
-
-            _body.Children.Add(Ui.Card(showing, "Showing"));
-        }
+        _body.Children.Add(Ui.Card(controls, "SteamVR"));
 
         _body.Children.Add(Ui.Card(PlacementControls(overlay.PlacementOrDefault, overlay.Holding), "Placement"));
 
@@ -1743,8 +1694,8 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Where the panel is and how it looks: the anchor as a row of choices, the offset as read,
-    /// the size and curve as sliders, and one button that brings it back in front of the head.
+    /// Where the panel is and how it looks: the anchor as a row of choices, the size and curve as
+    /// sliders, and one button that brings it back in front of the head.
     /// </summary>
     private Control PlacementControls(OverlayPlacement placement, string? holding)
     {
@@ -1772,23 +1723,14 @@ public sealed partial class MainWindow : Window
         var reset = Ui.Button("Put it back in front of me");
         reset.Click += (_, _) => _actions.PutOverlayBack();
 
-        var offset = placement.Offset;
-        var where = placement.Anchor switch
-        {
-            OverlayAnchor.World => $"{offset.X:0.00} m, {offset.Y:0.00} m up, {-offset.Z:0.00} m into the room",
-            _ => $"{offset.X:0.00} m right, {-offset.Y:0.00} m down, {-offset.Z:0.00} m ahead",
-        };
-
         var lines = new StackPanel
         {
             Spacing = 10,
             Children =
             {
                 Ui.Field("Fixed to", anchors),
-                Line("Offset", where),
                 _widthSlider.Build("Width"),
                 _curveSlider.Build("Curve"),
-                Line("Picture", $"{OverlayHost.DefaultResolution}×{OverlayHost.DefaultResolution}"),
                 reset,
             },
         };
