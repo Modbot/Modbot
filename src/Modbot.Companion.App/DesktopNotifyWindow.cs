@@ -29,9 +29,10 @@ namespace Modbot.Companion.App;
 /// activated, and on Windows it is marked as a window that cannot be activated. Outside edit mode a
 /// click passes straight through it — so a moderator who clicks where it happens to be is clicking
 /// the game. There is nothing on it to press then, except while the update prompt is up
-/// (<c>UpdatePrompt</c>): then a click lands on the window, for its Update and Later buttons. It is
-/// still never activated, so VRChat keeps the keyboard, and it is click-through again the moment the
-/// prompt is answered (update checking design §10).</para>
+/// (<c>UpdatePrompt</c>): then, with the plain hand, a click lands on the window, for its Update and
+/// Later buttons. It is still never activated, so VRChat keeps the keyboard, and it is click-through
+/// again the moment the prompt is answered (update checking design §10). With the slashed hand a
+/// click passes through the buttons too (<see cref="DesktopNotifyClicks"/>).</para>
 /// <para><strong>It sits where it was put.</strong> Where a hand last dragged it, or else one of the
 /// six corners from settings, on the screen VRChat's window is on while there is one, so it is where
 /// the moderator is looking, and otherwise on the screen Modbot's own window is on. From a corner it
@@ -43,9 +44,9 @@ namespace Modbot.Companion.App;
 /// at the bottom right drags it up to twice its ordinary size. The text keeps its size; the extra
 /// room is room for more pop-ups. In a corner of the screen the drag grows it away from the anchored
 /// edges: pull toward the middle of the screen. Two quick clicks on the corner put it back in its
-/// chosen corner at its ordinary size. With the hand on, only the bar and a card's buttons answer
-/// the mouse. Locked in edit mode with the hand off, only the bar does, and the cards while there
-/// are any; the empty parts of the window pass a click through.</para>
+/// chosen corner at its ordinary size. With the hand slashed, only the bar answers the mouse.
+/// Locked in edit mode with the plain hand, only the bar does, and the cards while there are any;
+/// the empty parts of the window pass a click through.</para>
 /// <para><strong>Nothing is drawn while nothing is happening.</strong> Outside edit mode an empty
 /// stack hides the window outright rather than leaving an empty frame in the corner, which is the
 /// thing that makes people turn overlays off.</para>
@@ -553,20 +554,17 @@ internal sealed class DesktopNotifyWindow : Window
     /// <summary>Whether a card with buttons is up.</summary>
     private bool AskUp => _drawn.PopUps.Any(p => p.Ask is not null);
 
-    /// <summary>
-    /// Whether only parts of the window take clicks: with the hand on, or locked in edit mode, when
-    /// the empty parts of the window have nothing to answer with.
-    /// </summary>
-    private bool PartsOnly => _settings.ClickThrough || (_editMode && _settings.Locked);
+    /// <summary>What the hand, edit mode, the lock and the cards say about the mouse now.</summary>
+    private DesktopNotifyClicks Clicks => new(_settings.ClickThrough, _editMode, _settings.Locked, AskUp);
 
     /// <summary>
     /// Whether a click lands on the window now; otherwise it goes through to the game. In edit mode
-    /// or while a card with buttons is up. With the hand on, only over the bar or a card's button;
-    /// locked in edit mode, only over the bar and the cards. And for the whole of a drag or a
-    /// resize. It is never activated either way.
+    /// or while a card with buttons is up. With the hand slashed, only over the bar; locked in edit
+    /// mode, only over the bar and the cards. And for the whole of a drag or a resize. It is never
+    /// activated either way.
     /// </summary>
     private bool TakesClicks
-        => _drag is not null || _resizing is not null || (PartsOnly ? _overPart : _editMode || AskUp);
+        => _drag is not null || _resizing is not null || Clicks.TakesClicks(_overPart);
 
     /// <summary>Asks Windows for what <see cref="TakesClicks"/> now says, and lets go of any light once the mouse can no longer be heard.</summary>
     private void PassOrTakeClicks()
@@ -588,7 +586,7 @@ internal sealed class DesktopNotifyWindow : Window
     /// </summary>
     private void WatchTheMouseWhileNeeded()
     {
-        if (IsVisible && PartsOnly && (_editMode || AskUp) && OperatingSystem.IsWindows())
+        if (IsVisible && Clicks.NeedsWatch && OperatingSystem.IsWindows())
         {
             _throughWatch.Start();
             WatchTheMouse();
@@ -607,9 +605,9 @@ internal sealed class DesktopNotifyWindow : Window
         if (!GetCursorPos(out var mouse))
             return;
 
-        var over = (_barHost.IsVisible && _barHost.Child is { } bar && Over(bar, mouse))
-            || OverAButton(mouse)
-            || (!_settings.ClickThrough && _cards.Content is not null && Over(_cards, mouse));
+        var over = Clicks.IsPart(
+            overBar: _barHost.IsVisible && _barHost.Child is { } bar && Over(bar, mouse),
+            overCards: _cards.Content is not null && Over(_cards, mouse));
         if (_overPart == over)
             return;
 
@@ -626,11 +624,6 @@ internal sealed class DesktopNotifyWindow : Window
         var bottomRight = part.PointToScreen(new Point(part.Bounds.Width, part.Bounds.Height));
         return at.X >= topLeft.X && at.X < bottomRight.X && at.Y >= topLeft.Y && at.Y < bottomRight.Y;
     }
-
-    private bool OverAButton(MousePoint mouse)
-        => _cards.Content is Visual root
-            && root.GetVisualRoot() is not null
-            && OverlayTargets.At(root, root.PointToClient(new PixelPoint(mouse.X, mouse.Y))) is OverlayTarget.AnswerPopUp;
 
     private bool ApplyStyle()
     {
@@ -677,7 +670,7 @@ internal sealed class DesktopNotifyWindow : Window
         Place();
     }
 
-    /// <summary>The resize corner: there in edit mode, unless the window is locked or the hand is on.</summary>
+    /// <summary>The resize corner: there in edit mode, unless the window is locked or the hand is slashed.</summary>
     private void PaintCorner()
     {
         _corner.IsVisible = _editMode && !_settings.Locked && !_settings.ClickThrough;
@@ -733,8 +726,8 @@ internal sealed class DesktopNotifyWindow : Window
     }
 
     /// <summary>
-    /// A press on the box: a card's button answers. Anywhere else, in edit mode, moves the window,
-    /// unless it is locked or the hand is on.
+    /// A press on the box: a card's button answers, unless the hand is slashed. Anywhere else, in
+    /// edit mode, moves the window, unless it is locked or the hand is slashed.
     /// </summary>
     private void OnBoxPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -742,7 +735,8 @@ internal sealed class DesktopNotifyWindow : Window
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
 
-        if (_cards.Content is Visual root
+        if (Clicks.ButtonsAnswer
+            && _cards.Content is Visual root
             && OverlayTargets.At(root, e.GetPosition(root)) is OverlayTarget.AnswerPopUp answer)
         {
             PopUpAnswered?.Invoke(answer.Id, answer.Yes);

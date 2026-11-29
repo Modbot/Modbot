@@ -21,7 +21,9 @@ namespace Modbot.Overlay;
 /// The one difference is where it goes when it is let go: back onto the head, where the hand left
 /// it as seen from the eyes, because a pop-up belongs in the corner of the view wherever the
 /// moderator looks. Nothing on it but the bar can be tapped, and the two buttons of the update
-/// prompt while it is up (<c>UpdatePrompt</c>).</para>
+/// prompt while it is up (<c>UpdatePrompt</c>). With the hand slashed the hands pass through the
+/// panel, those two buttons included, and only the bar answers; the desktop pop-up window follows
+/// the same rule.</para>
 /// <para><strong>A box to take hold of.</strong> It used to draw nothing at all while there were
 /// no pop-ups, which left nothing to grab. It now draws a dashed outline of itself while it can be
 /// moved; locked, the outline goes and an empty panel draws nothing again until a ray lands on it
