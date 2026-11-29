@@ -31,6 +31,12 @@ public static class ChatView
     /// <summary>The microphone picture on the chat's button, in layout pixels.</summary>
     private const double MicPicture = 28;
 
+    /// <summary>
+    /// The widest the microphone button's words get beside the headset's text box, in layout pixels, so a
+    /// long notice or Getting ready does not push the box off the panel.
+    /// </summary>
+    private const double NarrowMicWords = 92;
+
     /// <summary>The room kept clear on the far side of a bubble, so the two sides read apart.</summary>
     private const double SideRoom = 40;
 
@@ -91,7 +97,7 @@ public static class ChatView
         if (screen.Mic is not { } mic)
             return null;
 
-        var button = MicButton(mic, frame, look);
+        var button = MicButton(mic, frame, look, narrow: words is not null);
         var top = new Thickness(0, 6, 0, 0);
 
         if (words is null)
@@ -105,8 +111,18 @@ public static class ChatView
         var box = WordBox(words, look);
         var send = SendButton(look);
 
+        // The box and Send stay one line tall along the bottom, so they do not move or grow when the
+        // microphone's words take more lines.
+        foreach (var beside in new[] { box, send })
+        {
+            beside.Height = MicPicture + 12 + (2 * VRChatLook.EdgeWidth);
+            beside.VerticalAlignment = VerticalAlignment.Bottom;
+        }
+
         send.Margin = new Thickness(6, 0, 0, 0);
         button.Margin = new Thickness(6, 0, 0, 0);
+        button.VerticalAlignment = VerticalAlignment.Bottom;
+        button.MinHeight = box.Height;
 
         Grid.SetColumn(send, 1);
         Grid.SetColumn(button, 2);
@@ -172,7 +188,8 @@ public static class ChatView
     /// (<see cref="OverlayTarget.ChatMic"/>, or <paramref name="target"/> where another panel draws it),
     /// so a ray or a click on any part of it is a tap.
     /// </summary>
-    public static Border MicButton(ChatMicScreen mic, int frame, OverlayLook look, OverlayTarget? target = null)
+    /// <param name="narrow">Whether the words wrap, with the percent or the level meter under them, to leave room beside the button.</param>
+    public static Border MicButton(ChatMicScreen mic, int frame, OverlayLook look, OverlayTarget? target = null, bool narrow = false)
     {
         ArgumentNullException.ThrowIfNull(mic);
         ArgumentNullException.ThrowIfNull(look);
@@ -203,19 +220,32 @@ public static class ChatView
         label.TextWrapping = TextWrapping.NoWrap;
         label.FontWeight = FontWeight.SemiBold;
         label.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(label);
+
+        // Where the button's words and what follows them go: along the row, or one under the other.
+        var after = row;
+
+        if (narrow)
+        {
+            label.TextWrapping = TextWrapping.Wrap;
+            label.MaxWidth = NarrowMicWords;
+            after = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(after);
+        }
+
+        after.Children.Add(label);
 
         if (mic.PercentText.Length > 0)
         {
             var percent = Words(mic.PercentText, v.Subtext, t);
             percent.VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(percent);
+            after.Children.Add(percent);
         }
         else if (mic.State is DictateState.Listening)
         {
             var meter = ButtonView.Meter(mic.Level, bright, track, 6, 14);
             meter.VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(meter);
+            meter.HorizontalAlignment = HorizontalAlignment.Left;
+            after.Children.Add(meter);
         }
 
         return new Border
