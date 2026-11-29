@@ -243,17 +243,20 @@ public sealed record CompanionAppSnapshot(
     /// <summary>Whether the window's X hides it to the tray, for the Settings page's Close to tray box and the Quit button.</summary>
     public bool CloseToTray { get; init; } = true;
 
-    /// <summary>Whether the lock and the hand show on the panels, for the SteamVR page's Edit mode switch.</summary>
+    /// <summary>Whether the lock and the hand show on the panels, for the Overlay card's Edit mode switch.</summary>
     public bool OverlayEditMode { get; init; }
 
-    /// <summary>Whether the overlay takes its colours from VRChat's palette, for the SteamVR page's Colours choice.</summary>
+    /// <summary>Whether the overlay takes its colours from VRChat's palette, for the Overlay card's Colours choice.</summary>
     public bool VRChatColours { get; init; }
 
     /// <summary>Where the show and hide button sits, for the SteamVR page's Button place choice.</summary>
     public ButtonPlace OverlayButtonPlace { get; init; }
 
-    /// <summary>Whether the show and hide button is in the headset, for the SteamVR page's Show VR button switch.</summary>
+    /// <summary>Whether Modbot's button is shown, for the Overlay card's Show Modbot button switch.</summary>
     public bool OverlayButtonOn { get; init; } = true;
+
+    /// <summary>What the headset and the desktop share, for the Overlay card.</summary>
+    public SharedOverlaySettings SharedOverlay { get; init; } = SharedOverlaySettings.Default;
 
     /// <summary>The button's stick shortcut, for the SteamVR page's Shortcut and Hold time choices.</summary>
     public ButtonShortcut OverlayButtonShortcut { get; init; } = ButtonShortcut.Default;
@@ -568,6 +571,7 @@ public sealed class CompanionAppState
             VRChatColours = Settings.VRChatColours,
             OverlayButtonPlace = Settings.OverlayButtonPlace,
             OverlayButtonOn = Settings.SharedOverlay.ShowButton,
+            SharedOverlay = Settings.SharedOverlay,
             OverlayButtonShortcut = Settings.OverlayButtonShortcut,
             Talk = Settings.Talk,
             TalkProblem = TalkProblem,

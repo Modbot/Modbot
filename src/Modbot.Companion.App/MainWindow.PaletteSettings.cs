@@ -36,12 +36,19 @@ public sealed partial class MainWindow
     {
         var entries = new List<SettingEntry>();
 
+        // The Overlay card is on both pages and listed once: on the SteamVR page when that one is
+        // open, so a jump stays there, and on the Settings page otherwise.
+        var sharedHome = _page is Page.SteamVr ? Page.SteamVr : Page.Settings;
+
         foreach (var page in new[] { Page.Settings, Page.SteamVr })
         {
             ReadPage(page, drawn =>
             {
                 foreach (var (title, card) in CardsIn(drawn))
                 {
+                    if (title == SharedOverlayCardTitle && page != sharedHome)
+                        continue;
+
                     entries.Add(new SettingEntry(page, title, null));
                     entries.AddRange(SettingsIn(card)
                         .Where(s => s.Label.Length > 0)

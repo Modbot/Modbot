@@ -7,8 +7,9 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The notification overlay's card on the SteamVR page: the switch, where on the screen it sits,
-/// how big it is and how long a pop-up stays.
+/// The notification overlay's card on the SteamVR page: the switch, where in the view the panel
+/// sits and how big it is. The spot, the opacity and how long a pop-up stays are on the Overlay
+/// card.
 /// </summary>
 /// <remarks>
 /// <para>Its own file because the two overlays are two things with two sets of settings, and the
@@ -27,8 +28,6 @@ public sealed partial class MainWindow
     private Slider _notifyDown = null!;
     private Slider _notifyDistance = null!;
     private Slider _notifyWidth = null!;
-    private Slider _notifyOpacity = null!;
-    private Slider _notifySeconds = null!;
     private bool _notifyWired;
 
     private NotifyOverlaySettings NotifySettings => _snapshot.NotifyOverlayOrNone.SettingsOrDefault;
@@ -48,12 +47,10 @@ public sealed partial class MainWindow
             Refill(_notifyDown, settings.Down);
             Refill(_notifyDistance, settings.Distance);
             Refill(_notifyWidth, settings.Width);
-            Refill(_notifyOpacity, settings.Opacity);
-            Refill(_notifySeconds, settings.Seconds);
         });
 
         foreach (var control in new Control[]
-            { _notifyOnBox, _notifyAcross, _notifyDown, _notifyDistance, _notifyWidth, _notifyOpacity, _notifySeconds })
+            { _notifyOnBox, _notifyAcross, _notifyDown, _notifyDistance, _notifyWidth })
         {
             DetachFromParent(control);
         }
@@ -96,13 +93,10 @@ public sealed partial class MainWindow
             lines.Children.Add(stats);
         }
 
-        lines.Children.Add(Ui.Field("Where on the screen", Spots(settings.Spot, settings.Placed is not null)));
         lines.Children.Add(Ui.Field($"Across {settings.Across:0.00} m", Stepper(_notifyAcross, 0.02)));
         lines.Children.Add(Ui.Field($"Down {settings.Down:0.00} m", Stepper(_notifyDown, 0.02)));
         lines.Children.Add(Ui.Field($"Distance {settings.Distance:0.00} m", Stepper(_notifyDistance, 0.05)));
         lines.Children.Add(Ui.Field($"Width {settings.Width:0.00} m", Stepper(_notifyWidth, 0.05)));
-        lines.Children.Add(Ui.Field($"Opacity {settings.Opacity:0%}", Stepper(_notifyOpacity, 0.05)));
-        lines.Children.Add(Ui.Field($"Pop-up stays {settings.Seconds:0} s", Stepper(_notifySeconds, 1)));
 
         var reset = Ui.Button("Put it back");
         // Where the panel was put is what goes back; the spot, the time and the opacity are the
@@ -119,25 +113,6 @@ public sealed partial class MainWindow
         _body.Children.Add(Ui.Card(lines, "Notification overlay", pill));
     }
 
-    /// <param name="placedByHand">
-    /// The panel was put somewhere with a controller, so no spot is where it is; choosing one puts
-    /// it back on that spot.
-    /// </param>
-    private Control Spots(ScreenSpot chosen, bool placedByHand)
-    {
-        var row = Ui.ChoiceRow();
-
-        foreach (var spot in Enum.GetValues<ScreenSpot>())
-        {
-            var button = Ui.Button(NotifyOverlaySettings.Name(spot), primary: spot == chosen && !placedByHand);
-            var picked = spot;
-            button.Click += (_, _) => _actions.ChoosePopUpSpot(picked);
-            row.Children.Add(button);
-        }
-
-        return row;
-    }
-
     private void WireNotifyControls()
     {
         if (_notifyWired)
@@ -149,8 +124,6 @@ public sealed partial class MainWindow
         _notifyDown = NotifySlider(-NotifyOverlaySettings.MaxFine, NotifyOverlaySettings.MaxFine, 0.02, (s, v) => s with { Down = (float)v });
         _notifyDistance = NotifySlider(NotifyOverlaySettings.MinDistance, NotifyOverlaySettings.MaxDistance, 0.05, (s, v) => s with { Distance = (float)v });
         _notifyWidth = NotifySlider(NotifyOverlaySettings.MinWidth, NotifyOverlaySettings.MaxWidth, 0.05, (s, v) => s with { Width = (float)v });
-        _notifyOpacity = NotifySlider(NotifyOverlaySettings.MinOpacity, 1, 0.05, (s, v) => s with { Opacity = (float)v });
-        _notifySeconds = NotifySlider(NotifyOverlaySettings.MinSeconds, NotifyOverlaySettings.MaxSeconds, 1, (s, v) => s with { Seconds = (float)v });
 
         _notifyOnBox.Content = Ui.Text("Notification overlay on", Ui.T.Density.TextSmall, Ui.T.TextBrush);
         _notifyOnBox.VerticalAlignment = VerticalAlignment.Center;

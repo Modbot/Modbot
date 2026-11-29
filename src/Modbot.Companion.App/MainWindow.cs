@@ -132,10 +132,6 @@ public sealed partial class MainWindow : Window
 
     private readonly CheckBox _overlayOnBox;
 
-    /// <summary>Whether the lock and the hand show on the panels. Kept, like the Overlay on switch.</summary>
-    private readonly CheckBox _editModeBox = new();
-    private readonly CheckBox _buttonOnBox = new();
-
     /// <summary>How fast the thumbstick pushes and pulls a carried panel, 1 to 10. Kept, like the sliders under it.</summary>
     private readonly Slider _pushSpeed = new()
     {
@@ -164,10 +160,9 @@ public sealed partial class MainWindow : Window
     private readonly TextBox _logFolderBox;
     private readonly TextBlock _logFolderWatching = Ui.Faint("");
 
-    // The panel's size, opacity and curve: sliders, built once so a drag is not cut short by the
+    // The panel's size and curve: sliders, built once so a drag is not cut short by the
     // timer, and only refilled while nobody is on them.
     private readonly Slider _widthSlider;
-    private readonly Slider _opacitySlider;
     private readonly Slider _curveSlider;
     // The Voice card, built once too: a slider being dragged and a list being opened both die
     // under a rebuild.
@@ -250,27 +245,10 @@ public sealed partial class MainWindow : Window
                 _actions.SetOverlayGripSensitivity((int)e.NewValue);
         };
 
-        _editModeBox.Content = Ui.Text("Edit mode", Ui.T.Density.TextSmall, Ui.T.TextBrush);
-        _editModeBox.VerticalAlignment = VerticalAlignment.Center;
-        _editModeBox.IsCheckedChanged += (_, _) =>
-        {
-            if (!Quiet)
-                _actions.SetOverlayEditMode(_editModeBox.IsChecked == true);
-        };
-
-        _buttonOnBox.Content = Ui.Text("Show VR button", Ui.T.Density.TextSmall, Ui.T.TextBrush);
-        _buttonOnBox.VerticalAlignment = VerticalAlignment.Center;
-        _buttonOnBox.IsCheckedChanged += (_, _) =>
-        {
-            if (!Quiet)
-                _actions.SetOverlayButtonOn(_buttonOnBox.IsChecked == true);
-        };
-
         _logFolderBox = Ui.Input();
         _logFolderBox.FontFamily = Ui.Mono;
 
         _widthSlider = PlacementSlider(OverlayPlacement.MinWidth, OverlayPlacement.MaxWidth, 0.05, (p, v) => p with { Width = (float)v });
-        _opacitySlider = PlacementSlider(OverlayPlacement.MinOpacity, 1, 0.05, (p, v) => p with { Opacity = (float)v });
         _curveSlider = PlacementSlider(0, 1, 0.05, (p, v) => p with { Curve = (float)v });
         _voiceOn = Switch("Voice on");
         _voiceVolumeValue = Ui.Text("", Ui.T.Density.TextSmall, Ui.T.TextDimBrush, wrap: false, mono: true);
@@ -765,9 +743,9 @@ public sealed partial class MainWindow : Window
         var ignored = _page switch
         {
             Page.Events => Parts.Log | Parts.Overlays | Parts.Settings,
-            Page.SteamVr => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers,
+            Page.SteamVr => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared,
             Page.Log => Parts.Events | Parts.Overlays | Parts.Servers,
-            Page.Settings => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers,
+            Page.Settings => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
             Page.Credits => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers,
             Page.Debug => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers,
             _ => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings,
@@ -796,6 +774,12 @@ public sealed partial class MainWindow : Window
 
         /// <summary>The paired servers and the last pairing attempt. The Servers page shows them.</summary>
         Servers = 16,
+
+        /// <summary>
+        /// What the Overlay card shows, wherever the snapshot carries it. The Settings and SteamVR
+        /// pages put it into the card's kept controls, and no other card of theirs shows it.
+        /// </summary>
+        Shared = 32,
     }
 
     /// <summary>
@@ -856,8 +840,40 @@ public sealed partial class MainWindow : Window
             };
         }
 
+        // After the overlays, which may already have been taken from the drawn page whole.
+        if (parts.HasFlag(Parts.Shared))
+        {
+            next = next with
+            {
+                SharedOverlay = drawn.SharedOverlay,
+                OverlayEditMode = drawn.OverlayEditMode,
+                VRChatColours = drawn.VRChatColours,
+                OverlayButtonOn = drawn.OverlayButtonOn,
+                Overlay = WithDrawnOpacity(next.Overlay, drawn.Overlay),
+                NotifyOverlay = WithDrawnShared(next.NotifyOverlay, drawn.NotifyOverlay),
+            };
+        }
+
         return next;
     }
+
+    /// <summary>The main panel's row with the opacity the page was drawn with.</summary>
+    private static OverlayStatus? WithDrawnOpacity(OverlayStatus? next, OverlayStatus? drawn)
+        => next is { Placement: { } now } && drawn is { Placement: { } was }
+            ? next with { Placement = now with { Opacity = was.Opacity } }
+            : next;
+
+    /// <summary>
+    /// The notification overlay's row with the values the Overlay card shows, and where a hand left
+    /// the panel (which only decides whether a spot is lit), as the page was drawn with.
+    /// </summary>
+    private static NotifyOverlayStatus? WithDrawnShared(NotifyOverlayStatus? next, NotifyOverlayStatus? drawn)
+        => next is { Settings: { } now } && drawn is { Settings: { } was }
+            ? next with
+            {
+                Settings = now with { Spot = was.Spot, Seconds = was.Seconds, Opacity = was.Opacity, Placed = was.Placed },
+            }
+            : next;
 
     /// <summary>
     /// The parts of the open page that are put into controls it keeps rather than built again.
@@ -869,8 +885,12 @@ public sealed partial class MainWindow : Window
         {
             case Page.Settings:
                 RefreshSettings();
+                SharedOverlayOn(Page.Settings).Refresh();
                 break;
-            case Page.Events or Page.SteamVr or Page.Log or Page.Credits or Page.Debug:
+            case Page.SteamVr:
+                SharedOverlayOn(Page.SteamVr).Refresh();
+                break;
+            case Page.Events or Page.Log or Page.Credits or Page.Debug:
                 break;
             default:
                 RenderPairingNotice();
@@ -1397,6 +1417,7 @@ public sealed partial class MainWindow : Window
             new StackPanel { Spacing = 6, Children = { _startupBox, _closeToTrayBox } },
             "Settings"));
 
+        _body.Children.Add(SharedOverlayCard(Page.Settings));
         _body.Children.Add(Ui.Card(DesktopOverlayCard(), "Desktop overlay"));
         _body.Children.Add(Ui.Card(DesktopNotifyCard(), "Notification overlay"));
         _body.Children.Add(Ui.Card(NotificationsCard(), "Notifications"));
@@ -1617,9 +1638,6 @@ public sealed partial class MainWindow : Window
         Quietly(() =>
         {
             _overlayOnBox.IsChecked = overlay.On;
-            _editModeBox.IsChecked = _snapshot.OverlayEditMode;
-            _buttonOnBox.IsChecked = _snapshot.OverlayButtonOn;
-
             // Not refilled under the pointer: a slider being dragged is not pulled back by a tick.
             if (!_pushSpeed.IsPointerOver && !_pushSpeed.IsFocused)
                 _pushSpeed.Value = _snapshot.OverlayPushSpeed;
@@ -1633,8 +1651,6 @@ public sealed partial class MainWindow : Window
         });
 
         DetachFromParent(_overlayOnBox);
-        DetachFromParent(_editModeBox);
-        DetachFromParent(_buttonOnBox);
         DetachFromParent(_pushSpeed);
         DetachFromParent(_pushSpeedLabel);
         DetachFromParent(_gripSensitivity);
@@ -1658,7 +1674,7 @@ public sealed partial class MainWindow : Window
         var top = new StackPanel
         {
             Spacing = 12,
-            Children = { _overlayOnBox, _editModeBox, Ui.Field("Colours", ColourChoices(_snapshot.VRChatColours)), _buttonOnBox, Ui.Field("Button place", ButtonPlaceChoices(_snapshot.OverlayButtonPlace)), Ui.Field("Shortcut", ShortcutChoices(_snapshot.OverlayButtonShortcut)), Ui.Field("Hold time", HoldChoices(_snapshot.OverlayButtonShortcut)), Ui.Field(_pushSpeedLabel, _pushSpeed), Ui.Field(_gripSensitivityLabel, _gripSensitivity) },
+            Children = { _overlayOnBox, Ui.Field("Button place", ButtonPlaceChoices(_snapshot.OverlayButtonPlace)), Ui.Field("Shortcut", ShortcutChoices(_snapshot.OverlayButtonShortcut)), Ui.Field("Hold time", HoldChoices(_snapshot.OverlayButtonShortcut)), Ui.Field(_pushSpeedLabel, _pushSpeed), Ui.Field(_gripSensitivityLabel, _gripSensitivity) },
         };
         Control header = pill;
 
@@ -1691,6 +1707,7 @@ public sealed partial class MainWindow : Window
             top.Children.Add(stats);
         }
 
+        _body.Children.Add(SharedOverlayCard(Page.SteamVr));
         _body.Children.Add(Ui.Card(top, "SteamVR", header));
 
         if (overlay.On)
@@ -1718,22 +1735,6 @@ public sealed partial class MainWindow : Window
         _body.Children.Add(Ui.Card(PlacementControls(overlay.PlacementOrDefault, overlay.Holding), "Placement"));
 
         RenderNotificationOverlay();
-    }
-
-    /// <summary>The overlay's colours, in the headset and on the desktop: Modbot's own, or VRChat's.</summary>
-    private Control ColourChoices(bool vrchat)
-    {
-        var row = Ui.ChoiceRow();
-
-        foreach (var (choice, caption) in new[] { (false, "Modbot"), (true, "VRChat") })
-        {
-            var button = Ui.Button(caption, primary: vrchat == choice);
-            var chosen = choice;
-            button.Click += (_, _) => _actions.SetVRChatColours(chosen);
-            row.Children.Add(button);
-        }
-
-        return row;
     }
 
     /// <summary>Where the show and hide button sits: the corner of the view, or the left wrist.</summary>
@@ -1799,20 +1800,17 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Where the panel is and how it looks: the anchor as a row of choices, the offset as read,
-    /// the size, opacity and curve as sliders, and one button that brings it back in front of
-    /// the head.
+    /// the size and curve as sliders, and one button that brings it back in front of the head.
     /// </summary>
     private Control PlacementControls(OverlayPlacement placement, string? holding)
     {
         Quietly(() =>
         {
             Refill(_widthSlider, placement.Width);
-            Refill(_opacitySlider, placement.Opacity);
             Refill(_curveSlider, placement.Curve);
         });
 
         DetachFromParent(_widthSlider);
-        DetachFromParent(_opacitySlider);
         DetachFromParent(_curveSlider);
 
         var anchors = Ui.ChoiceRow();
@@ -1848,7 +1846,6 @@ public sealed partial class MainWindow : Window
                 Ui.Field("Fixed to", anchors),
                 Line("Offset", where),
                 Ui.Field($"Width {placement.Width:0.00} m", Stepper(_widthSlider, 0.05)),
-                Ui.Field($"Opacity {placement.Opacity:0%}", Stepper(_opacitySlider, 0.05)),
                 Ui.Field($"Curve {placement.Curve:0%}", Stepper(_curveSlider, 0.05)),
                 Line("Picture", $"{OverlayHost.DefaultResolution}×{OverlayHost.DefaultResolution}"),
                 reset,
@@ -2049,7 +2046,7 @@ public sealed record MainWindowActions(
     /// </summary>
     public Action PutOverlayBack { get; init; } = () => { };
 
-    /// <summary>The SteamVR page's Edit mode switch: whether the lock and the hand show on the panels.</summary>
+    /// <summary>The Overlay card's Edit mode switch: whether the lock and the hand show on the panels.</summary>
     public Action<bool> SetOverlayEditMode { get; init; } = _ => { };
 
     /// <summary>The SteamVR page's Push speed slider, 1 to 10.</summary>
@@ -2058,17 +2055,23 @@ public sealed record MainWindowActions(
     /// <summary>The SteamVR page's Grip sensitivity slider, 1 to 14.</summary>
     public Action<int> SetOverlayGripSensitivity { get; init; } = _ => { };
 
-    /// <summary>The SteamVR page's Colours choice: true for VRChat's colours, false for Modbot's own.</summary>
+    /// <summary>The Overlay card's Colours choice: true for VRChat's colours, false for Modbot's own.</summary>
     public Action<bool> SetVRChatColours { get; init; } = _ => { };
 
     public Action<ButtonPlace> SetOverlayButtonPlace { get; init; } = _ => { };
 
-    /// <summary>The SteamVR page's Show VR button switch: whether the show and hide button is in the headset.</summary>
+    /// <summary>The Overlay card's Show Modbot button switch: Modbot's button, in the headset and on the desktop.</summary>
     public Action<bool> SetOverlayButtonOn { get; init; } = _ => { };
 
     /// <summary>
-    /// <strong>Where pop-ups appear</strong>, on either pop-up card: both surfaces' pop-ups go to
-    /// the spot, also from a place a hand had put them.
+    /// The Overlay card's Pop-up stays and Opacity sliders: everything the headset and the desktop
+    /// share, with the one value that changed.
+    /// </summary>
+    public Action<SharedOverlaySettings> SetSharedOverlay { get; init; } = _ => { };
+
+    /// <summary>
+    /// The Overlay card's <strong>Where pop-ups appear</strong>: both surfaces' pop-ups go to the
+    /// spot, also from a place a hand had put them.
     /// </summary>
     public Action<ScreenSpot> ChoosePopUpSpot { get; init; } = _ => { };
 

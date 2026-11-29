@@ -9,8 +9,8 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The Settings page's desktop overlay card: whether it runs, the shortcut that brings it up over
-/// VRChat, and how solid its background is.
+/// The Settings page's two desktop cards: whether the overlay and the notification overlay run,
+/// and the shortcuts. What they share with the headset is on the Overlay card.
 /// </summary>
 /// <remarks>
 /// <para>The shortcut is recorded by pressing it. Storing it spelled the way the window's own keys
@@ -21,28 +21,14 @@ namespace Modbot.Companion.App;
 /// </remarks>
 public sealed partial class MainWindow
 {
-    // Built once, like the other settings controls: a switch or a slider rebuilt by the
-    // one-second render loses the click or the drag on it.
+    // Built once, like the other settings controls: a switch or a button rebuilt by the
+    // one-second render loses the click on it.
     private readonly CheckBox _desktopOverlayOn = new();
     private readonly Button _desktopOverlayShortcut = Ui.Button("");
-    private readonly CheckBox _desktopOverlayShowButton = new();
 
     /// <summary>The button's own caption, so setting it keeps the button's styling.</summary>
     private readonly TextBlock _desktopOverlayShortcutText = Ui.Text(
         "", Ui.T.Density.TextSmall, Ui.T.TextBrush, FontWeight.Medium, wrap: false);
-    private readonly Slider _desktopOverlayOpacity = new()
-    {
-        Minimum = DesktopOverlaySettings.MinimumOpacity,
-        Maximum = DesktopOverlaySettings.MaximumOpacity,
-        TickFrequency = 1,
-        IsSnapToTickEnabled = true,
-        Width = 220,
-        VerticalAlignment = VerticalAlignment.Center,
-    };
-
-    private readonly TextBlock _desktopOverlayOpacityValue = Ui.Text(
-        "", Ui.T.Density.TextSmall, Ui.T.TextDimBrush, wrap: false, mono: true);
-
     private readonly TextBlock _desktopOverlayLine = Ui.Text("", Ui.T.Density.TextTiny, Ui.T.DangerBrush);
 
     /// <summary>The way in when the shortcut could not be registered.</summary>
@@ -71,23 +57,11 @@ public sealed partial class MainWindow
         _desktopOverlayWired = true;
 
         _desktopOverlayOn.Content = Ui.Text("Desktop overlay", Ui.T.Density.TextSmall, Ui.T.TextBrush);
-        _desktopOverlayShowButton.Content = Ui.Text("Show Modbot button in VRChat", Ui.T.Density.TextSmall, Ui.T.TextBrush);
         _desktopOverlayShortcut.Content = _desktopOverlayShortcutText;
         _desktopOverlayShortcut.MinWidth = 140;
-        _desktopOverlayOpacityValue.VerticalAlignment = VerticalAlignment.Center;
-        _desktopOverlayOpacityValue.Width = 32;
 
         _desktopOverlayOn.IsCheckedChanged += (_, _) => DesktopOverlayChanged(
             s => s with { On = _desktopOverlayOn.IsChecked == true });
-
-        _desktopOverlayShowButton.IsCheckedChanged += (_, _) => DesktopOverlayChanged(
-            s => s with { ShowButton = _desktopOverlayShowButton.IsChecked == true });
-
-        _desktopOverlayOpacity.ValueChanged += (_, _) =>
-        {
-            _desktopOverlayOpacityValue.Text = $"{(int)_desktopOverlayOpacity.Value}";
-            DesktopOverlayChanged(s => s with { Opacity = (int)_desktopOverlayOpacity.Value });
-        };
 
         _desktopOverlayOpen.Click += (_, _) => _actions.ShowDesktopOverlay();
 
@@ -208,12 +182,7 @@ public sealed partial class MainWindow
         var desktop = _snapshot.DesktopOverlayOrNone;
 
         _desktopOverlayOn.IsChecked = desktop.Settings.On;
-        _desktopOverlayShowButton.IsChecked = desktop.Settings.ShowButton;
 
-        if (!_desktopOverlayOpacity.IsPointerOver && !_desktopOverlayOpacity.IsFocused)
-            _desktopOverlayOpacity.Value = DesktopOverlaySettings.ClampOpacity(desktop.Settings.Opacity);
-
-        _desktopOverlayOpacityValue.Text = $"{(int)_desktopOverlayOpacity.Value}";
         _desktopOverlayShortcutText.Text = _capturingShortcut
             ? "Press the keys"
             : KeyTokens.Describe(desktop.Settings.ShortcutOrDefault);
@@ -228,13 +197,11 @@ public sealed partial class MainWindow
         _desktopOverlayLine.Text = desktop.Problem ?? "";
         _desktopOverlayLine.IsVisible = desktop.Problem is not null;
 
-        _desktopOverlayOpacity.IsEnabled = desktop.Settings.On;
         _desktopOverlayShortcut.IsEnabled = desktop.Settings.On;
-        _desktopOverlayShowButton.IsEnabled = desktop.Settings.On;
         _desktopOverlayOpen.IsEnabled = desktop.Settings is { On: true } && !desktop.Showing;
     }
 
-    /// <summary>The card: the switch, the shortcut, the opacity, and what failed if anything did.</summary>
+    /// <summary>The card: the switch, the two shortcuts, Open, and what failed if anything did.</summary>
     private Control DesktopOverlayCard()
     {
         WireDesktopOverlay();
@@ -245,9 +212,6 @@ public sealed partial class MainWindow
                      _desktopOverlayShortcut,
                      _dictateShortcut,
                      _dictateShortcutClear,
-                     _desktopOverlayShowButton,
-                     _desktopOverlayOpacity,
-                     _desktopOverlayOpacityValue,
                      _desktopOverlayLine,
                      _desktopOverlayOpen,
                  })
@@ -268,13 +232,6 @@ public sealed partial class MainWindow
                     Spacing = 8,
                     Children = { _dictateShortcut, _dictateShortcutClear },
                 }),
-                _desktopOverlayShowButton,
-                Ui.Field("Opacity", new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 8,
-                    Children = { _desktopOverlayOpacity, _desktopOverlayOpacityValue },
-                }),
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
@@ -285,23 +242,9 @@ public sealed partial class MainWindow
         };
     }
 
-    // The notification overlay on a monitor: its own switch, its own corner, its own seconds.
-    // Built once and kept, like everything else on this page.
+    // The notification overlay on a monitor: its own switch. Built once and kept, like everything
+    // else on this page.
     private readonly CheckBox _desktopNotifyOn = new();
-    private readonly Slider _desktopNotifySeconds = new()
-    {
-        Minimum = DesktopNotifySettings.MinSeconds,
-        Maximum = DesktopNotifySettings.MaxSeconds,
-        TickFrequency = 1,
-        IsSnapToTickEnabled = true,
-        Width = 220,
-        VerticalAlignment = VerticalAlignment.Center,
-    };
-
-    private readonly TextBlock _desktopNotifySecondsLabel = Ui.Dim("");
-
-    /// <summary>One button per corner, built once and lit in place, so a click keeps its hover.</summary>
-    private readonly Dictionary<ScreenSpot, Button> _desktopNotifySpots = [];
 
     private bool _desktopNotifyWired;
 
@@ -314,7 +257,7 @@ public sealed partial class MainWindow
 
         _desktopNotifyWired = true;
 
-        _desktopNotifyOn.Content = Ui.Text("Notification overlay", Ui.T.Density.TextSmall, Ui.T.TextBrush);
+        _desktopNotifyOn.Content = Ui.Text("Notification overlay on", Ui.T.Density.TextSmall, Ui.T.TextBrush);
         _desktopNotifyOn.VerticalAlignment = VerticalAlignment.Center;
 
         _desktopNotifyOn.IsCheckedChanged += (_, _) =>
@@ -322,69 +265,23 @@ public sealed partial class MainWindow
             if (!Quiet)
                 _actions.SetDesktopNotifyOverlay(DesktopNotifySettingsNow with { On = _desktopNotifyOn.IsChecked == true });
         };
-
-        _desktopNotifySeconds.ValueChanged += (_, e) =>
-        {
-            if (!Quiet)
-                _actions.SetDesktopNotifyOverlay(DesktopNotifySettingsNow with { Seconds = (float)e.NewValue });
-        };
-
-        foreach (var spot in Enum.GetValues<ScreenSpot>())
-        {
-            var button = Ui.Button(DesktopNotifySettings.Name(spot));
-            var picked = spot;
-            button.Click += (_, _) => _actions.ChoosePopUpSpot(picked);
-            _desktopNotifySpots[spot] = button;
-        }
     }
 
-    /// <summary>What the card says right now, put into the controls it keeps.</summary>
+    /// <summary>What the card says right now, put into the control it keeps.</summary>
     private void RefreshDesktopNotifyControls()
     {
         WireDesktopNotify();
 
-        var settings = DesktopNotifySettingsNow;
-
-        _desktopNotifyOn.IsChecked = settings.On;
-
-        if (!_desktopNotifySeconds.IsPointerOver && !_desktopNotifySeconds.IsFocused)
-            _desktopNotifySeconds.Value = settings.Clamped().Seconds;
-
-        _desktopNotifySecondsLabel.Text = $"Notification stays {settings.Seconds:0} s";
-
-        foreach (var (spot, button) in _desktopNotifySpots)
-            Ui.SetPrimary(button, spot == settings.Spot);
+        _desktopNotifyOn.IsChecked = DesktopNotifySettingsNow.On;
     }
 
-    /// <summary>The card: the switch, which corner it sits in, and how long a notification stays.</summary>
-    /// <remarks>
-    /// Everything that changes — the lit corner, the seconds in the label — is put in by
-    /// <see cref="RefreshDesktopNotifyControls"/>, which runs after every build as well.
-    /// </remarks>
+    /// <summary>The card: the switch.</summary>
     private Control DesktopNotifyCard()
     {
         WireDesktopNotify();
 
-        foreach (var control in new Control[] { _desktopNotifyOn, _desktopNotifySeconds, _desktopNotifySecondsLabel })
-            DetachFromParent(control);
+        DetachFromParent(_desktopNotifyOn);
 
-        var corners = Ui.ChoiceRow();
-        foreach (var spot in Enum.GetValues<ScreenSpot>())
-        {
-            var button = _desktopNotifySpots[spot];
-            DetachFromParent(button);
-            corners.Children.Add(button);
-        }
-
-        return new StackPanel
-        {
-            Spacing = 12,
-            Children =
-            {
-                _desktopNotifyOn,
-                Ui.Field("Where on the screen", corners),
-                Ui.Field(_desktopNotifySecondsLabel, _desktopNotifySeconds),
-            },
-        };
+        return new StackPanel { Spacing = 12, Children = { _desktopNotifyOn } };
     }
 }

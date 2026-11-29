@@ -2802,7 +2802,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The <strong>Show VR button</strong> switch, on the SteamVR page and on the dashboard tab.
+    /// The <strong>Show Modbot button</strong> switch, on the Overlay card and on the dashboard tab.
     /// Saved, then acted on at once: off takes the button down, on brings it back at its saved spot.
     /// The button is kept running either way, only shown or not, because the stick shortcut is read
     /// through it and has to go on showing and hiding the panel.
@@ -2828,7 +2828,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// <strong>Where pop-ups appear</strong>, from either pop-up card or the SteamVR dashboard
+    /// <strong>Where pop-ups appear</strong>, from the Overlay card or the SteamVR dashboard
     /// tab: both surfaces' pop-ups go to the spot, also from a place a hand had put them.
     /// </summary>
     private void ChoosePopUpSpot(ScreenSpot spot)
@@ -4502,6 +4502,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 SetVRChatColours = SetVRChatColours,
                 SetOverlayButtonPlace = SetOverlayButtonPlace,
                 SetOverlayButtonOn = SetOverlayButtonOn,
+                SetSharedOverlay = SetSharedOverlay,
                 SetOverlayButtonShortcut = SetOverlayButtonShortcut,
                 PutOverlayBack = PutOverlayBack,
                 SetOverlayPushSpeed = SetOverlayPushSpeed,
