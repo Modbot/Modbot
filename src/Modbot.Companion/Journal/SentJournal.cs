@@ -605,11 +605,11 @@ public sealed class SentJournal
 
             if (destination is JournalDestination.Cloud)
             {
-                _cloudState = entry.Kind;
+                _cloudState = After(_cloudState, entry.Kind);
             }
             else
             {
-                _serverState = entry.Kind;
+                _serverState = After(_serverState, entry.Kind);
                 _serverId = entry.ServerId;
             }
 
@@ -622,6 +622,14 @@ public sealed class SentJournal
                 _summaryFromWithheld = withheld;
             }
         }
+
+        /// <summary>
+        /// A destination's state once a later line about the event is read. Queueing the same event
+        /// again takes nothing back: a destination that took it still has it, so a sent row never
+        /// returns to waiting.
+        /// </summary>
+        private static JournalEntryKind After(JournalEntryKind? before, JournalEntryKind line) =>
+            before is JournalEntryKind.Sent && line is JournalEntryKind.Waiting ? JournalEntryKind.Sent : line;
 
         public JournalRow ToRow() => new(at, _summary, _serverId, _serverState, _cloudState, _seen);
     }
