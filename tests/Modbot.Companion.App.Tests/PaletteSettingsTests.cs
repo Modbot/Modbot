@@ -21,7 +21,7 @@ public sealed class PaletteSettingsTests
         Clips = ClipsStatus.None with { Settings = new ClipSettings(On: true, Minutes: 4) },
         DesktopOverlay = DesktopOverlayStatus.None with
         {
-            Settings = DesktopOverlaySettings.Default with { On = true, Opacity = 80 },
+            Settings = DesktopOverlaySettings.Default with { On = true },
         },
         LogFolder = "C:\\VRChat",
     };
@@ -76,17 +76,18 @@ public sealed class PaletteSettingsTests
     }
 
     [Fact]
-    public void ALabelIsListedWithoutItsValue()
+    public void ASliderIsListedByItsLabel()
     {
         AvaloniaTestHost.Run(() =>
         {
             var index = Open().SettingsIndex();
 
-            // "Width 0.40 m" and the like.
-            Assert.Contains(new SettingEntry(Page.SteamVr, "Placement", "Width"), index);
-            Assert.Contains(new SettingEntry(Page.SteamVr, "Notification overlay", "Width"), index);
-
-            // "Pop-up stays 6 s", a label with its value in it.
+            // The number beside a slider is no part of its name.
+            Assert.Contains(new SettingEntry(Page.SteamVr, "SteamVR", "Push speed"), index);
+            Assert.Contains(new SettingEntry(Page.SteamVr, "SteamVR", "Grip sensitivity"), index);
+            Assert.Contains(new SettingEntry(Page.SteamVr, "Placement", "Curve"), index);
+            Assert.Contains(new SettingEntry(Page.SteamVr, "Notification overlay", "Across"), index);
+            Assert.Contains(new SettingEntry(Page.Settings, "Voice", "Volume"), index);
             Assert.Contains(new SettingEntry(Page.Settings, "Overlay", "Pop-up stays"), index);
         });
     }
