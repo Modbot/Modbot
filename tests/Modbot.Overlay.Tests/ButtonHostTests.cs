@@ -717,6 +717,29 @@ public class ButtonHostTests
     }
 
     [Fact]
+    public void WithTheHandOnDictateIsStillPressedAndTheShowAndHideButtonIsNot()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime) = Build();
+            using var button = host;
+            host.Update(ButtonScreen.Shown with { Dictate = DictateState.Idle });
+            host.Place(ButtonPlace.Corner, host.Placement with { ClickThrough = true });
+            var presses = 0;
+            var dictates = 0;
+            host.Pressed += () => presses++;
+            host.DictatePressed += () => dictates++;
+
+            Press(host, runtime, Find(host, t => t is OverlayTarget.DictateButton)!.Value, at: 0);
+            Press(host, runtime, Find(host, t => t is OverlayTarget.PanelButton)!.Value, at: 2);
+
+            Assert.Equal(1, dictates);
+            Assert.Equal(0, presses);
+            Assert.True(host.Placement.ClickThrough);
+        });
+    }
+
+    [Fact]
     public void WithDictateOffThereIsNoDictateRowToPress()
     {
         AvaloniaTestHost.Run(() =>

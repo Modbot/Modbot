@@ -122,6 +122,53 @@ public class LockAndClickThroughTests
     }
 
     [Fact]
+    public void TheXAndDictateStillAnswerWhileRaysGoThrough()
+    {
+        var interaction = new OverlayInteraction(Through) { IsOnBar = (_, _) => false, IsOnCloseOrDictate = (_, _) => true };
+
+        var result = interaction.Update(Hands.RightOnly(Hands.Hand(Right, click: true)), At(0));
+
+        Assert.NotNull(result.Pointer);
+        Assert.Single(result.Clicks);
+        Assert.Null(result.Passing);
+    }
+
+    [Fact]
+    public void TheXAndDictateCannotBeUsedToMoveSizeOrScrollAPanelLettingRaysThrough()
+    {
+        var interaction = new OverlayInteraction(Through)
+        {
+            IsOnCloseOrDictate = (_, _) => true,
+            IsOnCorner = (_, _) => true,
+        };
+
+        // A grip, the right stick, and a trigger held while the ray is dragged away.
+        var pressed = interaction.Update(Hands.RightOnly(Hands.Hand(Right, click: true, grab: true, scroll: new Vector2(0, 1))), At(0));
+        var dragged = interaction.Update(Hands.RightOnly(Hands.Hand(Left, click: true, grab: true, scroll: new Vector2(0, 1))), At(33));
+
+        Assert.Single(pressed.Clicks);
+        Assert.Empty(dragged.Clicks);
+        Assert.Null(dragged.Drag);
+        Assert.Null(dragged.Holding);
+        Assert.Equal(Vector2.Zero, pressed.Scroll);
+        Assert.Equal(Vector2.Zero, dragged.Scroll);
+        Assert.Equal(Through, interaction.Placement);
+    }
+
+    [Fact]
+    public void ATriggerAlreadyDownWhenItSlidesOntoTheXDoesNotPressIt()
+    {
+        var onX = false;
+        var interaction = new OverlayInteraction(Through) { IsOnCloseOrDictate = (_, _) => onX };
+
+        interaction.Update(Hands.RightOnly(Hands.Hand(Right, click: true)), At(0));
+        onX = true;
+        var result = interaction.Update(Hands.RightOnly(Hands.Hand(Right, click: true)), At(33));
+
+        Assert.Empty(result.Clicks);
+    }
+
+    [Fact]
     public void APanelLettingRaysThroughIsNotPickedUpEvenByItsBar()
     {
         var interaction = new OverlayInteraction(Through) { IsOnBar = (_, _) => true };

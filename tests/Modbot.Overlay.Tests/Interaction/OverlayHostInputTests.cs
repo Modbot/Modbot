@@ -563,14 +563,55 @@ public class OverlayHostInputTests
         });
     }
 
+    [Fact]
+    public void WithTheHandOnTheXAndDictateStillAnswerAndNothingElseDoes()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime) = Build();
+            host.SetDictate(ButtonScreen.Shown with { Dictate = DictateState.Idle });
+            host.Place(host.Placement with { ClickThrough = true });
+            var taps = new List<OverlayTarget?>();
+            var presses = 0;
+            var closes = 0;
+            host.Tapped += taps.Add;
+            host.DictatePressed += () => presses++;
+            host.CloseRequested += () => closes++;
+
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(Aim(Centre)));
+            host.PollInput(TimeSpan.Zero);
+            var dictate = FindDictate(host) ?? throw new InvalidOperationException("No Dictate button on the panel.");
+            var close = FindTarget(host, t => t is OverlayTarget.ClosePanel) ?? throw new InvalidOperationException("No X on the panel.");
+            var row = FindRow(host, "usr_1");
+
+            var at = 0;
+            foreach (var spot in new[] { (dictate.Across, dictate.Down), (close.Across, close.Down), (row.Across, row.Down) })
+            {
+                runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(spot.Item1, spot.Item2)));
+                host.PollInput(TimeSpan.FromMilliseconds(at += 50));
+                runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(spot.Item1, spot.Item2), click: true));
+                host.PollInput(TimeSpan.FromMilliseconds(at += 50));
+                runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(spot.Item1, spot.Item2)));
+                host.PollInput(TimeSpan.FromMilliseconds(at += 50));
+            }
+
+            Assert.Equal(1, presses);
+            Assert.Equal(1, closes);
+            Assert.Empty(taps);
+        });
+    }
+
     private static (float Across, float Down)? FindDictate(OverlayHost host)
+        => FindTarget(host, t => t is OverlayTarget.DictateButton);
+
+    private static (float Across, float Down)? FindTarget(OverlayHost host, Func<OverlayTarget?, bool> wanted)
     {
         // Sweep the panel for the button, using the host's own hit testing.
         for (var down = 0.01f; down < 1f; down += 0.01f)
         {
             for (var across = 0.02f; across < 1f; across += 0.02f)
             {
-                if (host.TargetAt(across, down) is OverlayTarget.DictateButton)
+                if (wanted(host.TargetAt(across, down)))
                     return (across, down);
             }
         }

@@ -247,6 +247,28 @@ public class ChatHostTests
     }
 
     [Fact]
+    public void WithTheHandOnTheMicrophoneAndTheXStillAnswer()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime) = Build(new ChatScreen([new ChatLine(true, "Hello", ChatLineState.Done)], new ChatMicScreen(DictateState.Idle)));
+            using var chat = host;
+            host.Place(host.Placement with { ClickThrough = true });
+            var taps = 0;
+            var closed = 0;
+            host.MicTapped += () => taps++;
+            host.Closed += () => closed++;
+
+            Press(host, runtime, Find(host, t => t is OverlayTarget.ChatMic)!.Value, at: 0);
+            Press(host, runtime, Find(host, t => t is OverlayTarget.CloseChat)!.Value, at: 2);
+
+            Assert.Equal(1, taps);
+            Assert.Equal(1, closed);
+            Assert.True(host.Hidden);
+        });
+    }
+
+    [Fact]
     public void AScreenLooksDifferentWhenItsMicrophoneButtonDoes()
     {
         var lines = new[] { new ChatLine(true, "Hello", ChatLineState.Done) };
