@@ -615,9 +615,14 @@ minutes, once, and no larger than 100 MB; it refuses anything else. The client w
 sends to its Audit Log page. A stolen device sign-in can answer a request the server already sent
 to that device with a file; it cannot upload anything unasked, ask for a clip, or read anything it
 could not read before. With the box unticked the client sends no clip and answers every request
-that Clips was off. With the box ticked and Clips on, but nothing recorded to send or the action
-not in the recording, the client tells that server it was not recording, and nothing else about the
-recording. A server too old to know that answer is told Clips was off.
+that Clips was off, and it does the same with the box ticked and Clips off. With the box ticked and
+Clips on, when nothing is being recorded or the action is not in the recording, it answers that it
+was not recording; a server too old to know that answer is told Clips was off. Whether or not the
+box is ticked, the client also sends its clip settings to each paired server it has a live
+connection to, when the connection opens and again when one of them changes (with every poll, when
+it has to poll instead): whether Clips is on, whether it is recording at that moment, the length
+setting, and whether this box and **Discord's sound too** are ticked. That report carries no file,
+file name or folder.
 
 **The desktop overlay, and the small Modbot bubble it puts in VRChat's row of key hints, ask
 Windows where VRChat's window is, how big it is and whether it is minimised.** They use the answer

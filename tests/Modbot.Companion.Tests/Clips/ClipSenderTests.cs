@@ -187,6 +187,30 @@ public sealed class ClipSenderTests : IDisposable
         Assert.Empty(_uploader.Uploads);
         Assert.Equal(1, _source.Copies);
         Assert.Equal(0, _cutter.Calls);
+
+        // The copy was let go of: once it is old, the next request deletes it.
+        _clock.UtcNow = Action + TimeSpan.FromMinutes(20);
+        await Sender().Ask(_pairing, Request(expiresAfterAction: TimeSpan.FromMinutes(30)));
+
+        Assert.Empty(Directory.EnumerateFiles(_folder));
+    }
+
+    [Fact]
+    public async Task UntickingTheBoxWhileTheClipIsMadeSendsNoFile()
+    {
+        _cutter.Results.Enqueue(CutOf(300));
+        _source.OnCopy = () => _sendIsOn = false;
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.Empty(_uploader.Uploads);
+        Assert.Equal(ClipRequestWire.ClipsOff, Assert.Single(_uploader.Answers));
+        Assert.EndsWith(
+            "but none was sent: Send clips for my actions automatically is off.", Assert.Single(_notes));
+        Assert.Equal(1, _cutter.Calls);
+        Assert.DoesNotContain(
+            Directory.EnumerateFiles(_folder),
+            f => Path.GetFileName(f).StartsWith("clip-", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -363,6 +387,9 @@ public sealed class ClipSenderTests : IDisposable
         /// <summary>How long a copy turns out to run, when not what the recorder said.</summary>
         public TimeSpan? FinishedLength { get; set; }
 
+        /// <summary>Run as a recording is copied out, such as unticking a box.</summary>
+        public Action? OnCopy { get; set; }
+
         public int Copies { get; private set; }
         public List<RecordingSpan> Live { get; } = [];
 
@@ -373,6 +400,7 @@ public sealed class ClipSenderTests : IDisposable
         public async Task<SavedRecording?> CopyAsync(string rollingPath, string destination, CancellationToken ct)
         {
             Copies++;
+            OnCopy?.Invoke();
             if (NothingToCopy)
                 return null;
 

@@ -179,10 +179,16 @@ public sealed class ClipSender : IDisposable
 
         try
         {
-            if (prepared.SendPath is { } path)
-                await SendAsync(pairing, request, path, expires, ct).ConfigureAwait(false);
-            else
+            if (prepared.SendPath is not { } path)
                 await AnswerAsync(pairing, request, prepared.Word!, prepared.Reason, expires, ct).ConfigureAwait(false);
+
+            // Looked at again, because the box can be unticked or Clips switched off while the clip
+            // is copied and cut. A recorder that has only stopped does not hold back a clip already
+            // made.
+            else if (!SetToSend)
+                await AnswerAsync(pairing, request, ClipRequestWire.ClipsOff, NotSending(), expires, ct).ConfigureAwait(false);
+            else
+                await SendAsync(pairing, request, path, expires, ct).ConfigureAwait(false);
         }
         finally
         {
