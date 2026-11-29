@@ -38,12 +38,13 @@ public static class NotificationView
     /// How many times bigger than its layout the cards are drawn. The headset draws them as laid out;
     /// a monitor draws them smaller, as the desktop panel is drawn (<see cref="DesktopScale"/>).
     /// </param>
-    public static Control Build(NotificationScreen screen, OverlayLook look, double scale = 1)
+    /// <param name="alpha">The opacity of each card's ground; everything on a card stays solid.</param>
+    public static Control Build(NotificationScreen screen, OverlayLook look, double scale = 1, byte alpha = 255)
     {
         ArgumentNullException.ThrowIfNull(screen);
         ArgumentNullException.ThrowIfNull(look);
 
-        var cards = Build(screen, look.Tokens, look.VRChat);
+        var cards = Build(screen, look.Tokens, look.VRChat, alpha);
         return scale == 1 || screen.IsEmpty ? cards : new Zoom(scale, cards);
     }
 
@@ -53,7 +54,7 @@ public static class NotificationView
     /// </summary>
     public const double DesktopScale = 0.78;
 
-    private static Control Build(NotificationScreen screen, DesignTokens t, VRChatLook v)
+    private static Control Build(NotificationScreen screen, DesignTokens t, VRChatLook v, byte alpha)
     {
         ArgumentNullException.ThrowIfNull(screen);
 
@@ -66,7 +67,7 @@ public static class NotificationView
         // touch its border. With the old margins a 256-pixel panel held two of its three cards.
         var stack = new StackPanel { Spacing = 6 };
         foreach (var popUp in screen.PopUps)
-            stack.Children.Add(Card(popUp, t, v));
+            stack.Children.Add(Card(popUp, t, v, alpha));
 
         return new Border
         {
@@ -150,7 +151,7 @@ public static class NotificationView
     /// A card as VRChat's menu draws one: the button colour, the raised edge and a soft shadow, with
     /// the tone's colour as a strip down the left so a flagged arrival still reads before the words do.
     /// </summary>
-    private static Control Card(PopUp popUp, DesignTokens t, VRChatLook v)
+    private static Control Card(PopUp popUp, DesignTokens t, VRChatLook v, byte alpha)
     {
         var strip = new Border { Width = 6, Background = Edge(popUp.Tone, t) };
         DockPanel.SetDock(strip, Dock.Left);
@@ -160,7 +161,7 @@ public static class NotificationView
 
         return new Border
         {
-            Background = v.Button,
+            Background = v.ButtonGround(alpha),
             BorderBrush = v.RaisedEdge,
             BorderThickness = new Thickness(VRChatLook.EdgeWidth),
             CornerRadius = new CornerRadius(VRChatLook.CardRadius),

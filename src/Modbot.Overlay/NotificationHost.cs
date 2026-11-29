@@ -96,6 +96,7 @@ public sealed class NotificationHost : IDisposable
     // and nothing else does.
     private PanelCursor? _drawnCursor;
     private PanelBar _drawnBar;
+    private byte _drawnAlpha;
 
     // What is lit under the ray, and what the frame on the panel was drawn with lit.
     private OverlayTarget? _lit;
@@ -461,11 +462,14 @@ public sealed class NotificationHost : IDisposable
         return Draw();
     }
 
-    /// <summary>Draws again if the cursor, the bar or the lock would change what is on the panel.</summary>
+    /// <summary>Draws again if the cursor, the bar, the lock or the opacity would change what is on the panel.</summary>
     private void Redraw()
     {
-        if (_cursor != _drawnCursor || Bar() != _drawnBar || _lit != _drawnLit)
+        if (_cursor != _drawnCursor || Bar() != _drawnBar || _lit != _drawnLit
+            || (_everDrawn && _interaction.Placement.GroundAlpha != _drawnAlpha))
+        {
             Draw();
+        }
     }
 
     private PanelBar Bar() => PanelBar.For(_interaction.Placement, _rayOnPanel && EditMode, _hints, corner: EditMode && Holding is null);
@@ -488,7 +492,7 @@ public sealed class NotificationHost : IDisposable
         // pop-ups are the size they always were; the frame is then drawn to fit the texture.
         var placement = _interaction.Placement;
         Control root = PanelFrame.Notification(
-            NotificationView.Build(_drawn, _look),
+            NotificationView.Build(_drawn, _look, alpha: placement.GroundAlpha),
             bar,
             _cursor,
             OverlayHost.DefaultNotificationResolution,
@@ -504,6 +508,7 @@ public sealed class NotificationHost : IDisposable
         _drawnBar = bar;
         _drawnCursor = _cursor;
         _drawnLit = _lit;
+        _drawnAlpha = placement.GroundAlpha;
         _everDrawn = true;
 
         if (!_compositor.DrawIfChanged(root))

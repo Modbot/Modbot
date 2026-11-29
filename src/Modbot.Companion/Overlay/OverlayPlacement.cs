@@ -91,6 +91,15 @@ public sealed record OverlayPlacement(
     public float Longest => Math.Max(Wide, Tall);
 
     /// <summary>
+    /// <see cref="Opacity"/> as the alpha the panel's ground is drawn with, 255 being solid: the same
+    /// number the desktop window works out from the same percent. Everything on the ground stays solid.
+    /// </summary>
+    public byte GroundAlpha
+        => float.IsFinite(Opacity)
+            ? (byte)((int)MathF.Round(Math.Clamp(Opacity, MinOpacity, 1f) * 100f) * 255 / 100)
+            : byte.MaxValue;
+
+    /// <summary>
     /// How long the panel's square canvas is on a side, in metres. The panel is drawn as a
     /// rectangle inside it, so a taller or wider panel needs a bigger square and the text keeps its size.
     /// </summary>

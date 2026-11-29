@@ -478,15 +478,17 @@ public static class PanelFrame
     /// with the bar under the box and the resize corner at its foot in edit mode.
     /// </summary>
     /// <remarks>
-    /// The box is solid and always there while the panel is up, so it can be taken anywhere on it. The X
-    /// works whether or not edit mode is on.
+    /// The box is always there while the panel is up, so it can be taken anywhere on it. Its ground is
+    /// as see-through as <c>alpha</c> says; what is on it stays solid. The X works whether or not edit
+    /// mode is on.
     /// </remarks>
     /// <param name="log">What <see cref="ChatView.Build"/> made.</param>
     /// <param name="side">The panel's design size in pixels before it is made wider or taller.</param>
     /// <param name="wide">How many times wider than ordinary the box is.</param>
     /// <param name="tall">How many times taller than ordinary the box is.</param>
     /// <param name="foot">What goes along the foot of the box under the messages (<see cref="ChatView.Foot"/>), or null for nothing.</param>
-    public static Control Chat(Control log, PanelBar bar, PanelCursor? cursor, double side, double wide = 1, double tall = 1, Control? foot = null)
+    /// <param name="alpha">The opacity of the box's ground; 255 is solid.</param>
+    public static Control Chat(Control log, PanelBar bar, PanelCursor? cursor, double side, double wide = 1, double tall = 1, Control? foot = null, byte alpha = 255)
     {
         ArgumentNullException.ThrowIfNull(log);
 
@@ -558,7 +560,7 @@ public static class PanelFrame
             {
                 new Border
                 {
-                    Background = T.SurfaceBrush,
+                    Background = T.SurfaceGround(alpha),
                     BorderBrush = T.Border2Brush,
                     BorderThickness = new Thickness(T.Density.Hairline),
                     CornerRadius = new CornerRadius(T.Density.Radius * 2),

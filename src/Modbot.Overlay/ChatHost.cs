@@ -76,6 +76,7 @@ public sealed class ChatHost : IDisposable
     // The typing animation's frame now and in the frame on the panel.
     private int _frame;
     private int _drawnFrame;
+    private byte _drawnAlpha;
 
     // The messages' scrolling: where they are, whether the newest words are being followed, and the
     // state of a drag that started on them.
@@ -594,11 +595,14 @@ public sealed class ChatHost : IDisposable
         return Draw();
     }
 
-    /// <summary>Draws again if the cursor, the bar, the lock or the typing animation would change what is on the panel.</summary>
+    /// <summary>Draws again if the cursor, the bar, the lock, the typing animation or the opacity would change what is on the panel.</summary>
     private void Redraw()
     {
-        if (_cursor != _drawnCursor || Bar() != _drawnBar || _lit != _drawnLit || _frame != _drawnFrame)
+        if (_cursor != _drawnCursor || Bar() != _drawnBar || _lit != _drawnLit || _frame != _drawnFrame
+            || (_everDrawn && _interaction.Placement.GroundAlpha != _drawnAlpha))
+        {
             Draw();
+        }
     }
 
     private PanelBar Bar() => PanelBar.For(_interaction.Placement, _rayOnPanel && EditMode, _hints, corner: EditMode && Holding is null);
@@ -626,7 +630,8 @@ public sealed class ChatHost : IDisposable
             DesignPixels,
             placement.Wide,
             placement.Tall,
-            ChatView.Foot(_drawn, _frame, _look));
+            ChatView.Foot(_drawn, _frame, _look),
+            placement.GroundAlpha);
         var fit = Height / (DesignPixels * placement.Longest);
         if (Math.Abs(fit - 1) > 1e-6)
             root = new Zoom(fit, root);
@@ -638,6 +643,7 @@ public sealed class ChatHost : IDisposable
         _drawnCursor = _cursor;
         _drawnLit = _lit;
         _drawnFrame = _frame;
+        _drawnAlpha = placement.GroundAlpha;
         _everDrawn = true;
 
         if (!_compositor.DrawIfChanged(root))

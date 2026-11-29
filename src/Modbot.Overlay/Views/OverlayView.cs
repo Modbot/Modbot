@@ -55,6 +55,12 @@ public sealed partial class OverlayView
     /// <summary>Whether the frame's title strip carries the Dictate button, so the screen under it does not draw a second one.</summary>
     private bool _stripHoldsDictate;
 
+    /// <summary>
+    /// The opacity of the wrist card's ground. It is thinned only when the card is the panel itself; a
+    /// card inside the frame stays solid on the frame's ground.
+    /// </summary>
+    private byte _wristAlpha = 255;
+
     private OverlayView(OverlayLook look, Func<string?, IImage?>? picture)
     {
         _look = look;
@@ -445,7 +451,7 @@ public sealed partial class OverlayView
             // The alert is the one thing on here worth being able to clear, and a tap anywhere on
             // the card clears it, because a wrist is a poor place to land on a small target.
             Tag = screen.Alert is null ? null : new OverlayTarget.DismissAlert(),
-            Background = T.SurfaceBrush,
+            Background = T.SurfaceGround(_wristAlpha),
             BorderBrush = screen.Alert is null ? T.BorderBrush : T.DangerBrush,
             BorderThickness = new Thickness(screen.Alert is null ? T.Density.Hairline : 10, T.Density.Hairline, T.Density.Hairline, T.Density.Hairline),
             CornerRadius = T.CornerRadius,

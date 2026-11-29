@@ -232,6 +232,15 @@ public sealed class DesignTokens
 
     public IBrush SurfaceBrush => Brush(Palette.Surface);
 
+    /// <summary>
+    /// <see cref="SurfaceBrush"/> where it is a panel's own ground (a headset chat's box, the wrist
+    /// card), thinned out to <paramref name="alpha"/>.
+    /// </summary>
+    public IBrush SurfaceGround(byte alpha)
+        => alpha == 255
+            ? SurfaceBrush
+            : Brush(Color.FromArgb(alpha, Palette.Surface.R, Palette.Surface.G, Palette.Surface.B));
+
     public IBrush Surface2Brush => Brush(Palette.Surface2);
 
     public IBrush Surface3Brush => Brush(Palette.Surface3);

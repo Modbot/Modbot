@@ -45,9 +45,10 @@ public sealed partial class OverlayView
     /// </summary>
     /// <param name="textureWidth">How wide the panel's picture is, in pixels.</param>
     /// <param name="wide">How many times wider than ordinary the panel has been made: the frame is that much wider, and the words stay their size.</param>
-    public static Control BuildForHeadset(OverlayScreen screen, Func<string?, IImage?>? icon, OverlayLook look, double textureWidth, double wide = 1)
+    /// <param name="alpha">The opacity of the panel's ground and strip; everything on them stays solid.</param>
+    public static Control BuildForHeadset(OverlayScreen screen, Func<string?, IImage?>? icon, OverlayLook look, double textureWidth, double wide = 1, byte alpha = 255)
     {
-        var framed = BuildFramed(screen, icon, look, wide);
+        var framed = BuildFramed(screen, icon, look, wide, alpha: alpha);
 
         return IsFramed(screen) ? new Zoom(HeadsetScale(textureWidth), framed) : framed;
     }

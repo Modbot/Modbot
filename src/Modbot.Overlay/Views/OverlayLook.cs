@@ -159,6 +159,12 @@ public sealed class VRChatLook
 
     public IBrush Button => Solid(Colours.Button);
 
+    /// <summary>
+    /// The button colour where it is a panel's own ground (a pop-up's card, a headset chat, the wrist
+    /// card), thinned out to <paramref name="alpha"/>. A button itself stays <see cref="Button"/>.
+    /// </summary>
+    public IBrush ButtonGround(byte alpha) => Ground(Colours.Button, alpha);
+
     public IBrush Hover => Solid(Colours.Hover);
 
     public IBrush Selected => Solid(Colours.Selected);

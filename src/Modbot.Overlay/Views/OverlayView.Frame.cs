@@ -73,7 +73,11 @@ public sealed partial class OverlayView
     /// </remarks>
     /// <param name="wide">How many times wider than ordinary the panel has been made: the frame is that much wider, and the words stay their size.</param>
     /// <param name="window">Set by the desktop window; the headset leaves it out.</param>
-    public static Control BuildFramed(OverlayScreen screen, Func<string?, IImage?>? icon, OverlayLook look, double wide = 1, WindowFrame? window = null)
+    /// <param name="alpha">
+    /// The headset's opacity: of the frame's panel and strip, and of the wrist card when the screen is not
+    /// framed. The desktop window says its own in <paramref name="window"/>.
+    /// </param>
+    public static Control BuildFramed(OverlayScreen screen, Func<string?, IImage?>? icon, OverlayLook look, double wide = 1, WindowFrame? window = null, byte alpha = 255)
     {
         ArgumentNullException.ThrowIfNull(screen);
         ArgumentNullException.ThrowIfNull(look);
@@ -84,16 +88,19 @@ public sealed partial class OverlayView
         // The strip holds Dictate, so the screen does not draw a second one.
         view._stripHoldsDictate = framed;
 
+        if (!framed)
+            view._wristAlpha = alpha;
+
         var content = view.Draw(screen, icon);
 
-        return framed ? view.Frame(screen, content, icon, wide, window) : content;
+        return framed ? view.Frame(screen, content, icon, wide, window, alpha) : content;
     }
 
-    private Control Frame(OverlayScreen screen, Control content, Func<string?, IImage?>? icon, double wide, WindowFrame? window)
+    private Control Frame(OverlayScreen screen, Control content, Func<string?, IImage?>? icon, double wide, WindowFrame? window, byte headsetAlpha)
     {
         var inWindow = window;
         var rounded = inWindow?.Rounded ?? true;
-        var alpha = inWindow?.Alpha ?? (byte)255;
+        var alpha = inWindow?.Alpha ?? headsetAlpha;
 
         // A dock, so the name takes what the picture and the buttons leave and is cut with an
         // ellipsis, never drawn under a button.
@@ -164,7 +171,7 @@ public sealed partial class OverlayView
                 // bottom edge rather than running out of the frame.
                 VerticalAlignment = VerticalAlignment.Stretch,
                 ClipToBounds = true,
-                Background = V.Panel(),
+                Background = V.Panel(alpha),
                 BorderBrush = V.Edge,
                 BorderThickness = new Thickness(VRChatLook.EdgeWidth),
                 CornerRadius = new CornerRadius(VRChatLook.FrameRadius),

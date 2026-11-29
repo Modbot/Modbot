@@ -71,6 +71,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     private OverlayScreen? _pinned;
     private OverlayScreen? _drawn;
     private PanelBar _drawnBar;
+    private byte _drawnAlpha;
     private byte[]? _lastFrame;
 
     // The controllers' side: the rules for holding the panel, the tree that drew the current
@@ -1272,13 +1273,17 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         var placement = _interaction.Placement;
         var bar = PanelBar.For(placement, _rayOnPanel && EditMode, _hints, corner: EditMode && !OnWrist && Holding is null);
 
-        if (next is null || (!_stale && _drawn is not null && _drawn.LooksTheSameAs(next) && _drawnBar == bar && _drawnLit == _lit))
+        // The opacity is part of the picture: the ground is drawn see-through, so a new one is a new frame.
+        var alpha = placement.GroundAlpha;
+
+        if (next is null || (!_stale && _drawn is not null && _drawn.LooksTheSameAs(next) && _drawnBar == bar && _drawnLit == _lit && _drawnAlpha == alpha))
             return false;
 
         _stale = false;
         _drawn = next;
         _drawnBar = bar;
         _drawnLit = _lit;
+        _drawnAlpha = alpha;
         _compositor.Invalidate();
 
         // The cursor is drawn over the bar as well as the cards, so the frame draws it rather
@@ -1289,7 +1294,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         // side to fit the texture's square. The bar and the corner shrink with it, so they keep
         // their size in the room as well.
         Control root = PanelFrame.Main(
-            OverlayView.BuildForHeadset(next with { Cursor = null }, GroupIcon, _look, Width, placement.Wide),
+            OverlayView.BuildForHeadset(next with { Cursor = null }, GroupIcon, _look, Width, placement.Wide, alpha),
             bar,
             next.Cursor,
             Height * placement.Tall,
