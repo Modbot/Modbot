@@ -196,6 +196,30 @@ public sealed class ClipSenderTests : IDisposable
     }
 
     [Fact]
+    public async Task ARecorderThatStopsWhileTheClipIsMadeDoesNotHoldItBack()
+    {
+        _cutter.Results.Enqueue(CutOf(300));
+        _source.OnCopy = () => _source.Recording = false;
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.Equal(300, Assert.Single(_uploader.Uploads).Bytes);
+        Assert.Empty(_uploader.Answers);
+    }
+
+    [Fact]
+    public async Task SwitchingClipsOffWhileTheClipIsMadeSendsNoFile()
+    {
+        _cutter.Results.Enqueue(CutOf(300));
+        _source.OnCopy = () => _clipsAreOn = false;
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.Empty(_uploader.Uploads);
+        Assert.Equal(ClipRequestWire.ClipsOff, Assert.Single(_uploader.Answers));
+    }
+
+    [Fact]
     public async Task UntickingTheBoxWhileTheClipIsMadeSendsNoFile()
     {
         _cutter.Results.Enqueue(CutOf(300));
