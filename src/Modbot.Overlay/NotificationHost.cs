@@ -520,7 +520,8 @@ public sealed class NotificationHost : IDisposable
             OverlayHost.DefaultNotificationResolution,
             placement.Wide,
             placement.Tall,
-            StacksAtBottom);
+            StacksAtBottom,
+            EditMode);
         var fit = Height / (OverlayHost.DefaultNotificationResolution * placement.Longest);
         if (Math.Abs(fit - 1) > 1e-6)
             root = new Zoom(fit, root);

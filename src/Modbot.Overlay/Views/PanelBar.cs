@@ -377,8 +377,15 @@ public static class PanelFrame
     /// <param name="side">The panel's design size in pixels before it is made wider or taller; the box is the same share of it at any size.</param>
     /// <param name="wide">How many times wider than ordinary the box is.</param>
     /// <param name="tall">How many times taller than ordinary the box is: room for more pop-ups.</param>
-    /// <param name="atBottom">Whether the cards sit on the foot of the box rather than hang from its top, for a panel on a bottom spot.</param>
-    public static Control Notification(Control cards, PanelBar bar, PanelCursor? cursor, double side, double wide = 1, double tall = 1, bool atBottom = false)
+    /// <param name="atBottom">
+    /// Whether the cards sit on the foot of the box rather than hang from its top, for a panel on a bottom spot.
+    /// The hint pills then go to the top of the box, which is the end the cards leave free.
+    /// </param>
+    /// <param name="editing">
+    /// Whether edit mode is on. Cards on the foot of the box then stop above the resize corner. They stay there
+    /// while the panel is carried, when the corner is not drawn, so taking hold of it does not move them.
+    /// </param>
+    public static Control Notification(Control cards, PanelBar bar, PanelCursor? cursor, double side, double wide = 1, double tall = 1, bool atBottom = false, bool editing = false)
     {
         ArgumentNullException.ThrowIfNull(cards);
 
@@ -412,15 +419,16 @@ public static class PanelFrame
             });
         }
 
+        var gripRoom = atBottom && editing && !bar.Locked && !bar.ClickThrough ? NotificationGrip + NotificationGripMargin : 0;
         box.Children.Add(new Border
         {
             Background = Brushes.Transparent,
-            Padding = new Thickness(NotificationBoxPadding),
-            Child = Whole(cards, boxWide - (2 * NotificationBoxPadding), (boxSide * tall) - (2 * NotificationBoxPadding), edge),
+            Padding = new Thickness(NotificationBoxPadding, NotificationBoxPadding, NotificationBoxPadding, NotificationBoxPadding + gripRoom),
+            Child = Whole(cards, boxWide - (2 * NotificationBoxPadding), (boxSide * tall) - (2 * NotificationBoxPadding) - gripRoom, edge),
         });
 
         if (bar.Hints is { } hints)
-            box.Children.Add(BoxHints(hints, boxWide, HintScale(bar, canvas)));
+            box.Children.Add(BoxHints(hints, boxWide, HintScale(bar, canvas), atTop: atBottom));
 
         if (bar.Corner)
         {
@@ -669,14 +677,14 @@ public static class PanelFrame
     /// much narrower than the box. A pill that would run past the box wraps instead. These are the
     /// pills every panel's hints are sized after (<see cref="HintScale"/>).
     /// </summary>
-    private static Control BoxHints(ControlHints hints, double boxSide, double scale)
+    private static Control BoxHints(ControlHints hints, double boxSide, double scale, bool atTop = false)
     {
         var stack = new StackPanel
         {
             Spacing = 4 * scale,
             HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(0, 0, 0, 8 * scale),
+            VerticalAlignment = atTop ? VerticalAlignment.Top : VerticalAlignment.Bottom,
+            Margin = new Thickness(0, atTop ? 8 * scale : 0, 0, atTop ? 0 : 8 * scale),
         };
 
         foreach (var hint in new[] { hints.Move, hints.Resize, hints.Distance }.OfType<ControlHint>())

@@ -227,6 +227,30 @@ public class PanelFrameTests
     }
 
     [Fact]
+    public void InEditModeACardOnTheFootStopsAboveTheCornerAndTheHintsGoToTheTop()
+    {
+        var screen = new NotificationScreen([new PopUp("a", "Flagged user joined · Cat Lounge", "Somebody", "kicked before", PopUpTone.Flagged)]);
+        var hints = ControlHints.For(null, holding: true);
+
+        (byte[] Pixels, IReadOnlyList<PlacedTarget> Targets) At(PanelBar bar, bool editing)
+            => Draw(() => PanelFrame.Notification(NotificationView.Build(screen), bar, null, PopUps, atBottom: true, editing: editing), PopUps);
+
+        // A point on the card near the foot of the box, and one near the top of the box, where the pills go.
+        var onCard = new Point(PopUps / 2, NotifyOverlaySettings.BoxPixels - 20);
+        var atTop = new Point(PopUps / 2, 20);
+
+        var plain = At(new PanelBar(false, false, false), false);
+        var editing = At(new PanelBar(false, false, false), true);
+        var held = At(new PanelBar(false, false, false, hints), true);
+
+        Assert.Equal(255, Alpha(plain.Pixels, PopUps, onCard));
+        Assert.Equal(0, Alpha(editing.Pixels, PopUps, onCard));
+        Assert.Equal(0, Alpha(held.Pixels, PopUps, onCard));
+        Assert.Equal(0, Alpha(editing.Pixels, PopUps, atTop));
+        Assert.Equal(255, Alpha(held.Pixels, PopUps, atTop));
+    }
+
+    [Fact]
     public void AnEmptyLockedPopUpPanelWithNoRayOnItDrawsNothing()
     {
         var (pixels, _) = Draw(() => PanelFrame.Notification(NotificationView.Build(NotificationScreen.Empty), new PanelBar(false, true, false), null, PopUps), PopUps);
