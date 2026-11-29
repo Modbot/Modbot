@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Media;
 
 namespace Modbot.Overlay.Rendering;
 
@@ -78,6 +79,11 @@ public sealed class OverlayCompositor : IDisposable
     {
         if (!_dirty)
             return false;
+
+        // Words on a see-through ground are smoothed in grey. Smoothing by a screen's red, green and
+        // blue stripes leaves solid black and coloured blocks around them there.
+        if (_straightAlpha)
+            RenderOptions.SetTextRenderingMode(root, TextRenderingMode.Antialias);
 
         var frame = _renderer.Render(root);
         _surface.Upload(_straightAlpha ? Straight(frame) : frame);
