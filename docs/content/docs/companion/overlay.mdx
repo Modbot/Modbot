@@ -56,7 +56,7 @@ the name of the runtime it found).
 
 ## Turning it off
 
-The **SteamVR** page has an **Overlay on** switch at the top. Turn it off and the main panel
+The **SteamVR** page has an **Overlay on** switch on its **SteamVR** card. Turn it off and the main panel
 stops: nothing is drawn, your controllers are not read, and SteamVR is let go. The sidebar reads
 **off** beside it.
 
@@ -87,12 +87,13 @@ without taking the headset off:
 | Card | What is on it |
 |---|---|
 | **Overlay** | **Overlay on**, the main panel's switch, with [**Put it back in front of me**](#put-it-back-in-front-of-me) beside it, **Fixed to**: Head, Left wrist, Right wrist or Room, and the [**Grip sensitivity**](#holding-it) slider |
-| **Notifications** | **Notification overlay on**, **Where on the screen** (the six spots), and the **Pop-up** ticks, one for each kind of event |
-| **Placement** | The notification overlay's **Across**, **Down**, **Distance**, **Width**, **Opacity** and **Pop-up stays** sliders, each with a minus and a plus |
-| **Button** | **Show VR button**, the switch for the [show and hide button](#the-show-and-hide-button), and **Edit mode**, the switch for the lock and the hand under the headset panels |
+| **Notifications** | **Notification overlay on**, **Where pop-ups appear** (the six spots), and the **Pop-up** ticks, one for each kind of event |
+| **Placement** | The notification overlay's **Across**, **Down**, **Distance** and **Width** sliders, and **Opacity** and **Pop-up stays**, each with a minus and a plus |
+| **Button** | **Show Modbot button**, the switch for the [show and hide button](#the-show-and-hide-button) and the [bubble](#the-desktop-overlay-and-its-bubble) on a monitor, and **Edit mode**, the switch for the lock and the hand on the headset and desktop panels |
 
 Point at it with SteamVR's own laser and pull the trigger. A slider follows the laser while the
-trigger is held. These are the same settings as the window's **SteamVR** page and the
+trigger is held. These are the same settings as the window's **SteamVR** page, its
+[**Overlay** card](/companion/settings#overlay-card) and the
 [Tell me about](/companion/settings#tell-me-about) card's **Pop-up** column, saved to the same
 fields of `settings.json`, so a change in either place shows in the other.
 
@@ -185,9 +186,8 @@ list:
   The rank, the 18+ mark and the logo are always whole, then
   the time; the name takes the room that is left and is cut with an ellipsis only when it must be. The **+** that starts a
   [heads-up](/companion/heads-ups) is a square button at the right end. The whole card is the
-  target, so tapping it opens the person's card. On the headset panel your banner and **Other users**
-  scroll away with the rest of the list; on the desktop overlay they stay at the top and the rows
-  glide under them.
+  target, so tapping it opens the person's card. On the headset panel and the desktop overlay alike,
+  your banner and **Other users** stay at the top and the rows glide under them.
 - The Audit Log tab uses taller cards: who, then what happened under the name, with the time at the
   right. A moderation row has no picture: the sentence takes the place of the name, with **VRChat**,
   **Discord** or **Modbot** under it.
@@ -208,8 +208,8 @@ both draw these pictures.
 
 #### Colours
 
-The overlay has one look, in one of two sets of colours. The **SteamVR** page has a **Colours**
-choice:
+The overlay has one look, in one of two sets of colours. The
+[**Overlay** card](/companion/settings#overlay-card) has a **Colours** choice:
 
 - **Modbot**: Modbot's own colours. A new install starts with this one.
 - **VRChat**: the colour palette you picked in VRChat's settings. When Modbot cannot read a
@@ -233,7 +233,7 @@ The frame and the title strip across the top are one and the same on the headset
 desktop overlay. The strip holds your group's picture and name, the **Dictate** button when it is
 offered, and a **Close** button, an X, at the right end. In the headset, point at the X and pull the
 trigger to close the panel, as clicking the X does on the desktop. It puts the panel away the same
-way **Hide** on the [show and hide button](#the-show-and-hide-button) does. In the headset the
+way hiding it with the [show and hide button](#the-show-and-hide-button) does. In the headset the
 strip, and so the X, is not there while the panel is blank or on a wrist.
 
 Each pop-up, in the headset and on a monitor, is a rounded card in the button colour with a soft
@@ -318,7 +318,7 @@ there is no control at all.
 
 ### Dictate
 
-While [Dictate](/companion/dictate#when-the-button-is-there) is offered, a **Dictate** button sits at the top of the headset panel, the same one the small button panel has. While a list is showing it is in the title strip, on the right. While the panel is blank it is at the top left. The wrist card has no Dictate button. Pressing it starts and stops Dictate. When Dictate is not offered there is no button.
+While [Dictate](/companion/dictate#when-the-button-is-there) is offered, its button, a microphone with **AI**, sits at the top of the headset panel, the same one the small button panel has. While a list is showing it is in the title strip, on the right. While the panel is blank it is at the top left. The wrist card has no Dictate button. Pressing it starts and stops Dictate. When Dictate is not offered there is no button.
 
 ### The person card
 
@@ -402,7 +402,7 @@ The panel can be moved with a controller:
 | Grip twice quickly on the panel | Puts it back in front of your head, at a readable size. |
 | Any of the above, with the hand the panel is [worn on](#on-your-wrist) | Nothing. That hand ignores the panel it is carrying; use the other one. |
 | Pull the trigger on the panel | Taps what you are pointing at: the alert card to dismiss it, a person's row to open their card, **Back** on the card to return to the Instance or Audit Log screen you opened it from (the person stays open as a tab), **Open in Modbot** or **Copy name** on the card, **Clip** to keep the last few minutes. On a list a tap counts when the trigger comes up without your hand having moved much. |
-| Hold the trigger on a list and move your hand up or down | Drags the Instance list or the Audit Log with your hand, as a finger drags a phone's list, a pixel at a time. The whole list moves, your own row too. Letting go while your hand is still moving flings the list on, and it slows down by itself and stops at the ends; touching it stops it. Letting go after a drag taps nothing. |
+| Hold the trigger on a list and move your hand up or down | Drags the Instance list or the Audit Log with your hand, as a finger drags a phone's list, a pixel at a time. Your own row stays at the top. Letting go while your hand is still moving flings the list on, and it slows down by itself and stops at the ends; touching it stops it. Letting go after a drag taps nothing. |
 | Right thumbstick up or down over a list | Scrolls the Instance list or the Audit Log smoothly, faster the further you push. Only the right thumbstick scrolls, whichever hand is pointing; the left one is left for moving in VRChat. It does nothing while the panel is [worn on](#on-your-wrist) the right hand. |
 
 A bar on the right edge of a list that is longer than the panel shows where you are in it: the longer
@@ -414,16 +414,22 @@ instead of jumping a row at a time. **J** and **K** (or the down and up arrows) 
 row stays at the top of the Instance list. On a person's card the wheel is left to the window's own
 scrolling.
 
+On the headset panel, a person's card that is longer than the panel scrolls the same way as the
+lists. A button on the card is pressed only if the card has not scrolled while you held the trigger
+and the same button is still under it.
+
 Once an Instance list or the Audit Log is scrolled down, a small arrow appears at the top of it. Pull the
-trigger on it on the headset panel, or click it on the desktop overlay, to go straight back to the top
-(on the desktop overlay the list glides there). At the top it is not there.
+trigger on it on the headset panel, or click it on the desktop overlay, and the list glides back to
+the top. At the top it is not there, and a person's card has none.
 
 The **Grip sensitivity** slider on the **SteamVR** page, and on the dashboard tab's **Overlay** card, sets how lightly a squeeze takes hold of the panel: the further right, the lighter the squeeze. It starts at 10 of 14, the squeeze XSOverlay uses, and it is SteamVR only; on WiVRn and Monado the runtime decides.
 
 On SteamVR these controls can be changed in SteamVR's controller bindings, under Modbot.
 
-Where you leave the panel, its size, opacity and curve are saved and used next time. The
-**SteamVR** page has the same settings, and **Put it back in front of me**.
+Where you leave the panel, its size and its curve are saved and used next time. The
+**SteamVR** page's **Placement** card has **Fixed to**, **Width**, **Curve** and **Put it back in
+front of me**. **Opacity** is on the [**Overlay** card](/companion/settings#overlay-card): it makes
+the backgrounds of the panels and pop-ups see-through and leaves the words solid.
 
 ### Put it back in front of me
 
@@ -431,14 +437,14 @@ For when you cannot find the panel. It is on the window's **SteamVR** page, in t
 palette, and on the **Overlay** card of the [Modbot tab](#the-modbot-tab-in-the-steamvr-dashboard)
 in the SteamVR dashboard, so you can reach it from inside the headset. Pressing it:
 
-- switches the main panel on if it was off, and shows it again if you had said "hide overlay" or pressed **Hide** on the
+- switches the main panel on if it was off, and shows it again if you had said "hide overlay" or hid it with the
   [button](#the-show-and-hide-button);
 - fixes it to your head, straight ahead at 0.8 m and a little below your eyes;
-- sets the width back to 0.45 m, opacity to 100% and curve to 0%, and turns the lock and
-  click-through off;
+- sets the width back to 0.45 m and curve to 0%, and turns the lock and click-through off;
 - shows the **Not in a group instance** card for 5 seconds if the panel would otherwise be blank.
 
-Width, opacity, curve, the lock and click-through are all reset, not kept as they were.
+Width, curve, the lock and click-through are all reset, not kept as they were. **Opacity** stays as
+you chose it.
 
 ### The bar under the panel
 
@@ -447,10 +453,10 @@ While you point at the panel a small bar comes up under it with two buttons:
 | Button | What it does |
 |---|---|
 | Lock | The panel can no longer be picked up, moved or resized. Tapping and scrolling still work. Press it again to unlock. The padlock is shut and purple while locked. |
-| Hand | Click-through: the panel ignores your pointer, so pointing and clicking go to VRChat behind it. The bar still answers, so you can press the hand again to turn it off. The hand is struck through and purple while it is on. |
+| Hand | Click-through: the panel ignores your pointer, so pointing and clicking go to VRChat behind it. The bar still answers, so you can press the hand again to turn it off. In the headset, these also still take a click: the main panel's **X** and [**Dictate**](/companion/dictate), **Dictate** on the button panel, and a chat's **X** and microphone. The [show and hide button](#the-show-and-hide-button) does not. The hand is struck through and purple while it is on. |
 
 Both are saved with the panel and kept when you restart. The notification panel and the
-[show and hide button](#the-show-and-hide-button) have the same bar, and so does the [desktop overlay](/companion/settings#desktop-overlay): it sits just below the list of people, and like the headset's it is there while **Edit mode** is on.
+[show and hide button](#the-show-and-hide-button) have the same bar, and so does the [desktop overlay](/companion/settings#desktop-overlay): it sits just below the list of people, and like the headset's it is there while **Edit mode** is on. The [chat windows](/companion/dictate#chats), the [pop-ups on a monitor](/companion/settings#notification-overlay-on-a-monitor) and the [bubble](#the-desktop-overlay-and-its-bubble) have it too.
 
 The notification panel is held the same way as the main panel. While it is unlocked it shows a
 dashed box, and you can take hold of it anywhere inside that box, between the pop-ups or with none
@@ -478,10 +484,9 @@ with the mouse to make the window taller and wider, up to twice its ordinary siz
 A window can grow only as far as the mouse can go, so a window against the edge of the screen grows
 no further that way; drag it by its strip first.
 
-The pop-ups on a monitor have the corner too, with **Edit mode** on. They have no lock and no
-click-through, so nothing else decides it, but the window is only there while a pop-up is up, so
-the corner is too. Their window is held in its corner of the screen, so drag the corner toward the
-middle of the screen to make it bigger; a window cannot be dragged away from its corner.
+The pop-ups on a monitor have the corner too, shown by the same rules. With **Edit mode** on their
+window is there even with no pop-ups up. While it sits on its spot, drag the corner toward the
+middle of the screen to make it bigger.
 
 ## On your wrist
 
@@ -517,19 +522,21 @@ button taps and the menu button holds, and there is no scrolling.
 
 ## The show and hide button
 
-A small button of its own, always in your headset while **Overlay on** is on. It reads **Hide** with
-a struck-through eye while the panel is up, and **Show** with an open eye while the panel is down.
-Point at it and pull the trigger, and the panel goes away or comes back.
+A small button of its own, in your headset while **Overlay on** and **Show Modbot button** are on.
+It reads **HUD/UI**. Its eye is struck through while the panel is up, and open while the panel is
+down. Point at it and pull the trigger, and the panel goes away or comes back.
 
 **Hide only hides the panel.** The button stays, and so does Modbot's connection to SteamVR (or to
 WiVRn or Monado), which is what lets the button bring the panel back. Saying **hide overlay** with
-[Listening](/companion/listening) switched on does the same thing and changes the button's words
+[Listening](/companion/listening) switched on does the same thing and changes the button's eye
 too. The panel is shown again every time the client starts: whether it is hidden is not saved.
 
-The **SteamVR** page's **Show VR button** switch, on by default, and the one of the same name on the
+**Show Modbot button** on the [**Overlay** card](/companion/settings#overlay-card), on by default,
+and the one of the same name on the
 [Modbot tab](#the-modbot-tab-in-the-steamvr-dashboard) in the SteamVR dashboard, are the same setting.
 Turn it off and the button is gone from your headset at once: nothing is drawn, and it takes no
-pointing or grip. The [stick shortcut](#the-stick-shortcut) still shows and hides the panel. Turn it
+pointing or grip. The [bubble](#the-desktop-overlay-and-its-bubble) on a monitor goes too. The
+[stick shortcut](#the-stick-shortcut) still shows and hides the panel. Turn it
 on and the button comes back where you left it.
 
 The **SteamVR** page's **Button place** choice puts it in one of two places:
@@ -544,7 +551,8 @@ squeeze the grip while pointing at it and carry it, push or pull it with the thu
 twice quickly to send it back to its place's own spot. With **Edit mode** on, the same
 [bar](#the-bar-under-the-panel) comes up under it, with **Lock** and the hand, and the button itself
 stays the same size and in the same place. With the hand on, your pointer goes through the button
-to VRChat behind it, so turn the hand off again on the bar before you press it. The bar is only
+to VRChat behind it, so turn the hand off again on the bar before you press it
+([**Dictate**](/companion/dictate) beside it still takes a click). The bar is only
 there with **Edit mode** on, so turn that on first. The [stick shortcut](#the-stick-shortcut) shows
 or hides the panel too, so it works while the hand is on. Where you leave it is saved for each
 place, so switching between **Corner** and **Wrist** starts from the spot you left it at in that
@@ -641,15 +649,12 @@ The [desktop overlay](/companion/settings#desktop-overlay) is the same panel in 
 monitor. While VRChat's window is there, the window sits in the free space to the right of
 VRChat's own Esc menu and gets bigger or smaller with VRChat's window, so it does not cover the
 menu. It uses the full height of that free space, from just under VRChat's top-right buttons to the
-bottom of the window, so the roster shows as many people as fit. Modbot also puts a small bubble in VRChat's top-left row of key hints, after the Y one,
-showing the key that opens the overlay (`Ctrl+Alt+M` unless you changed it). It is purple while
-the overlay is open, and clicking it opens and closes the overlay, the same as the key. The bubble
-is there whenever the desktop overlay is on and VRChat's window is showing, and is gone when
-either is not, or when you untick **Show Modbot button in VRChat** in the
-[settings](/companion/settings#desktop-overlay).
+bottom of the window, so the roster shows as many people as fit.
 
 With **Edit mode** on, the [bar under the panel](#the-bar-under-the-panel) shows just below the list
-of people, with the lock and the hand. You can drag the window by the title strip or by the bar.
+of people, with the lock and the hand. You can drag the window by the title strip or by the bar. Where
+you drag it is saved, and it stays there when VRChat's window moves and after a restart. If that spot
+is on no screen, the window goes beside VRChat, and the spot is kept for when the screen is back.
 
 A window dragged partly off the screen goes back inside it when you let go, with its bar. It is not
 held at the edge while you drag, only put back at the end. The chat windows do the same.
@@ -660,22 +665,42 @@ Esc menu. It is a number of times the fit's size, so it still gets bigger or sma
 window and stays inside the screen: when you let go of the corner the window, with its bar, is put
 back inside the screen if it went over the edge, and made shorter if it is taller than the screen. The text keeps its size and the roster and the Audit
 Log show more rows. The size is saved and is there after a restart. Click the corner twice quickly to
-put the automatic fit back.
+put the automatic fit back and forget where you dragged the window.
 
 The chat window on a monitor has the same corner, drawn the same way, with **Edit mode** on. It is
 not there while the window is locked or click-through. Hold the mouse on it and drag to make the
 window wider and taller, up to twice its ordinary size and never smaller. The log keeps following
-the end of the conversation, and the size is saved and is there after a restart.
+the end of the conversation, and the size is saved and is there after a restart. Click the corner
+twice quickly to put the chat window back at the size and spot it first opened with.
 
 The [pop-ups on a monitor](/companion/settings#notification-overlay-on-a-monitor) are a window of
-their own, and with **Edit mode** on they have the same corner at the bottom right while a pop-up
-is up. Hold the mouse on it and drag toward the middle of the screen to make the window wider and
-taller, up to twice its ordinary size and never smaller. The size is saved and is there after a
-restart.
+their own, and with **Edit mode** on they have the same corner at the bottom right, and the bar with
+the lock and the hand. Hold the mouse on the corner and drag to make the window wider and
+taller, up to twice its ordinary size and never smaller. A taller window shows more pop-ups, up to
+six. The size is saved and is there after a restart.
 
-The pop-ups go in their corner of the screen VRChat's window is on, and follow it if you move
-VRChat to another screen; with no VRChat window they go on the screen Modbot's window is on. A size
-you dragged them to is kept on whichever screen they are on.
+Unless you dragged them somewhere else, the pop-ups sit on their spot on the screen VRChat's window
+is on, and follow it if you move VRChat to another screen; with no VRChat window they go on the
+screen Modbot's window is on. A size you dragged them to is kept on whichever screen they are on.
+
+### The bubble
+
+Modbot also puts a small bubble in VRChat's top-left row of key hints, after the Y one. It is the
+headset's [show and hide button](#the-show-and-hide-button) on a monitor: an eye with **HUD/UI**,
+and the key that opens the overlay (`Ctrl+Alt+M` unless you changed it) small underneath, on a dark
+background so you can read it over a bright world. While the overlay is open, the bubble is purple
+and its eye is struck through. Clicking it opens and closes the overlay, the same as the key. While
+[Dictate](/companion/dictate#on-the-desktop) is offered, its button, **AI**, is beside it.
+
+The bubble is there while the desktop overlay is on and VRChat's window is showing. With
+**Edit mode** on it is there without VRChat too, so you can move it. Turn **Show Modbot button** off
+on the [**Overlay** card](/companion/settings#overlay-card) to hide it.
+
+The eye and **Dictate** are one panel. With **Edit mode** on it has the bar with the lock and the
+hand, and while unlocked you can drag it. It stays where you leave it, and is kept on the screen,
+also when it grows. Click its bar twice quickly, away from the lock and the hand, while it is
+unlocked, to send it back to VRChat's row. With the hand on, only **Dictate** and the bar take
+clicks.
 
 To do this the client asks Windows where VRChat's window is, how big it is and whether it is
 minimised. It reads no pixels, no keys and nothing from inside VRChat's window, it does not
