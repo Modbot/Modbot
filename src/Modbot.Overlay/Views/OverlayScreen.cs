@@ -7,6 +7,15 @@ namespace Modbot.Overlay.Views;
 /// <summary>A point on the panel as fractions: 0 at the left or top edge, 1 at the right or bottom.</summary>
 public readonly record struct PanelCursor(float Across, float Down);
 
+/// <summary>One of the instances the running VRChat clients are in, as the panel offers it.</summary>
+/// <param name="Client">
+/// The client that choosing this entry follows, named by its log file. Handed back to the drive loop;
+/// never drawn.
+/// </param>
+/// <param name="Label">The world's name, with the instance number when two names are the same.</param>
+/// <param name="Shown">Whether this is the instance the panel is showing.</param>
+public sealed record InstanceChoice(string Client, string Label, bool Shown);
+
 /// <summary>Which screen of the main panel is showing.</summary>
 /// <remarks>
 /// Three to move between by the tabs across the top and by tapping a roster row, and a fourth the
@@ -139,6 +148,10 @@ public enum OverlayPage
 /// with <see cref="ButtonScreen.Dictate"/> never <see cref="DictateState.Off"/>. Null leaves the panel
 /// without one. Set by the panel's host, never by the drive loop, so the desktop window draws none.
 /// </param>
+/// <param name="Instances">
+/// The instances this PC's running VRChat clients are in, for choosing which one the panel shows. Null
+/// while there are fewer than two of them.
+/// </param>
 public sealed record OverlayScreen(
     string? GroupLabel,
     Cached<InstanceContext> Roster,
@@ -174,7 +187,8 @@ public sealed record OverlayScreen(
     bool OtherGroup = false,
     bool PinOwnRow = false,
     bool CanMarkAvatar = false,
-    ButtonScreen? Dictate = null)
+    ButtonScreen? Dictate = null,
+    IReadOnlyList<InstanceChoice>? Instances = null)
 {
     private static readonly IReadOnlyDictionary<string, DateTimeOffset?> NoArrivals = new Dictionary<string, DateTimeOffset?>();
 
@@ -288,6 +302,7 @@ public sealed record OverlayScreen(
             && CanMarkAvatar == other.CanMarkAvatar
             && Draft == other.Draft
             && HeadsUpsOrNone.SequenceEqual(other.HeadsUpsOrNone)
+            && (Instances ?? []).SequenceEqual(other.Instances ?? [])
             && RosterFiltersOrNone == other.RosterFiltersOrNone
             && EventFiltersOrNone == other.EventFiltersOrNone
             && SameMinute(other)

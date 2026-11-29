@@ -2,6 +2,7 @@ using Modbot.Companion.Clips;
 using Modbot.Companion.Ingest;
 using Modbot.Companion.Instances;
 using Modbot.Companion.Overlay;
+using Modbot.Companion.Pipeline;
 using Modbot.Companion.Sounds;
 using Modbot.Companion.Talk;
 using Modbot.Companion.Time;
@@ -144,6 +145,11 @@ public sealed class OverlayDriver : IDisposable
     private Server? _lastGroupServer;
 
     private InstanceLocation? _instance;
+
+    // Every running VRChat client as last told, main first, and the log file of the one chosen to be
+    // shown. With none chosen the first is shown.
+    private IReadOnlyList<RunningClient> _clients = [];
+    private string? _chosenClient;
     private FlaggedJoinAlert? _showing;
     private DateTimeOffset? _showingSince;
 
@@ -325,6 +331,118 @@ public sealed class OverlayDriver : IDisposable
     /// </summary>
     public void EnteredInstance(InstanceLocation? instance)
     {
+        _clients = [];
+        _chosenClient = null;
+        MoveTo(instance, instance is null ? [] : [instance]);
+    }
+
+    /// <summary>
+    /// Tells the loop about every running VRChat client, main first. The panel follows the chosen one,
+    /// or the first while none is chosen, and shows no instance while that one is between worlds.
+    /// </summary>
+    public void FollowClients(IReadOnlyList<RunningClient> clients)
+    {
+        ArgumentNullException.ThrowIfNull(clients);
+
+        _clients = [.. clients];
+
+        if (!_clients.Any(c => c.LogFile == _chosenClient))
+            _chosenClient = null;
+
+        ApplyShownClient();
+    }
+
+    /// <summary>
+    /// Shows the instance of the client with this log file, and keeps following that client as it
+    /// moves. A client that is not running, or is in no instance, changes nothing.
+    /// </summary>
+    public void ChooseInstance(string client)
+    {
+        if (!_clients.Any(c => c.LogFile == client && c.Instance is not null))
+            return;
+
+        _chosenClient = client;
+        ApplyShownClient();
+    }
+
+    private RunningClient? ShownClient()
+        => _clients.FirstOrDefault(c => c.LogFile == _chosenClient) ?? (_clients.Count > 0 ? _clients[0] : null);
+
+    private void ApplyShownClient()
+    {
+        var shown = ShownClient();
+
+        MoveTo(shown?.Instance, [.. _clients.Select(c => c.Instance).OfType<InstanceLocation>().Distinct()]);
+
+        ArrivedAt = shown?.ArrivedAt;
+        ModeratorId = shown?.ModeratorId;
+        PeopleHere = shown?.People;
+    }
+
+    /// <summary>
+    /// The instances there are to choose between, in the order of the clients, or null while there are
+    /// fewer than two.
+    /// </summary>
+    private IReadOnlyList<InstanceChoice>? InstanceChoices()
+    {
+        var shown = ShownClient();
+
+        var entries = _clients
+            .Where(c => c.Instance is not null)
+            .GroupBy(c => c.Instance!)
+            .Select(group =>
+            {
+                var client = group.FirstOrDefault(c => c.LogFile == shown?.LogFile) ?? group.First();
+                var name = CleanLabel(client.WorldName);
+
+                return (
+                    Client: client.LogFile,
+                    Instance: group.Key,
+                    Name: name.Length > 0 ? name : CleanLabel(group.Key.WorldId));
+            })
+            .ToList();
+
+        if (entries.Count < 2)
+            return null;
+
+        return [.. entries.Select(entry => new InstanceChoice(
+            entry.Client,
+            entries.Count(other => other.Name == entry.Name) > 1
+                ? $"{entry.Name} · {CleanLabel(entry.Instance.InstanceId, LongestInstanceNumber)}"
+                : entry.Name,
+            Equals(entry.Instance, _instance)))];
+    }
+
+    private const int LongestWorldName = 64;
+    private const int LongestInstanceNumber = 32;
+
+    /// <summary>
+    /// Text out of a log, made safe to draw: no control or formatting characters, which can reorder or
+    /// hide what is around them, and no longer than <paramref name="longest"/>.
+    /// </summary>
+    private static string CleanLabel(string? text, int longest = LongestWorldName)
+    {
+        var clean = new System.Text.StringBuilder();
+
+        foreach (var rune in (text ?? string.Empty).EnumerateRunes())
+        {
+            if (System.Text.Rune.IsControl(rune)
+                || System.Text.Rune.GetUnicodeCategory(rune) == System.Globalization.UnicodeCategory.Format)
+                continue;
+
+            if (clean.Length + rune.Utf16SequenceLength > longest)
+                break;
+
+            clean.Append(rune.ToString());
+        }
+
+        return clean.ToString().Trim();
+    }
+
+    private void MoveTo(InstanceLocation? shown, IReadOnlyCollection<InstanceLocation> live)
+    {
+        var instance = shown;
+
         if (Equals(_instance, instance))
             return;
 
@@ -1060,7 +1178,8 @@ public sealed class OverlayDriver : IDisposable
 
             // Still idle — the panel says nothing about a group it is not in. Save a clip travels
             // with it, because the recorder runs wherever VRChat does.
-            return new OverlayTick(Presenter.Update(OverlayScreen.Idle with { Clips = Clips, Talk = Talk }), false, false);
+            var idle = OverlayScreen.Idle with { Clips = Clips, Talk = Talk, Instances = InstanceChoices() };
+            return new OverlayTick(Presenter.Update(idle), false, false);
         }
 
         _lastGroupServer = server;
@@ -1576,7 +1695,8 @@ public sealed class OverlayDriver : IDisposable
             NotSynced: true,
             OtherGroup: _instance.IsGroupInstance,
             ModeratorArrived: ModeratorArrived(),
-            ModeratorId: ModeratorId);
+            ModeratorId: ModeratorId,
+            Instances: InstanceChoices());
     }
 
     private OverlayScreen Build(Server server)
@@ -1628,7 +1748,8 @@ public sealed class OverlayDriver : IDisposable
             CanMarkAvatar: _avatarClient is not null && !server.TokenRejected,
             Left: _leavers.Current(),
             ModeratorArrived: ModeratorArrived(),
-            ModeratorId: ModeratorId);
+            ModeratorId: ModeratorId,
+            Instances: InstanceChoices());
     }
 
     /// <summary>
