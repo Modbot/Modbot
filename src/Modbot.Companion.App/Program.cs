@@ -666,6 +666,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             // A picture that arrives changes what the window over VRChat would draw without changing
             // the screen it was handed, so that window is told.
             _desktopOverlay?.PictureArrived();
+            _overlayHost?.PictureArrived();
         })
         {
             // The pictures of the people in an instance come from the paired server, with its own

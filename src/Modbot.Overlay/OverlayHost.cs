@@ -91,6 +91,9 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     private TimeSpan _lastPoll;
     private bool _stickScrolling;
 
+    // A picture arrived since the panel was last drawn from the screen: the screen is the same, what it draws is not.
+    private bool _stale;
+
     /// <summary>A drag is under way, and whether it began on a list.</summary>
     private bool _dragging;
     private bool _dragOnList;
@@ -530,7 +533,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         // Picking the panel up and putting it down change which screen is drawn without changing
         // the screen itself, and so does the bar coming up or going, so nothing else would redraw
         // it. One frame for all of it, however many changed at once.
-        if (result.PlacementChanged || wasHolding != Holding || barWasUp != _rayOnPanel || hintsWere != _hints || litWas != _lit)
+        if (_stale || result.PlacementChanged || wasHolding != Holding || barWasUp != _rayOnPanel || hintsWere != _hints || litWas != _lit)
         {
             _cursor = cursor;
             Draw();
@@ -690,7 +693,9 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     /// </summary>
     private void DrawScrolled()
     {
-        if (_compositor is not null
+        // Not with a picture newly arrived: the tree that was laid out does not have it.
+        if (!_stale
+            && _compositor is not null
             && _root is { } root
             && _drawn is { ScrollOffset: not null } drawn
             && ScrollingList.In(root) is { } list
@@ -1062,6 +1067,13 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     public IReadOnlyCollection<string> PictureAddresses
         => _drawn is { } drawn ? drawn.PictureAddresses() : [];
 
+    /// <summary>
+    /// A picture the screen asked for has arrived. Only marked here, and drawn by the next poll or screen, so
+    /// many arriving together make one frame, and a hidden panel draws it when it is next read. UI thread only,
+    /// like <see cref="Update"/>.
+    /// </summary>
+    public void PictureArrived() => _stale = true;
+
     /// <summary>What the overlay shows right now: the pinned screen, else the live one, else idle.</summary>
     public OverlayScreen Showing => _drawn ?? OverlayScreen.Idle;
 
@@ -1156,9 +1168,10 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         var placement = _interaction.Placement;
         var bar = PanelBar.For(placement, _rayOnPanel && EditMode, _hints, corner: EditMode && !OnWrist && Holding is null);
 
-        if (next is null || (_drawn is not null && _drawn.LooksTheSameAs(next) && _drawnBar == bar && _drawnLit == _lit))
+        if (next is null || (!_stale && _drawn is not null && _drawn.LooksTheSameAs(next) && _drawnBar == bar && _drawnLit == _lit))
             return false;
 
+        _stale = false;
         _drawn = next;
         _drawnBar = bar;
         _drawnLit = _lit;
