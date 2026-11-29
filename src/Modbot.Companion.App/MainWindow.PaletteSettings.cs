@@ -256,7 +256,7 @@ public sealed partial class MainWindow
     /// </summary>
     private static Control? InChoiceRow(Control? first)
     {
-        if (first?.Parent is not StackPanel row || !row.Classes.Contains(Ui.ChoiceRowClass))
+        if (first?.Parent is not Panel row ||!row.Classes.Contains(Ui.ChoiceRowClass))
             return first;
 
         if (row.Children.OfType<Button>().FirstOrDefault(b => b.Classes.Contains(Ui.ChosenClass)) is { } current)

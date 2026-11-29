@@ -129,7 +129,9 @@ public sealed partial class MainWindow
             colours.Children.Add(_modbotColours);
             colours.Children.Add(_vrchatColours);
 
-            var spots = Ui.ChoiceRow();
+            // Six spots do not fit on one line at the window's narrowest, so this row wraps.
+            var spots = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
+            spots.Classes.Add(Ui.ChoiceRowClass);
             foreach (var spot in Enum.GetValues<ScreenSpot>())
             {
                 DetachFromParent(_spots[spot]);
