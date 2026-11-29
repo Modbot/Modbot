@@ -35,6 +35,16 @@ public sealed class ChatSpots<T> where T : class
         return new ChatSpots<T>(_byNumber.SetItem(number, spot));
     }
 
+    /// <summary>The same numbers with every spot changed.</summary>
+    public ChatSpots<T> Map(Func<T, T> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        return _byNumber.IsEmpty
+            ? this
+            : new ChatSpots<T>(_byNumber.ToImmutableDictionary(pair => pair.Key, pair => change(pair.Value)));
+    }
+
     /// <summary>The object as it is written to the file: only the numbers that have a spot.</summary>
     public JsonObject ToJson(Func<T, JsonObject> write)
     {

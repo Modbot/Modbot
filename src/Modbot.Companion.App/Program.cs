@@ -2298,7 +2298,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 Dictation.Toggle();
         };
         _buttonHost.ShortcutHeld += TogglePanel;
-        _buttonHost.Shown = _state?.Settings.OverlayButtonOn is not false;
+        _buttonHost.Shown = _state?.Settings.SharedOverlay.ShowButton is not false;
     }
 
     /// <summary>
@@ -2795,12 +2795,12 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// </summary>
     private void SetOverlayButtonOn(bool on)
     {
-        if (_state is null || _state.Settings.OverlayButtonOn == on)
+        if (_state is null || _state.Settings.SharedOverlay.ShowButton == on)
             return;
 
-        _state.Settings = _state.Settings with { OverlayButtonOn = on };
+        _state.Settings = _state.Settings.WithSharedOverlay(_state.Settings.SharedOverlay with { ShowButton = on });
 
-        if (!CompanionSettings.SaveSwitch(_settingsPath, CompanionSettings.OverlayButtonOnField, on))
+        if (!CompanionSettings.SaveSharedOverlay(_settingsPath, _state.Settings.SharedOverlay))
             Log.Warning("Could not save the Show VR button switch to {Path}", _settingsPath);
 
         if (_buttonHost is not null)
@@ -3775,7 +3775,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 _state.Settings.Overlay.Anchor,
                 _state.Settings.NotifyOverlay,
                 _state.Settings.NotificationFilters,
-                _state.Settings.OverlayButtonOn,
+                _state.Settings.SharedOverlay.ShowButton,
                 _state.Settings.OverlayGripSensitivity,
                 _state.Settings.OverlayEditMode);
 

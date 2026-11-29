@@ -157,14 +157,14 @@ public sealed record DesktopOverlaySettings(bool On, string Shortcut, int Opacit
 
     public const int DefaultOpacity = 90;
 
-    public const int MinimumOpacity = 20;
+    public const int MinimumOpacity = SharedOverlaySettings.MinimumOpacity;
 
     public const int MaximumOpacity = 100;
 
     /// <summary>Off, on Ctrl+Alt+M, nearly solid.</summary>
     public static DesktopOverlaySettings Default { get; } = new(false, DefaultShortcut, DefaultOpacity);
 
-    /// <summary>Between 20 and 100: a panel at 0 would be a window nobody could see or find.</summary>
+    /// <summary>Between 10 and 100: a panel at 0 would be a window nobody could see or find.</summary>
     public static int ClampOpacity(int opacity) => Math.Clamp(opacity, MinimumOpacity, MaximumOpacity);
 
     /// <summary>

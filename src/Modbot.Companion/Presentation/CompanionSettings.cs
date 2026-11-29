@@ -52,6 +52,9 @@ namespace Modbot.Companion.Presentation;
 /// before this window existed; and <c>listenForPhrase</c> (<c>{ "on": false }</c>), whether the client listens for a
 /// spoken phrase while VRChat runs — off unless somebody turns it on, with an optional
 /// <c>"microphone"</c> naming which one to open. Both are written whole the same way.</para>
+/// <para>What the headset and the desktop share is saved once, under its own four names
+/// (<see cref="SharedOverlaySettings"/>), and not inside <c>overlay</c>, <c>notifyOverlay</c>,
+/// <c>desktopOverlay</c> or <c>desktopNotifyOverlay</c>.</para>
 /// <para><strong>Nothing here leaves the machine.</strong> The pairing page address is what the client
 /// opens in your browser when you press the button; no server is told what it is. The switches decide
 /// what the client does; they are not reported anywhere.</para>
@@ -104,7 +107,42 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     /// The desktop overlay: off until turned on, then the shortcut that brings it up over VRChat
     /// and how solid its background is. Saved as the <c>desktopOverlay</c> object.
     /// </summary>
-    public DesktopOverlaySettings DesktopOverlay { get; init; } = DesktopOverlaySettings.Default;
+    public DesktopOverlaySettings DesktopOverlay { get; init; } = SharedOverlaySettings.Default.Feed(DesktopOverlaySettings.Default);
+
+    /// <summary>
+    /// What the headset and the desktop share: Modbot's button, how long a pop-up stays, the
+    /// opacity and where pop-ups appear. Changed only with <see cref="WithSharedOverlay"/>, which
+    /// also puts the values into the settings of each surface.
+    /// </summary>
+    public SharedOverlaySettings SharedOverlay { get; private init; } = SharedOverlaySettings.Default;
+
+    /// <summary>These settings with the shared values replaced, in <see cref="SharedOverlay"/> and in each surface's copy.</summary>
+    public CompanionSettings WithSharedOverlay(SharedOverlaySettings shared)
+    {
+        ArgumentNullException.ThrowIfNull(shared);
+        var kept = shared.Clamped();
+
+        return this with
+        {
+            SharedOverlay = kept,
+            DesktopOverlay = kept.Feed(DesktopOverlay),
+            NotifyOverlay = kept.Feed(NotifyOverlay),
+            DesktopNotifyOverlay = kept.Feed(DesktopNotifyOverlay),
+            Overlay = kept.Feed(Overlay),
+            OverlayChatSpot = OverlayChatSpot is { } chat ? kept.Feed(chat) : null,
+            OverlayChatSpots = OverlayChatSpots.Map(kept.Feed),
+        };
+    }
+
+    /// <summary>
+    /// These settings with pop-ups put on a spot, on both surfaces: a place a hand had put them
+    /// is cleared, also when the spot is the one already chosen.
+    /// </summary>
+    public CompanionSettings WithPopUpSpot(ScreenSpot spot)
+    {
+        var moved = WithSharedOverlay(SharedOverlay with { PopUpSpot = spot });
+        return moved with { NotifyOverlay = moved.NotifyOverlay with { Placed = null } };
+    }
 
     /// <summary>
     /// Whether the headset panel is drawn at all. On unless <c>"overlayOn": false</c> is in the
@@ -141,14 +179,6 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     /// view unless the file says <c>"wrist"</c>.
     /// </summary>
     public ButtonPlace OverlayButtonPlace { get; init; } = ButtonPlace.Corner;
-
-    /// <summary>
-    /// Whether the show and hide button is in the headset at all, which is what the SteamVR page's
-    /// <strong>Show VR button</strong> switch writes as <c>"overlayButtonOn"</c>. On unless the file says
-    /// <c>false</c>, so a settings file from before the switch reads as on. Off, the stick shortcut
-    /// still shows and hides the panel.
-    /// </summary>
-    public bool OverlayButtonOn { get; init; } = true;
 
     /// <summary>
     /// Where the button was last left in each place, saved as the <c>overlayButtonSpots</c> object
@@ -262,7 +292,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     /// Where the headset panel is and how big. Saved as the <c>overlay</c> object whenever a
     /// controller moves it or the settings page changes it, so it is where it was left.
     /// </summary>
-    public OverlayPlacement Overlay { get; init; } = OverlayPlacement.MainPanelDefault;
+    public OverlayPlacement Overlay { get; init; } = SharedOverlaySettings.Default.Feed(OverlayPlacement.MainPanelDefault);
 
     /// <summary>
     /// The notification overlay: whether it is drawn, where on the screen it sits, how big, and
@@ -273,7 +303,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     /// settings page ever writes this one — a controller cannot move it, so there is no write it
     /// could be lost in (two overlay modes design §5).
     /// </remarks>
-    public NotifyOverlaySettings NotifyOverlay { get; init; } = NotifyOverlaySettings.Default;
+    public NotifyOverlaySettings NotifyOverlay { get; init; } = SharedOverlaySettings.Default.Feed(NotifyOverlaySettings.Default);
 
     /// <summary>
     /// The Events page's filter chips, saved as <c>eventsFilters</c> whenever the bar changes,
@@ -306,7 +336,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     /// object, and on unless the file says otherwise or predates it
     /// (<see cref="DesktopNotifySettings.NotAskedFor"/>).
     /// </summary>
-    public DesktopNotifySettings DesktopNotifyOverlay { get; init; } = DesktopNotifySettings.Default;
+    public DesktopNotifySettings DesktopNotifyOverlay { get; init; } = SharedOverlaySettings.Default.Feed(DesktopNotifySettings.Default);
 
     /// <summary>
     /// Listening for a spoken phrase while VRChat runs, so a clip can be saved from inside a
@@ -351,7 +381,16 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
 
     public const string OverlayButtonPlaceField = "overlayButtonPlace";
 
-    public const string OverlayButtonOnField = "overlayButtonOn";
+    public const string ShowModbotButtonField = "showModbotButton";
+
+    public const string PopUpSecondsField = "popUpSeconds";
+
+    public const string OverlayOpacityField = "overlayOpacity";
+
+    public const string PopUpSpotField = "popUpSpot";
+
+    /// <summary>Where the headset's button switch was saved before it became <see cref="ShowModbotButtonField"/>.</summary>
+    private const string OldOverlayButtonOnField = "overlayButtonOn";
 
     public const string OverlayButtonSpotsField = "overlayButtonSpots";
 
@@ -425,7 +464,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         var shape = ReadFile(path);
         var voice = FromShape(shape?.Voice);
 
-        return FromPairingPage(shape?.PairingPage) with
+        var settings = FromPairingPage(shape?.PairingPage) with
         {
             CheckForUpdates = shape?.CheckForUpdates ?? true,
             StartWithWindows = shape?.StartWithWindows ?? true,
@@ -439,7 +478,6 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             // A settings file that does not say is from before Modbot's colours were the default.
             VRChatColours = shape?.VRChatColours ?? shape?.OverlayVRChatLook ?? File.Exists(path),
             OverlayButtonPlace = OverlayButton.Parse(shape?.OverlayButtonPlace),
-            OverlayButtonOn = shape?.OverlayButtonOn ?? true,
             OverlayButtonSpots = ButtonSpots.FromJson(shape?.OverlayButtonSpots),
             OverlayChatSpot = shape?.OverlayChatSpot is { } chatSpot ? OverlayPlacement.FromJson(chatSpot) : null,
             DesktopChatSpot = DesktopChatSpot.FromJson(shape?.DesktopChatSpot),
@@ -469,6 +507,70 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             Listening = FromShape(shape?.Listening),
             Talk = FromShape(shape?.Talk),
         };
+
+        return settings.WithSharedOverlay(ReadSharedOverlay(shape));
+    }
+
+    private static SharedOverlaySettings ReadSharedOverlay(FileShape? shape, ICollection<string>? notes = null)
+        => SharedOverlaySettings.Read(
+            new SharedOverlaySettings.SavedValues(
+                shape?.ShowModbotButton, shape?.PopUpSeconds, shape?.OverlayOpacity, shape?.PopUpSpot),
+            new SharedOverlaySettings.OldValues(
+                shape?.OverlayButtonOn,
+                shape?.DesktopOverlay?.ShowButton,
+                shape?.Overlay,
+                shape?.NotifyOverlay,
+                shape?.DesktopNotifyOverlay,
+                shape?.DesktopOverlay?.Opacity),
+            notes);
+
+    /// <summary>Whether the file still has a value in an old place while one of the shared values has not been written.</summary>
+    private static bool HasOldOverlayValues(FileShape shape)
+        => (shape.ShowModbotButton is null || shape.PopUpSeconds is null
+                || shape.OverlayOpacity is null || shape.PopUpSpot is null)
+            && (shape.OverlayButtonOn is not null
+                || shape.DesktopOverlay?.ShowButton is not null
+                || shape.DesktopOverlay?.Opacity is not null
+                || HasAny(shape.Overlay, "opacity")
+                || HasAny(shape.NotifyOverlay, "spot", "seconds", "opacity")
+                || HasAny(shape.DesktopNotifyOverlay, "spot", "seconds"));
+
+    private static bool HasAny(JsonObject? json, params string[] names)
+        => json is not null && names.Any(json.ContainsKey);
+
+    private static void WriteSharedOverlay(JsonObject root, SharedOverlaySettings shared)
+    {
+        var kept = shared.Clamped();
+        root[ShowModbotButtonField] = kept.ShowButton;
+        root[PopUpSecondsField] = kept.PopUpSeconds;
+        root[OverlayOpacityField] = kept.Opacity;
+        root[PopUpSpotField] = kept.PopUpSpot.ToString().ToLowerInvariant();
+    }
+
+    private static void RemoveOldOverlayValues(JsonObject root)
+    {
+        root.Remove(OldOverlayButtonOnField);
+
+        if (root[DesktopOverlayField] is JsonObject desktop)
+            _ = Without(desktop, "showButton", "opacity");
+
+        if (root[OverlayField] is JsonObject panel)
+            _ = Without(panel, "opacity");
+
+        if (root[NotifyOverlayField] is JsonObject popUps)
+            _ = Without(popUps, "spot", "seconds", "opacity");
+
+        if (root[DesktopNotifyOverlayField] is JsonObject desktopPopUps)
+            _ = Without(desktopPopUps, "spot", "seconds");
+    }
+
+    /// <summary>The same object with these names taken out: the values that are saved once for both surfaces.</summary>
+    private static JsonObject Without(JsonObject json, params string[] names)
+    {
+        foreach (var name in names)
+            json.Remove(name);
+
+        return json;
     }
 
     /// <summary>
@@ -476,7 +578,9 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     /// the file does not say which colours the overlay is in, that is decided once and written down.
     /// A choice saved under the old name is kept. Otherwise an install that has a settings file or a
     /// pairings file was there already, with VRChat's colours as its default, and keeps them; with
-    /// neither it is new and gets Modbot's.
+    /// neither it is new and gets Modbot's. A file that still saves a shared value in an old place,
+    /// once for the headset and once for the desktop, is rewritten with one value each
+    /// (<see cref="SharedOverlaySettings"/>).
     /// </summary>
     /// <remarks>
     /// Neither file alone will do: <c>settings.json</c> is only written once somebody changes a
@@ -486,30 +590,71 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     /// <param name="path">The settings file.</param>
     /// <param name="pairingsPath">The pairings file. Only whether it is there is looked at.</param>
     /// <param name="environment">As in <see cref="Load"/>.</param>
-    public static CompanionSettings LoadAtStart(string path, string pairingsPath, Func<string, string?>? environment = null)
+    /// <param name="log">Gets one line for each shared value that was saved twice and differed, saying which won.</param>
+    public static CompanionSettings LoadAtStart(
+        string path,
+        string pairingsPath,
+        Func<string, string?>? environment = null,
+        Action<string>? log = null)
     {
         var settings = Load(path, environment);
         var shape = ReadFile(path);
         var fileThere = File.Exists(path);
 
-        if (shape?.VRChatColours is not null || (fileThere && shape is null))
+        if (fileThere && shape is null)
             return settings;
 
-        var vrchat = shape?.OverlayVRChatLook ?? (fileThere || File.Exists(pairingsPath));
+        var decideColours = shape?.VRChatColours is null;
+        var merge = shape is not null && HasOldOverlayValues(shape);
+
+        if (!decideColours && !merge)
+            return settings;
+
+        if (merge)
+        {
+            var notes = new List<string>();
+            _ = ReadSharedOverlay(shape, notes);
+
+            foreach (var note in notes)
+                log?.Invoke(note);
+        }
+
+        var vrchat = shape?.VRChatColours
+            ?? shape?.OverlayVRChatLook
+            ?? (fileThere || File.Exists(pairingsPath));
 
         // A write that fails changes nothing, and the same is decided at the next start.
         _ = Rewrite(path, root =>
         {
-            root.Remove(OldVRChatColoursField);
-            root[VRChatColoursField] = vrchat;
+            if (decideColours)
+            {
+                root.Remove(OldVRChatColoursField);
+                root[VRChatColoursField] = vrchat;
+            }
+
+            if (merge)
+            {
+                WriteSharedOverlay(root, settings.SharedOverlay);
+                RemoveOldOverlayValues(root);
+            }
 
             // With no file the notification overlay on a monitor is on, and a file that says
             // nothing about it means off, so a file made here has to say.
             if (!fileThere)
-                root[DesktopNotifyOverlayField] = settings.DesktopNotifyOverlay.ToJson();
+                root[DesktopNotifyOverlayField] = Without(settings.DesktopNotifyOverlay.ToJson(), "spot", "seconds");
         });
 
         return settings with { VRChatColours = vrchat };
+    }
+
+    /// <summary>
+    /// Writes what the headset and the desktop share, each value under its own name, keeping every
+    /// other field in the file. A file that cannot be read as JSON is left alone.
+    /// </summary>
+    public static bool SaveSharedOverlay(string path, SharedOverlaySettings shared)
+    {
+        ArgumentNullException.ThrowIfNull(shared);
+        return Rewrite(path, root => WriteSharedOverlay(root, shared));
     }
 
     private static TalkSettings FromShape(TalkShape? talk) => talk is null
@@ -585,7 +730,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     public static bool SaveDesktopNotifyOverlay(string path, DesktopNotifySettings desktopNotifyOverlay)
     {
         ArgumentNullException.ThrowIfNull(desktopNotifyOverlay);
-        return SaveField(path, DesktopNotifyOverlayField, desktopNotifyOverlay.ToJson());
+        return SaveField(path, DesktopNotifyOverlayField, Without(desktopNotifyOverlay.ToJson(), "spot", "seconds"));
     }
 
     private static ClipSettings FromShape(ClipsShape? clips) => clips is null
@@ -643,11 +788,14 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         return SaveField(path, EventsFiltersField, filters.ToJson());
     }
 
-    /// <summary>Writes the panel's placement as the <c>overlay</c> object, keeping every other field.</summary>
+    /// <summary>
+    /// Writes the panel's placement as the <c>overlay</c> object, keeping every other field. The
+    /// opacity is not part of it (<see cref="SaveSharedOverlay"/>).
+    /// </summary>
     public static bool SaveOverlay(string path, OverlayPlacement placement)
     {
         ArgumentNullException.ThrowIfNull(placement);
-        return SaveField(path, OverlayField, placement.Clamped().ToJson());
+        return SaveField(path, OverlayField, Without(placement.Clamped().ToJson(), "opacity"));
     }
 
     /// <summary>Writes where the button was left in each place as the <c>overlayButtonSpots</c> object, keeping every other field.</summary>
@@ -698,10 +846,8 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         {
             ["on"] = desktopOverlay.On,
             ["shortcut"] = desktopOverlay.ShortcutOrDefault,
-            ["opacity"] = DesktopOverlaySettings.ClampOpacity(desktopOverlay.Opacity),
             ["locked"] = desktopOverlay.Locked,
             ["clickThrough"] = desktopOverlay.ClickThrough,
-            ["showButton"] = desktopOverlay.ShowButton,
             ["dictateShortcut"] = desktopOverlay.DictateShortcutOrNone,
             ["wide"] = DesktopPanelSize.Clamp(desktopOverlay.Wide),
             ["tall"] = DesktopPanelSize.Clamp(desktopOverlay.Tall),
@@ -730,7 +876,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     public static bool SaveNotifyOverlay(string path, NotifyOverlaySettings notifyOverlay)
     {
         ArgumentNullException.ThrowIfNull(notifyOverlay);
-        return SaveField(path, NotifyOverlayField, notifyOverlay.ToJson());
+        return SaveField(path, NotifyOverlayField, Without(notifyOverlay.ToJson(), "spot", "seconds", "opacity"));
     }
 
     private static VoiceSettings FromShape(VoiceShape? voice) => voice is null
@@ -937,7 +1083,11 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         [property: JsonPropertyName("overlayButtonDirection")] string? OverlayButtonDirection = null,
         [property: JsonPropertyName("overlayButtonHold")] int? OverlayButtonHold = null,
         [property: JsonPropertyName("closeToTray")] bool? CloseToTray = null,
-        [property: JsonPropertyName("talk")] TalkShape? Talk = null);
+        [property: JsonPropertyName("talk")] TalkShape? Talk = null,
+        [property: JsonPropertyName("showModbotButton")] bool? ShowModbotButton = null,
+        [property: JsonPropertyName("popUpSeconds")] float? PopUpSeconds = null,
+        [property: JsonPropertyName("overlayOpacity")] int? OverlayOpacity = null,
+        [property: JsonPropertyName("popUpSpot")] string? PopUpSpot = null);
 
     private sealed record TalkShape(
         [property: JsonPropertyName("on")] bool? On,

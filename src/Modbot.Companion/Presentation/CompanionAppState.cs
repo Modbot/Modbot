@@ -567,7 +567,7 @@ public sealed class CompanionAppState
             OverlayGripSensitivity = Settings.OverlayGripSensitivity,
             VRChatColours = Settings.VRChatColours,
             OverlayButtonPlace = Settings.OverlayButtonPlace,
-            OverlayButtonOn = Settings.OverlayButtonOn,
+            OverlayButtonOn = Settings.SharedOverlay.ShowButton,
             OverlayButtonShortcut = Settings.OverlayButtonShortcut,
             Talk = Settings.Talk,
             TalkProblem = TalkProblem,
