@@ -1862,10 +1862,12 @@ public sealed class OverlayDriver : IDisposable
         if (problem != server.ProblemShown && !(problem is null && server.Cache.ServerUnreachable))
         {
             server.ProblemShown = problem;
+            // A card for each server: one being back must not take down another's.
+            var card = "problem:" + server.Pairing.ServerId;
             if (problem is { Length: > 0 })
-                _popUps?.Show(new PopUp("problem", "Modbot", problem, null, PopUpTone.Problem), NotificationKind.Problem);
+                _popUps?.Show(new PopUp(card, "Modbot", problem, null, PopUpTone.Problem), NotificationKind.Problem);
             else
-                _popUps?.Clear("problem");
+                _popUps?.Clear(card);
         }
 
         return new OverlayScreen(
