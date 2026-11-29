@@ -65,6 +65,22 @@ public class SentJournalTests : IDisposable
         Assert.Contains("Mei left your world", lines);
     }
 
+    [Fact]
+    public void AnEventAlreadySentNeverGoesBackToWaiting()
+    {
+        var journal = new SentJournal(Path_, _clock);
+        var first = Event();
+
+        journal.RecordQueued("cats", JournalDestination.Server, "key-1", first);
+        journal.RecordSent("cats", [first]);
+        journal.RecordQueued("cats", JournalDestination.Server, "key-1", Event());
+
+        Assert.Equal(JournalEntryKind.Sent, Assert.Single(journal.Events()).ServerState);
+
+        // And the same once the file is read back.
+        Assert.Equal(JournalEntryKind.Sent, Assert.Single(new SentJournal(Path_, _clock).Events()).ServerState);
+    }
+
     /// <summary>
     /// An observation in a group no paired server manages is a row of its own, with the sentence
     /// and no destination -- and if Modbot Cloud took the same event, one row, not two.

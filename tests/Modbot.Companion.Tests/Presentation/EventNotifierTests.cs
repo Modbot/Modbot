@@ -32,6 +32,21 @@ public class EventNotifierTests
     private ObservedPresence Seen(PresenceKind kind, string id, string? name, string? avatar = null)
         => new(kind, _clock.UtcNow.DateTime, id, name, Instance(), avatar);
 
+    [Fact]
+    public void EveryRunningClientsOwnAccountIsTheModerator()
+    {
+        var notifier = new EventNotifier(
+            () => Moderator,
+            (popUp, kind) => _popUps.Add((popUp, kind)),
+            ownIds: () => [Moderator, "usr_alt"]);
+
+        notifier.Offer([Seen(PresenceKind.Joined, "usr_alt", "Alt")]);
+        Assert.Empty(_popUps);
+
+        notifier.Offer([Seen(PresenceKind.Joined, "usr_rin", "Rin")]);
+        Assert.Single(_popUps);
+    }
+
     [Theory]
     [InlineData(PresenceKind.Joined, NotificationKind.Joined)]
     [InlineData(PresenceKind.PresenceObserved, NotificationKind.AlreadyThere)]
