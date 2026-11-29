@@ -256,7 +256,7 @@ public sealed class ButtonHost : IDisposable
     private OverlayLook _look = OverlayLook.Headset;
 
     /// <summary>
-    /// Whether the button is in the headset at all, which is the Show VR button switch. Off, it is
+    /// Whether the button is in the headset at all, which is the Show Modbot button switch. Off, it is
     /// taken down and gives its texture back, it takes no ray and no grip and is never
     /// <see cref="Busy"/>, but it goes on reading the stick shortcut and raising
     /// <see cref="ShortcutHeld"/>, because the shortcut is read through it. On, it comes back where

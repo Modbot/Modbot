@@ -162,7 +162,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
 
     /// <summary>
     /// Whether the headset panels, the desktop overlay window, the desktop pop-ups and the desktop
-    /// bubble show the lock and the hand, which is what the SteamVR page's <strong>Edit
+    /// bubble show the lock and the hand, which is what the Overlay card's <strong>Edit
     /// mode</strong> switch writes as <c>"overlayEditMode"</c>. Off unless it says otherwise: once a panel is where its moderator
     /// wants it, the bar is only in the way.
     /// </summary>
@@ -170,7 +170,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
 
     /// <summary>
     /// Whether the overlay, in the headset and on the desktop, is drawn in the colours of the palette
-    /// selected in VRChat rather than Modbot's own, which is what the SteamVR page's
+    /// selected in VRChat rather than Modbot's own, which is what the Overlay card's
     /// <strong>Colours</strong> choice writes as <c>"vrchatColours"</c>. When VRChat's palette cannot
     /// be read the overlay is in Modbot's colours whichever way this is set.
     /// <para>A new install has it off. An install that was there before the choice defaulted to

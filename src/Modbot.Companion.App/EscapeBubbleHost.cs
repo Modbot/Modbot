@@ -120,7 +120,7 @@ internal sealed class EscapeBubbleHost
         _window?.SetDictate(card);
     }
 
-    /// <summary>The "Show Modbot button in VRChat" setting was changed: the bubble goes or comes back at once.</summary>
+    /// <summary>The "Show Modbot button" switch was changed: the bubble goes or comes back at once.</summary>
     public void SetButtonShown(bool buttonShown)
     {
         if (_buttonShown == buttonShown)

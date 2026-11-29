@@ -2281,7 +2281,7 @@ internal sealed partial class CompanionHost : IOverlayListener
 
     /// <summary>
     /// The show and hide button comes up with the panel and goes with it. It is always built, even
-    /// with the <strong>Show VR button</strong> switch off, which only keeps it out of the headset:
+    /// with the <strong>Show Modbot button</strong> switch off, which only keeps it out of the headset:
     /// the stick shortcut is read through it. It draws nothing and touches no graphics card until a
     /// headset is running, and not at all while it is switched off.
     /// </summary>
@@ -2761,7 +2761,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         => CompanionSettings.PushStep(speed ?? CompanionSettings.DefaultPushSpeed);
 
     /// <summary>
-    /// The SteamVR page's <strong>Colours</strong> choice: VRChat's colours or Modbot's own on the
+    /// The Overlay card's <strong>Colours</strong> choice: VRChat's colours or Modbot's own on the
     /// overlay, in the headset and on the desktop. Saved, then acted on at once.
     /// </summary>
     private void SetVRChatColours(bool on)
@@ -3336,7 +3336,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The SteamVR page's <strong>Edit mode</strong> switch: whether the lock and the hand show
+    /// The Overlay card's <strong>Edit mode</strong> switch: whether the lock and the hand show
     /// under the headset panels, on the desktop overlay window, on the desktop pop-ups and on the
     /// desktop bubble. Saved, then acted on at once.
     /// </summary>
