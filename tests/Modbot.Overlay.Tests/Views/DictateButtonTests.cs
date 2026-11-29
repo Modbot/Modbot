@@ -53,10 +53,17 @@ public class DictateButtonTests
             return OverlayTargets.Find(root);
         });
 
+    /// <summary>
+    /// The panel as the headset draws it, in Modbot's colours. Dictate is in the frame's title strip, so
+    /// the screen under the strip (<c>OverlayView.Build</c>) carries none of its own in a group's instance.
+    /// </summary>
+    private static Control Panel(OverlayScreen screen)
+        => OverlayView.BuildForHeadset(screen, null, OverlayLook.Headset, Width);
+
     [Fact]
     public void WithDictateNotOfferedThePanelHasNoButton()
     {
-        var targets = Targets(() => OverlayView.Build(Screen(null)));
+        var targets = Targets(() => Panel(Screen(null)));
 
         Assert.DoesNotContain(targets, t => t.Target is OverlayTarget.DictateButton);
     }
@@ -64,7 +71,7 @@ public class DictateButtonTests
     [Fact]
     public void WithDictateOfferedThePanelHasOneButton()
     {
-        var targets = Targets(() => OverlayView.Build(Screen(Offered)));
+        var targets = Targets(() => Panel(Screen(Offered)));
 
         Assert.Single(targets, t => t.Target is OverlayTarget.DictateButton);
     }
@@ -119,7 +126,7 @@ public class DictateButtonTests
     public void ItSitsAtTheTopOfThePanel()
     {
         var placed = Assert.Single(
-            Targets(() => OverlayView.Build(Screen(Offered))),
+            Targets(() => Panel(Screen(Offered))),
             t => t.Target is OverlayTarget.DictateButton);
 
         Assert.True(placed.Bounds.Top < Height / 4.0, $"Too far down the panel: {placed.Bounds.Top}");

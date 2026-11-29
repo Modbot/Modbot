@@ -339,17 +339,27 @@ public class OverlayHostInputTests
 
     private static (float Across, float Down) FindArrow(OverlayHost host)
     {
-        // Sweep the panel for the arrow, using the host's own hit testing.
+        // Sweep the panel for the arrow, using the host's own hit testing, and aim at the middle of what
+        // answers. The first point that answers can lie on the arrow's edge (the panel is drawn scaled, so
+        // the sweep's steps land on whole layout pixels), and the controller ray aimed there can be read as
+        // just off it, on the row under the arrow.
+        var found = new List<(float Across, float Down)>();
+
         for (var down = 0.02f; down < 1f; down += 0.01f)
         {
             for (var across = 0.1f; across < 0.9f; across += 0.02f)
             {
                 if (host.TargetAt(across, down) is OverlayTarget.BackToTop)
-                    return (across, down);
+                    found.Add((across, down));
             }
         }
 
-        throw new InvalidOperationException("No arrow on the panel.");
+        if (found.Count == 0)
+            throw new InvalidOperationException("No arrow on the panel.");
+
+        return (
+            (found.Min(at => at.Across) + found.Max(at => at.Across)) / 2,
+            (found.Min(at => at.Down) + found.Max(at => at.Down)) / 2);
     }
 
     [Fact]
