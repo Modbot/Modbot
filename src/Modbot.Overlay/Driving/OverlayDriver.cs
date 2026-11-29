@@ -1233,6 +1233,58 @@ public sealed class OverlayDriver : IDisposable
             : _known.InfoOf(subjectId);
     }
 
+    /// <summary>
+    /// The same, for somebody in <paramref name="instance"/>, which with several VRChat clients
+    /// running need not be the one shown. For another one it is what the server managing it last
+    /// listed, if its roster is still held, then what was heard while it was shown. Nothing is asked
+    /// of any server, and what was said about the shown instance is never the answer. Null for the
+    /// instance means the one shown.
+    /// </summary>
+    public PersonInfo? InfoOf(string subjectId, InstanceLocation? instance)
+    {
+        if (AsShown(instance))
+            return InfoOf(subjectId);
+
+        var member = ManagerOf(instance!)?.Cache.Context(instance!.InstanceId, instance.WorldId).Value?.Members
+            .FirstOrDefault(m => string.Equals(m.SubjectId, subjectId, StringComparison.Ordinal));
+        if (member is not null && PersonInfo.Of(member.TrustRank, member.EighteenPlus) is { } listed)
+            return listed;
+
+        if (!_states.TryGetValue(instance!, out var state))
+            return null;
+
+        var heard = state.Events
+            .Select(e => e.Person)
+            .FirstOrDefault(p => p is not null
+                && (p.TrustRank is not null || p.EighteenPlus is not null)
+                && string.Equals(p.SubjectId, subjectId, StringComparison.Ordinal));
+
+        return heard is not null
+            ? InfoOf(heard)
+            : state.Known.InfoOf(subjectId);
+    }
+
+    /// <summary>
+    /// Whether the info about somebody who has just joined <paramref name="instance"/> can still
+    /// arrive, so a card is worth holding for it. Only for the shown instance, when a paired server
+    /// covers it: nothing is read from a server for any other.
+    /// </summary>
+    public bool InfoComing(InstanceLocation instance) => AsShown(instance) && Current() is not null;
+
+    /// <summary>The instance the panel is showing, or null.</summary>
+    public InstanceLocation? ShownInstance => _instance;
+
+    // With fewer than two clients there is only one instance to mean, and the log is read a moment
+    // before the loop is told the moderator has moved to another.
+    private bool AsShown(InstanceLocation? instance)
+        => instance is null || _clients.Count < 2 || Equals(instance, _instance);
+
+    private Server? ManagerOf(InstanceLocation instance)
+        => instance.GroupId is { } groupId
+            ? _servers.FirstOrDefault(s =>
+                string.Equals(s.Pairing.ManagedGroupId, groupId, StringComparison.Ordinal))
+            : null;
+
     private static PersonInfo? InfoOf(LivePerson person)
         => PersonInfo.Of(person.TrustRank is { } word ? TrustRanks.Parse(word) : null, person.EighteenPlus);
 
@@ -1312,11 +1364,7 @@ public sealed class OverlayDriver : IDisposable
         _popUps?.ClearAll();
     }
 
-    private Server? Current()
-        => _instance?.GroupId is { } groupId
-            ? _servers.FirstOrDefault(s =>
-                string.Equals(s.Pairing.ManagedGroupId, groupId, StringComparison.Ordinal))
-            : null;
+    private Server? Current() => _instance is { } here ? ManagerOf(here) : null;
 
     /// <summary>
     /// Whether the moderator is in an instance no paired server manages (no group owns it, or its
@@ -1733,7 +1781,9 @@ public sealed class OverlayDriver : IDisposable
         // not put up here either. It carries the person's rank and 18+ mark like every other card
         // about a person: from the event itself, already on the Events list, or from the roster.
         // The reason stays the small line.
-        _popUps?.Show(PopUp.FlaggedJoin(alert, Current()?.Label, InfoOf(alert.SubjectId)), NotificationKind.FlaggedJoin);
+        _popUps?.Show(
+            PopUp.FlaggedJoin(alert, Current()?.Label, InfoOf(alert.SubjectId)) with { Instance = _instance },
+            NotificationKind.FlaggedJoin);
 
         return true;
     }

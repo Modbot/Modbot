@@ -2017,17 +2017,19 @@ internal sealed partial class CompanionHost : IOverlayListener
             // moderator's filters, and everything this adds is off until it is ticked on.
             // A join waits a few seconds for the person's trust rank and 18+ mark when a paired
             // server covers the instance, since the server only learns of them from this client's
-            // own report.
+            // own report. Both are asked about the instance the join happened in, which with
+            // several VRChat clients running need not be the one shown.
             notices: _notices = new EventNotifier(
                 () => observer.ModeratorId,
                 (popUp, kind) => _popUps?.Show(popUp, kind),
                 (kind, about) => _bleep?.Ask(kind, about),
+                clock: _clock,
+                ownIds: () => observer.OwnIds,
                 // A made-up person from the Debug page's test events carries the rank and 18+
                 // mark it was given; everybody real, what the paired server said.
-                subjectId => _testEvents?.InfoOf(subjectId) ?? _overlay?.InfoOf(subjectId),
-                _clock,
-                () => _overlay?.CurrentServer is not null,
-                () => observer.OwnIds));
+                infoFor: seen => _testEvents?.InfoOf(seen.SubjectId)
+                    ?? _overlay?.InfoOf(seen.SubjectId, seen.Instance),
+                infoComingFor: seen => _overlay?.InfoComing(seen.Instance) == true));
 
         // What the log completes also fills the overlay's Audit Log in an instance no paired server manages,
         // where no server has anything to say. Read only; nothing here is sent.
@@ -4153,7 +4155,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 _notices?.TellWaiting();
                 _updatePrompt?.Tick(_state?.UpdateReady);
                 var overlay = _overlay;
-                EventNotifier.AddInfo(_popUps, subjectId => overlay.InfoOf(subjectId));
+                EventNotifier.AddInfo(_popUps, (subjectId, instance) => overlay.InfoOf(subjectId, instance));
                 ShowPopUps();
             }
         }
@@ -4920,7 +4922,9 @@ internal sealed partial class CompanionHost : IOverlayListener
             _clock,
             _notices,
             _popUps,
-            () => CurrentInstance,
+            // The instance the panel shows, where the overlay's loop puts a test event. With
+            // several VRChat clients running that is not always the main one's.
+            () => _overlay?.ShownInstance ?? CurrentInstance,
             live => _overlay?.TakeTestEvent(live) == true,
             alert => ((IOverlayListener)this).AlertShown(alert),
             version => _updatePrompt?.ShowTest(version));

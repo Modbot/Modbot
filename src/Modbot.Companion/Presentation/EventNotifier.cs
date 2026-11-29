@@ -46,9 +46,9 @@ public sealed class EventNotifier : IObservationSink
     private readonly Func<IReadOnlyCollection<string>>? _ownIds;
     private readonly Action<PopUp, NotificationKind>? _popUp;
     private readonly Action<NotificationKind, string?>? _sound;
-    private readonly Func<string, PersonInfo?>? _infoOf;
+    private readonly Func<ObservedPresence, PersonInfo?>? _infoOf;
     private readonly IModbotClock? _clock;
-    private readonly Func<bool>? _infoComing;
+    private readonly Func<ObservedPresence, bool>? _infoComing;
     private readonly List<Held> _held = [];
     private readonly Lock _gate = new();
 
@@ -71,6 +71,14 @@ public sealed class EventNotifier : IObservationSink
     /// Every id the running VRChat clients are signed in as, when there can be more than one
     /// account. Each is the moderator's own, as <paramref name="moderatorId"/> is.
     /// </param>
+    /// <param name="infoFor">
+    /// <paramref name="infoOf"/> for the instance one observation happened in, used instead of it
+    /// when given. With several VRChat clients running, a join is not always in the instance shown.
+    /// </param>
+    /// <param name="infoComingFor">
+    /// <paramref name="infoComing"/> for the instance one observation happened in, used instead of
+    /// it when given.
+    /// </param>
     public EventNotifier(
         Func<string?> moderatorId,
         Action<PopUp, NotificationKind>? popUp = null,
@@ -78,15 +86,19 @@ public sealed class EventNotifier : IObservationSink
         Func<string, PersonInfo?>? infoOf = null,
         IModbotClock? clock = null,
         Func<bool>? infoComing = null,
-        Func<IReadOnlyCollection<string>>? ownIds = null)
+        Func<IReadOnlyCollection<string>>? ownIds = null,
+        Func<ObservedPresence, PersonInfo?>? infoFor = null,
+        Func<ObservedPresence, bool>? infoComingFor = null)
     {
         _ownIds = ownIds;
         _moderatorId = moderatorId;
         _popUp = popUp;
         _sound = sound;
-        _infoOf = infoOf;
+        _infoOf = infoFor
+            ?? (infoOf is null ? null : observation => infoOf(observation.SubjectId));
         _clock = clock;
-        _infoComing = infoComing;
+        _infoComing = infoComingFor
+            ?? (infoComing is null ? null : _ => infoComing());
     }
 
     public void Offer(IReadOnlyList<ObservedPresence> observations)
@@ -111,12 +123,12 @@ public sealed class EventNotifier : IObservationSink
             if (NotificationFilters.KindOf(observation.Kind) is not { } kind)
                 continue;
 
-            var info = kind is NotificationKind.LogStopped ? null : _infoOf?.Invoke(observation.SubjectId);
+            var info = kind is NotificationKind.LogStopped ? null : _infoOf?.Invoke(observation);
 
             // A join whose info is not in yet, in an instance a paired server covers, waits for
             // it: the card and its sound go together, as soon as the info is in or the wait is up.
             // Everything else is told at once.
-            if (kind is NotificationKind.Joined && info is null && _clock is { } clock && _infoComing?.Invoke() == true)
+            if (kind is NotificationKind.Joined && info is null && _clock is { } clock && _infoComing?.Invoke(observation) == true)
             {
                 lock (_gate)
                     _held.Add(new Held(observation, clock.UtcNow + InfoWait));
@@ -149,7 +161,7 @@ public sealed class EventNotifier : IObservationSink
             for (var i = 0; i < _held.Count; i++)
             {
                 var held = _held[i];
-                var info = _infoOf?.Invoke(held.Observation.SubjectId);
+                var info = _infoOf?.Invoke(held.Observation);
                 if (info is null && now < held.Until)
                     continue;
 
@@ -221,7 +233,8 @@ public sealed class EventNotifier : IObservationSink
             PopUpTone.Plain,
             info?.Rank,
             info?.EighteenPlus == true,
-            observation.SubjectId);
+            observation.SubjectId,
+            Instance: observation.Instance);
     }
 
     /// <summary>
@@ -237,6 +250,18 @@ public sealed class EventNotifier : IObservationSink
     /// </remarks>
     public static void AddInfo(PopUps popUps, Func<string, PersonInfo?> infoOf)
     {
+        ArgumentNullException.ThrowIfNull(infoOf);
+
+        AddInfo(popUps, (who, _) => infoOf(who));
+    }
+
+    /// <summary>
+    /// The same, with the instance each card is about handed over with the person, or null on a card
+    /// that names none. With several VRChat clients running, what a server said in one instance is
+    /// not for a card about another.
+    /// </summary>
+    public static void AddInfo(PopUps popUps, Func<string, InstanceLocation?, PersonInfo?> infoOf)
+    {
         ArgumentNullException.ThrowIfNull(popUps);
         ArgumentNullException.ThrowIfNull(infoOf);
 
@@ -247,7 +272,7 @@ public sealed class EventNotifier : IObservationSink
             if ((card.Rank is not null && card.EighteenPlus) || card.SubjectId is not { } who)
                 return card;
 
-            if (infoOf(who) is not { } info)
+            if (infoOf(who, card.Instance) is not { } info)
                 return card;
 
             return card with

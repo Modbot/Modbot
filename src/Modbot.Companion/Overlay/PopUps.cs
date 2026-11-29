@@ -1,3 +1,4 @@
+using Modbot.Companion.Instances;
 using Modbot.Companion.Sounds;
 using Modbot.Core.Time;
 using Modbot.Core.Users;
@@ -54,6 +55,10 @@ public sealed record PopUpAsk(string Yes, string No);
 /// presses one: it is not dropped when its time is up, when the stack is full of newer cards, or
 /// by <see cref="PopUps.ClearAll"/>.
 /// </param>
+/// <param name="Instance">
+/// The instance the person on the card is in, so their rank and 18+ mark are read for that
+/// instance when more than one VRChat client is running. Null reads them for the instance shown.
+/// </param>
 /// <remarks>
 /// The rank and the mark are kept as what they are rather than written into <paramref name="Detail"/>,
 /// because a line of text has nowhere to hold the rank's colour.
@@ -67,7 +72,8 @@ public sealed record PopUp(
     TrustRank? Rank = null,
     bool EighteenPlus = false,
     string? SubjectId = null,
-    PopUpAsk? Ask = null)
+    PopUpAsk? Ask = null,
+    InstanceLocation? Instance = null)
 {
     /// <summary>Whether the card has a rank or an 18+ mark to draw.</summary>
     public bool HasPersonInfo => Rank is not null || EighteenPlus;
