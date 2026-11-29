@@ -38,8 +38,8 @@ namespace Modbot.Companion.App;
 /// (<see cref="ResizeCorner"/>), there while the window is neither locked nor click-through. The corner makes
 /// the window bigger, up to twice its first size; two quick clicks on it put back the first size and spot.
 /// The bar takes its room inside the window, so the saved spot and size are the same with it and without.</para>
-/// <para><strong>With the hand on,</strong> clicks go through to the game everywhere but the strip, the bar and
-/// the microphone.</para>
+/// <para><strong>With the hand slashed,</strong> a click goes through to the game everywhere but the bar under
+/// the chat, the strip, the X, the foot and the microphone included.</para>
 /// </remarks>
 internal sealed class DesktopChatWindow : Window
 {
@@ -53,6 +53,8 @@ internal sealed class DesktopChatWindow : Window
     private const long WsExTransparent = 0x00000020;
     private const long WsExNoActivate = 0x08000000;
     private const long WsExToolWindow = 0x00000080;
+    private const long WsExLayered = 0x00080000;
+    private const uint LwaAlpha = 0x00000002;
     private const uint WmMouseActivate = 0x0021;
     private const int MaNoActivate = 3;
 
@@ -75,8 +77,8 @@ internal sealed class DesktopChatWindow : Window
     private OverlayTarget? _barLitTarget;
     private readonly List<Style> _hoverStyles = [];
 
-    // While click-through is on: where the mouse is, looked at often enough that reaching for the
-    // strip, the bar or the microphone finds it answering.
+    // While the hand is slashed: where the mouse is, looked at often enough that reaching for the bar
+    // finds it answering.
     private readonly DispatcherTimer _throughWatch = new() { Interval = TimeSpan.FromMilliseconds(50) };
 
     // The three dots move a step every frame while an answer is waiting to start.
@@ -287,6 +289,11 @@ internal sealed class DesktopChatWindow : Window
         ArgumentNullException.ThrowIfNull(switches);
 
         _chat = switches;
+
+        // With the slashed hand nothing on the chat answers: not its title strip, X, log, text box, Send
+        // or microphone. The bar under it is outside the frame and always answers.
+        _frame.IsHitTestVisible = !switches.ClickThrough;
+
         PaintBar();
         PaintEdit();
         WatchTheMouseWhileNeeded();
@@ -720,6 +727,9 @@ internal sealed class DesktopChatWindow : Window
     {
         if (_chat.ClickThrough && IsVisible && OperatingSystem.IsWindows())
         {
+            // A bar just drawn again has no size until it is laid out, and would read as not under the
+            // mouse until a later look, letting a quick second press through to the game.
+            UpdateLayout();
             _throughWatch.Start();
             WatchTheMouse();
             return;
@@ -730,16 +740,16 @@ internal sealed class DesktopChatWindow : Window
     }
 
     /// <summary>
-    /// Clicks go through everywhere but the strip, the bar under the chat (while it shows) and the
-    /// microphone (while there is one): over those the window takes them, so the X, the hand and Dictate
-    /// can be pressed, and anywhere else the game gets them (the corner is not shown while click-through).
+    /// With the slashed hand a click goes through everywhere, the chat's X and microphone included, to
+    /// whatever is underneath. Only over the bar under the chat (while it shows) does the window take it,
+    /// so the hand can be pressed again.
     /// </summary>
     private void WatchTheMouse()
     {
         if (!GetCursorPos(out var mouse))
             return;
 
-        PassClicks(!(Over(_strip, mouse) || Over(_barHost, mouse) || Over(_mic, mouse)));
+        PassClicks(!Over(_barHost, mouse));
     }
 
     private static bool Over(Control control, MousePoint mouse)
@@ -755,16 +765,18 @@ internal sealed class DesktopChatWindow : Window
 
     private void PassClicks(bool pass)
     {
-        if (_passingClicks == pass)
-            return;
-
         _passingClicks = pass;
+
 
         if (_styled)
             ApplyStyle();
     }
 
     /// <summary>Tells Windows this window is never activated, is out of Alt-Tab, and lets clicks through while it should.</summary>
+    /// <remarks>
+    /// Windows only lets a click through a window to another program when the window is layered as well
+    /// as transparent, so the layered bit goes on with the first pass and stays on.
+    /// </remarks>
     private bool ApplyStyle()
     {
         if (!OperatingSystem.IsWindows())
@@ -776,14 +788,25 @@ internal sealed class DesktopChatWindow : Window
         try
         {
             var style = (long)GetWindowLongPtrW(handle, GwlExStyle);
-            var wanted = (style | WsExToolWindow) & ~(WsExTransparent | WsExNoActivate);
+            var wanted = (style | WsExToolWindow | WsExLayered) & ~(WsExTransparent | WsExNoActivate);
             if (!_keyboard)
                 wanted |= WsExNoActivate;
 
             if (_passingClicks)
                 wanted |= WsExTransparent;
 
+            if (wanted == style)
+                return true;
+
             SetWindowLongPtrW(handle, GwlExStyle, (IntPtr)wanted);
+
+            // Windows wants to be told once how solid a newly layered window is before it counts on
+            // drawing it: all of it, as the see-through ground is still what Avalonia draws. A layered
+            // window never told may not draw at all, so if telling it fails the bit comes off again, and
+            // the next pass adds it and tells Windows afresh.
+            if ((style & WsExLayered) == 0 && !SetLayeredWindowAttributes(handle, 0, byte.MaxValue, LwaAlpha))
+                SetWindowLongPtrW(handle, GwlExStyle, (IntPtr)(wanted & ~WsExLayered));
+
             return true;
         }
         catch (EntryPointNotFoundException)
@@ -801,6 +824,10 @@ internal sealed class DesktopChatWindow : Window
         handled = true;
         return (IntPtr)MaNoActivate;
     }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetLayeredWindowAttributes(IntPtr window, uint colourKey, byte alpha, uint flags);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MousePoint
