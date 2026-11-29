@@ -612,10 +612,25 @@ public class OverlayHostInputTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            var (host, _) = Build(30);
+            var (host, runtime) = Build(30);
+            host.Update(Roster(30) with { ModeratorId = "usr_5" });
 
             Assert.True(host.Showing.PinOwnRow);
             Assert.NotNull(host.Showing.ScrollOffset);
+
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(Aim(Centre)));
+            host.PollInput(TimeSpan.Zero);
+            var mine = FindRow(host, "usr_5");
+            var other = FindRow(host, "usr_1");
+
+            for (var i = 1; i <= 10; i++)
+            {
+                runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(other.Across, other.Down), scroll: new Vector2(0, -1)));
+                host.PollInput(TimeSpan.FromMilliseconds(10 * i));
+            }
+
+            Assert.True(host.ListOffset > 0);
+            Assert.Equal(mine, FindRow(host, "usr_5"));
         });
     }
 
@@ -647,10 +662,208 @@ public class OverlayHostInputTests
         });
     }
 
-    /// <summary>A card with every line it can have, under the health banner: more than the panel has room for.</summary>
+    [Fact]
+    public void ATapOnAButtonOfACardThatScrollsPressesItWhenTheTriggerComesUp()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime) = Build();
+            host.Update(LongCard("usr_0"));
+            var taps = new List<OverlayTarget?>();
+            host.Tapped += taps.Add;
+            ScrollToTheEnd(host, runtime);
+            var button = FindButton(host, new OverlayTarget.CopyName());
+
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(button.Across, button.Down), click: true));
+            host.PollInput(TimeSpan.FromMilliseconds(1200));
+
+            // The card scrolls, so the press waits to be told from a drag.
+            Assert.Empty(taps);
+
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(button.Across, button.Down)));
+            host.PollInput(TimeSpan.FromMilliseconds(1300));
+
+            Assert.Equal([new OverlayTarget.CopyName()], taps);
+        });
+    }
+
+    [Fact]
+    public void AButtonOfAShortCardIsPressedAsTheTriggerGoesDownAndAWobbleStillTapsOnce()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime) = Build();
+            host.Update(Roster(3) with
+            {
+                Page = OverlayPage.Person,
+                Person = new UserSummary("usr_0", "Someone", RosterStanding.Member, 0, null, [], []),
+            });
+            var taps = new List<OverlayTarget?>();
+            host.Tapped += taps.Add;
+
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(Aim(Centre)));
+            host.PollInput(TimeSpan.Zero);
+            var button = FindButton(host, new OverlayTarget.CopyName());
+
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(button.Across, button.Down), click: true));
+            host.PollInput(TimeSpan.FromMilliseconds(50));
+
+            Assert.Equal([new OverlayTarget.CopyName()], taps);
+
+            // Further than the drag dead zone, with the trigger still held.
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(button.Across, button.Down + 0.02f), click: true));
+            host.PollInput(TimeSpan.FromMilliseconds(100));
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(button.Across, button.Down + 0.02f)));
+            host.PollInput(TimeSpan.FromMilliseconds(150));
+
+            Assert.Equal([new OverlayTarget.CopyName()], taps);
+        });
+    }
+
+    [Fact]
+    public void ADragThatStartsOnACardButtonMovesTheCardAndPressesNothing()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime) = Build();
+            host.Update(LongCard("usr_0"));
+            var taps = new List<OverlayTarget?>();
+            host.Tapped += taps.Add;
+            ScrollToTheEnd(host, runtime);
+            var end = host.ListOffset;
+            var button = FindButton(host, new OverlayTarget.CopyName());
+
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(button.Across, button.Down), click: true));
+            host.PollInput(TimeSpan.FromMilliseconds(1200));
+
+            // The ray goes down the panel with the trigger held: the card goes with it, back towards its top.
+            for (var i = 1; i <= 3; i++)
+            {
+                runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(button.Across, button.Down + (0.04f * i)), click: true));
+                host.PollInput(TimeSpan.FromMilliseconds(1200 + (10 * i)));
+            }
+
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(button.Across, button.Down + 0.12f)));
+            host.PollInput(TimeSpan.FromMilliseconds(1240));
+
+            Assert.True(host.ListOffset < end);
+            Assert.Empty(taps);
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStickPushWhileTheTriggerIsHeldOnACardDropsTheClick(bool inTheReleasePoll)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime) = Build();
+            host.Update(LongCard("usr_0"));
+            var taps = new List<OverlayTarget?>();
+            host.Tapped += taps.Add;
+            ScrollToTheEnd(host, runtime);
+            var end = host.ListOffset;
+            var button = FindButton(host, new OverlayTarget.CopyName());
+            var aim = AimAtPanel(button.Across, button.Down);
+            var up = new Vector2(0, 1);
+
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(aim, click: true));
+            host.PollInput(TimeSpan.FromMilliseconds(1200));
+
+            if (!inTheReleasePoll)
+            {
+                runtime.Tracking = Hands.RightOnly(Hands.Hand(aim, click: true, scroll: up));
+                host.PollInput(TimeSpan.FromMilliseconds(1300));
+            }
+
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(aim, scroll: inTheReleasePoll ? up : default));
+            host.PollInput(TimeSpan.FromMilliseconds(1400));
+
+            Assert.True(host.ListOffset < end);
+            Assert.Empty(taps);
+        });
+    }
+
+    [Fact]
+    public void ARedrawThatMovesTheCardWhileTheTriggerIsHeldDropsTheClick()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime) = Build();
+            host.Update(LongCard("usr_0") with { AvatarProblem = null });
+            var taps = new List<OverlayTarget?>();
+            host.Tapped += taps.Add;
+            ScrollToTheEnd(host, runtime);
+            var end = host.ListOffset;
+            var button = FindButton(host, new OverlayTarget.CopyName());
+
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(button.Across, button.Down), click: true));
+            host.PollInput(TimeSpan.FromMilliseconds(1200));
+
+            // One more line on the card: at the same offset, everything under it is lower.
+            host.Update(LongCard("usr_0"));
+            Assert.NotEqual(button, FindButton(host, new OverlayTarget.CopyName()));
+
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(button.Across, button.Down)));
+            host.PollInput(TimeSpan.FromMilliseconds(1300));
+
+            Assert.Equal(end, host.ListOffset, 3);
+            Assert.Empty(taps);
+        });
+    }
+
+    /// <summary>The right stick held down over the open card until it is at its end, then let go.</summary>
+    private static void ScrollToTheEnd(OverlayHost host, AttachedRuntime runtime)
+    {
+        runtime.Tracking = Hands.RightOnly(Hands.Hand(Aim(Centre)));
+        host.PollInput(TimeSpan.Zero);
+        var card = FindCard(host);
+
+        for (var i = 1; i <= 10; i++)
+        {
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(card.Across, card.Down), scroll: new Vector2(0, -1)));
+            host.PollInput(TimeSpan.FromMilliseconds(100 * i));
+        }
+
+        runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(card.Across, card.Down)));
+        host.PollInput(TimeSpan.FromMilliseconds(1100));
+
+        Assert.True(host.ListOffset > 0);
+    }
+
+    /// <summary>The middle of what can be seen of a button, so a ray there is well inside it.</summary>
+    private static (float Across, float Down) FindButton(OverlayHost host, OverlayTarget wanted)
+    {
+        var across = new List<float>();
+        var down = new List<float>();
+
+        for (var y = 0.005f; y < 1f; y += 0.01f)
+        {
+            for (var x = 0.005f; x < 1f; x += 0.01f)
+            {
+                if (wanted.Equals(host.TargetAt(x, y)))
+                {
+                    across.Add(x);
+                    down.Add(y);
+                }
+            }
+        }
+
+        if (across.Count == 0)
+            throw new InvalidOperationException($"No {wanted} on the panel.");
+
+        return ((across.Min() + across.Max()) / 2, (down.Min() + down.Max()) / 2);
+    }
+
+    /// <summary>
+    /// A card with every line it can have, under the health banner and a flagged join alert: much taller than
+    /// the room they leave it.
+    /// </summary>
     private static OverlayScreen LongCard(string subjectId) => Roster(3) with
     {
         Health = "Modbot cannot reach the server.",
+        Alert = new FlaggedJoinAlert("alert_1", "usr_9", "Another person", "39911", "Kicked before", 1, DateTimeOffset.UnixEpoch),
         Page = OverlayPage.Person,
         Person = new UserSummary(subjectId, "Someone", RosterStanding.Flagged, 0, DateTimeOffset.UnixEpoch, ["Kicked before"], ["Visitor"],
             TimesSeen: 12, FirstSeenAt: DateTimeOffset.UnixEpoch, NoteCount: 2, LastAction: "Ban", LastActionAt: DateTimeOffset.UnixEpoch,
