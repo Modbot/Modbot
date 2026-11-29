@@ -108,6 +108,9 @@ The five groups:
 | Settings | start with Windows, the voice, the notifications, the filters, the log folder | the Settings page, all of it refreshed where it stands |
 | Servers | the paired servers, the last pairing attempt, the pairing page | the Servers page |
 
+> **2026-11-28:** on the SteamVR page, the panel status now fills in where it stands, without the
+> page being built again. Its sliders follow changes made elsewhere unless one is being dragged.
+
 And the pages:
 
 | Page | Ignores | So it is built again when |
@@ -250,6 +253,8 @@ open (`IsDropDownOpen`). A select built by hand should keep that guard, whatever
   while a panel is attached is often. Its sliders are kept and refuse to be refilled while the
   pointer is on them, which is the guard that was already there, but the card around them is built
   again.
+  **2026-11-28:** no longer so for the panel status: it fills in where it stands, without the page
+  being built again, and the sliders follow changes made elsewhere unless one is being dragged.
 - **What is still lost when a page is built again**: the keyboard's focus, a text selection in
   anything that is not one of the kept boxes, and how far down the page was scrolled — the page's
   scroller keeps its own place, but emptying the page shrinks what is in it to nothing and takes

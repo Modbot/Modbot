@@ -3,13 +3,16 @@ title: Dictate
 description: Speak a question to AI Chat from the headset panel or the desktop overlay. Every press opens a new chat of its own. Your words are written out on your PC, sent to AI Chat, and the answer shows in that chat. Your voice is never saved or sent.
 ---
 
-In a headset you have no keyboard. **Dictate** lets you ask [AI Chat](/ai/chat) out loud instead of
+In a headset your keyboard is out of reach. **Dictate** lets you ask [AI Chat](/ai/chat) out loud instead of
 typing: tap a button, say your question, tap again, and the answer appears in your headset. On a
 monitor it works the same way from the [desktop overlay](#on-the-desktop).
 
 ## Using it
 
-1. Tap **Dictate** on the small button panel, under **Hide** or **Show**, or on the headset
+The Dictate button is a microphone that reads **AI** while it is waiting for you.
+
+1. Tap **AI** beside the [show and hide button](/companion/overlay#the-show-and-hide-button), which
+   reads **HUD/UI**, or on the headset
    [main panel](/companion/overlay#dictate), where it sits at the top. The button reads
    **Starting** while the microphone opens, then **Listening**, and a row of bars rises and falls
    with your voice. Words said while it reads **Starting** are kept.
@@ -19,28 +22,30 @@ monitor it works the same way from the [desktop overlay](#on-the-desktop).
    they go to AI Chat.
 4. A new **Chat** opens as soon as your words are sent. It shows them with **Waiting for an
    answer** under them, and the answer appears there as it is written. The button goes back to
-   **Dictate**.
+   **AI**.
 
 **Every press of Dictate opens a new chat**, with a conversation of its own. Chats you opened
 earlier stay where they are, and there is no limit to how many are open. To ask a follow-up in a
-chat you already have, use that chat's own microphone or, on a monitor, its text box (see
+chat you already have, use that chat's own microphone or its text box (see
 [Chats](#chats)).
 
 Each conversation is the same kind you see on the website's [Chat page](/ai/chat), so you can carry
 on there with a keyboard, or read it again later.
 
 If nothing was said, or nothing could be made out, nothing is sent and the button says **Nothing heard**
-for a few seconds, then goes back to **Dictate**.
+for a few seconds, then goes back to **AI**.
 
 When something fails the button says so for a few seconds: **Could not listen**, **Could not write**,
 **Could not get ready** or **Could not send**. A failed send also shows its reason in its chat.
 
 ## On the desktop
 
-The [desktop overlay](/companion/settings#desktop-overlay) has a **Dictate** button in the strip along
-its top, next to **Close**. It works the way the headset button does: click it, say your question,
-click it again. The button shows the same words, **Starting**, **Listening**, **Writing**, **Sending**, and the same
-bars. The answer shows in a new chat window.
+The [desktop overlay](/companion/settings#desktop-overlay) has the Dictate button, a microphone with
+**AI**, in the strip along its top, next to **Close**. The
+[bubble](/companion/overlay#the-bubble) has the same button beside it. It works the way the headset
+button does: click it, say your question, click it again. The button shows the same words,
+**Starting**, **Listening**, **Writing**, **Sending**, and the same bars. The answer shows in a new
+chat window.
 
 You can also start and stop Dictate with a key, which is useful while VRChat has the keyboard. The
 key is set in the app's **Settings**, on the **Desktop overlay** card, in the **Dictate** row: press
@@ -50,49 +55,63 @@ just like the button.
 
 ## When the button is there
 
-The **Dictate** button, on the small button panel, on the headset main panel and on the desktop overlay, only shows when all of these are true:
+The Dictate button, beside the show and hide button, on the headset main panel, on the desktop
+overlay and beside the bubble, only shows when all of these are true:
 
 - AI Chat is switched on for your server ([Chat](/ai/chat#who-can-use-it)).
 - You are allowed to use it: your role has **Use AI chat**
   ([roles and permissions](/accounts/roles-and-permissions#use-ai-chat)).
 - Your Modbot account is linked to VRChat ([linking a VRChat account](/accounts/staff-accounts#linking-a-vrchat-account-required)).
 
-If any of them stops being true, the button goes away, and so does the microphone in each open chat. The companion checks when it starts, every five
-minutes, and when you pair it with a different server.
+If any of them stops being true, the button goes away, and so do the microphone and the text box in
+each open chat. A chat's text box is only there while it has a microphone, in the headset and on a
+monitor. The companion checks when it starts, every five minutes, and when you pair it with a
+different server.
 
 ## Chats
 
 Each chat is its own panel, in your headset or in a window on your monitor, and each has its own
 microphone:
 
-- In the headset a chat has a microphone and no text box. Tap its microphone, say your words, tap it
-  again. To type, use the same chat's window on your monitor, which is there while the
-  [desktop overlay](#on-the-desktop) is on.
+- In a headset with SteamVR a chat has a text box, **Send** and a microphone. Tap the box and
+  SteamVR's keyboard opens. **Done** on the keyboard only puts your words in the box; press **Send**
+  to send them. To speak instead, tap the microphone, say your words, tap it again.
+- In a headset with [WiVRn or Monado](/companion/overlay#wivrn-and-monado) a chat has no text box,
+  and its microphone takes the full width.
 - On a monitor a chat has a text box and a microphone. Type and press Enter, or use the microphone.
-- A chat's microphone reads **Starting**, then **Listening**, in the same way as the main button.
+- A chat's microphone reads **AI**, then **Starting** and **Listening**, in the same way as the main
+  button.
 - What you say or type in a chat goes into that chat's conversation and no other.
 
 Each chat is held the same way as the other panels:
 
 - **Lock** stops it being picked up, moved or resized.
-- **Hand** makes it click-through, so pointing and clicking go to VRChat behind it.
+- **Hand** makes it click-through, so pointing and clicking go to VRChat behind it. In the headset
+  the chat's **X** and microphone still take a click. On a monitor only the window's top strip, its
+  bar and its microphone do.
 - You can pick it up and move it, and drag its corner to make it bigger or smaller.
 - The **X** closes that chat and ends its conversation. The others stay.
 
-Every chat keeps its own Lock and Hand in the headset, and where you put it is remembered by its
+Switching an overlay off takes away only that overlay's chat panels: the chat windows with the
+desktop overlay, the headset panels with the headset overlay. A chat ends once it has no window on
+your monitor and no panel in a headset that is connected. A closed chat sends nothing.
+
+Every chat keeps its own Lock and Hand, and where you put it is remembered by its
 number: the first chat opened is number 1, and when one is closed its number is used again by the
 next. A chat opens where its number was last left. A number nobody has moved a chat in opens a step
 to the side and down from the last, so chats do not sit on top of each other. Two quick grips send a
 headset chat back to its own spot. See
 [the bar under the panel](/companion/overlay#the-bar-under-the-panel) for what the buttons do.
 
-On the desktop each chat is its own window. It opens on the screen VRChat is on, in front of it, and
-never off the screen: a chat dragged partly off it goes back inside when you let go. Drag its top
-strip to move it and its bottom-right corner to resize it. The **Lock** and the **Hand** are in the
-chat's strip when **Edit mode** is on, the same switch as for the other panels, and they are the same
-two switches as the bar under the [desktop overlay](/companion/overlay#the-desktop-overlay-and-its-bubble)'s
-panel, so they work for all the chat windows together. Its place and size are remembered by its
-number, like the headset's.
+On the desktop each chat is its own window, with the heading **Chat**. It opens on the screen VRChat
+is on, in front of it, and never off the screen: a chat dragged partly off it goes back inside when
+you let go. Drag its top strip to move it and its bottom-right corner to resize it. Click the corner
+twice quickly to put it back at its first size and spot. With **Edit mode** on, a
+[bar](/companion/overlay#the-bar-under-the-panel) below the window has the **Lock** and the **Hand**.
+Each chat window has its own, so they change neither the other chats nor the
+[desktop overlay](/companion/overlay#the-desktop-overlay-and-its-bubble)'s panel. A chat number
+opened for the first time starts with the lock and hand of that panel. Its place and size are
+remembered by its number, like the headset's.
 
 ## Filing feedback
 
@@ -106,7 +125,7 @@ The first tap downloads a speech model, Moonshine base, of about 251 MB, once. A
 had the older, smaller model from before gets this one the same way, and the old one is deleted
 when the new one is ready. The button reads **Getting ready** with
 how much has come, as a percentage. Nothing you say is heard until it is done. When it is done the
-button says **Ready**, then goes back to **Dictate**, and you tap it again to start speaking, so you
+button says **Ready**, then goes back to **AI**, and you tap it again to start speaking, so you
 are never recorded the moment a download ends.
 
 Dictate understands English only.
