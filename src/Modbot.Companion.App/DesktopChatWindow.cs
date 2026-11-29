@@ -124,6 +124,9 @@ internal sealed class DesktopChatWindow : Window
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         Background = Brushes.Transparent;
 
+        // Grey smoothing, as on the main window: the heading sits straight on the see-through strip.
+        RenderOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
+
         Width = DesktopChatSpot.ClampWidth(spot?.Width ?? DesktopChatSpot.DefaultWidth);
         Height = DesktopChatSpot.ClampHeight(spot?.Height ?? DesktopChatSpot.DefaultHeight);
         _spot = spot;

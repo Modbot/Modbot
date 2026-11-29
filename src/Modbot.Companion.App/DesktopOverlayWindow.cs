@@ -294,6 +294,10 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         Background = Brushes.Transparent;
 
+        // Words on a see-through ground are smoothed in grey. Smoothing by a screen's red, green and
+        // blue stripes leaves solid black and coloured blocks around them there.
+        RenderOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
+
         // The panel is laid out at its own size and then drawn bigger or smaller by the scaler, so
         // layout, scrolling and clicking all work at any size (the transform is undone for a click).
         // The panel holds the shared frame and title strip (OverlayView.BuildFramed); the bar with the lock
