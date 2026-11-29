@@ -236,7 +236,78 @@ public sealed class SeveralClientsTests : IDisposable
     }
 
     [Fact]
-    public void WhenEveryClientInAnInstanceStops_OneStopIsReported()
+    public void TheOtherClientLeavingLater_GivesNoStopForTheOneThatCrashed()
+    {
+        var observer = BothInOneInstance();
+
+        // The second client has crashed. The first stays for an hour, and then leaves.
+        for (var minute = 0; minute < 60; minute++)
+        {
+            _clock.Advance(TimeSpan.FromMinutes(1));
+            Write(LogA, Frame("21:10:00"));
+            Assert.Empty(observer.Poll());
+        }
+
+        Write(LogA, Line("22:10:00", "[Behaviour] OnLeftRoom"), Left("22:10:00", "ada"), Left("22:10:00", "mod"));
+        Assert.DoesNotContain(observer.Poll(), o => o.Kind is PresenceKind.LogStopped);
+
+        _clock.Advance(PresenceObserver.InstanceStaleAfter + TimeSpan.FromSeconds(1));
+        Assert.Empty(observer.Poll());
+    }
+
+    [Fact]
+    public void AHitchingClientThatOwedNoStop_RestatesNothing_AndReportsItsOwnStopLaterOn()
+    {
+        var observer = BothInOneInstance();
+
+        for (var minute = 0; minute < 3; minute++)
+        {
+            _clock.Advance(TimeSpan.FromMinutes(1));
+            Write(LogA, Frame("21:10:00"));
+            Assert.Empty(observer.Poll());
+        }
+
+        // The first leaves while the second is still silent: nothing is owed for the second now.
+        Write(LogA, Line("21:13:00", "[Behaviour] OnLeftRoom"), Left("21:13:00", "ada"), Left("21:13:00", "mod"));
+        Assert.DoesNotContain(observer.Poll(), o => o.Kind is PresenceKind.LogStopped);
+
+        Write(LogB, Frame("21:14:00"));
+        Assert.Empty(observer.Poll());
+
+        // Alone in the instance now, it owes a stop like any other client.
+        _clock.Advance(PresenceObserver.InstanceStaleAfter + TimeSpan.FromSeconds(1));
+
+        var stopped = Assert.Single(observer.Poll());
+        Assert.Equal((PresenceKind.LogStopped, "usr_alt"), (stopped.Kind, stopped.SubjectId));
+        Assert.Equal("111", stopped.Instance.InstanceId);
+    }
+
+    [Fact]
+    public void WhenTheInstancesStopIsSaid_AClientThatOwedNoneRestatesWhenItWritesAgain()
+    {
+        var observer = BothInOneInstance();
+
+        for (var minute = 0; minute < 3; minute++)
+        {
+            _clock.Advance(TimeSpan.FromMinutes(1));
+            Write(LogA, Frame("21:10:00"));
+            Assert.Empty(observer.Poll());
+        }
+
+        _clock.Advance(PresenceObserver.InstanceStaleAfter + TimeSpan.FromSeconds(1));
+        var stopped = Assert.Single(observer.Poll());
+        Assert.Equal((PresenceKind.LogStopped, "usr_mod"), (stopped.Kind, stopped.SubjectId));
+
+        // The watch that stop ended was the second client's too.
+        Write(LogB, Frame("21:20:00"));
+        var restated = observer.Poll();
+
+        Assert.All(restated, o => Assert.Equal(PresenceKind.PresenceObserved, o.Kind));
+        Assert.Equal(["usr_ada", "usr_alt", "usr_mod"], restated.Select(o => o.SubjectId).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void WhenEveryClientInAnInstanceStops_OneStopIsReported_FromTheOneThatWroteLast()
     {
         var observer = BothInOneInstance();
         Write(LogA, Frame("21:06:00"));
@@ -246,8 +317,32 @@ public sealed class SeveralClientsTests : IDisposable
         _clock.Advance(PresenceObserver.InstanceStaleAfter + TimeSpan.FromSeconds(1));
 
         var stopped = Assert.Single(observer.Poll());
-        Assert.Equal(PresenceKind.LogStopped, stopped.Kind);
+        Assert.Equal((PresenceKind.LogStopped, "usr_alt"), (stopped.Kind, stopped.SubjectId));
         Assert.Equal("111", stopped.Instance.InstanceId);
+
+        _clock.Advance(TimeSpan.FromMinutes(10));
+        Assert.Empty(observer.Poll());
+    }
+
+    [Fact]
+    public void ClientsStoppingMomentsApart_GiveOneStop_FromTheOneThatWroteLast()
+    {
+        var observer = BothInOneInstance();
+        Write(LogA, Frame("21:06:00"));
+        Assert.Empty(observer.Poll());
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        Write(LogB, Frame("21:06:10"));
+        Assert.Empty(observer.Poll());
+
+        // The first has now been silent long enough, the second not yet.
+        _clock.Advance(PresenceObserver.InstanceStaleAfter - TimeSpan.FromSeconds(5));
+        Assert.Empty(observer.Poll());
+
+        _clock.Advance(TimeSpan.FromSeconds(10));
+
+        var stopped = Assert.Single(observer.Poll());
+        Assert.Equal((PresenceKind.LogStopped, "usr_alt"), (stopped.Kind, stopped.SubjectId));
+        Assert.Equal(new DateTime(2026, 9, 3, 21, 6, 10), stopped.OccurredAtLocal);
 
         _clock.Advance(TimeSpan.FromMinutes(10));
         Assert.Empty(observer.Poll());

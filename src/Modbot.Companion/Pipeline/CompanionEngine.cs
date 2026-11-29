@@ -17,12 +17,13 @@ namespace Modbot.Companion.Pipeline;
 public readonly record struct EngineTick(int Observed, int Routed, int Dropped, int BatchesSent);
 
 /// <summary>
-/// The whole client, assembled: read the log once, decide who may hear about what, and report.
+/// The whole client, assembled: read the logs once, decide who may hear about what, and report.
 /// </summary>
 /// <remarks>
-/// <para><strong>The log is read once, not once per server.</strong> A moderator staffing several
-/// groups runs one client, not one per group — otherwise they would have several tray icons,
-/// several updaters and several parsers on one machine, for one log file.</para>
+/// <para><strong>Each log is read once, not once per server.</strong> Every running VRChat client's
+/// log is followed. A moderator staffing several groups runs one Modbot client, not one per group —
+/// otherwise they would have several tray icons, several updaters and several parsers on one
+/// machine, for the same log files.</para>
 /// <para><strong>Everything after the read is per-server and separate:</strong> its own device
 /// token, its own negotiated API version, its own buffer, its own clock offset, its own pause
 /// switch. One group's operator cannot see another's instances, and pausing one does not pause the

@@ -49,7 +49,7 @@ the panel and the server never disagree about who arrived.
 
 It is state, not a report, so replayed history builds it too: a companion started in the middle of
 a session still knows when the people who came in after the moderator arrived. It goes when the
-instance goes, and with `ForgetSession`.
+instance goes.
 
 The drive loop is handed it each tick (`OverlayDriver.ArrivedAt`), turns VRChat's zone-less
 timestamps into instants with `LogTimestampConverter`, and puts only the roster's people on the

@@ -355,15 +355,6 @@ public class InstanceSessionTrackerTests
     }
 
     [Fact]
-    public void AForgottenSessionForgetsTheWorldName()
-    {
-        Feed(Joining(), new WorldNameEvent(Tick(), "The Black Cat"));
-        _tracker.ForgetSession();
-
-        Assert.Null(_tracker.WorldName);
-    }
-
-    [Fact]
     public void AWorldNameCompletesNoPresenceFact()
     {
         // It names a file. It says nothing about who is where, and it must not turn into an event
@@ -415,20 +406,6 @@ public class InstanceSessionTrackerTests
             Joined("usr_late"),
             new LocalPlayerLeftRoomEvent(Tick()),
             Joining());
-
-        Assert.Empty(_tracker.ArrivedAt);
-    }
-
-    [Fact]
-    public void ForgettingTheSessionForgetsTheArrivalTimes()
-    {
-        Feed(
-            Joining(),
-            Joined(Local, "me"),
-            new LocalPlayerIdentifiedEvent(Tick(), "me"),
-            Joined("usr_late"));
-
-        _tracker.ForgetSession();
 
         Assert.Empty(_tracker.ArrivedAt);
     }

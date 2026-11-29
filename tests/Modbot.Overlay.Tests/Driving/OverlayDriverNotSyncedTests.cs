@@ -437,6 +437,34 @@ public class OverlayDriverNotSyncedTests
     }
 
     [Fact]
+    public async Task ABusyInstanceElsewhereDoesNotPushThisOnesRowsOffTheAuditLog()
+    {
+        // Two VRChat clients on one PC. The rows are capped for each instance on its own.
+        var (driver, presenter, _, _) = Build();
+        var quiet = Location("11111");
+        var busy = Location("22222");
+        driver.EnteredInstance(quiet);
+
+        driver.NoteObserved([Seen(PresenceKind.Joined, "Jo", quiet)]);
+        driver.NoteObserved(
+        [
+            .. Enumerable.Range(0, OverlayDriver.MostEventsKept + 10)
+                .Select(i => Seen(PresenceKind.Joined, "p" + i, busy, minute: i % 60)),
+        ]);
+        await driver.TickAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("usr_Jo", Assert.Single(presenter.Last.EventsOrNone).Person?.SubjectId);
+
+        driver.EnteredInstance(busy);
+        await driver.TickAsync(TestContext.Current.CancellationToken);
+
+        // The newest are the ones kept.
+        Assert.Equal(
+            Enumerable.Range(10, OverlayDriver.MostEventsKept).Reverse().Select(i => "usr_p" + i),
+            presenter.Last.EventsOrNone.Select(e => e.Person?.SubjectId));
+    }
+
+    [Fact]
     public async Task AGroupInstancesObservationsAreLeftToItsServer()
     {
         var (driver, presenter, _, _) = Build();

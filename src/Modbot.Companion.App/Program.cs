@@ -1989,9 +1989,10 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// Brings up the half that reads VRChat's log and reports what it sees.
     /// </summary>
     /// <remarks>
-    /// <para><strong>One log, read once.</strong> A moderator staffing several groups runs one
-    /// client, not one per group; everything after the read is per-server and separate — its own
-    /// token, its own queue, its own pause switch.</para>
+    /// <para><strong>Every log, read once.</strong> Every running VRChat client's log is followed,
+    /// and each is read once, not once per group: a moderator staffing several groups runs one
+    /// Modbot client, not one per group. Everything after the read is per-server and separate — its
+    /// own token, its own queue, its own pause switch.</para>
     /// <para><strong>It runs whether or not anything is paired.</strong> Nothing is transmitted
     /// until a server is, but the reading has to be happening for the client to know where the
     /// moderator is standing the moment they do pair.</para>

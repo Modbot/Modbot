@@ -64,7 +64,8 @@ public sealed record RunningClient(
 /// log started first. Neither fact changes while a client runs, so taking turns to write never moves
 /// it. With no live client it is the one that wrote last.</para>
 /// <para><strong>Two clients in one instance see the same things.</strong> Each arrival, departure
-/// and avatar change is reported once, whichever logs it is written in.</para>
+/// and avatar change is reported once, whichever logs it is written in. One of them stopping while
+/// another stays is not reported at all; see <c>ReportStops</c>.</para>
 /// </remarks>
 public sealed class PresenceObserver
 {
@@ -144,10 +145,17 @@ public sealed class PresenceObserver
         public bool SawLiveLine;
 
         /// <summary>
-        /// Whether this stop has already been dealt with. A stopped log is reported once, not once
-        /// per poll: this is not a heartbeat, and a client that repeated it would be one.
+        /// Whether this silence has already been dealt with: its instance's stop was said, or no
+        /// stop was owed because another client was still there. Decided once, not once per poll:
+        /// this is not a heartbeat, and a client that repeated it would be one.
         /// </summary>
-        public bool StopReported;
+        public bool StopSettled;
+
+        /// <summary>
+        /// Whether its instance's stop was said while this log was silent, so that its next new line
+        /// has to restate who is there.
+        /// </summary>
+        public bool StopSaid;
 
         /// <summary>
         /// Whether the people the replayed history left standing in the instance have been
@@ -461,11 +469,12 @@ public sealed class PresenceObserver
             // laptop woke, a paused VM resumed. The server ended the watch at the stop, so the
             // instance is restated once, dated at this line. Before this line's own event is
             // applied, so that a leave on this very line still takes effect afterwards.
-            if (log.StopReported)
-            {
-                log.StopReported = false;
+            // A silence nobody was told about restates nothing.
+            if (log.StopSaid)
                 Report(log, log.Tracker.SeenAgain(parsed.Timestamp), observations);
-            }
+
+            log.StopSettled = false;
+            log.StopSaid = false;
         }
 
         if (parsed.Tag is null && parsed.Message.Trim() == DesktopOnlyArgument)
@@ -591,7 +600,8 @@ public sealed class PresenceObserver
     }
 
     /// <summary>
-    /// The one report that a log has stopped, for each client that has one to make.
+    /// The one report that an instance is no longer being watched, for each instance whose last
+    /// client's log has stopped.
     /// </summary>
     /// <remarks>
     /// <para><strong>Once per stop.</strong> The client says the log stopped and then says nothing
@@ -602,9 +612,12 @@ public sealed class PresenceObserver
     /// was running, the moderator must be settled in an instance, and their own id must be known --
     /// otherwise there is no watch on the server for this to end, and no subject to name. A log set
     /// aside because VRChat was started again reports nothing.</para>
-    /// <para><strong>Once per instance.</strong> While another running client is still in the
-    /// instance, it is still being watched, so the report waits. When several logs for one
-    /// instance have stopped, one report is made, from the one that wrote last.</para>
+    /// <para><strong>Once per instance.</strong> A log that stops while another running client is
+    /// still in the instance owes no report, then or later: the instance is still being watched.
+    /// Should it write again it carries on, restating nothing. When several logs for one instance
+    /// have stopped, one report is made, from the one that wrote last, and it covers them all: the
+    /// watch it ends is theirs too, so any of them that writes again restates who is there, one
+    /// that had owed nothing included.</para>
     /// <para>Dated at VRChat's own timestamp on the last line, which is the last moment anything
     /// was actually seen, rather than two minutes later when the silence was noticed.</para>
     /// </remarks>
@@ -612,7 +625,7 @@ public sealed class PresenceObserver
     {
         foreach (var log in _clients.OrderByDescending(c => c.LastLineWritten))
         {
-            if (log.StopReported || !log.SawLiveLine || log.SetAside || IsLive(log))
+            if (log.StopSettled || !CanHaveStopped(log))
                 continue;
 
             if (log.LastLineWritten is not { } lastWritten
@@ -624,10 +637,18 @@ public sealed class PresenceObserver
 
             var place = Place(instance);
             if (_clients.Any(other => other != log && IsLiveIn(other, place)))
+            {
+                log.StopSettled = true;
                 continue;
+            }
 
-            log.StopReported = true;
-            log.Told.Clear();
+            // This log, and every other silent one still standing in the instance.
+            foreach (var silent in _clients.Where(c => CanHaveStopped(c) && IsIn(c, place)))
+            {
+                silent.StopSettled = true;
+                silent.StopSaid = true;
+                silent.Told.Clear();
+            }
 
             if (_stoppedInstances.Add(place))
             {
@@ -636,6 +657,9 @@ public sealed class PresenceObserver
             }
         }
     }
+
+    /// <summary>Whether it grew while this client was watching, has gone silent since, and was not set aside.</summary>
+    private bool CanHaveStopped(ClientLog log) => log.SawLiveLine && !log.SetAside && !IsLive(log);
 
     private ClientLog? Main
     {
@@ -662,8 +686,10 @@ public sealed class PresenceObserver
     private bool IsLive(ClientLog log) =>
         !log.SetAside && log.LastLineAt is { } last && _clock.UtcNow - last <= InstanceStaleAfter;
 
-    private bool IsLiveIn(ClientLog log, (string World, string Instance) place) =>
-        IsLive(log) && log.Tracker.CurrentInstance is { } instance && Place(instance) == place;
+    private bool IsLiveIn(ClientLog log, (string World, string Instance) place) => IsLive(log) && IsIn(log, place);
+
+    private static bool IsIn(ClientLog log, (string World, string Instance) place) =>
+        log.Tracker.CurrentInstance is { } instance && Place(instance) == place;
 
     private static (string World, string Instance) Place(InstanceLocation instance) =>
         (instance.WorldId, instance.InstanceId);
