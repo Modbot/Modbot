@@ -455,6 +455,48 @@ public class PanelFrameTests
         Assert.True(bar.Bottom <= PopUps, "The bar is inside the texture.");
     }
 
+    /// <summary>The panel's height and the most pop-ups the app puts on it at that height.</summary>
+    [Theory]
+    [InlineData(1.0, 3)]
+    [InlineData(1.17, 4)]
+    [InlineData(1.5, 5)]
+    [InlineData(2.0, 6)]
+    public void TheMostPopUpsAtTheirTallestAreAllWholeInTheBox(double tall, int most)
+    {
+        PopUp Person(int i) => new(
+            $"p{i}", "Flagged user joined · Cat Lounge", "Somebody", "kicked before", PopUpTone.Flagged,
+            Modbot.Core.Users.TrustRank.KnownUser, EighteenPlus: true);
+
+        // The card that asks is last, so its buttons are the lowest thing on the stack.
+        var asks = new PopUp("update", "Modbot", "An update is ready", "It could not restart", PopUpTone.Problem, Ask: new PopUpAsk("Update", "Later"));
+        var screen = new NotificationScreen([.. Enumerable.Range(0, most - 1).Select(Person), asks]);
+
+        var (_, targets) = Draw(
+            () => PanelFrame.Notification(NotificationView.Build(screen), new PanelBar(true, false, false), null, PopUps, 1, tall),
+            (int)Math.Ceiling(PopUps * tall));
+
+        var box = Bounds<OverlayTarget.PopUpBox>(targets);
+        var buttons = targets.Where(t => t.Target is OverlayTarget.AnswerPopUp).ToList();
+        Assert.Equal(2, buttons.Count);
+        Assert.All(buttons, b => Assert.True(box.Contains(b.Bounds), $"A button at {b.Bounds} is outside the box {box}."));
+    }
+
+    [Fact]
+    public void PopUpsAreDrawnSmallerOnlyWhenTheyDoNotFit()
+    {
+        PopUp Asks(string id) => new(id, "Modbot", "An update is ready", null, PopUpTone.Plain, Ask: new PopUpAsk("Update", "Later"));
+
+        double ButtonHeight(int cards)
+        {
+            var screen = new NotificationScreen([.. Enumerable.Range(0, cards).Select(i => Asks($"a{i}"))]);
+            var (_, targets) = Draw(() => PanelFrame.Notification(NotificationView.Build(screen), new PanelBar(true, false, false), null, PopUps), PopUps);
+            return targets.First(t => t.Target is OverlayTarget.AnswerPopUp).Bounds.Height;
+        }
+
+        Assert.Equal(ButtonHeight(1), ButtonHeight(2), 3);
+        Assert.True(ButtonHeight(3) < ButtonHeight(1), "Three cards that ask are taller than the box, so they are drawn smaller.");
+    }
+
     [Fact]
     public void TheMainPanelHasAResizeCornerAtItsBottomRightOnlyWhenTheBarAsksForOne()
     {

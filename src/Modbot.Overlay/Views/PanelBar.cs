@@ -413,8 +413,8 @@ public static class PanelFrame
         box.Children.Add(new Border
         {
             Background = Brushes.Transparent,
-            Padding = new Thickness(3),
-            Child = cards,
+            Padding = new Thickness(NotificationBoxPadding),
+            Child = Whole(cards, boxWide - (2 * NotificationBoxPadding), (boxSide * tall) - (2 * NotificationBoxPadding)),
         });
 
         if (bar.Hints is { } hints)
@@ -444,6 +444,27 @@ public static class PanelFrame
         }
 
         return WithCursor(column, cursor);
+    }
+
+    /// <summary>The room between the pop-up panel's box and its cards, on every side.</summary>
+    private const double NotificationBoxPadding = 3;
+
+    /// <summary>
+    /// The pop-up cards, all of them whole: as laid out while they fit the room's height, and drawn
+    /// smaller together, by just enough, when they are taller than it.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Zoom"/> lays them out wider by the same step it draws them smaller, so they still
+    /// fill the box's width, and a tap is still matched to the card and button under it.
+    /// </remarks>
+    private static Control Whole(Control cards, double width, double height)
+    {
+        cards.Measure(new Size(width, double.PositiveInfinity));
+        var needed = cards.DesiredSize.Height;
+
+        return needed <= height
+            ? cards
+            : new Zoom(height / needed, cards) { VerticalAlignment = VerticalAlignment.Top };
     }
 
     /// <summary>The share of the chat panel's square its box takes: the same as the pop-up panel's.</summary>
