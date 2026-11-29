@@ -2,7 +2,6 @@ using Modbot.Companion.Ingest;
 using Modbot.Companion.Instances;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.Pipeline;
-using Modbot.Companion.Time;
 using Modbot.Overlay.Driving;
 using Modbot.Overlay.Views;
 using Modbot.TestSupport;
@@ -100,6 +99,35 @@ public class OverlayDriverClientsTests
 
         Assert.Null(screen.Instances);
         Assert.Equal(["Jo"], Names(screen));
+    }
+
+    [Fact]
+    public async Task AnotherClientsInstanceIsOfferedWhileTheShownClientIsInNone()
+    {
+        var (driver, presenter) = Build();
+
+        driver.FollowClients(
+        [
+            Client(Main, null),
+            Client(Second, Location("2"), "The Park", "Kai"),
+        ]);
+        var screen = await Tick(driver, presenter);
+
+        Assert.Equal([new InstanceChoice(Second, "The Park", false)], screen.Instances!);
+
+        driver.ChooseInstance(Second);
+
+        Assert.Equal(["Kai"], Names(await Tick(driver, presenter)));
+    }
+
+    [Fact]
+    public async Task OneClientInNoInstanceOffersNothing()
+    {
+        var (driver, presenter) = Build();
+
+        driver.FollowClients([Client(Main, null)]);
+
+        Assert.Null((await Tick(driver, presenter)).Instances);
     }
 
     [Fact]

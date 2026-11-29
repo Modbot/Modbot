@@ -381,7 +381,8 @@ public sealed class OverlayDriver : IDisposable
 
     /// <summary>
     /// The instances there are to choose between, in the order of the clients, or null while there are
-    /// fewer than two.
+    /// fewer than two. While the shown client is in none and another client is in one, even a single
+    /// entry is offered, because choosing it is the only way to that instance.
     /// </summary>
     private IReadOnlyList<InstanceChoice>? InstanceChoices()
     {
@@ -402,7 +403,10 @@ public sealed class OverlayDriver : IDisposable
             })
             .ToList();
 
-        if (entries.Count < 2)
+        // With nothing shown, every entry is another client's.
+        var onlyWayThere = _instance is null && _clients.Count > 1 && entries.Count > 0;
+
+        if (entries.Count < 2 && !onlyWayThere)
             return null;
 
         return [.. entries.Select(entry => new InstanceChoice(
