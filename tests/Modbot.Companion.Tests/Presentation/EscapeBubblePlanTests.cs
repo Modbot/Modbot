@@ -33,6 +33,31 @@ public sealed class EscapeBubblePlanTests
         => Assert.Null(EscapeBubblePlan.For(true, false, GameWindow.Missing, 0, 0, Shortcut));
 
     [Fact]
+    public void InEditModeWithNoVRChatWindowTheBubbleIsAtTheEditModeSpot()
+    {
+        var plan = EscapeBubblePlan.For(true, false, GameWindow.Missing, 0, 0, Shortcut, editMode: true)!;
+
+        Assert.Equal(EscapeBubblePlan.EditModeSpot, (plan.ScreenX, plan.ScreenY));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void EditModeGivesNoBubbleWithTheOverlayOrTheButtonOff(bool overlayOn, bool buttonShown)
+        => Assert.Null(EscapeBubblePlan.For(
+            overlayOn, false, GameWindow.Missing, 0, 0, Shortcut, buttonShown, editMode: true));
+
+    [Fact]
+    public void WithVRChatThereEditModeDoesNotMoveOrChangeTheBubble()
+    {
+        var outside = EscapeBubblePlan.For(true, false, Window(1920, 1080), 100, 50, Shortcut);
+        var inside = EscapeBubblePlan.For(true, false, Window(1920, 1080), 100, 50, Shortcut, editMode: true);
+
+        Assert.NotNull(outside);
+        Assert.Equal(outside, inside);
+    }
+
+    [Fact]
     public void WithAMinimisedVRChatThereIsNoBubble()
         => Assert.Null(EscapeBubblePlan.For(true, false, Window(1920, 1080, minimised: true), 0, 0, Shortcut));
 
