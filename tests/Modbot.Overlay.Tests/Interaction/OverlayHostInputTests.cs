@@ -606,17 +606,25 @@ public class OverlayHostInputTests
 
     private static (float Across, float Down)? FindTarget(OverlayHost host, Func<OverlayTarget?, bool> wanted)
     {
-        // Sweep the panel for the button, using the host's own hit testing.
+        // Sweep the panel for the button, using the host's own hit testing, and aim at the middle of what
+        // answers: a ray aimed at the first point can be read as just off the button's edge.
+        var found = new List<(float Across, float Down)>();
+
         for (var down = 0.01f; down < 1f; down += 0.01f)
         {
             for (var across = 0.02f; across < 1f; across += 0.02f)
             {
                 if (wanted(host.TargetAt(across, down)))
-                    return (across, down);
+                    found.Add((across, down));
             }
         }
 
-        return null;
+        if (found.Count == 0)
+            return null;
+
+        return (
+            (found.Min(at => at.Across) + found.Max(at => at.Across)) / 2,
+            (found.Min(at => at.Down) + found.Max(at => at.Down)) / 2);
     }
 
     [Fact]
