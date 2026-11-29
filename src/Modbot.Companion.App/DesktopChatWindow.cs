@@ -58,6 +58,9 @@ internal sealed class DesktopChatWindow : Window
     private readonly Button _send = Ui.Button("Send", primary: true);
     private readonly ContentControl _mic = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _grip = ResizeCorner.Create();
+
+    // The same heading as the headset chat panel's, in the strip.
+    private readonly TextBlock _heading = Ui.Text("Chat", Ui.T.Density.TextBase, Ui.T.TextBrush, FontWeight.SemiBold, wrap: false);
     private readonly Button _lockButton = DesktopOverlayWindow.SwitchButton();
     private readonly Button _throughButton = DesktopOverlayWindow.SwitchButton();
     private readonly Button _closeButton = DesktopOverlayWindow.SwitchButton();
@@ -130,14 +133,19 @@ internal sealed class DesktopChatWindow : Window
             }
         };
 
+        // A press on the heading goes through to the handle under it, so the window still drags there.
+        _heading.IsHitTestVisible = false;
+        _heading.VerticalAlignment = VerticalAlignment.Center;
+        _heading.Margin = new Thickness(0, 0, 12, 0);
         DockPanel.SetDock(_closeButton, Dock.Right);
+        DockPanel.SetDock(_heading, Dock.Left);
         DockPanel.SetDock(_switches, Dock.Left);
         _strip.Child = new Grid
         {
             Children =
             {
                 handle,
-                new DockPanel { LastChildFill = false, Children = { _closeButton, _switches } },
+                new DockPanel { LastChildFill = false, Children = { _closeButton, _heading, _switches } },
             },
         };
 
@@ -432,6 +440,7 @@ internal sealed class DesktopChatWindow : Window
         _strip.BorderThickness = default;
         _strip.CornerRadius = new CornerRadius(inner, inner, 0, 0);
         _strip.Padding = new Thickness(14, 8);
+        _heading.Foreground = v.Text;
     }
 
     /// <summary>The strip's buttons: the lock and the hand as the desktop overlay's own, and the X.</summary>
