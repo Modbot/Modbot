@@ -114,23 +114,28 @@ public sealed class OverlayDriver : IDisposable
     private readonly List<Server> _servers = [];
     private readonly Dictionary<string, DateTimeOffset> _lastAlerted = new(StringComparer.Ordinal);
 
-    // Each person's rank and 18+ mark as last said here, kept a few minutes after they leave, so
-    // the card about somebody leaving can carry them once the roster has dropped them.
-    private readonly KnownPeople _known;
+    // What belongs to the shown instance, and what is held for the other instances a running
+    // client is in, so that going back to one finds it as it was left. With no instance shown,
+    // _state is a spare one that is kept nowhere.
+    private readonly Dictionary<InstanceLocation, InstanceState> _states = [];
+    private InstanceState _state;
 
-    // Who left the instance in the last minute, kept so their rows can stay on the list, greyed.
-    private readonly RecentLeavers _leavers;
+    // The instances the running clients were in when last told.
+    private HashSet<InstanceLocation> _live = [];
 
-    // When each person was last known to have got here, for a row that outlives the log's own
-    // note of it: somebody who just left is still placed by their arrival where the list is
-    // ordered by it, so the order does not jump as they go.
-    private readonly Dictionary<string, DateTimeOffset?> _arrivedSeen = new(StringComparer.Ordinal);
+    // Counted up every time another instance is shown, so that an answer asked for before then
+    // can be told apart and dropped.
+    private int _shownChanges;
 
-    // What the live link has heard for the instance the moderator is in, newest first.
-    private readonly List<LiveEvent> _events = [];
+    private KnownPeople _known => _state.Known;
 
-    // The made-up ones among them, told apart by being the very object (ForgetTestEvents).
-    private readonly HashSet<LiveEvent> _testRows = new(ReferenceEqualityComparer.Instance);
+    private RecentLeavers _leavers => _state.Leavers;
+
+    private Dictionary<string, DateTimeOffset?> _arrivedSeen => _state.ArrivedSeen;
+
+    private List<LiveEvent> _events => _state.Events;
+
+    private HashSet<LiveEvent> _testRows => _state.TestRows;
 
     // Who joined, left or was already here in an instance no paired server manages, as this PC's own log
     // said, newest first. It is the Audit Log there, where no server has anything to say. Each is
@@ -177,16 +182,13 @@ public sealed class OverlayDriver : IDisposable
     private ListFilters _rosterFilters = ListFilters.None;
     private ListFilters _eventFilters = ListFilters.None;
 
-    // The heads-up being written, if one is, and the ones a card has already been raised for in
-    // this instance, so each is told once.
+    // The heads-up being written, if one is.
     private HeadsUpDraft? _draft;
-    private readonly HashSet<string> _headsUpsTold = new(StringComparer.Ordinal);
+
+    private HashSet<string> _headsUpsTold => _state.HeadsUpsTold;
 
     /// <summary>Reads VRChat's timestamps, which carry no zone, as instants on this PC's clock.</summary>
     private readonly LogTimestampConverter _timestamps = new();
-
-    /// <summary>Which problem the notification overlay was last told about, so it is said once.</summary>
-    private string? _problemShown;
 
     /// <summary>
     /// What the Save a clip control on the panel says, and whether it can be pressed. Set by the
@@ -270,8 +272,7 @@ public sealed class OverlayDriver : IDisposable
         _popUps = popUps;
         _headsUpClient = headsUps;
         _avatarClient = avatars;
-        _known = new KnownPeople(clock);
-        _leavers = new RecentLeavers(clock);
+        _state = new InstanceState(clock);
     }
 
     /// <summary>
@@ -316,10 +317,12 @@ public sealed class OverlayDriver : IDisposable
             _lastGroupServer = null;
 
         // And what it said about each person. Only one server covers an instance, but forgetting
-        // everyone costs nothing: the next roster read notes them again.
-        _known.Forget();
-        _leavers.Forget();
-        _arrivedSeen.Clear();
+        // everyone costs nothing: the next roster read notes them again. What is held for the
+        // instances not shown goes whole.
+        _state.ForgetPeople();
+
+        foreach (var held in _states.Where(pair => !ReferenceEquals(pair.Value, _state)).Select(pair => pair.Key).ToList())
+            _states.Remove(held);
     }
 
     /// <summary>Each paired server's live link, in one word, for the Servers card.</summary>
@@ -377,6 +380,37 @@ public sealed class OverlayDriver : IDisposable
         ArrivedAt = shown?.ArrivedAt;
         ModeratorId = shown?.ModeratorId;
         PeopleHere = shown?.People;
+
+        NoteWhoLeftElsewhere();
+    }
+
+    /// <summary>
+    /// Keeps who has just left up to date for the instances not shown that this PC's log is the
+    /// only word on. One a paired server manages waits until it is shown: nothing is read from a
+    /// server for it until then.
+    /// </summary>
+    private void NoteWhoLeftElsewhere()
+    {
+        if (SyncServer() is null)
+            return;
+
+        foreach (var group in _clients.Where(c => c.Instance is not null).GroupBy(c => c.Instance!))
+        {
+            var instance = group.Key;
+
+            if (Equals(instance, _instance) || (instance.GroupId is { } groupId && Manages(groupId)))
+                continue;
+
+            StateOf(instance).NoteHere(LocalMembers(group.First().People), _clock.UtcNow);
+        }
+    }
+
+    private InstanceState StateOf(InstanceLocation instance)
+    {
+        if (!_states.TryGetValue(instance, out var state))
+            _states[instance] = state = new InstanceState(_clock);
+
+        return state;
     }
 
     /// <summary>
@@ -443,22 +477,54 @@ public sealed class OverlayDriver : IDisposable
         return clean.ToString().Trim();
     }
 
+    /// <param name="shown">The instance the panel is to show, or null for none.</param>
+    /// <param name="live">Every instance a running client is in.</param>
     private void MoveTo(InstanceLocation? shown, IReadOnlyCollection<InstanceLocation> live)
     {
-        var instance = shown;
+        var previous = _instance;
+        var changed = !Equals(previous, shown);
 
-        if (Equals(_instance, instance))
+        if (!changed && _live.SetEquals(live))
             return;
 
-        _instance = instance;
+        var wasLive = _live;
+        _live = [.. live];
 
-        // What this PC's log said about people in the instance just left goes too. What it said
-        // about the one entered stays: the log is read a moment before this is told where the
-        // moderator is, and the people who were already here are in what it just said.
-        _localEvents.RemoveAll(e => instance is null || !IsHere(e.InstanceId, e.WorldId));
+        // What is held about an instance no client is in any more goes. What this PC's log said
+        // about the one about to be shown stays even before a client is told to be in it: the log
+        // is read a moment before this is told where the moderator is, and the people who were
+        // already here are in what it just said.
+        var held = new HashSet<InstanceLocation>(_live);
+        if (shown is not null)
+            held.Add(shown);
+
+        _localEvents.RemoveAll(e => !held.Any(instance => IsIn(instance, e.InstanceId, e.WorldId)));
+
+        foreach (var gone in _states.Keys.Where(instance => !held.Contains(instance)).ToList())
+            _states.Remove(gone);
+
+        if (!changed)
+            return;
+
+        // Whether a client other than the one being followed is in an instance, before or after.
+        // With none, this is one moderator walking from one place to the next.
+        var othersLive = wasLive.Any(instance => !Equals(instance, previous))
+            || _live.Any(instance => !Equals(instance, shown));
+
+        _instance = shown;
+        _shownChanges++;
+        _state = shown is null ? new InstanceState(_clock) : StateOf(shown);
+
+        // A list of who was here that long ago says nothing about who has just left.
+        if (_state.LeaversNotedAt is { } noted && _clock.UtcNow - noted >= RecentLeavers.Stay)
+            _state.Leavers.Forget();
+
+        // The roster of the instance now shown is due at once.
+        if (Current() is { } next)
+            next.LastContextAttempt = null;
 
         // A card about the instance you just left is worse than no card. Leaving clears it, and
-        // so does an open person card, the events list, the screen and the scroll position:
+        // so does an open person card, the screen, the filters and the scroll position:
         // another instance, another list.
         _showing = null;
         _showingSince = null;
@@ -473,15 +539,21 @@ public sealed class OverlayDriver : IDisposable
         _personFrom = OverlayPage.Instance;
         _rosterFilters = ListFilters.None;
         _eventFilters = ListFilters.None;
-        _events.Clear();
-        _problemShown = null;
         _draft = null;
-        _headsUpsTold.Clear();
-        _known.Forget();
-        _leavers.Forget();
-        _arrivedSeen.Clear();
-        _popUps?.ClearAll();
+
+        // Pop-ups about another live instance still stand.
+        if (!othersLive)
+        {
+            _popUps?.ClearAll();
+
+            foreach (var server in _servers)
+                server.ProblemShown = null;
+        }
     }
+
+    private static bool IsIn(InstanceLocation instance, string? instanceId, string? worldId)
+        => string.Equals(instanceId, instance.InstanceId, StringComparison.Ordinal)
+            && (worldId is null || string.Equals(worldId, instance.WorldId, StringComparison.Ordinal));
 
     /// <summary>The moderator waved the card away. It does not come back.</summary>
     public void Dismiss()
@@ -852,6 +924,7 @@ public sealed class OverlayDriver : IDisposable
         }
 
         _draft = draft with { Sending = true, Problem = null };
+        var asked = _shownChanges;
 
         HeadsUpSent sent;
         try
@@ -864,7 +937,7 @@ public sealed class OverlayDriver : IDisposable
         }
 
         // The moderator walked somewhere else while it was on its way: the strip is gone already.
-        if (!ReferenceEquals(_instance, here) || _draft is not { Sending: true } waiting)
+        if (asked != _shownChanges || _draft is not { Sending: true } waiting)
             return;
 
         switch (sent.Outcome)
@@ -898,6 +971,7 @@ public sealed class OverlayDriver : IDisposable
             return;
 
         _avatarProblem = null;
+        var asked = _shownChanges;
 
         AvatarMarked sent;
         try
@@ -909,8 +983,9 @@ public sealed class OverlayDriver : IDisposable
             sent = new AvatarMarked(MarkAvatarOutcome.Unreachable);
         }
 
-        // The moderator opened somebody else while it was on its way: this card is gone already.
-        if (_person is not { } current || current.SubjectId != open.SubjectId)
+        // The moderator opened somebody else, or another instance, while it was on its way: this
+        // card is gone already.
+        if (asked != _shownChanges || _person is not { } current || current.SubjectId != open.SubjectId)
             return;
 
         switch (sent.Outcome)
@@ -1101,6 +1176,8 @@ public sealed class OverlayDriver : IDisposable
             return;
         }
 
+        var asked = _shownChanges;
+
         ReadResult<UserSummary> read;
         try
         {
@@ -1111,7 +1188,8 @@ public sealed class OverlayDriver : IDisposable
             return;
         }
 
-        if (read.Outcome == ReadOutcome.Fetched && read.Value is { } summary && _personWanted == subjectId)
+        if (read.Outcome == ReadOutcome.Fetched && read.Value is { } summary
+            && asked == _shownChanges && _personWanted == subjectId)
             _person = summary;
     }
 
@@ -1177,13 +1255,7 @@ public sealed class OverlayDriver : IDisposable
             // A public, friends-only or private instance, or one of a group no paired server
             // manages, with a server to look people up on: the lists come from this PC's own log,
             // and the panel says it is not synced.
-            if (NotSynced)
-                return new OverlayTick(Presenter.Update(BuildNotSynced()), false, false);
-
-            // Still idle — the panel says nothing about a group it is not in. Save a clip travels
-            // with it, because the recorder runs wherever VRChat does.
-            var idle = OverlayScreen.Idle with { Clips = Clips, Talk = Talk, Instances = InstanceChoices() };
-            return new OverlayTick(Presenter.Update(idle), false, false);
+            return new OverlayTick(Presenter.Update(BuildWithoutServer()), false, false);
         }
 
         _lastGroupServer = server;
@@ -1195,12 +1267,29 @@ public sealed class OverlayDriver : IDisposable
         // controls, and Avalonia allows that only on the thread that owns them. The tick is called
         // from the UI thread; these awaits are the two places it could come back on a thread-pool
         // thread instead, and did: "Call from invalid thread" every tick that reached a server.
+        var asked = _shownChanges;
+
         var raised = await PumpLiveAsync(server, cancellationToken);
-        var refreshed = await RefreshContextAsync(server, cancellationToken);
+
+        // Another instance shown while that was on its way: the next tick reads for it.
+        var refreshed = asked == _shownChanges && await RefreshContextAsync(server, cancellationToken);
 
         ExpireAlert();
 
-        return new OverlayTick(Presenter.Update(Build(server)), refreshed, raised);
+        var screen = Current() is { } now ? Build(now) : BuildWithoutServer();
+
+        return new OverlayTick(Presenter.Update(screen), refreshed, raised);
+    }
+
+    /// <summary>The screen when no paired server manages the instance shown, or there is none.</summary>
+    private OverlayScreen BuildWithoutServer()
+    {
+        if (NotSynced)
+            return BuildNotSynced();
+
+        // Still idle — the panel says nothing about a group it is not in. Save a clip travels
+        // with it, because the recorder runs wherever VRChat does.
+        return OverlayScreen.Idle with { Clips = Clips, Talk = Talk, Instances = InstanceChoices() };
     }
 
     public void Show() => Presenter.Show();
@@ -1216,12 +1305,10 @@ public sealed class OverlayDriver : IDisposable
         }
 
         _servers.Clear();
-        _events.Clear();
         _localEvents.Clear();
         _lastGroupServer = null;
-        _known.Forget();
-        _leavers.Forget();
-        _arrivedSeen.Clear();
+        _states.Clear();
+        _state = new InstanceState(_clock);
         _popUps?.ClearAll();
     }
 
@@ -1259,8 +1346,10 @@ public sealed class OverlayDriver : IDisposable
     /// The people the log says are in the instance, as rows with nothing known about them: no
     /// standing, prior actions, flags or rank, which only a group's server holds.
     /// </summary>
-    private IReadOnlyList<RosterMember> LocalMembers()
-        => [.. (PeopleHere ?? []).Select(person => new RosterMember(
+    private IReadOnlyList<RosterMember> LocalMembers() => LocalMembers(PeopleHere ?? []);
+
+    private static IReadOnlyList<RosterMember> LocalMembers(IReadOnlyList<PersonHere> people)
+        => [.. people.Select(person => new RosterMember(
             person.UserId,
             string.IsNullOrWhiteSpace(person.DisplayName) ? null : person.DisplayName,
             RosterStanding.Ordinary,
@@ -1352,6 +1441,8 @@ public sealed class OverlayDriver : IDisposable
             return false;
         }
 
+        var asked = _shownChanges;
+
         server.Link.Follow(_instance!.InstanceId, _instance.WorldId);
         await server.Link.PumpAsync(cancellationToken).ConfigureAwait(false);
 
@@ -1361,6 +1452,10 @@ public sealed class OverlayDriver : IDisposable
             RejectToken(server);
             return false;
         }
+
+        // What arrived was for the instance shown before, and must not be filed under this one.
+        if (asked != _shownChanges)
+            return false;
 
         // The server said the heads-ups here changed. The roster read carries them.
         if (server.Link.TakeHeadsUpsChanged())
@@ -1480,8 +1575,11 @@ public sealed class OverlayDriver : IDisposable
     /// </remarks>
     public void ForgetTestEvents()
     {
-        _events.RemoveAll(_testRows.Contains);
-        _testRows.Clear();
+        foreach (var state in _states.Values.Append(_state))
+        {
+            state.Events.RemoveAll(state.TestRows.Contains);
+            state.TestRows.Clear();
+        }
 
         if (_showing is { } alert && TestPeople.IsTest(alert.SubjectId))
             Dismiss();
@@ -1519,7 +1617,7 @@ public sealed class OverlayDriver : IDisposable
             return;
         }
 
-        _leavers.Update(context.Members);
+        _state.NoteHere(context.Members, _clock.UtcNow);
     }
 
     /// <summary>
@@ -1590,9 +1688,7 @@ public sealed class OverlayDriver : IDisposable
     /// older one) leaves nothing to compare, and then the number alone decides, as it always did.
     /// </remarks>
     private bool IsHere(string? instanceId, string? worldId)
-        => _instance is { } here
-            && string.Equals(instanceId, here.InstanceId, StringComparison.Ordinal)
-            && (worldId is null || string.Equals(worldId, here.WorldId, StringComparison.Ordinal));
+        => _instance is { } here && IsIn(here, instanceId, worldId);
 
     /// <summary>
     /// Decides whether an alert becomes a card.
@@ -1673,7 +1769,7 @@ public sealed class OverlayDriver : IDisposable
     private OverlayScreen BuildNotSynced()
     {
         var members = LocalMembers();
-        _leavers.Update(members);
+        _state.NoteHere(members, _clock.UtcNow);
 
         var context = new InstanceContext(_instance!.InstanceId, members);
 
@@ -1710,9 +1806,12 @@ public sealed class OverlayDriver : IDisposable
 
         // A fault is the other thing worth a pop-up: inside VRChat there is no email, no Discord
         // and no browser. Said once per problem, not once per tick.
-        if (problem != _problemShown)
+        // Kept for each server, so that going between instances does not say it again. While the
+        // server is still out of reach, a roster that is only fresh because it was read before
+        // that is not the problem being over.
+        if (problem != server.ProblemShown && !(problem is null && server.Cache.ServerUnreachable))
         {
-            _problemShown = problem;
+            server.ProblemShown = problem;
             if (problem is { Length: > 0 })
                 _popUps?.Show(new PopUp("problem", "Modbot", problem, null, PopUpTone.Problem), NotificationKind.Problem);
             else
@@ -1795,5 +1894,53 @@ public sealed class OverlayDriver : IDisposable
 
         /// <summary>Sticky. A 401 is terminal for a pairing and is never retried into.</summary>
         public bool TokenRejected { get; set; }
+
+        /// <summary>Which problem the notification overlay was last told about, so it is said once.</summary>
+        public string? ProblemShown { get; set; }
+    }
+
+    /// <summary>What belongs to one instance. Held in memory only, while a running client is in it.</summary>
+    private sealed class InstanceState(IModbotClock clock)
+    {
+        /// <summary>What the live link has heard for this instance, newest first.</summary>
+        public List<LiveEvent> Events { get; } = [];
+
+        /// <summary>The made-up ones among them, told apart by being the very object (ForgetTestEvents).</summary>
+        public HashSet<LiveEvent> TestRows { get; } = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>The heads-ups a card has already been raised for here, so each is told once.</summary>
+        public HashSet<string> HeadsUpsTold { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// When each person was last known to have got here, for a row that outlives the log's own
+        /// note of it: somebody who just left is still placed by their arrival where the list is
+        /// ordered by it, so the order does not jump as they go.
+        /// </summary>
+        public Dictionary<string, DateTimeOffset?> ArrivedSeen { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Each person's rank and 18+ mark as last said here, kept a few minutes after they leave, so
+        /// the card about somebody leaving can carry them once the roster has dropped them.
+        /// </summary>
+        public KnownPeople Known { get; } = new(clock);
+
+        /// <summary>Who left in the last minute, kept so their rows can stay on the list, greyed.</summary>
+        public RecentLeavers Leavers { get; } = new(clock);
+
+        /// <summary>When <see cref="Leavers"/> was last told who is here, or null if never.</summary>
+        public DateTimeOffset? LeaversNotedAt { get; private set; }
+
+        public void NoteHere(IReadOnlyList<RosterMember> present, DateTimeOffset now)
+        {
+            Leavers.Update(present);
+            LeaversNotedAt = now;
+        }
+
+        public void ForgetPeople()
+        {
+            Known.Forget();
+            Leavers.Forget();
+            ArrivedSeen.Clear();
+        }
     }
 }

@@ -168,6 +168,11 @@ public sealed class LiveLink : IDisposable
             return;
         }
 
+        // A poll still waiting asked about the instance just left, moderation rows and all. The
+        // next one asks about this one, from the same place. The clip link names no instance.
+        if (!_clipsOnly)
+            _polling = null;
+
         if (_socket is not null && State is LiveLinkState.Live)
             _ = SubscribeAsync(_socket, instanceId, worldId);
     }
