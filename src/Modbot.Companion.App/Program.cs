@@ -2873,7 +2873,12 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (_notifyHost is not null)
         {
             _notifyHost.Home = changed.NotifyOverlay.SpotPlacement();
-            _notifyHost.Place(changed.NotifyOverlay.ToPlacement());
+
+            // Placing the panel also lets go of it, so only when the spot, the opacity or the place
+            // a hand left it changed: switching Modbot's button off must not drop a held panel.
+            var next = changed.NotifyOverlay.ToPlacement();
+            if (next != old.NotifyOverlay.ToPlacement() || changed.NotifyOverlay.Placed != old.NotifyOverlay.Placed)
+                _notifyHost.Place(next);
         }
 
         if (shared.Opacity != old.SharedOverlay.Opacity)

@@ -39,7 +39,7 @@ namespace Modbot.Companion.Presentation;
 /// <c>MODBOT_CLOUD_DISABLED</c> are also read, and win over it (<see cref="CloudSettings"/>).
 /// There is also <c>notifications</c>
 /// (<c>{ "bleep": true, "volume": 70, "trayNoticesShown": 0 }</c>), written whole the same way, and
-/// <c>desktopOverlay</c> (<c>{ "on": true, "shortcut": "mod+alt+m", "opacity": 90 }</c>), the
+/// <c>desktopOverlay</c> (<c>{ "on": true, "shortcut": "mod+alt+m" }</c>), the
 /// window that sits over VRChat on a monitor, written whole the same way the voice is. There is
 /// also <c>notificationFilters</c>
 /// (<c>{ "popUp": ["flagged join"], "sound": ["flagged join"], "voice": ["joined", "left"] }</c>),
