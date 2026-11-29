@@ -43,6 +43,7 @@ public sealed class EventNotifier : IObservationSink
     public static readonly TimeSpan InfoWait = TimeSpan.FromSeconds(5);
 
     private readonly Func<string?> _moderatorId;
+    private readonly Func<IReadOnlyCollection<string>>? _ownIds;
     private readonly Action<PopUp, NotificationKind>? _popUp;
     private readonly Action<NotificationKind, string?>? _sound;
     private readonly Func<string, PersonInfo?>? _infoOf;
@@ -66,14 +67,20 @@ public sealed class EventNotifier : IObservationSink
     /// Whether the info can arrive at all: true while a paired server covers the instance the
     /// moderator is in. A join in an instance nobody's server watches is told at once.
     /// </param>
+    /// <param name="ownIds">
+    /// Every id the running VRChat clients are signed in as, when there can be more than one
+    /// account. Each is the moderator's own, as <paramref name="moderatorId"/> is.
+    /// </param>
     public EventNotifier(
         Func<string?> moderatorId,
         Action<PopUp, NotificationKind>? popUp = null,
         Action<NotificationKind, string?>? sound = null,
         Func<string, PersonInfo?>? infoOf = null,
         IModbotClock? clock = null,
-        Func<bool>? infoComing = null)
+        Func<bool>? infoComing = null,
+        Func<IReadOnlyCollection<string>>? ownIds = null)
     {
+        _ownIds = ownIds;
         _moderatorId = moderatorId;
         _popUp = popUp;
         _sound = sound;
@@ -90,12 +97,13 @@ public sealed class EventNotifier : IObservationSink
             return;
 
         var moderator = _moderatorId();
+        var own = _ownIds?.Invoke();
 
         foreach (var observation in observations)
         {
             if (observation.Kind is not PresenceKind.LogStopped
-                && moderator is not null
-                && string.Equals(observation.SubjectId, moderator, StringComparison.Ordinal))
+                && (string.Equals(observation.SubjectId, moderator, StringComparison.Ordinal)
+                    || own?.Contains(observation.SubjectId, StringComparer.Ordinal) == true))
             {
                 continue;
             }

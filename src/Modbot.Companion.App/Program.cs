@@ -940,7 +940,8 @@ internal sealed partial class CompanionHost : IOverlayListener
             () => _state!.Settings.Voice,
             () => _engine?.ModeratorId,
             filters: () => _state!.Settings.NotificationFilters,
-            mayDownload: _data.MayDownload);
+            mayDownload: _data.MayDownload,
+            ownIds: () => _engine?.OwnIds ?? []);
 
         _voiceLoop.Tick += async (_, _) => await CrashGuard.RunAsync("speaking", VoiceTickAsync);
         _voiceLoop.Start();
@@ -2024,7 +2025,8 @@ internal sealed partial class CompanionHost : IOverlayListener
                 // mark it was given; everybody real, what the paired server said.
                 subjectId => _testEvents?.InfoOf(subjectId) ?? _overlay?.InfoOf(subjectId),
                 _clock,
-                () => _overlay?.CurrentServer is not null));
+                () => _overlay?.CurrentServer is not null,
+                () => observer.OwnIds));
 
         // What the log completes also fills the overlay's Audit Log in an instance no paired server manages,
         // where no server has anything to say. Read only; nothing here is sent.
@@ -2104,7 +2106,12 @@ internal sealed partial class CompanionHost : IOverlayListener
 
     private void DescribeTick(EngineTick tick)
     {
-        var file = _tail?.CurrentFile;
+        // Every running client's log, in an order that does not depend on which wrote last: with two
+        // clients the tail's latest file changes from one tick to the next.
+        var running = string.Join(
+            ", ",
+            _engine!.Clients.Select(c => c.LogFile).Order(StringComparer.OrdinalIgnoreCase));
+        var file = running.Length > 0 ? running : _tail?.CurrentFile;
         if (!string.Equals(file, _lastLoggedFile, StringComparison.OrdinalIgnoreCase))
         {
             Log.Information("Reading VRChat log {File}", file ?? "(none yet)");

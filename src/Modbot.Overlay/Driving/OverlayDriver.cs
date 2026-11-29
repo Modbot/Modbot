@@ -500,8 +500,14 @@ public sealed class OverlayDriver : IDisposable
                 WorldId: seen.Instance.WorldId));
         }
 
-        if (_localEvents.Count > MostEventsKept)
-            _localEvents.RemoveRange(MostEventsKept, _localEvents.Count - MostEventsKept);
+        // Counted for each instance on its own, newest first, so that a second VRChat client in a
+        // busy instance cannot push the rows of the one being shown off the list.
+        var kept = new Dictionary<(string? World, string? Instance), int>();
+        _localEvents.RemoveAll(e =>
+        {
+            var key = (e.WorldId, e.InstanceId);
+            return (kept[key] = kept.GetValueOrDefault(key) + 1) > MostEventsKept;
+        });
     }
 
     /// <summary>

@@ -40,6 +40,7 @@ public sealed class VoiceAnnouncer : IObservationSink
     private readonly Func<VoiceSettings> _settings;
     private readonly Func<NotificationFilters>? _filters;
     private readonly Func<string?> _moderatorId;
+    private readonly Func<IReadOnlyCollection<string>>? _ownIds;
     private readonly Func<IVoiceSynthesizer?> _synthesizer;
     private readonly IVoicePlayer _player;
     private readonly IOutputDevices _devices;
@@ -55,6 +56,10 @@ public sealed class VoiceAnnouncer : IObservationSink
     /// <param name="filters">
     /// The Notifications card's Voice column. Null falls back to the voice's own three switches.
     /// </param>
+    /// <param name="ownIds">
+    /// Every id the running VRChat clients are signed in as, when there can be more than one
+    /// account. Each is the moderator's own, as <paramref name="moderatorId"/> is.
+    /// </param>
     public VoiceAnnouncer(
         AnnouncementQueue queue,
         ISpokenName names,
@@ -64,8 +69,10 @@ public sealed class VoiceAnnouncer : IObservationSink
         IVoicePlayer player,
         IOutputDevices devices,
         Action<string>? log = null,
-        Func<NotificationFilters>? filters = null)
+        Func<NotificationFilters>? filters = null,
+        Func<IReadOnlyCollection<string>>? ownIds = null)
     {
+        _ownIds = ownIds;
         _queue = queue;
         _names = names;
         _settings = settings;
@@ -99,14 +106,15 @@ public sealed class VoiceAnnouncer : IObservationSink
             return;
 
         var moderator = _moderatorId();
+        var own = _ownIds?.Invoke();
 
         foreach (var observation in observations)
         {
             // A stopped log is about the moderator themselves, so it is the one kind their own id
             // does not disqualify.
             if (observation.Kind is not PresenceKind.LogStopped
-                && moderator is not null
-                && string.Equals(observation.SubjectId, moderator, StringComparison.Ordinal))
+                && (string.Equals(observation.SubjectId, moderator, StringComparison.Ordinal)
+                    || own?.Contains(observation.SubjectId, StringComparer.Ordinal) == true))
             {
                 continue;
             }

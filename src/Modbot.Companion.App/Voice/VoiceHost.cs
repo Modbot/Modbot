@@ -72,6 +72,7 @@ internal sealed class VoiceHost : IDisposable
     /// <param name="names">How names are spoken. The default strips decoration lightly; the real normaliser plugs in here.</param>
     /// <param name="filters">The Notifications card's Voice column. Null leaves the voice's own three switches deciding.</param>
     /// <param name="mayDownload">False in a test copy: the voice is never downloaded, and the settings page says so.</param>
+    /// <param name="ownIds">Every id the running VRChat clients are signed in as, each the moderator's own.</param>
     public VoiceHost(
         string companionFolder,
         HttpClient http,
@@ -80,7 +81,8 @@ internal sealed class VoiceHost : IDisposable
         Func<string?> moderatorId,
         ISpokenName? names = null,
         Func<NotificationFilters>? filters = null,
-        bool mayDownload = true)
+        bool mayDownload = true,
+        Func<IReadOnlyCollection<string>>? ownIds = null)
     {
         _mayDownload = mayDownload;
         _voicesFolder = VoiceModel.VoicesFolder(companionFolder);
@@ -104,7 +106,8 @@ internal sealed class VoiceHost : IDisposable
             player,
             _devices,
             line => Log.Information("Voice: {Line}", line),
-            filters);
+            filters,
+            ownIds);
 
         if (OperatingSystem.IsWindows() && _output is WindowsVoiceOutput windows)
             windows.Changed += () => _devicesChanged = true;
