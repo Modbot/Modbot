@@ -93,7 +93,8 @@ public sealed partial class MainWindow
 
         /// <summary>
         /// Puts the thumb where the value is, unless it is being dragged right now. Called while
-        /// <see cref="Quiet"/>, so that nothing is saved back.
+        /// <see cref="Quiet"/>, so that nothing is saved back. A value held back for a drag is still
+        /// owed: the window draws its next tick even when that tick says nothing new.
         /// </summary>
         /// <remarks>
         /// A slider keeps focus after a click, so focus is no reason to hold the thumb: it would
@@ -106,8 +107,13 @@ public sealed partial class MainWindow
             var dragged = _pointer?.Captured is Visual held
                 && (ReferenceEquals(held, Slider) || Slider.IsVisualAncestorOf(held));
 
-            if (!dragged && Math.Abs(Slider.Value - value) > 0.001)
-                Slider.Value = value;
+            if (Math.Abs(Slider.Value - value) > 0.001)
+            {
+                if (!dragged)
+                    Slider.Value = value;
+                else if (TopLevel.GetTopLevel(Slider) is MainWindow window)
+                    window._thumbHeldBack = true;
+            }
 
             _number.Text = _text(Slider.Value);
         }

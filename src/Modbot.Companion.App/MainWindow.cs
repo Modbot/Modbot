@@ -91,6 +91,10 @@ public sealed partial class MainWindow : Window
     private Page? _drawnPage;
     private int _drawnPictures;
 
+    // A slider being dragged was not moved to a value changed elsewhere. The next draw runs even on
+    // a snapshot that looks the same, or the thumb would stay behind after it is let go.
+    private bool _thumbHeldBack;
+
     // True while the window is being drawn. A draw never starts inside another: one asked for in
     // the middle waits here and runs once the first has finished. Two builds of one page at once
     // each take the kept controls from the other, and the first then finds a control it has just
@@ -387,13 +391,17 @@ public sealed partial class MainWindow : Window
             _snapshot = snapshot;
             _actions = actions;
 
-            if (_drawnPage == _page
+            if (!_thumbHeldBack
+                && _drawnPage == _page
                 && _drawnPictures == PicturesArrived
                 && _drawnFrom is { } drawn
                 && drawn.LooksTheSameAs(snapshot))
             {
                 return;
             }
+
+            // Set again by the refresh below if the drag is still going.
+            _thumbHeldBack = false;
 
             RenderIdentity();
             RenderHealth();
