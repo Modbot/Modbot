@@ -578,6 +578,93 @@ public class OverlayHostInputTests
         return null;
     }
 
+    [Fact]
+    public void APictureArrivingLateDrawsThePanelAgainOnceAtTheNextPoll()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime) = Build();
+            var asked = 0;
+            host.GroupIcon = _ =>
+            {
+                asked++;
+                return null;
+            };
+            runtime.Tracking = OverlayTracking.None;
+            host.PollInput(TimeSpan.Zero);
+
+            // The same screen again looks the same, so it is not built again.
+            host.Update(Roster(3));
+            Assert.Equal(0, asked);
+
+            host.PictureArrived();
+            host.PictureArrived();
+            Assert.Equal(0, asked);
+
+            host.PollInput(TimeSpan.FromMilliseconds(50));
+            host.PollInput(TimeSpan.FromMilliseconds(100));
+            Assert.Equal(1, asked);
+        });
+    }
+
+    [Fact]
+    public void TheHeadsetKeepsYourOwnRowAtTheTop()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, _) = Build(30);
+
+            Assert.True(host.Showing.PinOwnRow);
+            Assert.NotNull(host.Showing.ScrollOffset);
+        });
+    }
+
+    [Fact]
+    public void ALongPersonCardScrollsKeepsItsPlaceAndStartsAtTheTopForAnotherPerson()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime) = Build();
+            host.Update(LongCard("usr_0"));
+            runtime.Tracking = Hands.RightOnly(Hands.Hand(Aim(Centre)));
+            host.PollInput(TimeSpan.Zero);
+            var card = FindCard(host);
+
+            for (var i = 1; i <= 3; i++)
+            {
+                runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(card.Across, card.Down), scroll: new Vector2(0, -1)));
+                host.PollInput(TimeSpan.FromMilliseconds(30 * i));
+            }
+
+            var scrolledTo = host.ListOffset;
+            Assert.True(scrolledTo > 0);
+
+            host.Update(LongCard("usr_0") with { AvatarProblem = "Could not mark the avatar." });
+            Assert.Equal(scrolledTo, host.ListOffset, 3);
+
+            host.Update(LongCard("usr_1"));
+            Assert.Equal(0, host.ListOffset);
+        });
+    }
+
+    private static OverlayScreen LongCard(string subjectId) => Roster(3) with
+    {
+        Page = OverlayPage.Person,
+        Person = new UserSummary(subjectId, "Someone", RosterStanding.Flagged, 0, null,
+            [.. Enumerable.Range(0, 150).Select(i => $"A reason to look at them, number {i}")], []),
+    };
+
+    private static (float Across, float Down) FindCard(OverlayHost host)
+    {
+        for (var down = 0.02f; down < 1f; down += 0.01f)
+        {
+            if (host.TargetAt(0.3f, down) is OverlayTarget.PersonCard)
+                return (0.3f, down);
+        }
+
+        throw new InvalidOperationException("No person card on the panel.");
+    }
+
     private static (float Across, float Down) FindRow(OverlayHost host, string subjectId)
     {
         // Sweep the panel for the row, using the host's own hit testing.

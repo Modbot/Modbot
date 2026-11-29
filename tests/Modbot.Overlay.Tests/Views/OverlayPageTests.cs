@@ -183,7 +183,7 @@ public class OverlayPageTests
         target is OverlayTarget.GoTo or OverlayTarget.Person or OverlayTarget.BackFromPerson
             or OverlayTarget.RefreshPerson or OverlayTarget.OpenPersonPage or OverlayTarget.CopyName
             or OverlayTarget.MarkAvatar
-            or OverlayTarget.Roster or OverlayTarget.Events
+            or OverlayTarget.Roster or OverlayTarget.Events or OverlayTarget.PersonCard
             or OverlayTarget.DismissAlert
             or OverlayTarget.Filter or OverlayTarget.FiltersToggle or OverlayTarget.Pick or OverlayTarget.ClearFilters or OverlayTarget.TypeName
             or OverlayTarget.Bar or OverlayTarget.Lock or OverlayTarget.ClickThrough;

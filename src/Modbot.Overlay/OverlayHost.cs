@@ -86,6 +86,10 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     private int _rosterListId;
     private int _eventListId;
 
+    // The open person card, which scrolls as the lists do, and whose card that is: another person's starts at its top.
+    private readonly ListScroll _personScroll = new();
+    private string? _scrolledPerson;
+
     // When the controllers were last read, for how long a scroll step took, and whether a stick was
     // scrolling at the last read.
     private TimeSpan _lastPoll;
@@ -310,7 +314,15 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     /// </summary>
     public bool Scrolling => (_dragging && _dragOnList) || _stickScrolling || ShownScroll.Flinging || ShownScroll.Gliding;
 
-    private ListScroll ShownScroll => (_drawn ?? _live)?.Page is OverlayPage.Events ? _eventScroll : _rosterScroll;
+    private ListScroll ShownScroll => ScrollFor(_drawn ?? _live);
+
+    /// <summary>What a screen scrolls: the events, the open person's card, or else the roster.</summary>
+    private ListScroll ScrollFor(OverlayScreen? screen) => screen switch
+    {
+        { Page: OverlayPage.Events } => _eventScroll,
+        { Page: OverlayPage.Person, Person: not null } => _personScroll,
+        _ => _rosterScroll,
+    };
 
     /// <summary>A name typed on the runtime's keyboard, with the list it searches.</summary>
     public event Action<OverlayPage, string>? NameTyped;
@@ -474,6 +486,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             // A list that was going stops: nothing is there to see it, and nothing would stop it.
             _rosterScroll.Touch();
             _eventScroll.Touch();
+            _personScroll.Touch();
             var barWasShowing = _rayOnPanel || _hints is not null || _lit is not null;
             _rayOnPanel = false;
             _hints = null;
@@ -617,11 +630,18 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         var scroll = ShownScroll;
         var before = scroll.Offset;
 
-        // The other list, if it was going when the page changed, stays where it is.
-        (scroll == _rosterScroll ? _eventScroll : _rosterScroll).Touch();
+        // Another list, if it was going when the page changed, stays where it is.
+        if (scroll != _rosterScroll)
+            _rosterScroll.Touch();
 
-        // A page with no list drawn (a person's card, the wrist) leaves both lists as they are, so the
-        // roster is where it was when the person is closed. Only a list that is drawn is held to its ends.
+        if (scroll != _eventScroll)
+            _eventScroll.Touch();
+
+        if (scroll != _personScroll)
+            _personScroll.Touch();
+
+        // A page with nothing that scrolls drawn (the wrist) leaves the lists as they are, so each is
+        // where it was when it is drawn again. Only what is drawn is held to its ends.
         if (_root is null || ScrollingList.In(_root) is not { } shown)
         {
             scroll.Touch();
@@ -769,9 +789,14 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         return Lit.Lights(target, EditMode) ? target : null;
     }
 
-    /// <summary>Whether a point on the panel is on a list that scrolls: the roster, a row of it, or the events.</summary>
+    /// <summary>
+    /// Whether a point on the panel is on something that scrolls: the roster, a row of it, the events, or the
+    /// person card. The card's own buttons are part of it: a drag from one moves the card, a tap presses it.
+    /// </summary>
     private bool IsListAt(float across, float down)
-        => TargetAt(across, down) is OverlayTarget.Roster or OverlayTarget.Person or OverlayTarget.Events;
+        => TargetAt(across, down) is OverlayTarget.Roster or OverlayTarget.Person or OverlayTarget.Events
+            or OverlayTarget.PersonCard or OverlayTarget.BackFromPerson or OverlayTarget.RefreshPerson
+            or OverlayTarget.OpenPersonPage or OverlayTarget.CopyName or OverlayTarget.MarkAvatar;
 
     /// <summary>
     /// Whether the stick scrolls the list under a point: on the list, or on its back-to-top arrow, which floats over
@@ -1156,10 +1181,18 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
                 _eventScroll.Reset();
             }
 
+            // Kept before the wrist takes the page over, so the card is where it was when the panel comes off it.
+            var person = next.Page is OverlayPage.Person ? next.Person?.SubjectId : null;
+            if (person != _scrolledPerson)
+            {
+                _scrolledPerson = person;
+                _personScroll.Reset();
+            }
+
             // The moderator's own row stays at the top while the others scroll under it, as in the desktop window.
             next = next with
             {
-                ScrollOffset = (next.Page is OverlayPage.Events ? _eventScroll : _rosterScroll).Offset,
+                ScrollOffset = ScrollFor(next).Offset,
                 PinOwnRow = true,
             };
         }

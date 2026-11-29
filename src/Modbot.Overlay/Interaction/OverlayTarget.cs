@@ -21,6 +21,9 @@ public abstract record OverlayTarget
     /// <summary>The open person card's Back. Tapping it returns to the screen the person was opened from; the person stays open as a tab.</summary>
     public sealed record BackFromPerson : OverlayTarget;
 
+    /// <summary>The open person card where it is scrolled by pixels. Scrolling while pointing here moves the card; a tap on it does nothing.</summary>
+    public sealed record PersonCard : OverlayTarget;
+
     /// <summary>The roster list. Scrolling while pointing here moves the list.</summary>
     public sealed record Roster : OverlayTarget;
 

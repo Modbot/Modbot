@@ -292,11 +292,29 @@ public sealed partial class OverlayView
         stack.Children.Add(screen.Page switch
         {
             OverlayPage.Events => EventsPanel(screen),
-            OverlayPage.Person when screen.Person is { } person => PersonCard(person, WasHereBefore(screen, person.SubjectId), screen),
+            OverlayPage.Person when screen.Person is { } person => PersonPanel(screen, person),
             _ => RosterPanel(screen),
         });
 
         return Framed(stack, screen.Cursor);
+    }
+
+    /// <summary>
+    /// The open person card. Where the panel scrolls by pixels, a card taller than the room left moves as the
+    /// lists do. It has no arrow back to the top, as the desktop window's card has none.
+    /// </summary>
+    private Control PersonPanel(OverlayScreen screen, UserSummary person)
+    {
+        var card = PersonCard(person, WasHereBefore(screen, person.SubjectId), screen);
+
+        return Scrolled
+            ? new Border
+            {
+                Tag = new OverlayTarget.PersonCard(),
+                Background = Brushes.Transparent,
+                Child = new ScrollingList(card, V.Heading, _scrollOffset ?? 0),
+            }
+            : card;
     }
 
     /// <summary>
