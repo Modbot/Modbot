@@ -5,6 +5,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Avalonia.Win32;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.Presentation;
@@ -25,26 +26,28 @@ namespace Modbot.Companion.App;
 /// shortcut and it does not go away when the other window is dismissed (desktop overlay design
 /// §7).</para>
 /// <para><strong>It never takes the keyboard from VRChat.</strong> It is shown without being
-/// activated, and on Windows it is marked as a window that cannot be activated and that a click
-/// passes straight through — so a moderator who clicks where it happens to be is clicking the game.
-/// There is nothing on it to press, except while the update prompt is up (<c>UpdatePrompt</c>):
-/// then, and only then, a click lands on its Update and Later buttons. It is still never
-/// activated, so VRChat keeps the keyboard, and it is click-through again the moment the prompt is
-/// answered (update checking design §10).</para>
-/// <para><strong>It sits where it was put.</strong> One of the six corners from settings, on the
-/// screen VRChat's window is on while there is one, so it is where the moderator is looking, and
-/// otherwise on the screen Modbot's own window is on. It follows VRChat's window from screen to
-/// screen while it is up. It is not dragged, and nothing it shows can move it. All it asks of
-/// VRChat's window is where it is.</para>
-/// <para><strong>It can be made bigger.</strong> In edit mode, while pop-ups are up, a corner at the
-/// bottom right takes the mouse (the rest of the window still lets it through) and drags the window
-/// up to twice its ordinary size. The text keeps its size; the extra room is room for more
-/// pop-ups. A corner of the screen is where the window is anchored, so the drag grows it away from
-/// the anchored edges: pull toward the middle of the screen. The window is hidden with no pop-ups,
-/// so there is no corner to grab then.</para>
-/// <para><strong>Nothing is drawn while nothing is happening.</strong> An empty stack hides the
-/// window outright rather than leaving an empty frame in the corner, which is the thing that makes
-/// people turn overlays off.</para>
+/// activated, and on Windows it is marked as a window that cannot be activated. Outside edit mode a
+/// click passes straight through it — so a moderator who clicks where it happens to be is clicking
+/// the game. There is nothing on it to press then, except while the update prompt is up
+/// (<c>UpdatePrompt</c>): then a click lands on the window, for its Update and Later buttons. It is
+/// still never activated, so VRChat keeps the keyboard, and it is click-through again the moment the
+/// prompt is answered (update checking design §10).</para>
+/// <para><strong>It sits where it was put.</strong> Where a hand last dragged it, or else one of the
+/// six corners from settings, on the screen VRChat's window is on while there is one, so it is where
+/// the moderator is looking, and otherwise on the screen Modbot's own window is on. From a corner it
+/// follows VRChat's window from screen to screen while it is up; nothing it shows can move it. A
+/// saved spot that is on no screen there is now falls back to the corner. All it asks of VRChat's
+/// window is where it is.</para>
+/// <para><strong>Edit mode.</strong> The bar with the lock and the hand shows under the box the
+/// cards stack in, and the window can be dragged by the bar or the box unless it is locked. A corner
+/// at the bottom right drags it up to twice its ordinary size. The text keeps its size; the extra
+/// room is room for more pop-ups. In a corner of the screen the drag grows it away from the anchored
+/// edges: pull toward the middle of the screen. Two quick clicks on the corner put it back in its
+/// chosen corner at its ordinary size. With the hand on, only the bar and a card's buttons answer
+/// the mouse.</para>
+/// <para><strong>Nothing is drawn while nothing is happening.</strong> Outside edit mode an empty
+/// stack hides the window outright rather than leaving an empty frame in the corner, which is the
+/// thing that makes people turn overlays off.</para>
 /// <para><strong>It reads nothing and sends nothing.</strong> The notifications are pushed into it
 /// by the client, out of what the client already holds. This window has no client, no address and
 /// no socket, and no server can tell it to appear or to show anything.</para>
@@ -119,17 +122,19 @@ internal sealed class DesktopNotifyWindow : Window
     private Point? _mouse;
     private bool _styled;
 
-    // Whether a click lands on this window at all: while a card with buttons is up, and over the
-    // resize corner, which is the one other thing on it that takes a press.
-    private bool _clickable;
-    private bool _overCorner;
+    // With the hand on, whether the mouse is over a part that still answers: the bar, or a card's
+    // button. A click-through window cannot hear the mouse, so it is watched.
+    private bool _overPart;
+    private readonly DispatcherTimer _throughWatch = new() { Interval = TimeSpan.FromMilliseconds(50) };
 
-    // The resize corner at the bottom right, shown in edit mode, and the drag that is under way:
-    // where the mouse was on the screen, and the window's size then.
+    // The resize corner at the bottom right, shown in edit mode, and the resize that is under way:
+    // where the mouse was on the screen, and the size then.
     private readonly Border _corner = ResizeCorner.Create();
-    private readonly DispatcherTimer _cornerWatch = new() { Interval = TimeSpan.FromMilliseconds(50) };
-    private (PixelPoint Pointer, double Width, double Height)? _resizing;
+    private (PixelPoint Pointer, double Wide, double Tall)? _resizing;
     private bool _editMode;
+
+    // The drag that is under way: where the mouse and the window were on the screen when it began.
+    private (PixelPoint Pointer, PixelPoint From)? _drag;
 
     // The screen it was last placed on, and the VRChat window it asks about to choose one.
     private readonly DispatcherTimer _followWatch = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -167,20 +172,30 @@ internal sealed class DesktopNotifyWindow : Window
         _corner.PointerPressed += CornerPressed;
         _corner.PointerMoved += CornerMoved;
         _corner.PointerReleased += CornerReleased;
-        _cornerWatch.Tick += (_, _) => WatchTheCorner();
+        _corner.PointerCaptureLost += (_, _) => EndResize();
+        _throughWatch.Tick += (_, _) => WatchTheMouse();
         _followWatch.Tick += (_, _) => FollowVRChat();
         PaintCorner();
         PaintBar();
 
         _box.Children.AddRange([_outline, _cards, _corner]);
+        _barHost.PointerPressed += OnBarPressed;
         _barHost.PointerMoved += OnBarMoved;
         _barHost.PointerExited += (_, _) => LightBar(null);
+        _box.PointerPressed += OnBoxPressed;
+
+        // A window can be dragged by its bar or by its box; whichever took the press holds the mouse.
+        foreach (Control held in new Control[] { _barHost, _box })
+        {
+            held.PointerMoved += DragMoved;
+            held.PointerReleased += DragReleased;
+            held.PointerCaptureLost += (_, _) => EndDrag();
+        }
 
         // The bar is docked first so the box fills what is above it.
         DockPanel.SetDock(_barHost, Dock.Bottom);
         Content = new DockPanel { Children = { _barHost, _box } };
 
-        _cards.PointerPressed += OnCardsPressed;
         _cards.PointerMoved += OnCardsMoved;
         _cards.PointerExited += (_, _) =>
         {
@@ -208,8 +223,11 @@ internal sealed class DesktopNotifyWindow : Window
     /// </summary>
     public event Action<string, bool>? PopUpAnswered;
 
-    /// <summary>The window was dragged to a new size: the settings with it, to be saved.</summary>
-    public event Action<DesktopNotifySettings>? SizeDragged;
+    /// <summary>
+    /// A hand changed something on the window (where it is, its size, the lock or the hand): the
+    /// settings with it, to be saved.
+    /// </summary>
+    public event Action<DesktopNotifySettings>? SettingsChanged;
 
     /// <summary>
     /// The Edit mode switch: the bar with the lock and the hand, the dashed outline and the resize
@@ -331,7 +349,6 @@ internal sealed class DesktopNotifyWindow : Window
         else
             Relight();
 
-        SetClickable(screen.PopUps.Any(p => p.Ask is not null));
         Refresh();
         return true;
     }
@@ -341,7 +358,6 @@ internal sealed class DesktopNotifyWindow : Window
     {
         _drawn = NotificationScreen.Empty;
         _cards.Content = null;
-        SetClickable(false);
         PutAway();
     }
 
@@ -365,7 +381,7 @@ internal sealed class DesktopNotifyWindow : Window
             Show();
 
         ApplySize();
-        WatchTheCornerWhileNeeded();
+        WatchTheMouseWhileNeeded();
         FollowVRChatWhileUp();
     }
 
@@ -381,16 +397,14 @@ internal sealed class DesktopNotifyWindow : Window
     {
         ForgetTheMouse();
 
-        // A drag the window is hidden in the middle of ends where it got to.
-        if (_resizing is not null)
-        {
-            _resizing = null;
-            SaveTheSize();
-        }
+        // A drag or a resize the window is hidden in the middle of ends where it got to. Both are
+        // ended first, so that whatever saving them brings back up is hidden again here.
+        EndDrag();
+        EndResize();
 
-        _cornerWatch.Stop();
+        _throughWatch.Stop();
         _followWatch.Stop();
-        SetOverCorner(false);
+        _overPart = false;
 
         if (IsVisible)
             Hide();
@@ -479,8 +493,9 @@ internal sealed class DesktopNotifyWindow : Window
     /// </remarks>
     private void Place()
     {
-        // Nothing to place while it is not up, and the screens cannot be asked for before then.
-        if (!IsVisible)
+        // Nothing to place while it is not up, and the screens cannot be asked for before then; and
+        // while a hand is dragging it, it is where the hand has it.
+        if (!IsVisible || _drag is not null)
             return;
 
         var saved = SavedSpot();
@@ -517,7 +532,7 @@ internal sealed class DesktopNotifyWindow : Window
 
     /// <summary>
     /// Tells Windows this is a window that is never activated and that a click passes through
-    /// (see <see cref="SetClickable"/> for the one time it does not).
+    /// (see <see cref="TakesClicks"/> for when it does not).
     /// </summary>
     /// <remarks>
     /// Without it, clicking where the notification happens to be would take the front away from
@@ -533,22 +548,78 @@ internal sealed class DesktopNotifyWindow : Window
         _styled = ApplyStyle();
     }
 
+    /// <summary>Whether a card with buttons is up.</summary>
+    private bool AskUp => _drawn.PopUps.Any(p => p.Ask is not null);
+
     /// <summary>
-    /// Lets clicks land on the window while a card with buttons is up, and sends them through to the
-    /// game again otherwise. It is never activated either way.
+    /// Whether a click lands on the window now; otherwise it goes through to the game. With the hand
+    /// off, in edit mode or while a card with buttons is up. With it on, only over the bar or a card's
+    /// button. And for the whole of a drag or a resize. It is never activated either way.
     /// </summary>
-    private void SetClickable(bool clickable)
+    private bool TakesClicks
+        => _drag is not null || _resizing is not null || (_settings.ClickThrough ? _overPart : _editMode || AskUp);
+
+    /// <summary>Asks Windows for what <see cref="TakesClicks"/> now says, and lets go of any light once the mouse can no longer be heard.</summary>
+    private void PassOrTakeClicks()
     {
-        if (_clickable == clickable)
-            return;
-
-        _clickable = clickable;
-
         if (_styled)
             ApplyStyle();
+
+        if (!TakesClicks)
+        {
+            _mouse = null;
+            Light(null);
+            LightBar(null);
+        }
     }
 
-    private bool TakesClicks => _clickable || _overCorner;
+    /// <summary>
+    /// Starts or stops watching the mouse, which is only needed with the hand on and something up that
+    /// still answers.
+    /// </summary>
+    private void WatchTheMouseWhileNeeded()
+    {
+        if (IsVisible && _settings.ClickThrough && (_editMode || AskUp) && OperatingSystem.IsWindows())
+        {
+            _throughWatch.Start();
+            WatchTheMouse();
+        }
+        else
+        {
+            _throughWatch.Stop();
+            _overPart = false;
+        }
+
+        PassOrTakeClicks();
+    }
+
+    private void WatchTheMouse()
+    {
+        if (!GetCursorPos(out var mouse))
+            return;
+
+        var over = Over(_barHost, mouse) || OverAButton(mouse);
+        if (_overPart == over)
+            return;
+
+        _overPart = over;
+        PassOrTakeClicks();
+    }
+
+    private static bool Over(Control part, MousePoint at)
+    {
+        if (!part.IsVisible || part.GetVisualRoot() is null)
+            return false;
+
+        var topLeft = part.PointToScreen(new Point(0, 0));
+        var bottomRight = part.PointToScreen(new Point(part.Bounds.Width, part.Bounds.Height));
+        return at.X >= topLeft.X && at.X < bottomRight.X && at.Y >= topLeft.Y && at.Y < bottomRight.Y;
+    }
+
+    private bool OverAButton(MousePoint mouse)
+        => _cards.Content is Visual root
+            && root.GetVisualRoot() is not null
+            && OverlayTargets.At(root, root.PointToClient(new PixelPoint(mouse.X, mouse.Y))) is OverlayTarget.AnswerPopUp;
 
     private bool ApplyStyle()
     {
@@ -626,42 +697,120 @@ internal sealed class DesktopNotifyWindow : Window
         _barLit.Show(root, target, DesignTokens.Vr);
     }
 
-    /// <summary>Starts or stops watching the mouse for the corner, which a click-through window cannot hear.</summary>
-    private void WatchTheCornerWhileNeeded()
+    /// <summary>A press on the bar: the lock and the hand change the settings; anywhere else on it moves the window, unless it is locked.</summary>
+    private void OnBarPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_editMode && IsVisible && OperatingSystem.IsWindows())
-        {
-            _cornerWatch.Start();
-            WatchTheCorner();
+        if (_barHost.Child is not Visual root || !e.GetCurrentPoint(_barHost).Properties.IsLeftButtonPressed)
             return;
+
+        switch (OverlayTargets.At(root, e.GetPosition(root)))
+        {
+            case OverlayTarget.Lock:
+                SettingsChanged?.Invoke(_settings with { Locked = !_settings.Locked });
+                break;
+            case OverlayTarget.ClickThrough:
+                SettingsChanged?.Invoke(_settings with { ClickThrough = !_settings.ClickThrough });
+                break;
+            default:
+                if (!_settings.Locked)
+                    StartDrag(e, _barHost);
+
+                break;
         }
 
-        _cornerWatch.Stop();
-        SetOverCorner(false);
+        e.Handled = true;
     }
 
-    /// <summary>The window takes clicks over the corner, and for the whole of a drag, and lets them through everywhere else.</summary>
-    private void WatchTheCorner()
+    /// <summary>
+    /// A press on the box: a card's button answers. Anywhere else, in edit mode, moves the window,
+    /// unless it is locked or the hand is on.
+    /// </summary>
+    private void OnBoxPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!GetCursorPos(out var mouse))
+        // The left button only: a right or middle click on the card does nothing.
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
 
-        var topLeft = _corner.PointToScreen(new Point(0, 0));
-        var bottomRight = _corner.PointToScreen(new Point(_corner.Bounds.Width, _corner.Bounds.Height));
-        var over = mouse.X >= topLeft.X && mouse.X < bottomRight.X && mouse.Y >= topLeft.Y && mouse.Y < bottomRight.Y;
-
-        SetOverCorner(over || _resizing is not null);
+        if (_cards.Content is Visual root
+            && OverlayTargets.At(root, e.GetPosition(root)) is OverlayTarget.AnswerPopUp answer)
+        {
+            PopUpAnswered?.Invoke(answer.Id, answer.Yes);
+            e.Handled = true;
+        }
+        else if (_editMode && !_settings.Locked && !_settings.ClickThrough)
+        {
+            StartDrag(e, _box);
+            e.Handled = true;
+        }
     }
 
-    private void SetOverCorner(bool over)
+    /// <summary>
+    /// Where the mouse is on the screen. Windows is asked where it can be, because a position measured
+    /// from the window is out of date as soon as the window it is measured from has moved.
+    /// </summary>
+    private PixelPoint PointerOnScreen(PointerEventArgs e)
+        => OperatingSystem.IsWindows() && GetCursorPos(out var mouse)
+            ? new PixelPoint(mouse.X, mouse.Y)
+            : this.PointToScreen(e.GetPosition(this));
+
+    // Moved by following the mouse rather than by Windows' own window drag, as the resize corner is.
+    private void StartDrag(PointerPressedEventArgs e, Control held)
     {
-        if (_overCorner == over)
+        _drag = (PointerOnScreen(e), Position);
+        e.Pointer.Capture(held);
+    }
+
+    private void DragMoved(object? sender, PointerEventArgs e)
+    {
+        if (_drag is not { } drag)
             return;
 
-        _overCorner = over;
+        var now = PointerOnScreen(e);
+        Position = new PixelPoint(drag.From.X + now.X - drag.Pointer.X, drag.From.Y + now.Y - drag.Pointer.Y);
+        e.Handled = true;
+    }
 
-        if (_styled)
-            ApplyStyle();
+    private void DragReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_drag is null)
+            return;
+
+        EndDrag();
+        e.Pointer.Capture(null);
+    }
+
+    /// <summary>
+    /// One drag by a hand, and the only thing that saves a spot: every other move of the window is the
+    /// code's.
+    /// </summary>
+    /// <param name="drag">What the hand does to the window; it returns when the hand lets go.</param>
+    internal void DragByHand(Action drag)
+    {
+        _drag = (default, Position);
+        drag();
+        EndDrag();
+    }
+
+    /// <summary>
+    /// The hand lets go. The window is put back inside the screen if the drag left any of it outside,
+    /// and where it then is becomes its saved spot. A press that moved nothing saves nothing.
+    /// </summary>
+    private void EndDrag()
+    {
+        if (_drag is not { } drag)
+            return;
+
+        _drag = null;
+
+        if (Position != drag.From)
+        {
+            this.BackOnScreen();
+            SettingsChanged?.Invoke(_settings with { Placed = new DesktopPoint(Position.X, Position.Y) });
+        }
+
+        // Cards may have come or gone while it was held.
+        Place();
+        WatchTheMouseWhileNeeded();
     }
 
     private void CornerPressed(object? sender, PointerPressedEventArgs e)
@@ -669,9 +818,33 @@ internal sealed class DesktopNotifyWindow : Window
         if (!e.GetCurrentPoint(_corner).Properties.IsLeftButtonPressed)
             return;
 
-        _resizing = (this.PointToScreen(e.GetPosition(this)), Width, Height);
-        e.Pointer.Capture(_corner);
         e.Handled = true;
+
+        // Two quick clicks put the window back in its chosen corner at its ordinary size.
+        if (e.ClickCount >= 2)
+        {
+            _resizing = null;
+            e.Pointer.Capture(null);
+            BackToTheCorner();
+            return;
+        }
+
+        _resizing = (PointerOnScreen(e), _wide, _tall);
+        e.Pointer.Capture(_corner);
+    }
+
+    /// <summary>Back to the chosen corner and the ordinary size, wherever a hand had left it.</summary>
+    internal void BackToTheCorner()
+    {
+        _wide = _tall = DesktopPanelSize.Least;
+
+        var next = _settings with { Placed = null, Wide = _wide, Tall = _tall };
+
+        if (next != _settings)
+            SettingsChanged?.Invoke(next);
+
+        ApplySize();
+        WatchTheMouseWhileNeeded();
     }
 
     private void CornerMoved(object? sender, PointerEventArgs e)
@@ -679,28 +852,41 @@ internal sealed class DesktopNotifyWindow : Window
         if (_resizing is not { } start)
             return;
 
-        var now = this.PointToScreen(e.GetPosition(this));
+        var now = PointerOnScreen(e);
         var scaling = RenderScaling <= 0 ? 1 : RenderScaling;
-        var across = (now.X - start.Pointer.X) / scaling;
-        var down = (now.Y - start.Pointer.Y) / scaling;
 
-        // The window is held in its corner of the screen, so it grows away from the edges it is
-        // held by: toward the middle for a side corner, twice as fast for a window that is centred
-        // (it grows to both sides), and up for a bottom corner.
-        var spot = _settings.Spot;
-        var wider = NotifyOverlaySettings.AcrossOf(spot) switch
-        {
-            < 0f => across,
-            > 0f => -across,
-            _ => across * 2,
-        };
-        var taller = NotifyOverlaySettings.DownOf(spot) > 0f ? down : -down;
-
-        _wide = DesktopPanelSize.TimesOrdinary(start.Width + wider, PanelWidth);
-        _tall = DesktopPanelSize.TimesOrdinary(start.Height + taller, OrdinaryHeight);
-
-        ApplySize();
+        ResizeFrom(start.Wide, start.Tall, (now.X - start.Pointer.X) / scaling, (now.Y - start.Pointer.Y) / scaling);
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// The size after the corner has been pulled this far from where it was taken hold of. Counted
+    /// from the size then, not from the window's height now, which is as tall as the cards in it: so a
+    /// click that moves nothing changes nothing.
+    /// </summary>
+    internal void ResizeFrom(double wide, double tall, double across, double down)
+    {
+        var wider = across;
+        var taller = down;
+
+        // A window held in its corner of the screen grows away from the edges it is held by: toward
+        // the middle for a side corner, twice as fast for a window that is centred (it grows to both
+        // sides), and up for a bottom corner. One put somewhere by hand is held by its top left.
+        if (SavedSpot() is null)
+        {
+            var spot = _settings.Spot;
+            wider = NotifyOverlaySettings.AcrossOf(spot) switch
+            {
+                < 0f => across,
+                > 0f => -across,
+                _ => across * 2,
+            };
+            taller = NotifyOverlaySettings.DownOf(spot) > 0f ? down : -down;
+        }
+
+        _wide = DesktopPanelSize.Clamp(wide + (wider / PanelWidth));
+        _tall = DesktopPanelSize.Clamp(tall + (taller / OrdinaryHeight));
+        ApplySize();
     }
 
     private void CornerReleased(object? sender, PointerReleasedEventArgs e)
@@ -708,18 +894,27 @@ internal sealed class DesktopNotifyWindow : Window
         if (_resizing is null)
             return;
 
-        _resizing = null;
+        EndResize();
         e.Pointer.Capture(null);
-        SaveTheSize();
     }
 
-    /// <summary>The size the window now has, handed on to be saved with the rest of its settings.</summary>
-    private void SaveTheSize()
+    /// <summary>
+    /// The size the window now has, handed on to be saved with the rest of its settings. A resize is
+    /// not a move by hand: the saved spot stays as it was.
+    /// </summary>
+    private void EndResize()
     {
+        if (_resizing is null)
+            return;
+
+        _resizing = null;
+
         var next = _settings with { Wide = _wide, Tall = _tall };
 
         if (next != _settings)
-            SizeDragged?.Invoke(next);
+            SettingsChanged?.Invoke(next);
+
+        WatchTheMouseWhileNeeded();
     }
 
     private void OnCardsMoved(object? sender, PointerEventArgs e)
@@ -766,22 +961,6 @@ internal sealed class DesktopNotifyWindow : Window
     {
         if (_cards.Content is Visual root)
             _lit.Show(root, _litTarget, _look.Tokens);
-    }
-
-    private void OnCardsPressed(object? sender, PointerPressedEventArgs e)
-    {
-        // The left button only: a right or middle click on the card does nothing.
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-            return;
-
-        if (_cards.Content is not Visual root)
-            return;
-
-        if (OverlayTargets.At(root, e.GetPosition(root)) is OverlayTarget.AnswerPopUp answer)
-        {
-            PopUpAnswered?.Invoke(answer.Id, answer.Yes);
-            e.Handled = true;
-        }
     }
 
     [StructLayout(LayoutKind.Sequential)]

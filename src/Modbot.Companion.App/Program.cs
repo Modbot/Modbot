@@ -3600,7 +3600,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 GroundOpacity = _state.Settings.SharedOverlay.Opacity,
             };
             _desktopNotify.PopUpAnswered += UpdatePromptAnswered;
-            _desktopNotify.SizeDragged += SetDesktopNotifyOverlay;
+            _desktopNotify.SettingsChanged += SetDesktopNotifyOverlay;
             _desktopNotify.Apply(settings);
             StartHeadsetPaletteWatch();
         }
