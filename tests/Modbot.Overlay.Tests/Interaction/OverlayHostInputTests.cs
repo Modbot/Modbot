@@ -265,7 +265,7 @@ public class OverlayHostInputTests
             var scrolledTo = host.ListOffset;
             Assert.True(scrolledTo > 0);
 
-            // A person's card has no list on it: polling there must not take the roster back to the top.
+            // A person's card scrolls on its own: polling there must not take the roster back to the top.
             var person = new UserSummary("usr_1", "Person 1", RosterStanding.Flagged, 2, DateTimeOffset.UnixEpoch, ["kicked before"], ["Regular"]);
             host.Update(Roster(30) with { Person = person, Page = OverlayPage.Person });
 

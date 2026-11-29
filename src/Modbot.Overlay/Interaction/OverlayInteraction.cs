@@ -30,6 +30,8 @@ public readonly record struct PanelDrag(Pointer From, float Down);
 /// </param>
 /// <param name="Drag">The trigger held down and dragged on a list this poll, or null.</param>
 /// <param name="Touched">The trigger went down on a list this poll, before it is known whether it is a tap or a drag.</param>
+/// <param name="Pressed">Where a trigger that is now held back as a tap or a drag went down this poll, or null.</param>
+/// <param name="Released">The one of <paramref name="Clicks"/> that is such a held press come up as a tap, or null.</param>
 public sealed record InteractionResult(
     Pointer? Pointer,
     OverlayPlacement Placement,
@@ -39,7 +41,9 @@ public sealed record InteractionResult(
     Hand? Holding,
     Pointer? Passing = null,
     PanelDrag? Drag = null,
-    bool Touched = false)
+    bool Touched = false,
+    Pointer? Pressed = null,
+    Pointer? Released = null)
 {
     /// <summary>Whether any ray is on the panel, used or let through: while one is, the bar is up.</summary>
     public bool RayOnPanel => Pointer is not null || Passing is not null;
@@ -327,6 +331,7 @@ public sealed class OverlayInteraction
         Pointer? passing = null;
         PanelDrag? drag = null;
         var touched = false;
+        Pointer? pressed = null;
 
         if (_holding is { } holding)
         {
@@ -348,6 +353,9 @@ public sealed class OverlayInteraction
 
         if (_press is not null)
             drag = FollowPress(tracking, elsewhere, clicks);
+
+        // Only a held press has clicked by now.
+        Pointer? released = clicks.Count > 0 ? clicks[0] : null;
 
         if (_holding is null && Point(tracking, elsewhere) is { } pointing)
         {
@@ -400,7 +408,12 @@ public sealed class OverlayInteraction
                     else if (IsScrollableAt?.Invoke(pointing.Across, pointing.Down) ?? false)
                     {
                         // On a list the press is held back until it is known whether it is a tap.
-                        _press ??= new Press(pointing.Hand, pointing, pointing.Down, false);
+                        if (_press is null)
+                        {
+                            _press = new Press(pointing.Hand, pointing, pointing.Down, false);
+                            pressed = pointing;
+                        }
+
                         touched = true;
                     }
                     else
@@ -423,7 +436,7 @@ public sealed class OverlayInteraction
         _last = tracking;
         _placement = _placement.Clamped();
 
-        return new InteractionResult(pointer, _placement, _placement != before, clicks, scroll, _holding, passing, drag, touched);
+        return new InteractionResult(pointer, _placement, _placement != before, clicks, scroll, _holding, passing, drag, touched, pressed, released);
     }
 
     /// <summary>

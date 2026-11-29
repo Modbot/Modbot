@@ -1156,8 +1156,8 @@ public sealed partial class OverlayView
         if (hereBefore)
             lines.Children.Add(Text(ListFiltering.HereBeforeYouLabel, T.Density.TextSmall, T.TextDimBrush));
 
-        // What the server holds about them, a label and a value each, three short lines at most so
-        // a headset needs no scrolling. Whatever it did not send, or has nothing on, is left out.
+        // What the server holds about them, a label and a value each, three short lines at most to
+        // keep the card short. Whatever it did not send, or has nothing on, is left out.
         foreach (var line in PersonDetailLines(person))
             lines.Children.Add(Text(line, T.Density.TextSmall, T.TextDimBrush));
 

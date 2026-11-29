@@ -90,6 +90,9 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     private readonly ListScroll _personScroll = new();
     private string? _scrolledPerson;
 
+    // What the trigger that is held back as a tap or a drag went down on.
+    private HeldPress? _held;
+
     // When the controllers were last read, for how long a scroll step took, and whether a stick was
     // scrolling at the last read.
     private TimeSpan _lastPoll;
@@ -517,6 +520,12 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
 
         var result = _interaction.Update(_lastTracking, now, elsewhere);
 
+        // Read off the frame the person was looking at, before this poll moves or draws anything. A press
+        // that came up in this same poll is the one from before.
+        var letGo = _held;
+        if (result.Pressed is { } pressed)
+            _held = new HeldPress(SeenAt(pressed), _personScroll.Offset);
+
         var wasHolding = Holding;
         Holding = result.Holding;
         Busy = result.Holding ?? result.Pointer?.Hand;
@@ -535,6 +544,10 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
 
         // Before the frame is drawn, so a frame drawn for the cursor or the bar has the list where it now is.
         var scrolled = ScrollLists(result, now);
+
+        // Looked at on every poll, so a card moved away and back again still counts as moved.
+        if (_held is { } held && _personScroll.Offset != held.CardOffset)
+            held.CardMoved = true;
 
         var cursor = result.Pointer is { } p
             ? new PanelCursor(MathF.Round(p.Across / CursorStep) * CursorStep, MathF.Round(p.Down / CursorStep) * CursorStep)
@@ -574,6 +587,9 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
                 _swallowTap = false;
                 continue;
             }
+
+            if (click == result.Released && !StillAsPressed(letGo, click))
+                continue;
 
             var target = TargetAt(click.Across, click.Down);
             switch (target)
@@ -790,13 +806,63 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     }
 
     /// <summary>
-    /// Whether a point on the panel is on something that scrolls: the roster, a row of it, the events, or the
-    /// person card. The card's own buttons are part of it: a drag from one moves the card, a tap presses it.
+    /// Whether a point on the panel is on something that scrolls: the roster, a row of it, the events, or a
+    /// person card taller than its room. Such a card's own buttons are part of it: a drag from one moves the
+    /// card, a tap presses it. On a card with nothing to scroll they are pressed as the trigger goes down, so a
+    /// ray that wobbles does not lose the tap.
     /// </summary>
     private bool IsListAt(float across, float down)
-        => TargetAt(across, down) is OverlayTarget.Roster or OverlayTarget.Person or OverlayTarget.Events
-            or OverlayTarget.PersonCard or OverlayTarget.BackFromPerson or OverlayTarget.RefreshPerson
+        => TargetAt(across, down) switch
+        {
+            OverlayTarget.Roster or OverlayTarget.Person or OverlayTarget.Events => true,
+            var target => IsOnCard(target) && _root is { } root && ScrollingList.In(root) is { MaxOffset: > 0 },
+        };
+
+    /// <summary>Whether a target is the open person card or one of its buttons.</summary>
+    private static bool IsOnCard(OverlayTarget? target)
+        => target is OverlayTarget.PersonCard or OverlayTarget.BackFromPerson or OverlayTarget.RefreshPerson
             or OverlayTarget.OpenPersonPage or OverlayTarget.CopyName or OverlayTarget.MarkAvatar;
+
+    /// <summary>
+    /// What is drawn under a point and where on the panel it is, with whose card is open and the avatar it
+    /// names: the same button in the same place for another of either would press something else.
+    /// </summary>
+    private Seen SeenAt(Pointer at)
+    {
+        var point = new Point(at.Across * Width, at.Down * Height);
+        var under = _root is null
+            ? null
+            : OverlayTargets.Find(_root).Where(placed => placed.Bounds.Contains(point)).Select(placed => (PlacedTarget?)placed).LastOrDefault();
+
+        return new Seen(under, _drawn?.Person?.SubjectId, _drawn?.Person?.AvatarName);
+    }
+
+    /// <summary>
+    /// Whether a held press that has come up as a tap may press what is there now. One that went down on the
+    /// person card, or would land on it, presses only what was under the ray when the trigger went down: the
+    /// card has not been scrolled since, and the same thing is in the same place. The lists are not held to this.
+    /// </summary>
+    private bool StillAsPressed(HeldPress? press, Pointer at)
+    {
+        var now = SeenAt(at);
+
+        if (!IsOnCard(press?.Saw.Under?.Target) && !IsOnCard(now.Under?.Target))
+            return true;
+
+        return press is not null && !press.CardMoved && press.CardOffset == _personScroll.Offset && press.Saw == now;
+    }
+
+    private readonly record struct Seen(PlacedTarget? Under, string? Person, string? Avatar);
+
+    /// <summary>A trigger held back as a tap or a drag: what it went down on, and how far down the card was scrolled.</summary>
+    private sealed class HeldPress(Seen saw, double cardOffset)
+    {
+        public Seen Saw { get; } = saw;
+
+        public double CardOffset { get; } = cardOffset;
+
+        public bool CardMoved { get; set; }
+    }
 
     /// <summary>
     /// Whether the stick scrolls the list under a point: on the list, or on its back-to-top arrow, which floats over
