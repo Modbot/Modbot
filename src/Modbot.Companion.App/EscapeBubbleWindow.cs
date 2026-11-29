@@ -46,8 +46,14 @@ internal sealed class EscapeBubbleWindow : Window
 
     private static readonly Color PillText = Color.Parse("#d8d8e4");
 
-    /// <summary>The grey of VRChat's icons.</summary>
+    /// <summary>The grey of VRChat's icons: the ring that turns while Dictate is busy.</summary>
     private static readonly Color IconOff = Color.Parse("#b4b2b4");
+
+    /// <summary>
+    /// The eye while the overlay is closed and the microphone while it waits for a tap: the pills'
+    /// own light grey, because VRChat's icon grey looks faint on these two. Still short of the white of one that is on.
+    /// </summary>
+    private static readonly Color IconIdle = PillText;
 
     /// <summary>The eye's and the microphone's squares, as times the height of VRChat's icons: each drawing leaves some of its square empty.</summary>
     private const double EyeSize = 1.4;
@@ -412,7 +418,7 @@ internal sealed class EscapeBubbleWindow : Window
     /// <summary>The eye, struck through while the overlay is open, when a click hides it.</summary>
     private void PaintEye()
     {
-        var brush = new SolidColorBrush(_lit ? DesignTokens.Desktop.Palette.AccentForeground : IconOff);
+        var brush = new SolidColorBrush(_lit ? DesignTokens.Desktop.Palette.AccentForeground : IconIdle);
         _eye.Icon.Child = ButtonView.Eye(_lit, brush, new SolidColorBrush(PillOff), _eye.Icon.Width);
     }
 
@@ -427,7 +433,7 @@ internal sealed class EscapeBubbleWindow : Window
         var picture = ButtonView.Dictation(
             card.Dictate,
             _frame,
-            new SolidColorBrush(IconOff),
+            new SolidColorBrush(card.Dictate is DictateState.Idle ? IconIdle : IconOff),
             new SolidColorBrush(DesignTokens.Desktop.Palette.AccentForeground),
             card.Level);
         picture.Width = picture.Height = _mic.Icon.Width;

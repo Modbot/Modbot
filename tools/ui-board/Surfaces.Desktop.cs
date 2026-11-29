@@ -50,6 +50,9 @@ internal static partial class Surfaces
         Dictate("button-dictate-getting-ready", ready with { Dictate = DictateState.GettingReady, Percent = 42 });
         Dictate("button-dictate-notice", ready with { Dictate = DictateState.Idle, Notice = "Nothing heard" });
 
+        draws["bubble-off-desktop"] = () => Drawing.OfWindow(BubbleWindow(false, ready));
+        draws["bubble-on-desktop"] = () => Drawing.OfWindow(BubbleWindow(true, ready with { Dictate = DictateState.Listening, Level = 5 }));
+
         Both("notifications", look => Drawing.OfWindow(NotifyWindow(Samples.Notification(), look)));
 
         void Chat(string id, ChatScreen screen)
@@ -85,6 +88,17 @@ internal static partial class Surfaces
         var bottom = strip.TranslatePoint(new Point(0, strip.Bounds.Height), window) ?? throw new InvalidOperationException("The title strip is not on the window.");
 
         return new Rect(0, 0, window.Bounds.Width, bottom.Y);
+    }
+
+    /// <summary>The desktop's show and hide button, with the default shortcut under it; lit while the overlay is open.</summary>
+    private static EscapeBubbleWindow BubbleWindow(bool lit, ButtonScreen dictate)
+    {
+        var window = new EscapeBubbleWindow();
+        window.SetLabel(EscapeBubbleLayout.Label(DesktopOverlaySettings.DefaultShortcut) ?? "");
+        window.SetDictate(dictate);
+        window.SetLit(lit);
+        window.Show();
+        return window;
     }
 
     /// <summary>The desktop notification window with its cards up.</summary>

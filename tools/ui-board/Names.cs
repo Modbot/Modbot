@@ -134,9 +134,16 @@ internal static class Names
 
         new Tab(ButtonPanel, Panel.Button, 70,
         [
-            // The Hide / Show button panel exists in the headset only.
+            // The Hide / Show button panel is the headset's; the desktop's own button over VRChat is the row below it.
             Vr("button-hide", ButtonPanel + ": Hide"),
             Vr("button-show", ButtonPanel + ": Show"),
+
+            // Its colours are fixed, the same under both colour sets, so it has one picture for each state.
+            new Row("Desktop button",
+            [
+                new Tile("bubble-off-desktop", "Desktop button: overlay hidden, AI ready", Side.Desktop),
+                new Tile("bubble-on-desktop", "Desktop button: overlay shown, AI listening", Side.Desktop),
+            ]),
 
             // The desktop's Dictate button sits on the overlay's title strip, so its tiles are that strip.
             Both("button-dictate-idle", "Dictate button: ready"),

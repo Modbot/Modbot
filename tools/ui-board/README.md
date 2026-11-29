@@ -31,7 +31,7 @@ One tab per area, across the top:
 | Tab | What | Where it is drawn |
 |---|---|---|
 | Overlay | The main panel: Instance list, Audit Log, Rank choices open, and the desktop window with Edit mode on (the lock and hand bar below the list) | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
-| Button panel | The Hide and Show panel (headset only) and the Dictate button's states | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
+| Button panel | The Hide and Show panel (headset), the desktop's show and hide button, and the Dictate button's states | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Notifications | The pop-ups | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Chat | The chat pop-up | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Companion app | The main window's pages and every Settings card | `Surfaces.Companion.cs` |
