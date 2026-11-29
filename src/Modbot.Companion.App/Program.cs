@@ -2693,6 +2693,9 @@ internal sealed partial class CompanionHost : IOverlayListener
                 _notifyHost?.PollInput(now);
                 var chatBusy = PollChatInput(now);
                 _buttonHost?.PollInput(now, chatBusy ?? _notifyHost?.Busy, StickInUse);
+
+                // Typing is heard here too: the overlay's own loop can be waiting on the server.
+                _overlayHost?.HearTyping();
                 _overlayHost?.PollInput(now, _buttonHost?.Busy ?? chatBusy ?? _notifyHost?.Busy);
 
                 // Faster while a list is moving, slow again once it stops.

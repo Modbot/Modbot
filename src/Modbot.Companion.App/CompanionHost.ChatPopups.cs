@@ -307,6 +307,8 @@ internal sealed partial class CompanionHost
             if (panels.Host is not { } host)
                 continue;
 
+            // Done first, so a box shows what was typed in it before a tap on it is read.
+            host.HearTyping();
             host.PollInput(now, busy ?? _notifyHost?.Busy);
             busy ??= host.Busy;
         }

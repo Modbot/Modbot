@@ -34,6 +34,9 @@ public sealed class OpenVrSession
     /// <summary>The session the client's overlays use. One process, one attachment.</summary>
     public static OpenVrSession Shared { get; } = new();
 
+    /// <summary>Whose SteamVR keyboard it is, among the overlays on this attachment.</summary>
+    public KeyboardTurns Keyboard { get; } = new();
+
     /// <summary>
     /// Whether SteamVR is installed on this PC at all, asked without attaching to it.
     /// </summary>

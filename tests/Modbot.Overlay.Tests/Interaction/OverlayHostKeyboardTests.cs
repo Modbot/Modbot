@@ -90,6 +90,10 @@ public class OverlayHostKeyboardTests
             Typed = null;
             return typed;
         }
+
+        public void HearKeyboard()
+        {
+        }
     }
 
     private static OverlayScreen Roster(ListFilters? filters = null) => new(

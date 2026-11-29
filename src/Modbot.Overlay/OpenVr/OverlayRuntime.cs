@@ -86,9 +86,16 @@ public interface IOverlayKeyboard
 
     /// <summary>
     /// What was typed, once Done has been pressed; null when nothing has been since the last
-    /// call. Heard by <see cref="IOverlayRuntime.Poll"/>, so it is asked after that.
+    /// call. Heard by <see cref="IOverlayRuntime.Poll"/> and <see cref="HearKeyboard"/>, so it is
+    /// asked after one of them.
     /// </summary>
     string? TakeTyped();
+
+    /// <summary>
+    /// Listens for Done without the rest of a poll, so the loop that reads taps can hear it
+    /// without waiting for the next poll.
+    /// </summary>
+    void HearKeyboard();
 }
 
 /// <summary>
@@ -120,7 +127,7 @@ public interface IOverlayKeyboard
 /// moderator acting on what they see here goes through the normal authenticated API as themselves
 /// — the device token is ingest-scoped and cannot ban anybody.</para>
 /// </remarks>
-public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
+public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard, IKeyboardPanel
 {
     /// <summary>
     /// Stable for the life of the product. SteamVR keys overlay settings — position, curvature,
@@ -176,6 +183,9 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
 
     /// <summary>What was typed on SteamVR's keyboard and not yet asked for.</summary>
     private string? _typed;
+
+    /// <summary>SteamVR has said it is closing, and the next <see cref="Poll"/> is to let go.</summary>
+    private bool _quitHeard;
 
     /// <summary>The most the keyboard last put up can hold, in characters; it sizes the room its text is read into.</summary>
     private int _longestTyped = IOverlayKeyboard.LongestName;
@@ -243,6 +253,9 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
         if (opened.State is not OverlayRuntimeState.Running)
             return Status = opened;
 
+        // Anything left from an attachment that was closed under this overlay.
+        ForgetKeyboard();
+
         _holdsSession = true;
         _generation = _session.Generation;
 
@@ -266,11 +279,38 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
         {
             _handle = 0;
             _holdsSession = false;
+            ForgetKeyboard();
             Status = new(OverlayRuntimeState.NotStarted, Detail: "SteamVR closed.");
             return;
         }
 
         if (_handle == 0)
+            return;
+
+        HearKeyboard();
+
+        if (_quitHeard)
+        {
+            // SteamVR is closing and expects every overlay to let go. The picture, the
+            // cache and the loops all stay; the next Start() attaches again when it is back.
+            DestroyHandle();
+            _holdsSession = false;
+            _session.Close();
+            Status = new(OverlayRuntimeState.NotStarted, Detail: "SteamVR closed.");
+            return;
+        }
+
+        FollowTheHand();
+    }
+
+    /// <summary>
+    /// Takes the events waiting for this overlay. A Done is read at once, and only when it is from
+    /// the keyboard put up last; a SteamVR that says it is closing is left for <see cref="Poll"/>.
+    /// </summary>
+    public void HearKeyboard()
+    {
+        // Not through a table that has been shut down, and no further once SteamVR has said it is closing.
+        if (_handle == 0 || _generation != _session.Generation || _quitHeard)
             return;
 
         unsafe
@@ -284,45 +324,56 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
             {
                 if (vrEvent.EventType is OpenVrInterop.EventQuit or OpenVrInterop.EventProcessQuit)
                 {
-                    // SteamVR is closing and expects every overlay to let go. The picture, the
-                    // cache and the loops all stay; the next Start() attaches again when it is back.
-                    DestroyHandle();
-                    _holdsSession = false;
-                    _session.Close();
-                    Status = new(OverlayRuntimeState.NotStarted, Detail: "SteamVR closed.");
+                    _quitHeard = true;
                     return;
                 }
 
-                if (vrEvent.EventType is OpenVrInterop.EventKeyboardDone)
+                if (vrEvent.EventType is OpenVrInterop.EventKeyboardDone && _session.Keyboard.TakeDone(this))
                     _typed = KeyboardText();
             }
         }
+    }
 
-        FollowTheHand();
+    void IKeyboardPanel.ForgetTyped() => _typed = null;
+
+    /// <summary>Takes no further part in typing: nothing held, and no Done of its own to wait for.</summary>
+    private void ForgetKeyboard()
+    {
+        _session.Keyboard.Leave(this);
+        _typed = null;
+        _quitHeard = false;
     }
 
     /// <summary>
     /// The main panel and the chats can type; the notification panel and the button have nothing to
-    /// type into. SteamVR says Done to the overlay the keyboard was put up for, and each of these is
-    /// an overlay of its own, so what is typed for one panel is never heard by another.
+    /// type into. They share SteamVR's keyboard, so <see cref="KeyboardTurns"/> says whose Done is
+    /// listened to.
     /// </summary>
-    public bool CanType => _handle != 0 && _kind is OverlayKind.Main or OverlayKind.Chat;
+    public bool CanType => _handle != 0 && !_quitHeard && _kind is OverlayKind.Main or OverlayKind.Chat;
 
     /// <summary>
     /// SteamVR's own keyboard, for this overlay, with <paramref name="text"/> already in it.
     /// </summary>
     /// <remarks>
     /// Buffered rather than key by key: SteamVR keeps the text while it is typed and says Done
-    /// once, and <see cref="Poll"/> reads the whole of it then. The description is empty, because
-    /// the box on the panel already names what is being typed.
+    /// once, and <see cref="HearKeyboard"/> reads the whole of it then. The description is empty,
+    /// because the box on the panel already names what is being typed.
     /// </remarks>
-    public unsafe bool ShowKeyboard(string text, int longest = IOverlayKeyboard.LongestName)
+    public bool ShowKeyboard(string text, int longest = IOverlayKeyboard.LongestName)
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        if (!CanType)
+        if (!CanType || !_session.Keyboard.Open(this, () => AskForKeyboard(text, longest)))
             return false;
 
+        // Only now: a refused keyboard (one is up already) leaves the room for the one that is up,
+        // and what was waiting from the last one has been read with its own room.
+        _longestTyped = longest;
+        return true;
+    }
+
+    private unsafe bool AskForKeyboard(string text, int longest)
+    {
         var existing = System.Text.Encoding.UTF8.GetBytes(text + "\0");
         var description = new byte[] { 0 };
 
@@ -330,7 +381,7 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
         fixed (byte* describe = description)
         {
             var show = (delegate* unmanaged[Stdcall]<ulong, int, int, uint, byte*, uint, byte*, ulong, int>)Slot(OverlaySlot.ShowKeyboardForOverlay);
-            var shown = show(
+            return show(
                 _handle,
                 OpenVrInterop.KeyboardNormalSingleLine,
                 OpenVrInterop.KeyboardNormalSingleLine,
@@ -339,12 +390,6 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
                 (uint)longest,
                 existingText,
                 0) == 0;
-
-            // A refused keyboard (one is up already) leaves the room for the one that is up.
-            if (shown)
-                _longestTyped = longest;
-
-            return shown;
         }
     }
 
@@ -511,7 +556,7 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
         }
 
         _handle = 0;
-        _typed = null;
+        ForgetKeyboard();
     }
 
     private unsafe OverlayRuntimeStatus? CreateOverlay()
@@ -532,6 +577,9 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard
             return new(OverlayRuntimeState.Refused, Detail: $"SteamVR refused to create the overlay (error {created}).");
 
         _handle = handle;
+
+        if (_kind is OverlayKind.Main or OverlayKind.Chat)
+            _session.Keyboard.Join(this);
 
         // Width in metres, not pixels: the texture's resolution controls sharpness and the
         // placement's width controls apparent size. The default is a panel about the width of a

@@ -96,6 +96,10 @@ public class ChatHostTests
             Typed = null;
             return typed;
         }
+
+        public void HearKeyboard()
+        {
+        }
     }
 
     private static ChatScreen Said(params ChatLine[] lines) => new(lines);

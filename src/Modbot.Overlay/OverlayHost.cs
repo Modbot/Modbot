@@ -1086,23 +1086,38 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     {
         _runtime.Poll();
 
-        // Done pressed on the keyboard: the name goes to the list it was put up for.
-        if (_runtime is IOverlayKeyboard keyboard && keyboard.TakeTyped() is { } typed)
-        {
-            if (_typingHeadsUp)
-            {
-                _typingHeadsUp = false;
-                HeadsUpTyped?.Invoke(typed);
-            }
-            else if (_typingFor is { } list)
-            {
-                _typingFor = null;
-                NameTyped?.Invoke(list, typed);
-            }
-        }
+        DeliverTyped();
 
         if (_runtime.Status.State is not OverlayRuntimeState.Running && !KeepLastFrame)
             LetGo();
+    }
+
+    /// <summary>
+    /// Hears Done on the keyboard without the rest of <see cref="Poll"/>, for the loop that reads
+    /// the controllers: unlike the loop that polls, it never waits on the server. UI thread only.
+    /// </summary>
+    public void HearTyping()
+    {
+        (_runtime as IOverlayKeyboard)?.HearKeyboard();
+        DeliverTyped();
+    }
+
+    /// <summary>Done pressed on the keyboard: the words go to what it was put up for.</summary>
+    private void DeliverTyped()
+    {
+        if (_runtime is not IOverlayKeyboard keyboard || keyboard.TakeTyped() is not { } typed)
+            return;
+
+        if (_typingHeadsUp)
+        {
+            _typingHeadsUp = false;
+            HeadsUpTyped?.Invoke(typed);
+        }
+        else if (_typingFor is { } list)
+        {
+            _typingFor = null;
+            NameTyped?.Invoke(list, typed);
+        }
     }
 
     /// <summary>

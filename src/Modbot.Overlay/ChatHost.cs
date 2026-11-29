@@ -616,6 +616,21 @@ public sealed class ChatHost : IDisposable
         if (_runtime.Status.State is not OverlayRuntimeState.Running)
             LetGo();
 
+        TakeWords();
+    }
+
+    /// <summary>
+    /// Hears Done on the keyboard without the rest of <see cref="Poll"/>, for the loop that reads
+    /// the controllers: unlike the loop that polls, it never waits on the server. UI thread only.
+    /// </summary>
+    public void HearTyping()
+    {
+        (_runtime as IOverlayKeyboard)?.HearKeyboard();
+        TakeWords();
+    }
+
+    private void TakeWords()
+    {
         // Taken whether or not it is wanted, so words nobody is waiting for are not heard later. Done
         // only fills the box; Send sends.
         if ((_runtime as IOverlayKeyboard)?.TakeTyped() is { } typed && _typing && !Hidden)

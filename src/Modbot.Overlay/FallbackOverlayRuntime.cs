@@ -186,6 +186,8 @@ public sealed class FallbackOverlayRuntime : IOverlayRuntime, IOverlayKeyboard, 
 
     public string? TakeTyped() => (_attached as IOverlayKeyboard)?.TakeTyped();
 
+    public void HearKeyboard() => (_attached as IOverlayKeyboard)?.HearKeyboard();
+
     /// <summary>Kept here too, so whichever runtime attaches next is placed the same way.</summary>
     public void Place(OverlayPlacement placement)
     {
