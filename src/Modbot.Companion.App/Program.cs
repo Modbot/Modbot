@@ -3080,8 +3080,8 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// What the Dictate button on the desktop overlay's strip says: the same card as the headset's
-    /// button, and off while AI Chat is off or the overlay is not running. Asked before the headset
+    /// What the Dictate button on the desktop overlay's strip and Dictate's desktop bubble say: the
+    /// same card as the headset's button, and off while AI Chat is off or the overlay is not running. Asked before the headset
     /// button is looked for, since a moderator on a monitor may have no headset button at all.
     /// </summary>
     private void ShowDesktopDictate()
@@ -3091,6 +3091,7 @@ internal sealed partial class CompanionHost : IOverlayListener
 
         var card = WithDictateIfOffered(ButtonScreen.Shown, DictateAvailable, () => Dictation);
         overlay.SetDictate(card);
+        _escapeBubbleHost?.SetDictate(DictateAvailable ? card : null);
     }
 
     /// <summary>
@@ -3363,6 +3364,8 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (_desktopOverlay is not null)
             _desktopOverlay.EditMode = on;
 
+        _escapeBubbleHost?.SetEditMode(on);
+
         if (_desktopNotify is not null)
             _desktopNotify.EditMode = on;
 
@@ -3515,13 +3518,17 @@ internal sealed partial class CompanionHost : IOverlayListener
             _desktopOverlayShortcut.Ask(settings.ShortcutOrDefault);
             _desktopOverlay.DictatePressed += ToggleDictateFromDesktop;
             ApplyDictateShortcut();
-            ShowDesktopDictate();
 
             // Modbot's bubble in VRChat's HUD row, for as long as the overlay is on. A click on it
             // is the shortcut's own action, not a second copy of it.
             _escapeBubbleHost = new EscapeBubbleHost(() => _desktopOverlay?.IsVisible is true, ToggleDesktopOverlay);
             _escapeBubbleHost.Appeared += () => _escapeBubble?.Close();
+            _escapeBubbleHost.DictateClicked += ToggleDictateFromDesktop;
+            _escapeBubbleHost.SettingsChanged += SaveDesktopBubble;
+            _escapeBubbleHost.SetSettings(_state.Settings.DesktopBubble);
+            _escapeBubbleHost.SetEditMode(_state.Settings.OverlayEditMode);
             _escapeBubbleHost.Start(settings.ShortcutOrDefault, settings.ShowButton);
+            ShowDesktopDictate();
         }
         catch (Exception ex) when (PanelRetries.IsPanelFailure(ex))
         {
@@ -4803,6 +4810,18 @@ internal sealed partial class CompanionHost : IOverlayListener
         }
 
         _preview.Activate();
+    }
+
+    /// <summary>A hand moved the desktop bubble, or pressed its lock or hand: kept and saved.</summary>
+    private void SaveDesktopBubble(DesktopBubbleSettings bubble)
+    {
+        if (_state is null)
+            return;
+
+        _state.Settings = _state.Settings with { DesktopBubble = bubble };
+
+        if (!CompanionSettings.SaveDesktopBubble(_settingsPath, bubble))
+            Log.Warning("Could not save the desktop bubble to {Path}", _settingsPath);
     }
 
     /// <summary>

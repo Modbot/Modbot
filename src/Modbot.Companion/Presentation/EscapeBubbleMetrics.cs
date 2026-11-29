@@ -53,6 +53,9 @@ public sealed record EscapeBubbleMetrics(double Scale)
     /// </summary>
     public double FontSize => 15 * Scale;
 
+    /// <summary>The shortcut's size, small enough for a line under the pill inside the backing panel.</summary>
+    public double LineFontSize => 11 * Scale;
+
     /// <summary>How tall the bubble is: the icon, the gap, and the pill.</summary>
     public int Height => PillTop + PillHeight;
 

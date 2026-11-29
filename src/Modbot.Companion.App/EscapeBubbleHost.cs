@@ -1,20 +1,24 @@
 using Avalonia;
 using Avalonia.Threading;
 using Modbot.Companion.Presentation;
+using Modbot.Overlay.Views;
 
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// Keeps Modbot's bubble in VRChat's HUD row while the desktop overlay is switched on: shown when
-/// VRChat's window is there, gone when it is not, never a window left behind.
+/// Keeps Modbot's bubble in VRChat's HUD row, or on the spot a hand left it, while the desktop
+/// overlay is switched on: shown when VRChat's window is there (or edit mode is on), gone when it
+/// is not, never a window left behind.
 /// </summary>
 /// <remarks>
 /// <para><strong>What decides is <see cref="EscapeBubblePlan"/></strong>, which is plain code with
 /// tests. This only asks <c>VRChatWindow.cs</c> where VRChat is, about eight times a second (every 120 ms, so a resize catches up quickly), and carries
 /// the answer out on an <see cref="EscapeBubbleWindow"/>.</para>
 /// <para><strong>It never takes the keyboard.</strong> The window is shown without being
-/// activated, and a click on it is the same action as the shortcut (the owner's
+/// activated, and a click on the eye is the same action as the shortcut (the owner's
 /// <c>toggle</c>), so the overlay opens and closes by the one piece of code that already does.</para>
+/// <para><strong>Following VRChat saves nothing.</strong> Only a hand's drag saves a spot, and a
+/// spot that is on no screen now is left alone: the bubble takes its place in the row instead.</para>
 /// <para><strong>Sizes.</strong> VRChat's rectangle and the bubble's position are in desktop pixels;
 /// the bubble window's own sizes are in a screen's pixels over its scale. So the sizes are asked of
 /// the metrics at the scale divided by the scale of the screen the bubble lands on, which makes the
@@ -27,7 +31,11 @@ internal sealed class EscapeBubbleHost
     private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(120) };
 
     private EscapeBubbleWindow? _window;
-    private EscapeBubblePlan? _drawn;
+    private (EscapeBubblePlan Plan, PixelPoint At, double Scaling)? _drawn;
+    private DesktopBubbleSettings _settings = DesktopBubbleSettings.Default;
+    private ButtonScreen? _dictate;
+    private bool _editMode;
+    private bool _closing;
     private nint _vrchat;
     private string _shortcut = DesktopOverlaySettings.DefaultShortcut;
     private bool _on;
@@ -81,6 +89,37 @@ internal sealed class EscapeBubbleHost
         Refresh();
     }
 
+    /// <summary>A hand changed the bubble's spot, lock or hand: the settings with it, to be saved.</summary>
+    public event Action<DesktopBubbleSettings>? SettingsChanged;
+
+    /// <summary>Dictate's bubble was clicked.</summary>
+    public event Action? DictateClicked;
+
+    /// <summary>The bubble's saved spot, lock and hand.</summary>
+    public void SetSettings(DesktopBubbleSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = settings;
+        Refresh();
+    }
+
+    /// <summary>Edit mode was switched: the lock and the hand come or go, and the bubble with them where there is no VRChat.</summary>
+    public void SetEditMode(bool on)
+    {
+        if (_editMode == on)
+            return;
+
+        _editMode = on;
+        Refresh();
+    }
+
+    /// <summary>What Dictate's bubble shows; null while Dictate is not offered, which takes it away.</summary>
+    public void SetDictate(ButtonScreen? card)
+    {
+        _dictate = card;
+        _window?.SetDictate(card);
+    }
+
     /// <summary>The "Show Modbot button in VRChat" setting was changed: the bubble goes or comes back at once.</summary>
     public void SetButtonShown(bool buttonShown)
     {
@@ -115,7 +154,8 @@ internal sealed class EscapeBubbleHost
         var look = _on ? VRChatWindow.Look(_vrchat) : default;
         _vrchat = look.Handle;
 
-        var plan = EscapeBubblePlan.For(_on, _overlayVisible(), look.Window, look.Left, look.Top, _shortcut, _buttonShown);
+        var plan = EscapeBubblePlan.For(
+            _on, _overlayVisible(), look.Window, look.Left, look.Top, _shortcut, _buttonShown, _editMode);
 
         if (plan is null)
         {
@@ -123,21 +163,32 @@ internal sealed class EscapeBubbleHost
             return;
         }
 
-        if (_window is not null && plan == _drawn)
-            return;
-
         var appeared = _window is null;
         var window = _window ??= Build();
 
-        var centre = new PixelPoint(plan.ScreenX, plan.ScreenY);
-        var screen = window.Screens.ScreenFromPoint(centre) ?? window.Screens.Primary;
+        window.Apply(_settings, _editMode);
+        window.SetDictate(_dictate);
+
+        var at = _settings.Placed is { } placed
+            && window.Screens.ScreenFromPoint(new PixelPoint(placed.Left, placed.Top)) is not null
+                ? new PixelPoint(placed.Left, placed.Top)
+                : new PixelPoint(plan.ScreenX, plan.ScreenY);
+        var screen = window.Screens.ScreenFromPoint(at) ?? window.Screens.Primary;
         var scaling = screen is { Scaling: > 0 } ? screen.Scaling : 1;
 
-        window.Apply(new EscapeBubbleMetrics(plan.Metrics.Scale / scaling));
-        window.SetLabel(plan.Label);
-        window.SetLit(plan.Lit);
-        window.PlaceAt(centre);
-        _drawn = plan;
+        // A window a hand is holding is not touched: it is placed again once it is let go.
+        if (window.IsDragging)
+        {
+            _drawn = null;
+        }
+        else if (appeared || _drawn != (plan, at, scaling))
+        {
+            window.Apply(new EscapeBubbleMetrics(plan.Metrics.Scale / scaling));
+            window.SetLabel(plan.Label);
+            window.SetLit(plan.Lit);
+            window.PlaceAt(at);
+            _drawn = (plan, at, scaling);
+        }
 
         if (appeared)
         {
@@ -154,6 +205,17 @@ internal sealed class EscapeBubbleHost
             _toggle();
             Refresh();
         };
+        window.DictateClicked += () => DictateClicked?.Invoke();
+        window.SwitchesChanged += settings =>
+        {
+            _settings = settings;
+            window.Apply(settings, _editMode);
+            SettingsChanged?.Invoke(settings);
+
+            // A drag that ends because the window is being taken away brings no new one up.
+            if (!_closing)
+                Refresh();
+        };
         window.Closed += (_, _) =>
         {
             if (ReferenceEquals(_window, window))
@@ -168,9 +230,21 @@ internal sealed class EscapeBubbleHost
 
     private void Close()
     {
-        var window = _window;
-        _window = null;
-        _drawn = null;
-        window?.Close();
+        if (_closing || _window is not { } window)
+            return;
+
+        _closing = true;
+
+        try
+        {
+            window.LetGo();
+            _window = null;
+            _drawn = null;
+            window.Close();
+        }
+        finally
+        {
+            _closing = false;
+        }
     }
 }

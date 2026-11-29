@@ -2,36 +2,39 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Media;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
-using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Win32;
 using Modbot.Companion.Presentation;
 using Modbot.Overlay;
+using Modbot.Overlay.Interaction;
+using Modbot.Overlay.Views;
 
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// Modbot's bubble in VRChat's HUD row, the slot after Y: Modbot's face and the key that opens the
-/// overlay, drawn like the bubbles VRChat draws itself (desktop overlay Escape Menu design §3).
+/// Modbot's bubble in VRChat's HUD row, the slot after Y: the eye that opens and closes the
+/// overlay, and Dictate's microphone beside it while Dictate is offered, drawn like the bubbles
+/// VRChat draws itself (desktop overlay Escape Menu design §3). It is the headset's button panel
+/// on a monitor: one panel, with the same lock, hand and drag as the others in edit mode.
 /// </summary>
 /// <remarks>
 /// <para><strong>It is a window of its own, because VRChat's HUD is not ours to draw in.</strong>
-/// The window is the bubble and its faint backing panel, drawn like the one VRChat puts behind its
-/// own four bubbles, so it has no empty margin to block a click meant for the game: whatever it
-/// covers is the bubble or its panel, and clicking either is the one thing it is for.</para>
+/// The window is the bubbles and their faint backing panel, drawn like the one VRChat puts behind
+/// its own four bubbles, so it has no empty margin to block a click meant for the game. In edit
+/// mode the lock and the hand sit under the panel; the panel's top left stays where it was.</para>
 /// <para><strong>It never takes the keyboard from VRChat.</strong> It is shown without being
 /// activated and, on Windows, marked as a window a click does not activate.</para>
 /// <para><strong>It reads nothing and sends nothing.</strong> It is told what to say and whether
-/// the overlay is open; it tells its owner when it is clicked.</para>
+/// the overlay is open; it tells its owner when a bubble is clicked and what a hand changed.</para>
 /// <para><strong>Where it goes is not decided here.</strong> The owner places it from
-/// <see cref="EscapeBubbleMetrics.Place"/> once VRChat's window is known; this only draws.</para>
+/// <see cref="EscapeBubbleMetrics.Place"/> once VRChat's window is known, or on the spot a hand
+/// left it; this only draws, and follows a hand's drag.</para>
 /// </remarks>
 internal sealed class EscapeBubbleWindow : Window
 {
-    private const string IconAsset = "avares://Modbot/Assets/escape-bubble-icon.png";
-
     /// <summary>VRChat's own label pill: a near-black, practically opaque, with light text. Not ours, so not a token.</summary>
     private static readonly Color PillOff = Color.Parse("#0A040C");
 
@@ -43,6 +46,20 @@ internal sealed class EscapeBubbleWindow : Window
     /// <summary>The grey of VRChat's icons.</summary>
     private static readonly Color IconOff = Color.Parse("#b4b2b4");
 
+    /// <summary>The eye's and the microphone's squares, as times the height of VRChat's icons: each drawing leaves some of its square empty.</summary>
+    private const double EyeSize = 1.4;
+
+    private const double MicSize = 1.2;
+
+    /// <summary>Between the two bubbles, at scale 1.</summary>
+    private const double BetweenAtOne = 8;
+
+    /// <summary>How far a press moves, in screen pixels, before it is a drag and no longer a click.</summary>
+    private const int DragFrom = 4;
+
+    /// <summary>Beside the edit bar, when the bar is wider than the panel.</summary>
+    private const double BarRoom = 32;
+
     private const int GwlExStyle = -20;
 
     /// <summary>Clicking it never brings it to the front, so VRChat keeps the keyboard.</summary>
@@ -51,16 +68,61 @@ internal sealed class EscapeBubbleWindow : Window
     /// <summary>Keeps it out of Alt-Tab; it is not a window anybody switches to.</summary>
     private const long WsExToolWindow = 0x00000080;
 
-    private static readonly Lazy<Bitmap> IconPicture = new(
-        () => new Bitmap(AssetLoader.Open(new Uri(IconAsset, UriKind.Absolute))));
+    /// <summary>A click goes through to what is behind.</summary>
+    private const long WsExTransparent = 0x00000020;
 
-    private readonly Border _panel;
-    private readonly Rectangle _icon;
-    private readonly Border _pill;
-    private readonly TextBlock _label;
+    private const uint WmMouseActivate = 0x0021;
+
+    private const int MaNoActivate = 3;
+
+    private readonly Border _panel = new() { Background = new SolidColorBrush(PanelGround) };
+    private readonly Bubble _eye = new();
+    private readonly Bubble _mic = new();
+
+    // The shortcut, small, under the eye's pill: inside the backing panel, so the panel is no taller for it.
+    private readonly TextBlock _line = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    private readonly Border _lineHost = new() { IsHitTestVisible = false };
+
+    private readonly Border _barHost = new()
+    {
+        IsVisible = false,
+        // As wide as the window, so the strips beside the bar drag it too; the bar itself stays centred.
+        Background = Brushes.Transparent,
+    };
+
+    private readonly Lit _barLit = new();
+    private OverlayTarget? _barLitTarget;
+
     private EscapeBubbleMetrics _metrics = new(1.0);
+    private DesktopBubbleSettings _settings = DesktopBubbleSettings.Default;
+    private bool _editMode;
     private bool _lit;
+    private string _shortcut = string.Empty;
+
+    // What Dictate's bubble shows, or null while Dictate is not offered; and the step its moving picture is at.
+    private ButtonScreen? _dictate;
+    private int _frame;
+    private readonly DispatcherTimer _frames = new() { Interval = TimeSpan.FromMilliseconds(150) };
+
+    // Where the two bubbles meet, from the window's left edge: left of it is the eye.
+    private double _micFrom = double.PositiveInfinity;
+
+    // A press on a bubble in edit mode that is not yet a click or a drag; and the drag under way:
+    // where the mouse and the window were on the screen when it began.
+    private (PixelPoint Pointer, bool Mic)? _pressed;
+    private (PixelPoint Pointer, PixelPoint From)? _drag;
+
+    // While only parts of the window take clicks, whether the mouse is over one of them. A window
+    // that passes clicks through cannot hear the mouse, so it is watched.
+    private bool _overPart;
+    private readonly DispatcherTimer _throughWatch = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private bool _styled;
+    private bool _closed;
 
     public EscapeBubbleWindow()
     {
@@ -75,44 +137,71 @@ internal sealed class EscapeBubbleWindow : Window
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         Background = Brushes.Transparent;
         Cursor = new Cursor(StandardCursorType.Hand);
+        RenderOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
 
-        _icon = new Rectangle
+        _line.Foreground = new SolidColorBrush(PillText);
+        _lineHost.Child = _line;
+
+        Content = new Canvas
         {
-            OpacityMask = new ImageBrush(IconPicture.Value) { Stretch = Stretch.Uniform },
+            Children = { _panel, _eye.Icon, _eye.Pill, _lineHost, _mic.Icon, _mic.Pill, _barHost },
         };
 
-        _label = new TextBlock
+        _barHost.PointerPressed += OnBarPressed;
+        _barHost.PointerMoved += OnBarMoved;
+        _barHost.PointerExited += (_, _) => LightBar(null);
+        PointerPressed += OnPressed;
+        PointerMoved += OnMoved;
+        PointerReleased += OnReleased;
+        PointerCaptureLost += (_, _) =>
         {
-            FontWeight = FontWeight.Bold,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
+            _pressed = null;
+            EndDrag();
         };
 
-        // The text keeps the size of VRChat's own labels; a long one makes the pill wider instead.
-        _pill = new Border
+        _frames.Tick += (_, _) =>
         {
-            CornerRadius = new CornerRadius(4),
-            Child = _label,
+            _frame = (_frame + 1) % 8;
+            PaintMic();
+        };
+        _throughWatch.Tick += (_, _) => WatchTheMouse();
+
+        // While clicks land on it, the style bit alone is not the only guard: a click is also
+        // answered "do not activate" when Windows asks, so it can never take VRChat's focus.
+        if (OperatingSystem.IsWindows())
+            Win32Properties.AddWndProcHookCallback(this, KeepFocusOnTheGame);
+
+        Opened += (_, _) =>
+        {
+            _styled = ApplyStyle();
+            WatchTheMouseWhileNeeded();
+        };
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            _frames.Stop();
+            _throughWatch.Stop();
         };
 
-        // VRChat's own faint dark panel, behind the bubble, in the same window: one window, one
-        // click target. The whole window takes the click.
-        _panel = new Border { Background = new SolidColorBrush(PanelGround) };
-
-        Content = new Canvas { Children = { _panel, _icon, _pill } };
-
+        PaintBar();
         Apply(new EscapeBubbleMetrics(1.0));
         Paint();
-        Opened += (_, _) => KeepItOutOfTheWay();
-        PointerPressed += (_, e) =>
-        {
-            if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-                Clicked?.Invoke();
-        };
     }
 
-    /// <summary>The bubble was clicked: the owner opens or closes the overlay.</summary>
+    /// <summary>The eye was clicked: the owner opens or closes the overlay.</summary>
     public event Action? Clicked;
+
+    /// <summary>Dictate's bubble was clicked: the owner does what a tap on Dictate does.</summary>
+    public event Action? DictateClicked;
+
+    /// <summary>
+    /// A hand changed something on the panel (where it is, the lock or the hand): the settings with
+    /// it, to be saved and given back through <see cref="Apply(DesktopBubbleSettings, bool)"/>.
+    /// </summary>
+    public event Action<DesktopBubbleSettings>? SwitchesChanged;
+
+    /// <summary>Whether a hand is moving the panel now, when nothing else may place it.</summary>
+    public bool IsDragging => _drag is not null;
 
     /// <summary>
     /// How big VRChat's HUD is, so the bubble is the size of the bubbles beside it. Draws again
@@ -123,44 +212,137 @@ internal sealed class EscapeBubbleWindow : Window
         ArgumentNullException.ThrowIfNull(metrics);
 
         _metrics = metrics;
-        _label.FontSize = metrics.FontSize;
-        _icon.Height = metrics.IconHeight;
-        _icon.Width = metrics.IconHeight * 68.0 / 64;
-        _pill.Height = metrics.PillHeight;
         _panel.CornerRadius = new CornerRadius(metrics.PanelRadius);
         _panel.Height = metrics.PanelHeight;
-        Canvas.SetTop(_icon, metrics.PillOffsetY);
-        Canvas.SetTop(_pill, metrics.PillOffsetY + metrics.PillTop);
-        Height = metrics.PanelHeight;
+
+        var iconMiddle = metrics.PillOffsetY + (metrics.IconHeight / 2.0);
+
+        foreach (var (bubble, times) in new[] { (_eye, EyeSize), (_mic, MicSize) })
+        {
+            bubble.Icon.Width = bubble.Icon.Height = metrics.IconHeight * times;
+            bubble.Label.FontSize = metrics.FontSize;
+            bubble.Pill.Height = metrics.PillHeight;
+            Canvas.SetTop(bubble.Icon, iconMiddle - (bubble.Icon.Height / 2));
+            Canvas.SetTop(bubble.Pill, metrics.PillOffsetY + metrics.PillTop);
+        }
+
+        var lineTop = metrics.PillOffsetY + metrics.PillTop + metrics.PillHeight;
+        _line.FontSize = metrics.LineFontSize;
+        _lineHost.Height = Math.Max(0, metrics.PanelHeight - lineTop);
+        Canvas.SetTop(_lineHost, lineTop);
+        Canvas.SetTop(_barHost, metrics.PanelHeight);
+
+        PaintEye();
+        PaintMic();
         Fit();
     }
 
-    /// <summary>What the pill says, as <see cref="EscapeBubbleLayout.Label"/> wrote it.</summary>
+    /// <summary>The saved lock, hand and spot, and whether edit mode is on. The spot is the owner's to act on.</summary>
+    public void Apply(DesktopBubbleSettings settings, bool editMode)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        if (_settings == settings && _editMode == editMode)
+            return;
+
+        _settings = settings;
+        _editMode = editMode;
+        _barHost.IsVisible = editMode;
+        PaintBar();
+        Fit();
+        WatchTheMouseWhileNeeded();
+    }
+
+    /// <summary>
+    /// What Dictate's bubble shows, from the same card as the headset's button panel; null takes the
+    /// bubble away, which is while Dictate is not offered.
+    /// </summary>
+    public void SetDictate(ButtonScreen? card)
+    {
+        if (_dictate == card)
+            return;
+
+        _dictate = card;
+
+        if (card is { DictateMoves: true } && !_closed)
+            _frames.Start();
+        else
+            _frames.Stop();
+
+        Paint();
+        Fit();
+        WatchTheMouseWhileNeeded();
+    }
+
+    /// <summary>The shortcut the small line says, as <see cref="EscapeBubbleLayout.Label"/> wrote it. Empty means no line.</summary>
     public void SetLabel(string label)
     {
         ArgumentNullException.ThrowIfNull(label);
-        _label.Text = label;
+
+        if (_shortcut == label)
+            return;
+
+        _shortcut = label;
         Fit();
     }
 
-    /// <summary>The window's width, which is the backing panel's: as wide as the bubble and its label need.</summary>
+    /// <summary>The window's width: the backing panel's, or the edit bar's when that is wider.</summary>
     public int BubbleWidth => (int)Width;
 
     /// <summary>
-    /// Makes the panel, and so the window, as wide as the label needs, keeps the bubble where it
-    /// is on the row, and puts the icon over the middle of the pill.
+    /// Makes the panel, and so the window, as wide as the words need, and puts each icon over the
+    /// middle of its pill. The eye stays where it is on the row: whatever grows, grows to the right.
     /// </summary>
     private void Fit()
     {
-        _label.Measure(Size.Infinity);
-        var pillWidth = _metrics.Width(_label.DesiredSize.Width);
-        var width = _metrics.PanelWidth(_label.DesiredSize.Width);
+        _line.Text = _shortcut;
+        _lineHost.IsVisible = _shortcut.Length > 0;
+        _line.Measure(Size.Infinity);
+        _eye.Label.Text = ButtonScreen.Shown.Label;
+        _eye.Label.Measure(Size.Infinity);
 
-        Width = width;
+        var eyeText = Math.Max(
+            _eye.Label.DesiredSize.Width,
+            _lineHost.IsVisible ? _line.DesiredSize.Width : 0);
+        var eyeWidth = _metrics.Width(eyeText);
+        var width = (double)_metrics.PanelWidth(eyeText);
+        double left = _metrics.PillOffsetX;
+
+        _eye.Place(left, eyeWidth);
+        _lineHost.Width = eyeWidth;
+        Canvas.SetLeft(_lineHost, left);
+
+        _mic.Icon.IsVisible = _mic.Pill.IsVisible = _dictate is not null;
+        _micFrom = double.PositiveInfinity;
+
+        if (_dictate is { } card)
+        {
+            _mic.Label.Text = card.DictatePercent.Length > 0 ? $"{card.DictateLabel} {card.DictatePercent}" : card.DictateLabel;
+            _mic.Label.Measure(Size.Infinity);
+
+            var micWidth = _metrics.Width(_mic.Label.DesiredSize.Width);
+            var between = Math.Round(BetweenAtOne * _metrics.Scale);
+
+            _mic.Place(left + eyeWidth + between, micWidth);
+            _micFrom = left + eyeWidth + (between / 2);
+            width += between + micWidth;
+        }
+
         _panel.Width = width;
-        _pill.Width = pillWidth;
-        Canvas.SetLeft(_pill, _metrics.PillOffsetX);
-        Canvas.SetLeft(_icon, _metrics.PillOffsetX + ((pillWidth - _icon.Width) / 2));
+
+        var window = width;
+        var height = (double)_metrics.PanelHeight;
+
+        if (_editMode && _barHost.Child is { } bar)
+        {
+            bar.Measure(Size.Infinity);
+            window = Math.Max(width, bar.DesiredSize.Width + BarRoom);
+            height += bar.DesiredSize.Height;
+        }
+
+        _barHost.Width = window;
+        Width = window;
+        Height = height;
     }
 
     /// <summary>Lit while the desktop overlay is open.</summary>
@@ -176,39 +358,412 @@ internal sealed class EscapeBubbleWindow : Window
     /// <summary>Puts the top-left of the bubble at a screen position, in pixels.</summary>
     public void PlaceAt(PixelPoint point) => Position = point;
 
-    private void Paint()
+    /// <summary>
+    /// One drag by a hand, and the only thing that saves a spot: every other move of the window is the
+    /// code's.
+    /// </summary>
+    /// <param name="drag">What the hand does to the window; it returns when the hand lets go.</param>
+    internal void DragByHand(Action drag)
     {
-        var accent = DesignTokens.Desktop.Palette.Accent;
-        var white = DesignTokens.Desktop.Palette.AccentForeground;
-
-        _icon.Fill = new SolidColorBrush(_lit ? white : IconOff);
-        _pill.Background = new SolidColorBrush(_lit ? accent : PillOff);
-        _label.Foreground = new SolidColorBrush(_lit ? white : PillText);
+        _drag = (default, Position);
+        drag();
+        EndDrag();
     }
 
     /// <summary>
-    /// Tells Windows a click on this window does not activate it, so VRChat keeps the keyboard.
-    /// Windows only; elsewhere the window is still shown without being activated.
+    /// Whatever the hand holds is let go: a drag ends where it got to and is saved, and a press that
+    /// was not yet a click does nothing. Called before the window is closed.
     /// </summary>
-    private void KeepItOutOfTheWay()
+    public void LetGo()
     {
-        if (_styled || !OperatingSystem.IsWindows())
+        _pressed = null;
+        EndDrag();
+    }
+
+    private void Paint()
+    {
+        var palette = DesignTokens.Desktop.Palette;
+        var white = new SolidColorBrush(palette.AccentForeground);
+
+        _eye.Pill.Background = new SolidColorBrush(_lit ? palette.Accent : PillOff);
+        _eye.Label.Foreground = _lit ? white : new SolidColorBrush(PillText);
+        PaintEye();
+
+        var listening = _dictate?.Dictate is DictateState.Listening;
+        _mic.Pill.Background = new SolidColorBrush(listening ? palette.Accent : PillOff);
+        _mic.Label.Foreground = listening ? white : new SolidColorBrush(PillText);
+        PaintMic();
+    }
+
+    /// <summary>The eye, struck through while the overlay is open, when a click hides it.</summary>
+    private void PaintEye()
+    {
+        var brush = new SolidColorBrush(_lit ? DesignTokens.Desktop.Palette.AccentForeground : IconOff);
+        _eye.Icon.Child = ButtonView.Eye(_lit, brush, new SolidColorBrush(PillOff), _eye.Icon.Width);
+    }
+
+    private void PaintMic()
+    {
+        if (_dictate is not { } card)
+        {
+            _mic.Icon.Child = null;
+            return;
+        }
+
+        var picture = ButtonView.Dictation(
+            card.Dictate,
+            _frame,
+            new SolidColorBrush(IconOff),
+            new SolidColorBrush(DesignTokens.Desktop.Palette.AccentForeground),
+            card.Level);
+        picture.Width = picture.Height = _mic.Icon.Width;
+        _mic.Icon.Child = picture;
+    }
+
+    private void PaintBar()
+    {
+        _barHost.Child = PanelFrame.EditBar(_settings.Locked, _settings.ClickThrough);
+        _barLitTarget = null;
+    }
+
+    private void OnBarMoved(object? sender, PointerEventArgs e)
+    {
+        if (_barHost.Child is not Visual root)
             return;
 
-        if (TryGetPlatformHandle()?.Handle is not { } handle || handle == IntPtr.Zero)
+        var under = OverlayTargets.At(root, e.GetPosition(root));
+        LightBar(Lit.Lights(under, editMode: true) ? under : null);
+    }
+
+    private void LightBar(OverlayTarget? target)
+    {
+        if (target == _barLitTarget || _barHost.Child is not Visual root)
             return;
+
+        _barLitTarget = target;
+        _barLit.Show(root, target, DesignTokens.Vr);
+    }
+
+    /// <summary>
+    /// A press on the bar: the lock and the hand change the settings. Anywhere else on it moves the
+    /// panel, unless it is locked, and two quick presses there put it back in its usual spot.
+    /// </summary>
+    private void OnBarPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_barHost.Child is not Visual root || !e.GetCurrentPoint(_barHost).Properties.IsLeftButtonPressed)
+            return;
+
+        e.Handled = true;
+
+        switch (OverlayTargets.At(root, e.GetPosition(root)))
+        {
+            case OverlayTarget.Lock:
+                SwitchesChanged?.Invoke(_settings with { Locked = !_settings.Locked });
+                break;
+            case OverlayTarget.ClickThrough:
+                SwitchesChanged?.Invoke(_settings with { ClickThrough = !_settings.ClickThrough });
+                break;
+            default:
+                if (_settings.Locked)
+                    break;
+
+                if (e.ClickCount >= 2)
+                    BackToTheUsualSpot(e);
+                else
+                    StartDrag(e);
+
+                break;
+        }
+    }
+
+    private void BackToTheUsualSpot(PointerPressedEventArgs e)
+    {
+        _drag = null;
+        e.Pointer.Capture(null);
+
+        if (_settings.Placed is not null)
+            SwitchesChanged?.Invoke(_settings with { Placed = null });
+
+        WatchTheMouseWhileNeeded();
+    }
+
+    /// <summary>
+    /// A press on a bubble. Outside edit mode, or locked, it answers at once. In edit mode it waits:
+    /// a mouse that moves is dragging the panel, and one let go where it was is a click. With the
+    /// hand on only Dictate's bubble answers.
+    /// </summary>
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+
+        var at = e.GetPosition(this);
+        var movable = _editMode && !_settings.Locked && !_settings.ClickThrough;
+
+        // Beside the panel, which is only there while the edit bar is the wider of the two.
+        if (at.X >= _panel.Width)
+        {
+            if (movable)
+                StartDrag(e);
+
+            return;
+        }
+
+        var mic = at.X >= _micFrom;
+        if (!mic && _settings.ClickThrough)
+            return;
+
+        e.Handled = true;
+
+        if (movable)
+        {
+            _pressed = (PointerOnScreen(e), mic);
+            e.Pointer.Capture(this);
+        }
+        else
+        {
+            Fire(mic);
+        }
+    }
+
+    private void Fire(bool mic)
+    {
+        if (mic)
+            DictateClicked?.Invoke();
+        else
+            Clicked?.Invoke();
+    }
+
+    private void OnMoved(object? sender, PointerEventArgs e)
+    {
+        if (_pressed is { } pressed)
+        {
+            var moved = PointerOnScreen(e) - pressed.Pointer;
+            if (Math.Abs(moved.X) <= DragFrom && Math.Abs(moved.Y) <= DragFrom)
+                return;
+
+            _pressed = null;
+            _drag = (pressed.Pointer, Position);
+        }
+
+        if (_drag is not { } drag)
+            return;
+
+        var now = PointerOnScreen(e);
+        Position = new PixelPoint(drag.From.X + now.X - drag.Pointer.X, drag.From.Y + now.Y - drag.Pointer.Y);
+        e.Handled = true;
+    }
+
+    private void OnReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_pressed is { } pressed)
+        {
+            // Cleared first: letting go of the mouse says the capture is lost.
+            _pressed = null;
+            e.Pointer.Capture(null);
+            Fire(pressed.Mic);
+        }
+        else if (_drag is not null)
+        {
+            EndDrag();
+            e.Pointer.Capture(null);
+        }
+    }
+
+    /// <summary>
+    /// Where the mouse is on the screen. Windows is asked where it can be, because a position measured
+    /// from the window is out of date as soon as the window it is measured from has moved.
+    /// </summary>
+    private PixelPoint PointerOnScreen(PointerEventArgs e)
+        => OperatingSystem.IsWindows() && GetCursorPos(out var mouse)
+            ? new PixelPoint(mouse.X, mouse.Y)
+            : this.PointToScreen(e.GetPosition(this));
+
+    // Moved by following the mouse rather than by Windows' own window drag, which would take the front from the game.
+    private void StartDrag(PointerPressedEventArgs e)
+    {
+        _drag = (PointerOnScreen(e), Position);
+        e.Pointer.Capture(this);
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// The hand lets go. The panel is put back inside the screen if the drag left any of it outside,
+    /// and where it then is becomes its saved spot. A press that moved nothing saves nothing.
+    /// </summary>
+    private void EndDrag()
+    {
+        if (_drag is not { } drag)
+            return;
+
+        _drag = null;
+
+        if (Position != drag.From)
+        {
+            this.BackOnScreen();
+            SwitchesChanged?.Invoke(_settings with { Placed = new DesktopPoint(Position.X, Position.Y) });
+        }
+
+        WatchTheMouseWhileNeeded();
+    }
+
+    /// <summary>
+    /// Whether only parts of the window take clicks: with the hand on, or locked in edit mode, when
+    /// the strips beside the bar have nothing to answer with.
+    /// </summary>
+    private bool PartsOnly => _settings.ClickThrough || (_editMode && _settings.Locked);
+
+    /// <summary>
+    /// Whether a click lands on the window now; otherwise it goes through to the game. With the hand
+    /// on, only over the edit bar or Dictate's bubble; locked in edit mode, only over the bar and
+    /// the panel. And for the whole of a press or a drag. It is never activated either way.
+    /// </summary>
+    private bool TakesClicks => _drag is not null || _pressed is not null || !PartsOnly || _overPart;
+
+    /// <summary>Asks Windows for what <see cref="TakesClicks"/> now says, and lets go of the bar's light once the mouse can no longer be heard.</summary>
+    private void PassOrTakeClicks()
+    {
+        if (_styled)
+            ApplyStyle();
+
+        if (!TakesClicks)
+            LightBar(null);
+    }
+
+    /// <summary>
+    /// Starts or stops watching the mouse, which is only needed while the window is up, only parts of
+    /// it take clicks, and one of them answers: the edit bar or Dictate's bubble.
+    /// </summary>
+    private void WatchTheMouseWhileNeeded()
+    {
+        if (!_closed && IsVisible && PartsOnly && (_editMode || _dictate is not null) && OperatingSystem.IsWindows())
+        {
+            _throughWatch.Start();
+            WatchTheMouse();
+        }
+        else
+        {
+            _throughWatch.Stop();
+            _overPart = false;
+        }
+
+        PassOrTakeClicks();
+    }
+
+    private void WatchTheMouse()
+    {
+        if (!GetCursorPos(out var mouse))
+            return;
+
+        var over = OverBar(mouse) || OverBubbles(mouse);
+        if (_overPart == over)
+            return;
+
+        _overPart = over;
+        PassOrTakeClicks();
+    }
+
+    private bool OverBar(MousePoint mouse)
+        => _barHost.IsVisible
+            && _barHost.Child is { } bar
+            && bar.GetVisualRoot() is not null
+            && Over(bar, new Rect(bar.Bounds.Size), mouse);
+
+    /// <summary>Dictate's bubble always; the whole panel while the hand is off.</summary>
+    private bool OverBubbles(MousePoint mouse)
+    {
+        var from = _settings.ClickThrough ? _micFrom : 0;
+
+        return from < _panel.Width
+            && Over(this, new Rect(from, 0, _panel.Width - from, _metrics.PanelHeight), mouse);
+    }
+
+    private static bool Over(Visual part, Rect inside, MousePoint at)
+    {
+        var topLeft = part.PointToScreen(inside.TopLeft);
+        var bottomRight = part.PointToScreen(inside.BottomRight);
+        return at.X >= topLeft.X && at.X < bottomRight.X && at.Y >= topLeft.Y && at.Y < bottomRight.Y;
+    }
+
+    /// <summary>
+    /// Tells Windows this is a window that is never activated, so VRChat keeps the keyboard, and
+    /// whether a click lands on it now. Windows only; elsewhere the window is still shown without
+    /// being activated.
+    /// </summary>
+    private bool ApplyStyle()
+    {
+        if (!OperatingSystem.IsWindows())
+            return false;
+
+        if (TryGetPlatformHandle()?.Handle is not { } handle || handle == IntPtr.Zero)
+            return false;
 
         try
         {
             var style = (long)GetWindowLongPtrW(handle, GwlExStyle);
-            SetWindowLongPtrW(handle, GwlExStyle, (IntPtr)(style | WsExNoActivate | WsExToolWindow));
-            _styled = true;
+            var wanted = (style | WsExNoActivate | WsExToolWindow) & ~WsExTransparent;
+            if (!TakesClicks)
+                wanted |= WsExTransparent;
+
+            SetWindowLongPtrW(handle, GwlExStyle, (IntPtr)wanted);
+            return true;
         }
         catch (EntryPointNotFoundException)
         {
             // A Windows without the 64-bit entry points: still never activated by being shown.
+            return false;
         }
     }
+
+    private IntPtr KeepFocusOnTheGame(IntPtr window, uint message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message != WmMouseActivate || !TakesClicks)
+            return IntPtr.Zero;
+
+        handled = true;
+        return (IntPtr)MaNoActivate;
+    }
+
+    /// <summary>One bubble: an icon, and a pill under it with its words.</summary>
+    private sealed class Bubble
+    {
+        public Bubble()
+        {
+            Label = new TextBlock
+            {
+                FontWeight = FontWeight.Bold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+
+            // The text keeps the size of VRChat's own labels; a long one makes the pill wider instead.
+            Pill = new Border { CornerRadius = new CornerRadius(4), Child = Label };
+        }
+
+        public Border Icon { get; } = new() { IsHitTestVisible = false };
+
+        public Border Pill { get; }
+
+        public TextBlock Label { get; }
+
+        public void Place(double left, double width)
+        {
+            Pill.Width = width;
+            Canvas.SetLeft(Pill, left);
+            Canvas.SetLeft(Icon, left + ((width - Icon.Width) / 2));
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MousePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out MousePoint point);
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr GetWindowLongPtrW(IntPtr window, int index);

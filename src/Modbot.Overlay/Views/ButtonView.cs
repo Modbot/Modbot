@@ -316,7 +316,7 @@ public static class ButtonView
     /// </summary>
     /// <param name="struckThrough">True while the panel is showing, when a click hides it.</param>
     /// <param name="background">What the strike is cut out of, so it reads as a gap in the eye.</param>
-    internal static Control Eye(bool struckThrough, IBrush brush, IBrush background, double size = IconSize)
+    public static Control Eye(bool struckThrough, IBrush brush, IBrush background, double size = IconSize)
     {
         var canvas = new Canvas { Width = 24, Height = 24 };
 
