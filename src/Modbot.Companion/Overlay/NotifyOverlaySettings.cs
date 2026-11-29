@@ -62,7 +62,7 @@ public enum ScreenSpot
 /// </param>
 /// <param name="Locked">The panel cannot be picked up, moved or resized.</param>
 /// <param name="ClickThrough">The panel lets controller rays through; only its bar answers.</param>
-/// <param name="Wide">How many times wider than ordinary the panel is drawn, 1 to 2; the pop-ups keep their size.</param>
+/// <param name="Wide">How many times wider than ordinary the panel is drawn, 1 to 2; the pop-ups keep their size only while they all fit in the panel.</param>
 /// <param name="Tall">How many times taller than ordinary the panel is drawn, 1 to 2; it shows more pop-ups.</param>
 public sealed record NotifyOverlaySettings(
     bool On = true,
