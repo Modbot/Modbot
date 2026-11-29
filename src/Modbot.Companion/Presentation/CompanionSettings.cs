@@ -234,6 +234,26 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             : this with { DesktopChatSpots = DesktopChatSpots.With(number, spot.Clamped()) };
 
     /// <summary>
+    /// Modbot's button and Dictate's on a monitor: where a hand left the pair, and its lock and
+    /// hand. Saved as the <c>desktopBubble</c> object.
+    /// </summary>
+    public DesktopBubbleSettings DesktopBubble { get; init; } = DesktopBubbleSettings.Default;
+
+    /// <summary>Each pop-up chat window's own lock and hand, by number, saved as the <c>desktopChatSwitches</c> object.</summary>
+    public ChatSpots<ChatSwitches> DesktopChatSwitches { get; init; } = ChatSpots<ChatSwitches>.None;
+
+    /// <summary>
+    /// The lock and hand of pop-up chat <paramref name="number"/>'s window. A chat with none of its
+    /// own starts from the ones saved with <see cref="DesktopOverlay"/>.
+    /// </summary>
+    public ChatSwitches DesktopChatSwitchesFor(int number)
+        => DesktopChatSwitches.For(number) ?? new ChatSwitches(DesktopOverlay.Locked, DesktopOverlay.ClickThrough);
+
+    /// <summary>These settings with pop-up chat <paramref name="number"/>'s lock and hand replaced.</summary>
+    public CompanionSettings WithDesktopChatSwitches(int number, ChatSwitches switches)
+        => this with { DesktopChatSwitches = DesktopChatSwitches.With(number, switches) };
+
+    /// <summary>
     /// The stick shortcut for the show and hide button, from the SteamVR page's <strong>Shortcut</strong>
     /// and <strong>Hold time</strong> choices, written as <c>"overlayButtonStick"</c> (<c>"right"</c>,
     /// <c>"left"</c> or <c>"off"</c>), <c>"overlayButtonDirection"</c> (<c>"back"</c>, <c>"forward"</c>,
@@ -402,6 +422,10 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
 
     public const string DesktopChatSpotsField = "desktopChatSpots";
 
+    public const string DesktopBubbleField = "desktopBubble";
+
+    public const string DesktopChatSwitchesField = "desktopChatSwitches";
+
     public const string OverlayButtonStickField = "overlayButtonStick";
 
     public const string OverlayButtonDirectionField = "overlayButtonDirection";
@@ -484,6 +508,8 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             OverlayChatSpots = ChatSpots<OverlayPlacement>.FromJson(
                 shape?.OverlayChatSpots, spot => spot is JsonObject ? OverlayPlacement.FromJson(spot) : null),
             DesktopChatSpots = ChatSpots<DesktopChatSpot>.FromJson(shape?.DesktopChatSpots, DesktopChatSpot.FromJson),
+            DesktopBubble = DesktopBubbleSettings.FromJson(shape?.DesktopBubble),
+            DesktopChatSwitches = ChatSpots<ChatSwitches>.FromJson(shape?.DesktopChatSwitches, ChatSwitches.FromJson, first: 1),
             OverlayButtonShortcut = new ButtonShortcut(
                 ButtonShortcut.ParseStick(shape?.OverlayButtonStick),
                 ButtonShortcut.ParseDirection(shape?.OverlayButtonDirection),
@@ -842,7 +868,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     {
         ArgumentNullException.ThrowIfNull(desktopOverlay);
 
-        return SaveField(path, DesktopOverlayField, new JsonObject
+        var shape = new JsonObject
         {
             ["on"] = desktopOverlay.On,
             ["shortcut"] = desktopOverlay.ShortcutOrDefault,
@@ -851,7 +877,26 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             ["dictateShortcut"] = desktopOverlay.DictateShortcutOrNone,
             ["wide"] = DesktopPanelSize.Clamp(desktopOverlay.Wide),
             ["tall"] = DesktopPanelSize.Clamp(desktopOverlay.Tall),
-        });
+        };
+
+        if (desktopOverlay.Placed is not null)
+            shape["placed"] = desktopOverlay.Placed.ToJson();
+
+        return SaveField(path, DesktopOverlayField, shape);
+    }
+
+    /// <summary>Writes where the button pair on a monitor was left and its two switches as the <c>desktopBubble</c> object, keeping every other field.</summary>
+    public static bool SaveDesktopBubble(string path, DesktopBubbleSettings bubble)
+    {
+        ArgumentNullException.ThrowIfNull(bubble);
+        return SaveField(path, DesktopBubbleField, bubble.ToJson());
+    }
+
+    /// <summary>Writes each pop-up chat window's lock and hand as the <c>desktopChatSwitches</c> object, keeping every other field.</summary>
+    public static bool SaveDesktopChatSwitches(string path, ChatSpots<ChatSwitches> switches)
+    {
+        ArgumentNullException.ThrowIfNull(switches);
+        return SaveField(path, DesktopChatSwitchesField, switches.ToJson(one => one.ToJson()));
     }
 
     private static DesktopOverlaySettings FromShape(DesktopOverlayShape? desktopOverlay) => desktopOverlay is null
@@ -867,7 +912,8 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             desktopOverlay.ShowButton ?? true,
             string.IsNullOrWhiteSpace(desktopOverlay.DictateShortcut) ? null : desktopOverlay.DictateShortcut.Trim(),
             DesktopPanelSize.Clamp(desktopOverlay.Wide ?? 1),
-            DesktopPanelSize.Clamp(desktopOverlay.Tall ?? 1));
+            DesktopPanelSize.Clamp(desktopOverlay.Tall ?? 1),
+            DesktopPoint.FromJson(desktopOverlay.Placed));
 
     /// <summary>
     /// Writes the whole <c>notifyOverlay</c> object, keeping every other field in the file. The
@@ -1087,7 +1133,9 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         [property: JsonPropertyName("showModbotButton")] bool? ShowModbotButton = null,
         [property: JsonPropertyName("popUpSeconds")] float? PopUpSeconds = null,
         [property: JsonPropertyName("overlayOpacity")] int? OverlayOpacity = null,
-        [property: JsonPropertyName("popUpSpot")] string? PopUpSpot = null);
+        [property: JsonPropertyName("popUpSpot")] string? PopUpSpot = null,
+        [property: JsonPropertyName("desktopBubble")] JsonObject? DesktopBubble = null,
+        [property: JsonPropertyName("desktopChatSwitches")] JsonObject? DesktopChatSwitches = null);
 
     private sealed record TalkShape(
         [property: JsonPropertyName("on")] bool? On,
@@ -1119,7 +1167,8 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         [property: JsonPropertyName("showButton")] bool? ShowButton,
         [property: JsonPropertyName("dictateShortcut")] string? DictateShortcut,
         [property: JsonPropertyName("wide")] double? Wide,
-        [property: JsonPropertyName("tall")] double? Tall);
+        [property: JsonPropertyName("tall")] double? Tall,
+        [property: JsonPropertyName("placed")] JsonObject? Placed = null);
 
     private sealed record NotificationsShape(
         [property: JsonPropertyName("bleep")] bool? Bleep,

@@ -59,10 +59,11 @@ public sealed class ChatSpots<T> where T : class
     }
 
     /// <summary>
-    /// Reads the object. A name that is not a number from 2 up, and a spot that cannot be read, are
-    /// left out: that number then opens at its cascade spot.
+    /// Reads the object. A name that is not a number from <paramref name="first"/> up, and a spot
+    /// that cannot be read, are left out: that number then opens at its cascade spot.
     /// </summary>
-    public static ChatSpots<T> FromJson(JsonNode? node, Func<JsonNode?, T?> read)
+    /// <param name="first">The lowest chat number the object holds: 2 for spots, whose first has its own field.</param>
+    public static ChatSpots<T> FromJson(JsonNode? node, Func<JsonNode?, T?> read, int first = 2)
     {
         ArgumentNullException.ThrowIfNull(read);
 
@@ -74,7 +75,7 @@ public sealed class ChatSpots<T> where T : class
         foreach (var (name, value) in json)
         {
             if (int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
-                && number >= 2
+                && number >= first
                 && read(value) is { } spot)
             {
                 spots[number] = spot;

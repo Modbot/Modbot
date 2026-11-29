@@ -31,12 +31,18 @@ namespace Modbot.Companion.Presentation;
 /// <param name="Seconds">How long one notification stays before it clears itself.</param>
 /// <param name="Wide">How many times its ordinary width the window was dragged to, from 1 to 2 (<see cref="DesktopPanelSize"/>).</param>
 /// <param name="Tall">How many times its ordinary height the window was dragged to, from 1 to 2.</param>
+/// <param name="Placed">Where a hand left the window, or null for <paramref name="Spot"/>.</param>
+/// <param name="Locked">The window cannot be dragged.</param>
+/// <param name="ClickThrough">Clicks go through to the game.</param>
 public sealed record DesktopNotifySettings(
     bool On = true,
     ScreenSpot Spot = ScreenSpot.BottomRight,
     float Seconds = DesktopNotifySettings.DefaultSeconds,
     double Wide = 1,
-    double Tall = 1)
+    double Tall = 1,
+    DesktopPoint? Placed = null,
+    bool Locked = false,
+    bool ClickThrough = false)
 {
     public const float DefaultSeconds = 6f;
 
@@ -147,14 +153,21 @@ public sealed record DesktopNotifySettings(
     {
         var settings = Clamped();
 
-        return new JsonObject
+        var json = new JsonObject
         {
             ["on"] = settings.On,
             ["spot"] = settings.Spot.ToString().ToLowerInvariant(),
             ["seconds"] = settings.Seconds,
             ["wide"] = settings.Wide,
             ["tall"] = settings.Tall,
+            ["locked"] = settings.Locked,
+            ["clickThrough"] = settings.ClickThrough,
         };
+
+        if (settings.Placed is not null)
+            json["placed"] = settings.Placed.ToJson();
+
+        return json;
     }
 
     /// <summary>
@@ -184,7 +197,10 @@ public sealed record DesktopNotifySettings(
             spot,
             Number(json, "seconds", absent.Seconds),
             Times(json, "wide"),
-            Times(json, "tall")).Clamped();
+            Times(json, "tall"),
+            DesktopPoint.FromJson(json["placed"]),
+            Flag(json, "locked", absent.Locked),
+            Flag(json, "clickThrough", absent.ClickThrough)).Clamped();
     }
 
     private static string? Text(JsonObject json, string field)
