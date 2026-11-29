@@ -181,6 +181,52 @@ public class OverlayDriverClientsTests
     }
 
     [Fact]
+    public async Task TappingAnInstanceTabShowsThatClientsInstance()
+    {
+        var (driver, presenter) = Build();
+        driver.FollowClients(
+        [
+            Client(Main, Location("1"), "The Pub", "Jo"),
+            Client(Second, Location("2"), "The Park", "Kai"),
+        ]);
+
+        driver.Tap(new Overlay.Interaction.OverlayTarget.ShowInstance(Second));
+
+        Assert.Equal(["Kai"], Names(await Tick(driver, presenter)));
+    }
+
+    /// <summary>
+    /// A tap can land after the log has said who is where a client has just gone, and before the loop
+    /// has been told it went there.
+    /// </summary>
+    [Fact]
+    public async Task ChoosingKeepsTheLogsRowsForWhereAClientHasJustGone()
+    {
+        var (driver, presenter) = Build();
+        driver.FollowClients(
+        [
+            Client(Main, Location("1"), "The Pub", "Jo"),
+            Client(Second, Location("2"), "The Park", "Kai"),
+        ]);
+
+        driver.NoteObserved(
+        [
+            new ObservedPresence(PresenceKind.Joined, new DateTime(2026, 11, 29, 21, 0, 0, DateTimeKind.Unspecified), "usr_Lou", "Lou", Location("3")),
+        ]);
+        driver.ChooseInstance(Second);
+        driver.FollowClients(
+        [
+            Client(Main, Location("1"), "The Pub", "Jo"),
+            Client(Second, Location("3"), "The Beach", "Lou"),
+        ]);
+        driver.GoTo(OverlayPage.Events);
+
+        var screen = await Tick(driver, presenter);
+
+        Assert.Equal(["Lou"], screen.EventsOrNone.Select(e => e.Person?.DisplayName));
+    }
+
+    [Fact]
     public async Task TheChoiceFollowsTheChosenClientWhenItMoves()
     {
         var (driver, presenter) = Build();

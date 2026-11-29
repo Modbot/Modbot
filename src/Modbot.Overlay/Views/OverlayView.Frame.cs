@@ -40,15 +40,16 @@ public sealed partial class OverlayView
     public readonly record struct WindowFrame(byte Alpha, bool Rounded);
 
     /// <summary>
-    /// Whether the headset draws the screen in the frame. Nothing is framed that is not a list: the idle
-    /// screen draws nothing, and the wrist card is four large lines that are already drawn for a panel a
-    /// sixth of the size.
+    /// Whether the headset draws the screen in the frame. Nothing is framed that is not a list or the
+    /// instance tabs: the idle screen draws nothing unless it has those, and the wrist card is four
+    /// large lines that are already drawn for a panel a sixth of the size.
     /// </summary>
     public static bool IsFramed(OverlayScreen screen)
     {
         ArgumentNullException.ThrowIfNull(screen);
 
-        return screen.Page is not OverlayPage.Wrist && !(screen.IsIdle && !screen.ShowIdleCard);
+        return screen.Page is not OverlayPage.Wrist
+            && !(screen.IsIdle && !screen.ShowIdleCard && !screen.OffersInstancesWhileIdle);
     }
 
     /// <summary>Whether a press landed on the title strip of a tree from <see cref="BuildFramed"/>, or on something in it.</summary>

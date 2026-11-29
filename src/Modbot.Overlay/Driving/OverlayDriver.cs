@@ -375,17 +375,21 @@ public sealed class OverlayDriver : IDisposable
             return;
 
         _chosenClient = client;
-        ApplyShownClient();
+
+        // A choice can land before the loop has heard where the clients are now, while the log's
+        // rows for where one has just gone are already in. Nobody has left an instance by being
+        // chosen between, so nothing held is dropped here.
+        ApplyShownClient(dropGone: false);
     }
 
     private RunningClient? ShownClient()
         => _clients.FirstOrDefault(c => c.LogFile == _chosenClient) ?? (_clients.Count > 0 ? _clients[0] : null);
 
-    private void ApplyShownClient()
+    private void ApplyShownClient(bool dropGone = true)
     {
         var shown = ShownClient();
 
-        MoveTo(shown?.Instance, [.. _clients.Select(c => c.Instance).OfType<InstanceLocation>().Distinct()]);
+        MoveTo(shown?.Instance, [.. _clients.Select(c => c.Instance).OfType<InstanceLocation>().Distinct()], dropGone);
 
         ArrivedAt = shown?.ArrivedAt;
         ModeratorId = shown?.ModeratorId;
@@ -489,7 +493,7 @@ public sealed class OverlayDriver : IDisposable
 
     /// <param name="shown">The instance the panel is to show, or null for none.</param>
     /// <param name="live">Every instance a running client is in.</param>
-    private void MoveTo(InstanceLocation? shown, IReadOnlyCollection<InstanceLocation> live)
+    private void MoveTo(InstanceLocation? shown, IReadOnlyCollection<InstanceLocation> live, bool dropGone = true)
     {
         var previous = _instance;
         var changed = !Equals(previous, shown);
@@ -508,10 +512,13 @@ public sealed class OverlayDriver : IDisposable
         if (shown is not null)
             held.Add(shown);
 
-        _localEvents.RemoveAll(e => !held.Any(instance => IsIn(instance, e.InstanceId, e.WorldId)));
+        if (dropGone)
+        {
+            _localEvents.RemoveAll(e => !held.Any(instance => IsIn(instance, e.InstanceId, e.WorldId)));
 
-        foreach (var gone in _states.Keys.Where(instance => !held.Contains(instance)).ToList())
-            _states.Remove(gone);
+            foreach (var gone in _states.Keys.Where(instance => !held.Contains(instance)).ToList())
+                _states.Remove(gone);
+        }
 
         if (!changed)
             return;
@@ -827,6 +834,9 @@ public sealed class OverlayDriver : IDisposable
                 break;
             case OverlayTarget.GoTo tab:
                 GoTo(tab.Page);
+                break;
+            case OverlayTarget.ShowInstance instance:
+                ChooseInstance(instance.Client);
                 break;
             case OverlayTarget.Person person:
                 _ = OpenPersonAsync(person.SubjectId);

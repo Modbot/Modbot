@@ -208,6 +208,19 @@ public sealed partial class OverlayView
         //
         // The Talk buttons are the same: swapping the microphone is something to do in any instance.
         // So is Dictate, which is on the panel wherever AI Chat is.
+
+        // The instance tabs are the one thing that brings the frame up with nothing to list: with the
+        // shown client between worlds, they are the only way to where another client is.
+        if (screen.OffersInstancesWhileIdle)
+        {
+            var offered = new StackPanel { Spacing = 14, Children = { Backed(InstanceTabs(screen, V), fill: true) } };
+
+            if (screen.Clips.IsVisible || screen.Talk.IsVisible)
+                offered.Children.Add(ClipsAndTalk(screen.Clips, screen.Talk));
+
+            return Framed(offered, screen.Cursor);
+        }
+
         if (screen.IsIdle && !screen.ShowIdleCard)
         {
             var ownDictate = screen.Dictate is not null && !_stripHoldsDictate;
@@ -258,6 +271,11 @@ public sealed partial class OverlayView
 
         if (screen.Alert is { } alert)
             stack.Children.Add(AlertCard(alert, screen.GroupLabel));
+
+        // Which VRChat client's instance this is, over the tabs for what to see about it. Only
+        // there while there is more than one to choose between.
+        if (screen.Instances is { Count: > 0 })
+            stack.Children.Add(Backed(InstanceTabs(screen, V), fill: true));
 
         stack.Children.Add(Backed(VRChatTabs(screen, V), fill: true));
 
@@ -654,6 +672,40 @@ public sealed partial class OverlayView
         return row;
     }
 
+    /// <summary>How many instance tabs stand side by side before the next ones wrap under them.</summary>
+    private const int InstanceTabsAcross = 2;
+
+    /// <summary>
+    /// One tab for each instance there is to choose between, the one showing marked as the chosen page
+    /// tab is. Two to a row, so that each keeps room for a world's name; a longer name is cut with an
+    /// ellipsis inside its own half.
+    /// </summary>
+    private Control InstanceTabs(OverlayScreen screen, VRChatLook v)
+    {
+        var instances = screen.Instances ?? [];
+        var across = Math.Min(instances.Count, InstanceTabsAcross);
+        var grid = new Grid { ColumnSpacing = 10, RowSpacing = 10 };
+
+        for (var column = 0; column < across; column++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+
+        for (var i = 0; i < instances.Count; i++)
+        {
+            if (i % across == 0)
+                grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+
+            var instance = instances[i];
+            var label = TabLabel(v, instance.Label, instance.Shown);
+            var tab = TabButton(v, instance.Shown, new OverlayTarget.ShowInstance(instance.Client), label);
+
+            Grid.SetRow(tab, i / across);
+            Grid.SetColumn(tab, i % across);
+            grid.Children.Add(tab);
+        }
+
+        return grid;
+    }
+
     private Control VRChatTab(VRChatLook v, string caption, string icon, OverlayPage page, OverlayPage showing)
     {
         var chosen = page == showing;
@@ -674,23 +726,33 @@ public sealed partial class OverlayView
         glyph.Margin = new Thickness(0, 0, 10, 0);
         DockPanel.SetDock(glyph, Avalonia.Controls.Dock.Left);
 
+        var label = TabLabel(v, caption, chosen);
+
+        return TabButton(v, chosen, new OverlayTarget.GoTo(page), new DockPanel { LastChildFill = true, Children = { glyph, label } });
+    }
+
+    private TextBlock TabLabel(VRChatLook v, string caption, bool chosen)
+    {
         var label = Text(caption, 18, chosen ? v.BrightText : v.Text, FontWeight.ExtraBold);
         label.VerticalAlignment = VerticalAlignment.Center;
-
-        // Standing up, as VRChat's buttons do: a lighter edge along the top and a darker one along
-        // the bottom, and the one showing in the highlights colour at full strength.
-        return new Border
-        {
-            Tag = new OverlayTarget.GoTo(page),
-            Background = chosen ? v.Bright : v.Button,
-            BorderBrush = chosen ? v.RaisedBrightEdge : v.RaisedEdge,
-            BorderThickness = new Thickness(VRChatLook.EdgeWidth),
-            CornerRadius = new CornerRadius(VRChatLook.CardRadius),
-            BoxShadow = v.CardShadow,
-            Padding = new Thickness(12, 10),
-            Child = new DockPanel { LastChildFill = true, Children = { glyph, label } },
-        };
+        return label;
     }
+
+    /// <summary>
+    /// A tab's button, standing up as VRChat's buttons do: a lighter edge along the top and a darker
+    /// one along the bottom, and the one showing in the highlights colour at full strength.
+    /// </summary>
+    private static Border TabButton(VRChatLook v, bool chosen, OverlayTarget target, Control content) => new()
+    {
+        Tag = target,
+        Background = chosen ? v.Bright : v.Button,
+        BorderBrush = chosen ? v.RaisedBrightEdge : v.RaisedEdge,
+        BorderThickness = new Thickness(VRChatLook.EdgeWidth),
+        CornerRadius = new CornerRadius(VRChatLook.CardRadius),
+        BoxShadow = v.CardShadow,
+        Padding = new Thickness(12, 10),
+        Child = content,
+    };
 
     /// <summary>
     /// A list's filters behind one Filters button, which says how many are on. Opened, each filter

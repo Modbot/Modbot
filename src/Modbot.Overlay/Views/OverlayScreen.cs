@@ -262,6 +262,14 @@ public sealed record OverlayScreen(
     /// </summary>
     public bool IsIdle => GroupLabel is null && Roster.Value is null && Alert is null && Health is null && !NotSynced;
 
+    /// <summary>
+    /// An idle screen that still has instances to choose between: the shown client is in none and
+    /// another is in one. The main panel draws their tabs, which are the only way there. The wrist
+    /// has no tabs.
+    /// </summary>
+    public bool OffersInstancesWhileIdle
+        => IsIdle && !ShowIdleCard && Instances is { Count: > 0 } && Page is not OverlayPage.Wrist;
+
     /// <summary>The overlay when the moderator is not in any managed group's instance.</summary>
     public static OverlayScreen Idle { get; } = new(
         null,

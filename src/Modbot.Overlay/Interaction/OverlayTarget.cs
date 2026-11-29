@@ -30,6 +30,13 @@ public abstract record OverlayTarget
     /// <summary>A tab across the top of the panel. Tapping it shows that screen.</summary>
     public sealed record GoTo(Views.OverlayPage Page) : OverlayTarget;
 
+    /// <summary>
+    /// One of the tabs naming the instances the running VRChat clients are in. Tapping it shows
+    /// that client's instance.
+    /// </summary>
+    /// <param name="Client">The client, as <see cref="Views.InstanceChoice.Client"/> names it.</param>
+    public sealed record ShowInstance(string Client) : OverlayTarget;
+
     /// <summary>The person screen's Refresh: read that one person's summary again.</summary>
     /// <remarks>
     /// A read, and the only one a tap can ask for. There is deliberately no target that acts on a
