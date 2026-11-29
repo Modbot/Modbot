@@ -1,5 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.VisualTree;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.Presentation;
 
@@ -52,9 +56,22 @@ public sealed partial class MainWindow
         private readonly Slider _opacity = SharedSlider(SharedOverlaySettings.MinimumOpacity, SharedOverlaySettings.MaximumOpacity);
         private readonly Dictionary<ScreenSpot, Button> _spots = [];
 
+        /// <summary>The pointer that last pressed one of the sliders, to ask whether it still holds it.</summary>
+        private IPointer? _pointer;
+
         public SharedOverlayCopy(MainWindow window)
         {
             _window = window;
+
+            // On the way down, because the slider marks a press on its track as handled.
+            foreach (var slider in new[] { _seconds, _opacity })
+            {
+                slider.AddHandler(
+                    InputElement.PointerPressedEvent,
+                    (_, e) => _pointer = e.Pointer,
+                    RoutingStrategies.Tunnel,
+                    handledEventsToo: true);
+            }
 
             _editMode.Content = Ui.Text("Edit mode", Ui.T.Density.TextSmall, Ui.T.TextBrush);
             _editMode.VerticalAlignment = VerticalAlignment.Center;
@@ -145,9 +162,9 @@ public sealed partial class MainWindow
             Ui.SetPrimary(_vrchatColours, snapshot.VRChatColours);
             _showButton.IsChecked = snapshot.OverlayButtonOn;
 
-            Refill(_seconds, shared.PopUpSeconds);
+            Follow(_seconds, shared.PopUpSeconds);
             _secondsLabel.Text = SecondsText(shared.PopUpSeconds);
-            Refill(_opacity, shared.Opacity);
+            Follow(_opacity, shared.Opacity);
             _opacityLabel.Text = OpacityText(shared.Opacity);
 
             // Pop-ups that either surface has been moved off the spot are on no spot, so none is
@@ -158,6 +175,24 @@ public sealed partial class MainWindow
             foreach (var (spot, button) in _spots)
                 Ui.SetPrimary(button, spot == shared.PopUpSpot && !movedByHand);
         });
+
+        /// <summary>
+        /// Puts a slider's thumb where the value is, unless it is being dragged right now.
+        /// </summary>
+        /// <remarks>
+        /// Not <see cref="Refill"/>: a slider keeps focus after a click, and its thumb would then
+        /// stay behind a change made elsewhere, with minus and plus stepping from the old value.
+        /// An arrow key, minus or plus saves its value before this runs again, so there is nothing
+        /// for it to pull back.
+        /// </remarks>
+        private void Follow(Slider slider, double value)
+        {
+            var dragged = _pointer?.Captured is Visual held
+                && (ReferenceEquals(held, slider) || slider.IsVisualAncestorOf(held));
+
+            if (!dragged && Math.Abs(slider.Value - value) > 0.001)
+                slider.Value = value;
+        }
 
         private static string SecondsText(float seconds) => $"Pop-up stays {seconds:0} s";
 
