@@ -224,21 +224,22 @@ the file:
 | `vrchatLogFolder` | blank | The [VRChat log folder](#vrchat-log-folder). |
 | `overlayOn` | `true` | The **Overlay on** switch on the **SteamVR** page. `false` stops the main headset panel entirely. See [Turning it off](/companion/overlay#turning-it-off). |
 | `overlayButtonPlace` | `corner` | Where the [show and hide button](/companion/overlay#the-show-and-hide-button) sits, the **Button place** choice on the **SteamVR** page: `corner` or `wrist`. Anything else is the corner. Whether the panel is hidden is not saved. |
-| `overlayButtonOn` | `true` | The **Show VR button** switch on the **SteamVR** page and on the [Modbot tab](/companion/overlay#the-modbot-tab-in-the-steamvr-dashboard) in the SteamVR dashboard. `false` takes the [show and hide button](/companion/overlay#the-show-and-hide-button) out of the headset; the stick shortcut still works. A file without it reads as on. |
+| `showModbotButton` | `true` | **Show Modbot button** on the [Overlay card](#overlay-card) and on the [dashboard tab](/companion/overlay#the-modbot-tab-in-the-steamvr-dashboard). `false` hides the [show and hide button](/companion/overlay#the-show-and-hide-button) in the headset and the [bubble](/companion/overlay#the-desktop-overlay-and-its-bubble) on a monitor. The stick shortcut and the desktop overlay's keys still work. |
+| `popUpSeconds` | `6` | **Pop-up stays** on the [Overlay card](#overlay-card): how long one pop-up stays, in the headset and on a monitor, 2 to 30 seconds. |
+| `overlayOpacity` | `90` | **Opacity** on the [Overlay card](#overlay-card), in the headset and on a monitor, 10 to 100. |
+| `popUpSpot` | `topright` | **Where pop-ups appear** on the [Overlay card](#overlay-card), in the headset and on a monitor: `topleft`, `topmiddle`, `topright`, `bottomleft`, `bottommiddle` or `bottomright`. |
+| `vrchatColours` | `false` on a new install | **Colours** on the [Overlay card](#overlay-card): `false` is **Modbot**, `true` is **VRChat**. A settings file you already had that does not have this field reads as `true`. |
 | `overlayButtonSpots` | none | Where you left the button in each place, written when you move it or press **Lock** or the hand on its bar: a `corner` and a `wrist` object, each shaped like the `overlay` object. A place missing from it, and a file with no such field, start from that place's own spot. |
 | `overlayButtonStick` | `right` | Which thumbstick the button's [stick shortcut](/companion/overlay#the-stick-shortcut) listens to, the **Shortcut** choice on the **SteamVR** page: `right`, `left` or `off`. Anything else is the right one. |
 | `overlayButtonDirection` | `back` | Which way that stick is held: `back`, `forward`, `left` or `right`. Anything else is back. It is kept while the stick is `off`. |
 | `overlayButtonHold` | `5` | How many seconds the stick is held, the **Hold time** choice on the **SteamVR** page. The page offers 2, 3, 5 and 8; the file may say any whole number from 1 to 30, and anything outside is moved to the nearest. |
 | `overlayGripSensitivity` | `10` | How lightly a squeeze takes hold of the panel, the **Grip sensitivity** slider on the **SteamVR** page and on the [dashboard tab](/companion/overlay#the-modbot-tab-in-the-steamvr-dashboard): 1 to 14, the higher the lighter. Anything outside is moved to the nearest. |
 | `notifyOverlay.on` | `true` | Whether the notification overlay is drawn. See [Notification overlay](#notification-overlay). |
-| `notifyOverlay.spot` | `topright` | Where on the screen it sits: `topleft`, `topmiddle`, `topright`, `bottomleft`, `bottommiddle` or `bottomright`. |
 | `notifyOverlay.across` | `0` | Fine adjustment left or right, in metres, -1 to 1. |
 | `notifyOverlay.down` | `0` | Fine adjustment up or down, in metres, -1 to 1. |
 | `notifyOverlay.distance` | `1.0` | How far ahead of your head it sits, in metres, 0.3 to 3. |
 | `notifyOverlay.width` | `0.35` | How wide the pop-ups are, in metres, 0.1 to 1.5. |
-| `notifyOverlay.opacity` | `0.95` | 0.1 to 1. |
-| `notifyOverlay.seconds` | `6` | How long one pop-up stays, 2 to 30. |
-| `notifyOverlay.placed` | absent | Where you put it with a controller, relative to your head. Absent means it sits on its `spot`. |
+| `notifyOverlay.placed` | absent | Where you put it with a controller, relative to your head. Absent means it sits on `popUpSpot`. |
 | `notifyOverlay.locked` | `false` | The lock on its bar. |
 | `notifyOverlay.clickThrough` | `false` | The hand on its bar. |
 | `notifyOverlay.wide` | `1` | How many times wider than ordinary the panel was made with its [resize corner](/companion/overlay#the-resize-corner), 1 to 2. |
@@ -246,15 +247,17 @@ the file:
 | `desktopOverlay.on` | `false` | Whether the window over VRChat is available. See [Desktop overlay](#desktop-overlay). |
 | `desktopOverlay.shortcut` | `mod+alt+m` | The keys that bring it up, `mod` meaning Ctrl. A combination the client cannot ask Windows for falls back to the default. |
 | `desktopOverlay.dictateShortcut` | absent | The keys that start and stop [Dictate](/companion/dictate#on-the-desktop), written the same way. Absent means none; a combination the client cannot ask Windows for is read as none. |
-| `desktopOverlay.opacity` | `90` | 20 to 100. |
 | `desktopOverlay.locked` | `false` | The lock on the bar below its panel: the window cannot be dragged. |
 | `desktopOverlay.clickThrough` | `false` | The hand on the bar below its panel: clicks on the panel go to VRChat. |
-| `desktopOverlay.showButton` | `true` | Whether Modbot's button shows in VRChat's row of key hints. |
 | `desktopOverlay.wide`, `desktopOverlay.tall` | `1` | How many times wider and taller than ordinary the window was made with its [resize corner](/companion/overlay#the-resize-corner), 1 to 2. |
+| `desktopOverlay.placed` | absent | Where you dragged the window. Absent means it sits beside VRChat's menu. |
+| `desktopBubble` | absent | Where you dragged the [bubble](/companion/overlay#the-desktop-overlay-and-its-bubble), and its lock and hand (`locked`, `clickThrough`, `placed`). |
+| `desktopChatSwitches` | absent | The lock and the hand of each [chat](/companion/dictate#chats) window on a monitor, by the chat's number. |
 | `desktopNotifyOverlay.on` | `true` on a new install, `false` if you already had a settings file | Whether notifications appear in a corner of your screen. See [Notification overlay on a monitor](#notification-overlay-on-a-monitor). |
-| `desktopNotifyOverlay.spot` | `bottomright` | Which corner: `topleft`, `topmiddle`, `topright`, `bottomleft`, `bottommiddle` or `bottomright`. |
-| `desktopNotifyOverlay.seconds` | `6` | How long one notification stays, 2 to 30. |
 | `desktopNotifyOverlay.wide`, `desktopNotifyOverlay.tall` | `1` | How many times wider and taller than ordinary the pop-ups' window was made with its [resize corner](/companion/overlay#the-resize-corner), 1 to 2. |
+| `desktopNotifyOverlay.locked` | `false` | The lock on its bar. |
+| `desktopNotifyOverlay.clickThrough` | `false` | The hand on its bar. |
+| `desktopNotifyOverlay.placed` | absent | Where you dragged the pop-ups. Absent means they sit on `popUpSpot`. |
 | `notifications.bleep` | `true` | Whether a short sound plays when you are told something. See [Notification sound](#notification-sound). |
 | `notifications.volume` | `70` | The sound's own volume, 0 to 100, separate from the voice's. |
 | `notifications.trayNoticesShown` | `0` | How many times you have been told the client is still in the tray. It stops after three. |
@@ -356,6 +359,26 @@ including a line each time the client reads new lines from VRChat's log. An unkn
 [Console log modes](/self-hosting/environment-variables#console-log-modes). The log files are always
 text.
 
+## Overlay card
+
+The headset and the desktop share one set of settings, on the **Overlay** card. The card is on both
+the **Settings** page and the **SteamVR** page, so a change on one page shows on the other. Each
+setting works for the headset and the desktop at once.
+
+| On the card | What it does |
+|---|---|
+| **Edit mode** | Shows the [bar](/companion/overlay#the-bar-under-the-panel) with the lock and the hand, and the [resize corner](/companion/overlay#the-resize-corner). |
+| **Colours** | The [colours](/companion/overlay#colours) of the whole overlay: **Modbot** (what a new install starts with) or **VRChat**. |
+| **Show Modbot button** | The [show and hide button](/companion/overlay#the-show-and-hide-button) in the headset and the [bubble](/companion/overlay#the-desktop-overlay-and-its-bubble) on a monitor. |
+| **Pop-up stays** | How long one pop-up stays, 2 to 30 seconds. 6 by default. |
+| **Opacity** | How solid the backgrounds of the panels and pop-ups are, 10% to 100%. 90% by default. The words stay solid, and the headset's show and hide button does not change. |
+| **Where pop-ups appear** | One of six spots. Top right by default. Choosing one puts the pop-ups in the headset and on a monitor on that spot, even ones you moved by hand. No spot is lit after you move either by hand. |
+
+Before 2026-11-28 the headset and the desktop each had their own button switch, opacity, pop-up spot
+and pop-up time. An older settings file is moved over by itself. Where the two were different, the
+headset's value is kept, and the [log](#client-log-level) says so. For opacity, the headset's main
+panel comes first, then the headset's pop-ups, then the desktop.
+
 ## Overlay placement
 
 `overlayOn` is the switch, and it is a field of its own so that moving the panel never rewrites
@@ -363,8 +386,13 @@ it. The placement can be set with the panel switched off, so you can arrange it 
 it on.
 
 The [Modbot tab in the SteamVR dashboard](/companion/overlay#the-modbot-tab-in-the-steamvr-dashboard)
-writes the same fields as the window: `overlayOn`, the `overlay` object's `anchor`, the whole
-`notifyOverlay` object and the `popUp` list of `notificationFilters`.
+saves to the same fields as the window.
+
+On the **SteamVR** page, **Overlay on** is on the **SteamVR** card, with **Button place**,
+**Shortcut**, **Hold time**, **Push speed** and **Grip sensitivity**. The **Placement** card has
+**Fixed to**, **Width**, **Curve** and
+[**Put it back in front of me**](/companion/overlay#put-it-back-in-front-of-me). The page's status
+is in a card at the top.
 
 Where the main headset panel sits, set on the **SteamVR** page or by [holding it](/companion/overlay#holding-it)
 with a controller, and saved as the `overlay` object in `settings.json`:
@@ -374,7 +402,6 @@ with a controller, and saved as the `overlay` object in `settings.json`:
   "anchor": "head",
   "offset": { "x": 0.35, "y": -0.28, "z": -1.0, "qx": 0, "qy": 0, "qz": 0, "qw": 1 },
   "width": 0.45,
-  "opacity": 1,
   "curve": 0,
   "wide": 1,
   "tall": 1
@@ -386,7 +413,6 @@ with a controller, and saved as the `overlay` object in `settings.json`:
 | `anchor` | What the panel is fixed to: `head`, `lefthand` (your left wrist), `righthand` (your right wrist) or `world` (left in the room) | one of those four |
 | `offset` | Where it sits from that anchor: metres as `x`, `y`, `z`, and a turn as `qx`, `qy`, `qz`, `qw` | any |
 | `width` | How wide it is in the headset | 0.12 to 1.5 m |
-| `opacity` | How solid it is | 0.1 to 1 |
 | `curve` | How far it wraps around you | 0 to 1 |
 | `wide`, `tall` | How many times wider and taller than ordinary it was made with its [resize corner](/companion/overlay#the-resize-corner); a panel on a wrist is always 1 | 1 to 2 |
 
@@ -396,13 +422,9 @@ Choosing a wrist moves the panel to the [wrist position](/companion/overlay#on-y
 `width` to 0.16, and leaving a wrist gives back 0.45 — unless you had chosen a width of your own,
 which is kept.
 
-**Colours** on the **SteamVR** page chooses the [colours](/companion/overlay#colours) of the whole
-overlay, in the headset and on the desktop: **Modbot** (what a new install starts with) or
-**VRChat**. It is saved as `vrchatColours`, `false` for **Modbot** and `true` for **VRChat**.
-
 The [show and hide button](/companion/overlay#the-show-and-hide-button) is placed by its own field,
 `overlayButtonPlace`, not by the `overlay` object, so moving the panel never moves the button.
-**Show VR button** on the **SteamVR** page, just above **Button place**, switches the button on or off (`overlayButtonOn`).
+**Show Modbot button** on the [Overlay card](#overlay-card) switches the button on or off.
 **Button place** chooses **Corner** (low and to the left
 of your view) or **Wrist** (your left wrist), the spot the button starts from. Moving the button
 yourself is saved per place in `overlayButtonSpots`. **Shortcut** and **Hold time** beside it choose the
@@ -415,27 +437,28 @@ A second headset panel, fixed in your view, where pop-ups appear: a flagged arri
 fault. It has its own switch and its own placement, and it is drawn whether or not the main panel
 is. Nothing on it can be tapped except the [bar under it](/companion/overlay#the-bar-under-the-panel).
 
-`spot` names the corner or edge it sits in; `across` and `down` move it from there by a few
-centimetres; `distance` is how far ahead of you it floats. `seconds` is how long one pop-up stays
-before it fades. On a monitor at most three pop-ups are drawn at once; on the headset three, and more when the pop-up panel is made taller (up to six at twice its height). Older ones fall off the bottom. The
-pop-ups use the [colours](/companion/overlay#colours) chosen with **Colours**.
+The **Notification overlay** card on the **SteamVR** page has its on switch, its status, **Across**,
+**Down**, **Distance** (how far ahead of you it floats), **Width** and **Put it back**. **Put it
+back** undoes where you moved the pop-ups with these and with a controller. Which spot they sit on,
+how long each one stays and how solid they are come from the [Overlay card](#overlay-card). In the
+headset and on a monitor alike, at most three pop-ups are drawn at once, and more when the pop-ups
+are made taller (up to six at twice the height). Older ones fall off the bottom. On a bottom spot the
+headset pop-ups sit at the foot of their panel, unless you moved the panel by hand. The pop-ups use
+the [colours](/companion/overlay#colours) chosen with **Colours**.
 
 You can also place it with a controller, the same way as the main panel: squeeze the grip on it,
 carry it, push, pull and resize it, then let go. It stays where you let go of it, still fixed to
 your view. While it is unlocked a dashed box shows where it is, even with no pop-ups up, so there
-is something to take hold of; lock it and the box goes. Choosing a spot on the **SteamVR** page puts
-it back on that spot, and two quick grips on it send it back to its spot too.
+is something to take hold of; lock it and the box goes. Choosing a spot in **Where pop-ups appear**
+puts it back on that spot, and two quick grips on it send it back to its spot too.
 
 ```json
 "notifyOverlay": {
   "on": true,
-  "spot": "topright",
   "across": 0,
   "down": 0,
   "distance": 1.0,
   "width": 0.35,
-  "opacity": 0.95,
-  "seconds": 6,
   "wide": 1,
   "tall": 1
 }
@@ -446,7 +469,7 @@ it back on that spot, and two quick grips on it send it back to its spot too.
 The same roster, events and person card as the headset panel, in a window that sits over VRChat on
 a monitor. It is laid out like VRChat's own Users list, with
 [pictures, a banner for your own row and cards](/companion/overlay#how-the-list-looks), in the
-[colours](/companion/overlay#colours) chosen on the **SteamVR** page. Press the shortcut to bring it up and press it again to send it away, or use the
+[colours](/companion/overlay#colours) chosen on the [Overlay card](#overlay-card). Press the shortcut to bring it up and press it again to send it away, or use the
 **Close** button on the window. Escape does not close it, because Escape is how VRChat opens its
 own menu.
 
@@ -465,10 +488,8 @@ The **Dictate** row on the same card records a second shortcut, one that starts 
 "desktopOverlay": {
   "on": false,
   "shortcut": "mod+alt+m",
-  "opacity": 90,
   "locked": false,
   "clickThrough": false,
-  "showButton": true,
   "wide": 1,
   "tall": 1
 }
@@ -483,13 +504,15 @@ A window dragged partly off the screen goes back inside it when you let go; see
 [the desktop overlay and its bubble](/companion/overlay#the-desktop-overlay-and-its-bubble).
 
 While VRChat's window is showing, the window sits in the free space beside VRChat's Esc menu and
-follows VRChat's size, and a small Modbot bubble with the shortcut's key sits in VRChat's top-left
-row of key hints (see [The desktop overlay and its bubble](/companion/overlay#the-desktop-overlay-and-its-bubble)).
+follows VRChat's size, unless you dragged it somewhere else, and a small Modbot bubble with the
+shortcut's key sits in VRChat's top-left
+row of key hints, unless you moved it (see [The desktop overlay and its bubble](/companion/overlay#the-desktop-overlay-and-its-bubble)).
 To do that the client asks Windows where VRChat's window is, how big it is and whether it is
 minimised. It reads no pixels, no keys and nothing from inside VRChat's window, and nothing about it
 is sent anywhere.
 
-Untick **Show Modbot button in VRChat** on the **Desktop overlay** card to hide that bubble, on a monitor and in VR; the shortcut and the overlay keep working.
+Turn **Show Modbot button** off on the [Overlay card](#overlay-card) to hide that bubble, and the
+button in the headset; the shortcut and the overlay keep working.
 
 VRChat in exclusive fullscreen will hide the window. Run VRChat in borderless windowed mode if you
 want the overlay over it.
@@ -498,18 +521,27 @@ want the overlay over it.
 
 Notifications in a corner of your screen, on top of whatever is there: a flagged arrival, a Modbot
 fault, and anything else you have ticked in the **Pop-up** column of [Tell me about](#tell-me-about).
-It has its own switch, and it is separate from the window above — the shortcut does not open it and
+It has its own switch, **Notification overlay on**, on the **Notification overlay** card of the
+**Settings** page, and it is separate from the window above — the shortcut does not open it and
 closing that window does not take it away.
 
-`spot` is which corner it sits in, on the screen VRChat's window is on while VRChat is open and not
-minimised, and goes with it if you move VRChat to another screen. With no VRChat window it is on
-the screen the Modbot window is on. `seconds` is how long one
-notification stays. Nothing is drawn while there is nothing to say, and it never takes the keyboard
-from VRChat. A click where it is goes through to the game, except while the question about
+It sits on the spot chosen in **Where pop-ups appear**, on the screen VRChat's window is on while
+VRChat is open and not minimised, and goes with it if you move VRChat to another screen. With no
+VRChat window it is on the screen the Modbot window is on. **Pop-up stays** is how long one
+notification stays; both are on the [Overlay card](#overlay-card). Nothing is drawn while there is
+nothing to say, unless **Edit mode** is on, and it never takes the keyboard from VRChat. With
+**Edit mode** off, a click where it is goes through to the game, except while the question about
 installing an update is showing: then a click on the **Update** and **Later** buttons is
 answered here.
-The notifications are drawn in the [colours](/companion/overlay#colours) chosen with **Colours** on
-the **SteamVR** page.
+The notifications are drawn in the [colours](/companion/overlay#colours) chosen with **Colours**.
+
+With **Edit mode** on, the pop-ups show their box, even with no pop-ups up, with a dashed outline
+and the same [bar](/companion/overlay#the-bar-under-the-panel) as the other panels. Drag them by the
+bar or by a pop-up's box, and the spot is remembered. If that spot is on no screen, they use the
+chosen spot instead, and go back when the screen does. Click the
+[resize corner](/companion/overlay#the-resize-corner) twice quickly to put them back on the chosen
+spot at the ordinary size. Locked, the bar and the pop-ups still take clicks; with the hand on, only
+the bar and the buttons on a pop-up do.
 
 **It is on when you install Modbot.** If you were already running Modbot before 2026-09-19 it stays
 off until you turn it on, because a window appearing over your screen after an update is not
@@ -518,8 +550,8 @@ something you asked for. The notification panel in the headset has been on from 
 ```json
 "desktopNotifyOverlay": {
   "on": true,
-  "spot": "bottomright",
-  "seconds": 6,
+  "locked": false,
+  "clickThrough": false,
   "wide": 1,
   "tall": 1
 }
