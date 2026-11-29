@@ -434,6 +434,13 @@ for it being a separate thing is word for word the argument in the two overlay m
   *(Narrowed 2026-10-18: `WS_EX_TRANSPARENT` is taken off while the update prompt is up and put back
   when it is answered, and the window then also answers `WM_MOUSEACTIVATE` with `MA_NOACTIVATE`;
   update checking design §10.)*
+  *(Narrowed again 2026-11-29: the taking off in the note above holds only with the pop-ups' hand
+  plain. With the hand struck through the bit stays on over the prompt's buttons, and comes off only
+  for the edit mode bar. Click-through also needs a fourth bit, `WS_EX_LAYERED`: without it a click
+  did not reach another program's window (measured; companion map §8.5). It is kept on, with one
+  `SetLayeredWindowAttributes` call, fully solid, when the bit is first added; only
+  `WS_EX_TRANSPARENT` is switched. If that call fails, the layered bit comes off again, and both are
+  tried again the next time the style is set.)*
 - **Nothing is drawn while nothing is happening.** An empty stack hides the window outright rather
   than leaving an empty frame in the corner. An always-on panel that is usually blank is the thing
   that makes people turn overlays off — the same rule the headset's notification overlay already

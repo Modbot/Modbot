@@ -92,6 +92,34 @@ public class DesktopNotifyClicksTests
         });
     }
 
+    /// <summary>
+    /// The window looks for the mouse on the bar as soon as the hand changes, so the bar drawn again
+    /// has to be laid out by then: a bar with no size is never under the mouse, and a quick second
+    /// press would go to the game. The mouse itself is not moved or placed here.
+    /// </summary>
+    [Fact]
+    public void TheBarDrawnAgainIsLaidOutBeforeTheMouseIsLookedFor()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The mouse is only looked for on Windows.");
+
+        AvaloniaTestHost.Run(() =>
+        {
+            var window = new DesktopNotifyWindow { EditMode = true };
+            window.Apply(DesktopNotifySettings.Default);
+            Dispatcher.UIThread.RunJobs();
+
+            window.Apply(DesktopNotifySettings.Default with { ClickThrough = true });
+
+            // No jobs run in between: this is the bar as the look at the mouse inside Apply saw it.
+            var hand = Assert.Single(
+                OverlayTargets.Find(window),
+                placed => placed.Target is OverlayTarget.ClickThrough).Bounds;
+            window.Clear();
+
+            Assert.True(hand.Width > 0 && hand.Height > 0, $"The hand was {hand}.");
+        });
+    }
+
     [Theory]
     [InlineData(false, false, false, false)]
     [InlineData(false, true, false, false)]

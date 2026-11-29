@@ -133,7 +133,10 @@ internal sealed class DesktopNotifyWindow : Window
     private readonly Lit _lit = new();
     private OverlayTarget? _litTarget;
     private Point? _mouse;
-    private bool _styled;
+
+    // Whether the window has been opened. From then on every pass asks Windows for its style again,
+    // so an ask that failed is made again.
+    private bool _opened;
 
     // While only parts of the window take clicks, whether the mouse is over one of them. A window
     // that passes clicks through cannot hear the mouse, so it is watched.
@@ -555,10 +558,8 @@ internal sealed class DesktopNotifyWindow : Window
     /// </remarks>
     private void KeepItOutOfTheWay()
     {
-        if (_styled)
-            return;
-
-        _styled = ApplyStyle();
+        _opened = true;
+        ApplyStyle();
     }
 
     /// <summary>Whether a card with buttons is up.</summary>
@@ -579,7 +580,7 @@ internal sealed class DesktopNotifyWindow : Window
     /// <summary>Asks Windows for what <see cref="TakesClicks"/> now says, and lets go of any light once the mouse can no longer be heard.</summary>
     private void PassOrTakeClicks()
     {
-        if (_styled)
+        if (_opened)
             ApplyStyle();
 
         if (!TakesClicks)
@@ -598,6 +599,9 @@ internal sealed class DesktopNotifyWindow : Window
     {
         if (IsVisible && Clicks.NeedsWatch && OperatingSystem.IsWindows())
         {
+            // A bar just drawn again has no size until it is laid out, and would read as not under the
+            // mouse until a later look, letting a quick second press through to the game.
+            UpdateLayout();
             _throughWatch.Start();
             WatchTheMouse();
         }
@@ -635,13 +639,13 @@ internal sealed class DesktopNotifyWindow : Window
         return at.X >= topLeft.X && at.X < bottomRight.X && at.Y >= topLeft.Y && at.Y < bottomRight.Y;
     }
 
-    private bool ApplyStyle()
+    private void ApplyStyle()
     {
         if (!OperatingSystem.IsWindows())
-            return false;
+            return;
 
         if (TryGetPlatformHandle()?.Handle is not { } handle || handle == IntPtr.Zero)
-            return false;
+            return;
 
         try
         {
@@ -654,16 +658,15 @@ internal sealed class DesktopNotifyWindow : Window
 
             // Windows wants to be told once how solid a newly layered window is before it counts on
             // drawing it. All of it: the see-through ground is still what Avalonia draws.
-            if ((style & WsExLayered) == 0)
-                SetLayeredWindowAttributes(handle, 0, byte.MaxValue, LwaAlpha);
-
-            return true;
+            // A layered window never told may not draw at all, so if telling it fails the bit comes off
+            // again, and the next pass adds it and tells Windows afresh.
+            if ((style & WsExLayered) == 0 && !SetLayeredWindowAttributes(handle, 0, byte.MaxValue, LwaAlpha))
+                SetWindowLongPtrW(handle, GwlExStyle, (IntPtr)(wanted & ~WsExLayered));
         }
         catch (EntryPointNotFoundException)
         {
             // A Windows without the 64-bit entry points. The window is still never activated by
             // being shown; it just is not click-through.
-            return false;
         }
     }
 
