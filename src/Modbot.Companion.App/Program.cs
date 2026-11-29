@@ -610,7 +610,12 @@ internal sealed partial class CompanionHost : IOverlayListener
         // Before anything writes either file: which of the two are there is what tells an install
         // that was here already from a new one.
         _state = new CompanionAppState(
-            _clock, _journal, CompanionSettings.LoadAtStart(_settingsPath, DpapiPairingStore.DefaultPath(_directory)));
+            _clock,
+            _journal,
+            CompanionSettings.LoadAtStart(
+                _settingsPath,
+                DpapiPairingStore.DefaultPath(_directory),
+                log: note => Log.Information("{Note}", note)));
 
         // MODBOT_DEBUG_MODE=1 adds the Debug page: the overlay's picture in a window, sample
         // screens to pin into it. Read once, at start, like the other environment switches.
@@ -701,9 +706,8 @@ internal sealed partial class CompanionHost : IOverlayListener
         // beside it -- so four switches, and none of them can take another down.
         _popUps = new PopUps(_clock)
         {
-            // The longest any surface keeps a card, so one is dropped only once nobody wants it;
-            // each surface asks for its own number of seconds when it draws.
-            Dwell = LongestPopUp(),
+            // How long a card is kept at all: the one time the headset and the desktop share.
+            Dwell = PopUpDwell(),
 
             // The Notifications card's Pop-up column, read at the moment of showing so a tick
             // changed mid-session takes effect at once.
@@ -2262,7 +2266,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 if (_state is null)
                     return;
 
-                _state.Settings = _state.Settings with { Overlay = placement };
+                _state.Settings = _state.Settings with { Overlay = _state.Settings.SharedOverlay.Feed(placement) };
 
                 // The tab shows only what the panel is fixed to, so this draws only when that
                 // changed: a press on Fixed to, or a panel carried from the head into the room.
@@ -2485,7 +2489,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     private void NotifyHostUp()
     {
         if (_popUps is not null)
-            _popUps.Dwell = LongestPopUp();
+            _popUps.Dwell = PopUpDwell();
 
         StartDriver();
         WireOverlayLoops();
@@ -2795,26 +2799,115 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// </summary>
     private void SetOverlayButtonOn(bool on)
     {
-        if (_state is null || _state.Settings.SharedOverlay.ShowButton == on)
+        if (_state is not null)
+            SetSharedOverlay(_state.Settings.SharedOverlay with { ShowButton = on });
+    }
+
+    /// <summary>
+    /// A value the headset and the desktop share changed: Modbot's button, how long a pop-up stays,
+    /// the opacity or where pop-ups appear.
+    /// </summary>
+    private void SetSharedOverlay(SharedOverlaySettings shared)
+    {
+        ArgumentNullException.ThrowIfNull(shared);
+
+        if (_state is null || _state.Settings.SharedOverlay == shared.Clamped())
             return;
 
-        _state.Settings = _state.Settings.WithSharedOverlay(_state.Settings.SharedOverlay with { ShowButton = on });
+        UseSharedOverlay(_state.Settings.WithSharedOverlay(shared));
+    }
 
-        if (!CompanionSettings.SaveSharedOverlay(_settingsPath, _state.Settings.SharedOverlay))
-            Log.Warning("Could not save the Show VR button switch to {Path}", _settingsPath);
+    /// <summary>
+    /// <strong>Where pop-ups appear</strong>, from either pop-up card or the SteamVR dashboard
+    /// tab: both surfaces' pop-ups go to the spot, also from a place a hand had put them.
+    /// </summary>
+    private void ChoosePopUpSpot(ScreenSpot spot)
+    {
+        if (_state is null)
+            return;
 
-        if (_buttonHost is not null)
+        var current = _state.Settings;
+        var next = current.WithPopUpSpot(spot);
+        if (next.SharedOverlay == current.SharedOverlay
+            && next.NotifyOverlay == current.NotifyOverlay
+            && next.DesktopNotifyOverlay == current.DesktopNotifyOverlay)
         {
-            _buttonHost.Shown = on;
-        }
-        else if (on && _overlayHost is not null)
-        {
-            // The button had been put away after a failure to start: tried again from here.
-            MakeButtonHost();
-            UseHeadsetLook();
+            return;
         }
 
-        ShowButton();
+        UseSharedOverlay(next);
+    }
+
+    /// <summary>
+    /// Takes settings whose shared values changed, or whose pop-ups were taken off a hand-placed
+    /// spot: saves what changed and has everything on both surfaces follow at once.
+    /// </summary>
+    private void UseSharedOverlay(CompanionSettings changed)
+    {
+        if (_state is null)
+            return;
+
+        var old = _state.Settings;
+        _state.Settings = changed;
+        var shared = changed.SharedOverlay;
+
+        if (shared != old.SharedOverlay && !CompanionSettings.SaveSharedOverlay(_settingsPath, shared))
+            Log.Warning("Could not save what the headset and the desktop share to {Path}", _settingsPath);
+
+        if (changed.NotifyOverlay.Placed != old.NotifyOverlay.Placed
+            && !CompanionSettings.SaveNotifyOverlay(_settingsPath, changed.NotifyOverlay))
+        {
+            Log.Warning("The notification overlay's settings could not be saved to {Path}", _settingsPath);
+        }
+
+        if (changed.DesktopNotifyOverlay.Placed != old.DesktopNotifyOverlay.Placed
+            && !CompanionSettings.SaveDesktopNotifyOverlay(_settingsPath, changed.DesktopNotifyOverlay))
+        {
+            Log.Warning("The notification overlay's settings could not be saved to {Path}", _settingsPath);
+        }
+
+        if (_popUps is not null)
+            _popUps.Dwell = shared.Dwell;
+
+        if (_notifyHost is not null)
+        {
+            _notifyHost.Home = changed.NotifyOverlay.SpotPlacement();
+            _notifyHost.Place(changed.NotifyOverlay.ToPlacement());
+        }
+
+        if (shared.Opacity != old.SharedOverlay.Opacity)
+        {
+            // The main panel raises PlacementChanged, which is what keeps it; a chat's does not,
+            // and the settings already hold its new opacity.
+            _overlayHost?.Place(shared.Feed(_overlayHost.Placement));
+
+            foreach (var panels in _chatPanelList)
+            {
+                if (panels.Host is { } chat)
+                    chat.Place(shared.Feed(chat.Placement));
+            }
+        }
+
+        _desktopOverlay?.Apply(changed.DesktopOverlay);
+        ApplyToChatWindows(changed.DesktopOverlay);
+        _desktopNotify?.Apply(changed.DesktopNotifyOverlay);
+        _escapeBubbleHost?.SetButtonShown(shared.ShowButton);
+
+        if (shared.ShowButton != old.SharedOverlay.ShowButton)
+        {
+            if (_buttonHost is not null)
+            {
+                _buttonHost.Shown = shared.ShowButton;
+            }
+            else if (shared.ShowButton && _overlayHost is not null)
+            {
+                // The button had been put away after a failure to start: tried again from here.
+                MakeButtonHost();
+                UseHeadsetLook();
+            }
+
+            ShowButton();
+        }
 
         ShowOnDashboard();
         Render();
@@ -3251,7 +3344,14 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// </remarks>
     private void SetDesktopOverlay(DesktopOverlaySettings desktopOverlay)
     {
-        if (_state is null || _state.Settings.DesktopOverlay == desktopOverlay)
+        if (_state is null)
+            return;
+
+        // The button and the opacity are the headset's too, so they are changed for both first.
+        SetSharedOverlay(_state.Settings.SharedOverlay.ChangedBy(_state.Settings.DesktopOverlay, desktopOverlay));
+        desktopOverlay = _state.Settings.SharedOverlay.Feed(desktopOverlay);
+
+        if (_state.Settings.DesktopOverlay == desktopOverlay)
             return;
 
         var before = _state.Settings.DesktopOverlay;
@@ -3453,7 +3553,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         }
 
         if (_popUps is not null)
-            _popUps.Dwell = LongestPopUp();
+            _popUps.Dwell = PopUpDwell();
 
         StartDriver();
         WireOverlayLoops();
@@ -3495,6 +3595,11 @@ internal sealed partial class CompanionHost : IOverlayListener
             return;
 
         var clamped = settings.Clamped();
+
+        // How long a pop-up stays and where it appears are the headset's too, so they are changed for both first.
+        SetSharedOverlay(_state.Settings.SharedOverlay.ChangedBy(_state.Settings.DesktopNotifyOverlay, clamped));
+        clamped = _state.Settings.SharedOverlay.Feed(clamped);
+
         if (_state.Settings.DesktopNotifyOverlay == clamped)
             return;
 
@@ -3505,7 +3610,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             Log.Warning("The notification overlay's settings could not be saved to {Path}", _settingsPath);
 
         if (_popUps is not null)
-            _popUps.Dwell = LongestPopUp();
+            _popUps.Dwell = PopUpDwell();
 
         _desktopNotify?.Apply(clamped);
 
@@ -3515,20 +3620,9 @@ internal sealed partial class CompanionHost : IOverlayListener
         Render();
     }
 
-    /// <summary>
-    /// The longest any surface keeps a pop-up, which is how long one is kept at all.
-    /// </summary>
-    /// <remarks>
-    /// There are two surfaces now — the headset's notification overlay and the one on a monitor —
-    /// and each has its own number of seconds. Dropping a card at the shorter of them would take
-    /// it off the other one early.
-    /// </remarks>
-    private TimeSpan LongestPopUp()
-    {
-        var headset = _state?.Settings.NotifyOverlay.Dwell ?? NotifyOverlaySettings.Default.Dwell;
-        var desktop = _state?.Settings.DesktopNotifyOverlay.Dwell ?? DesktopNotifySettings.Default.Dwell;
-        return headset > desktop ? headset : desktop;
-    }
+    /// <summary>How long a pop-up stays, in the headset and on a monitor alike.</summary>
+    private TimeSpan PopUpDwell()
+        => (_state?.Settings.SharedOverlay ?? SharedOverlaySettings.Default).Dwell;
 
     /// <summary>
     /// The shortcut, pressed: the overlay comes up over the game, or goes away again.
@@ -3579,6 +3673,11 @@ internal sealed partial class CompanionHost : IOverlayListener
             return;
 
         var clamped = settings.Clamped();
+
+        // The opacity, the time a pop-up stays and its spot are the desktop's too, so they are changed for both first.
+        SetSharedOverlay(_state.Settings.SharedOverlay.ChangedBy(_state.Settings.NotifyOverlay, clamped));
+        clamped = _state.Settings.SharedOverlay.Feed(clamped);
+
         if (_state.Settings.NotifyOverlay == clamped)
             return;
 
@@ -3590,7 +3689,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             Log.Warning("The notification overlay's settings could not be saved to {Path}", _settingsPath);
 
         if (_popUps is not null)
-            _popUps.Dwell = LongestPopUp();
+            _popUps.Dwell = PopUpDwell();
 
         if (_notifyHost is not null)
         {
@@ -3750,6 +3849,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _dashboard.AnchorChosen += AnchorOverlay;
         _dashboard.PutBackPressed += PutOverlayBack;
         _dashboard.NotifyOverlayChanged += SetNotifyOverlay;
+        _dashboard.PopUpSpotChosen += ChoosePopUpSpot;
         _dashboard.FiltersChanged += SetNotificationFilters;
         _dashboard.GripSensitivityChanged += SetOverlayGripSensitivity;
 
@@ -4349,6 +4449,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 ShowDesktopOverlay = ShowDesktopOverlay,
                 SetNotifyOverlay = SetNotifyOverlay,
                 SetDesktopNotifyOverlay = SetDesktopNotifyOverlay,
+                ChoosePopUpSpot = ChoosePopUpSpot,
                 SetClips = SetClips,
                 SaveClip = SaveClip,
                 SetListening = SetListening,
@@ -4510,6 +4611,17 @@ internal sealed partial class CompanionHost : IOverlayListener
     {
         ArgumentNullException.ThrowIfNull(placement);
 
+        if (_state is not null)
+        {
+            // The opacity slider comes through here, and the opacity is shared by every panel.
+            var now = _overlayHost?.Placement ?? _state.Settings.Overlay;
+            var percent = (int)Math.Round(placement.Opacity * 100f);
+            if (placement.Opacity != now.Opacity && percent != _state.Settings.SharedOverlay.Opacity)
+                SetSharedOverlay(_state.Settings.SharedOverlay with { Opacity = percent });
+
+            placement = _state.Settings.SharedOverlay.Feed(placement);
+        }
+
         if (_overlayHost is not null)
         {
             // The host raises PlacementChanged, which is what saves it.
@@ -4535,7 +4647,8 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// </remarks>
     private void PutOverlayBack()
     {
-        var placement = OverlayPlacement.StraightAhead with { Tall = OverlayPlacement.MainPanelTall };
+        var shared = _state?.Settings.SharedOverlay ?? SharedOverlaySettings.Default;
+        var placement = shared.Feed(OverlayPlacement.StraightAhead with { Tall = OverlayPlacement.MainPanelTall });
 
         if (_state is { Settings.OverlayOn: false })
             SetOverlayOn(true);
@@ -4600,7 +4713,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (_state is null)
             return;
 
-        _state.Settings = _state.Settings with { Overlay = placement.Clamped() };
+        _state.Settings = _state.Settings with { Overlay = _state.Settings.SharedOverlay.Feed(placement.Clamped()) };
         WireOverlayLoops();
         _placementSave.Stop();
         _placementSave.Start();

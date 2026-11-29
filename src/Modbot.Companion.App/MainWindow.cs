@@ -2066,6 +2066,12 @@ public sealed record MainWindowActions(
     /// <summary>The SteamVR page's Show VR button switch: whether the show and hide button is in the headset.</summary>
     public Action<bool> SetOverlayButtonOn { get; init; } = _ => { };
 
+    /// <summary>
+    /// <strong>Where pop-ups appear</strong>, on either pop-up card: both surfaces' pop-ups go to
+    /// the spot, also from a place a hand had put them.
+    /// </summary>
+    public Action<ScreenSpot> ChoosePopUpSpot { get; init; } = _ => { };
+
     /// <summary>The SteamVR page's Shortcut and Hold time choices: the whole shortcut with the one thing that changed.</summary>
     public Action<ButtonShortcut> SetOverlayButtonShortcut { get; init; } = _ => { };
 

@@ -333,7 +333,7 @@ public sealed partial class MainWindow
         {
             var button = Ui.Button(DesktopNotifySettings.Name(spot));
             var picked = spot;
-            button.Click += (_, _) => _actions.SetDesktopNotifyOverlay(DesktopNotifySettingsNow with { Spot = picked });
+            button.Click += (_, _) => _actions.ChoosePopUpSpot(picked);
             _desktopNotifySpots[spot] = button;
         }
     }

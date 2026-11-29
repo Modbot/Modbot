@@ -144,8 +144,14 @@ public sealed class DashboardHost : IDisposable
     /// <summary><strong>Put it back in front of me</strong> was pressed.</summary>
     public event Action? PutBackPressed;
 
-    /// <summary>The notification overlay's switch, spot or a slider changed it.</summary>
+    /// <summary>The notification overlay's switch or a slider changed it.</summary>
     public event Action<NotifyOverlaySettings>? NotifyOverlayChanged;
+
+    /// <summary>
+    /// One of the six pop-up spots was pressed. Raised even for the spot already chosen, since a
+    /// hand may have put either surface's pop-ups somewhere else.
+    /// </summary>
+    public event Action<ScreenSpot>? PopUpSpotChosen;
 
     /// <summary>A pop-up tick changed the notification filters.</summary>
     public event Action<NotificationFilters>? FiltersChanged;
@@ -305,7 +311,7 @@ public sealed class DashboardHost : IDisposable
                 PutBackPressed?.Invoke();
                 break;
             case DashboardTarget.Spot spot:
-                NotifyOverlayChanged?.Invoke(notify with { Spot = spot.Where, Placed = null });
+                PopUpSpotChosen?.Invoke(spot.Where);
                 break;
             case DashboardTarget.PopUp tick:
                 FiltersChanged?.Invoke(_screen.Filters.With(NotificationWay.PopUp, tick.Kind, !_screen.Filters.PopUpShows(tick.Kind)));

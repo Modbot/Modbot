@@ -95,6 +95,7 @@ internal sealed partial class CompanionHost
         {
             var host = ChatHost.Create(number, placement: settings.OverlayChatSpotFor(number));
             panels.Host = host;
+            host.Place(settings.SharedOverlay.Feed(host.Placement));
             host.EditMode = settings.OverlayEditMode;
             host.PushStep = PushStep(settings.OverlayPushSpeed);
             host.Look = _headsetLook;

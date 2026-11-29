@@ -98,12 +98,12 @@ public sealed record OverlayPlacement(
 
     /// <summary>
     /// Where <strong>Put it back in front of me</strong> puts the panel: on the head, straight
-    /// ahead at 0.8 m, its middle 0.15 m below the eyes, at the ordinary width, fully opaque, flat,
-    /// unlocked and not click-through.
+    /// ahead at 0.8 m, its middle 0.15 m below the eyes, at the ordinary width, flat, unlocked and
+    /// not click-through. The app puts the shared opacity into it.
     /// </summary>
     /// <remarks>
     /// <para>It is the "I cannot find my panel" answer, so everything that could hide or strand
-    /// the panel is put back: a room or wrist anchor, an offset off to the side, a faint opacity,
+    /// the panel is put back: a room or wrist anchor, an offset off to the side,
     /// a lock that stops it being picked up, and click-through that lets every ray pass it by.</para>
     /// <para>The texture is square, so a 0.45 m panel is 0.45 m tall: at 0.8 m it covers about
     /// 31° up and down. With its middle 0.15 m low it runs from about 25° below the eye line to

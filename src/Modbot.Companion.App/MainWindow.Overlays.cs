@@ -105,7 +105,15 @@ public sealed partial class MainWindow
         lines.Children.Add(Ui.Field($"Pop-up stays {settings.Seconds:0} s", Stepper(_notifySeconds, 1)));
 
         var reset = Ui.Button("Put it back");
-        reset.Click += (_, _) => _actions.SetNotifyOverlay(NotifyOverlaySettings.Default with { On = NotifySettings.On });
+        // Where the panel was put is what goes back; the spot, the time and the opacity are the
+        // desktop's too and stay as they are.
+        reset.Click += (_, _) => _actions.SetNotifyOverlay(NotifyOverlaySettings.Default with
+        {
+            On = NotifySettings.On,
+            Spot = NotifySettings.Spot,
+            Seconds = NotifySettings.Seconds,
+            Opacity = NotifySettings.Opacity,
+        });
         lines.Children.Add(reset);
 
         _body.Children.Add(Ui.Card(lines, "Notification overlay", pill));
@@ -123,7 +131,7 @@ public sealed partial class MainWindow
         {
             var button = Ui.Button(NotifyOverlaySettings.Name(spot), primary: spot == chosen && !placedByHand);
             var picked = spot;
-            button.Click += (_, _) => _actions.SetNotifyOverlay(NotifySettings with { Spot = picked, Placed = null });
+            button.Click += (_, _) => _actions.ChoosePopUpSpot(picked);
             row.Children.Add(button);
         }
 
