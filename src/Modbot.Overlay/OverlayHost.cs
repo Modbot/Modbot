@@ -1201,7 +1201,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     /// Switching it on also starts the drawing, headset or no headset: the Debug page's overlay
     /// window shows the very bytes the panel would hand a compositor, and there are no such bytes
     /// while there is no renderer. That is the one thing that draws without a runtime attached,
-    /// and it is only ever on in debug mode.
+    /// and it is only ever on while the companion has a Debug page.
     /// </remarks>
     public bool KeepLastFrame
     {
@@ -1211,9 +1211,16 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             _keepLastFrame = value;
 
             if (!value)
+            {
+                // Dropped, so switching it on again never shows a picture from before.
+                _lastFrame = null;
                 return;
+            }
 
             Open();
+
+            // Drawn even if the screen has not changed: the copy is made by a draw.
+            _stale = true;
             Draw();
         }
     }

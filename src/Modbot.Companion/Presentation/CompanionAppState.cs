@@ -183,7 +183,11 @@ public sealed record NotifyOverlayStatus(
 /// The folder named in settings, or null when the companion is looking in the well-known places.
 /// </param>
 /// <param name="Overlay">The SteamVR overlay, for the SteamVR page.</param>
-/// <param name="DebugMode">Whether the companion was started with <c>MODBOT_DEBUG_MODE=1</c>, which adds the Debug page.</param>
+/// <param name="DebugMode">
+/// Whether the companion was started with <c>MODBOT_DEBUG_MODE=1</c>, which keeps the Debug page on:
+/// the Settings page's Debug page switch cannot turn it off. Whether the page shows is
+/// <see cref="CompanionAppSnapshot.DebugPage"/>.
+/// </param>
 /// <param name="Voice">The voice, for the Settings page.</param>
 /// <param name="EventsFilters">The Events page's chips as settings remember them; the window takes them once, when it first draws the page.</param>
 /// <param name="Credits">The people the project thanks, for the Credits page.</param>
@@ -242,6 +246,12 @@ public sealed record CompanionAppSnapshot(
 
     /// <summary>Whether the window's X hides it to the tray, for the Settings page's Close to tray box and the Quit button.</summary>
     public bool CloseToTray { get; init; } = true;
+
+    /// <summary>
+    /// Whether the window has a Debug page: the Advanced card's switch is on, or
+    /// <see cref="DebugMode"/> is.
+    /// </summary>
+    public bool DebugPage { get; init; }
 
     /// <summary>Whether the lock and the hand show on the panels, for the Overlay card's Edit mode switch.</summary>
     public bool OverlayEditMode { get; init; }
@@ -487,8 +497,17 @@ public sealed class CompanionAppState
     /// </summary>
     public string? SoundProblem { get; set; }
 
-    /// <summary>Started with <c>MODBOT_DEBUG_MODE=1</c>: the window gets a Debug page.</summary>
+    /// <summary>
+    /// Started with <c>MODBOT_DEBUG_MODE=1</c>. The environment variable alone, never the saved
+    /// setting: the test remote opens on this (<see cref="TestRemote.TestRemoteSwitch"/>).
+    /// </summary>
     public bool DebugMode { get; set; }
+
+    /// <summary>
+    /// Whether the window has a Debug page, and with it the test events and the kept overlay picture:
+    /// <see cref="DebugMode"/>, or the saved Debug page switch.
+    /// </summary>
+    public bool DebugPageOn => DebugMode || Settings.DebugPage;
 
     public List<ServerConnection> Connections { get; }
 
@@ -565,6 +584,7 @@ public sealed class CompanionAppState
             UpdateReady = UpdateReady,
             CanCheckForUpdates = CanCheckForUpdates,
             CloseToTray = Settings.CloseToTray,
+            DebugPage = DebugPageOn,
             OverlayEditMode = Settings.OverlayEditMode,
             OverlayPushSpeed = Settings.OverlayPushSpeed,
             OverlayGripSensitivity = Settings.OverlayGripSensitivity,

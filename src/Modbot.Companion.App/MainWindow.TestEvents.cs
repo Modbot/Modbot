@@ -11,8 +11,9 @@ namespace Modbot.Companion.App;
 /// sent through the same paths on this PC that a real one takes (<see cref="TestEvents"/>).
 /// </summary>
 /// <remarks>
-/// <para>Only on the Debug page, which only exists with <c>MODBOT_DEBUG_MODE=1</c>. Nothing it
-/// sends reaches a server, the queues, the journal or settings.json.</para>
+/// <para>Only on the Debug page, which only shows with its switch on or with
+/// <c>MODBOT_DEBUG_MODE=1</c>. Nothing it sends reaches a server, the queues, the journal or
+/// settings.json.</para>
 /// <para>Built once, like the Listening card: the Debug page is built again whenever the overlay's
 /// status changes, and a name being typed or a list being open would die under a rebuild.</para>
 /// </remarks>

@@ -8,16 +8,18 @@ namespace Modbot.Companion.TestRemote;
 /// </summary>
 /// <remarks>
 /// <para><strong>Two switches, both needed.</strong> <c>MODBOT_DATA_FOLDER</c> makes a test copy
-/// with its own folder (<see cref="DataFolder"/>), and <c>MODBOT_DEBUG_MODE=1</c> adds the Debug
-/// page. The remote exists only with both: the real copy never has one, and neither does a test
-/// copy started without debug mode. Without it nothing listens and none of its code runs.</para>
+/// with its own folder (<see cref="DataFolder"/>), and <c>MODBOT_DEBUG_MODE=1</c> turns debug
+/// mode on. The remote exists only with both: the real copy never has one, and neither does a test
+/// copy started without the variable. Without it nothing listens and none of its code runs. The
+/// Settings page's saved Debug page switch shows the same page but is not read here, so a settings
+/// file can never open the remote.</para>
 /// <para><strong>Local to this Windows account.</strong> The remote is a named pipe, named after
 /// the test copy's folder, that only the same account can open (a Unix socket only the same user
 /// can open on Linux). A pipe never crosses the network; nothing leaves the machine through it.</para>
 /// </remarks>
 public static class TestRemoteSwitch
 {
-    /// <summary>The environment variable that adds the Debug page.</summary>
+    /// <summary>The environment variable for debug mode: it keeps the Debug page on, and a test copy needs it for the remote.</summary>
     public const string DebugModeVariable = "MODBOT_DEBUG_MODE";
 
     /// <summary>How the remote's pipe name starts; the rest is worked out from the folder.</summary>

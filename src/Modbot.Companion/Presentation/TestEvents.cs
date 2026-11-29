@@ -43,8 +43,8 @@ public sealed record TestEvent(
 /// notification overlay and the main panel can be tried without waiting for anybody to walk in.
 /// </summary>
 /// <remarks>
-/// <para><strong>Only with <c>MODBOT_DEBUG_MODE=1</c>.</strong> Built only then, and
-/// <see cref="Send"/> does nothing at all when it was built without it.</para>
+/// <para><strong>Only with a Debug page</strong> (its switch, or <c>MODBOT_DEBUG_MODE=1</c>). Built
+/// only then, and <see cref="Send"/> does nothing at all when it was built without it.</para>
 /// <para><strong>It sends nothing to anybody.</strong> A person card goes to the
 /// <see cref="EventNotifier"/>, which draws a card and plays a sound and nothing more; it is typed
 /// as that class on purpose, so the event backup and the servers' queues, which take the same
@@ -95,7 +95,7 @@ public sealed class TestEvents
     private readonly Lock _gate = new();
     private int _sent;
 
-    /// <param name="debugMode">Whether the client was started with <c>MODBOT_DEBUG_MODE=1</c>. False makes every send do nothing.</param>
+    /// <param name="debugMode">Whether the client has a Debug page. False makes every send do nothing.</param>
     /// <param name="notices">The notifier real observations go to: the person cards and their sound.</param>
     /// <param name="popUps">The notification overlay's stack, for the cards that do not come from the notifier.</param>
     /// <param name="here">The instance the moderator is in, as the log last said, or null.</param>
@@ -129,7 +129,7 @@ public sealed class TestEvents
         _updateReady = updateReady;
     }
 
-    /// <summary>Whether sending does anything: only in debug mode.</summary>
+    /// <summary>Whether sending does anything: only with a Debug page.</summary>
     public bool IsOn => _on;
 
     /// <summary>A made-up person's rank and 18+ mark, or null for anybody real.</summary>
@@ -163,7 +163,7 @@ public sealed class TestEvents
     /// <summary>
     /// Puts one test event through the paths a real one of its kind takes.
     /// </summary>
-    /// <returns>False, and nothing done, outside debug mode.</returns>
+    /// <returns>False, and nothing done, without a Debug page.</returns>
     public bool Send(TestEvent test)
     {
         ArgumentNullException.ThrowIfNull(test);

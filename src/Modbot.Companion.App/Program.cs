@@ -467,11 +467,14 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// </summary>
     private EventNotifier? _notices;
 
-    /// <summary>The Debug page's test events; null unless the client was started in debug mode.</summary>
+    /// <summary>The Debug page's test events; null while the window has no Debug page.</summary>
     private TestEvents? _testEvents;
 
-    /// <summary>Stops a Send a run that is still playing when this copy quits.</summary>
-    private readonly CancellationTokenSource _testRunStop = new();
+    /// <summary>
+    /// Stops a Send a run that is still playing when this copy quits or the Debug page is switched
+    /// off, after which a new one takes its place.
+    /// </summary>
+    private CancellationTokenSource _testRunStop = new();
     private Updates? _updates;
     private CloudCredits? _credits;
     private CloudEventBackup? _cloudBackup;
@@ -617,8 +620,10 @@ internal sealed partial class CompanionHost : IOverlayListener
                 DpapiPairingStore.DefaultPath(_directory),
                 log: note => Log.Information("{Note}", note)));
 
-        // MODBOT_DEBUG_MODE=1 adds the Debug page: the overlay's picture in a window, sample
-        // screens to pin into it. Read once, at start, like the other environment switches.
+        // MODBOT_DEBUG_MODE=1 keeps the Debug page on (the overlay's picture in a window, sample
+        // screens to pin into it), which the Settings page's Debug page switch otherwise turns on
+        // and off. Read once, at start, like the other environment switches, and it alone opens
+        // the test remote.
         _state.DebugMode = TestRemoteSwitch.DebugModeOn(Environment.GetEnvironmentVariable(TestRemoteSwitch.DebugModeVariable));
         if (_state.DebugMode)
             Log.Information("Debug mode is on (MODBOT_DEBUG_MODE); the window has a Debug page");
@@ -716,21 +721,9 @@ internal sealed partial class CompanionHost : IOverlayListener
         };
         _updatePrompt = new UpdatePrompt(_popUps, _clock, RestartAsync);
 
-        // The Debug page's test events: made-up people through the same notifier, pop-ups and
-        // overlay loop real ones go through, and nowhere near the queues, the journal or the event
-        // backup (TestEvents). Only in debug mode.
-        if (_state.DebugMode && _notices is not null)
-        {
-            _testEvents = new TestEvents(
-                debugMode: true,
-                _clock,
-                _notices,
-                _popUps,
-                () => CurrentInstance,
-                live => _overlay?.TakeTestEvent(live) == true,
-                alert => ((IOverlayListener)this).AlertShown(alert),
-                version => _updatePrompt?.ShowTest(version));
-        }
+        if (_state.DebugPageOn)
+            StartTestEvents();
+
         _overlaySwitch = new OverlaySwitch(StartOverlay, StopOverlay, _state.Settings.OverlayOn);
         _notifySwitch = new OverlaySwitch(StartNotifyOverlay, StopNotifyOverlay, _state.Settings.NotifyOverlay.On);
         _desktopSwitch = new OverlaySwitch(StartDesktopOverlay, StopDesktopOverlay, _state.Settings.DesktopOverlay.On);
@@ -1955,6 +1948,28 @@ internal sealed partial class CompanionHost : IOverlayListener
         Render();
     }
 
+    /// <summary>
+    /// The Advanced card's Debug page switch, which takes effect at once. It does nothing while
+    /// <c>MODBOT_DEBUG_MODE</c> keeps the page on, and it never opens or closes the test remote.
+    /// </summary>
+    private void SetDebugPage(bool on)
+    {
+        if (_state is null || _state.DebugMode || _state.Settings.DebugPage == on)
+            return;
+
+        _state.Settings = _state.Settings with { DebugPage = on };
+
+        if (!CompanionSettings.SaveSwitch(_settingsPath, CompanionSettings.DebugPageField, on))
+            Log.Warning("Could not save the Debug page switch to {Path}", _settingsPath);
+
+        if (on)
+            StartDebugPage();
+        else
+            StopDebugPage();
+
+        Render();
+    }
+
     private void SetStartWithWindows(bool on)
     {
         if (_state is null || _state.Settings.StartWithWindows == on && _state.Startup.On == on)
@@ -2222,7 +2237,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         try
         {
             _overlayHost = OverlayHost.Create(placement: _state?.Settings.Overlay);
-            _overlayHost.KeepLastFrame = _state?.DebugMode is true;
+            _overlayHost.KeepLastFrame = _state?.DebugPageOn is true;
             _overlayHost.EditMode = _state?.Settings.OverlayEditMode is true;
             _overlayHost.PushStep = PushStep(_state?.Settings.OverlayPushSpeed);
             OpenVrSession.Shared.GripTake = CompanionSettings.GripTake(_state?.Settings.OverlayGripSensitivity ?? CompanionSettings.DefaultGripSensitivity);
@@ -2239,7 +2254,7 @@ internal sealed partial class CompanionHost : IOverlayListener
 
         if (_overlayHost is not null)
         {
-            // Drawing already (debug mode keeps a frame) is as good as attached: it worked.
+            // Drawing already (the Debug page keeps a frame) is as good as attached: it worked.
             if (_overlayHost.IsDrawing)
                 _overlayRetries.Clear();
 
@@ -4513,6 +4528,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 TestBleep = TestBleep,
                 ClosedToTray = ClosedToTray,
                 SetCloseToTray = SetCloseToTray,
+                SetDebugPage = SetDebugPage,
                 Quit = QuitNow,
                 RestartAsync = RestartAsync,
                 CheckForUpdatesAsync = () => _updates?.CheckNowAsync() ?? Task.FromResult(UpdateCheckOutcome.CannotCheck),
@@ -4868,7 +4884,69 @@ internal sealed partial class CompanionHost : IOverlayListener
         Render();
     }
 
-    /// <summary>The Debug page's Send: one test event. Does nothing outside debug mode.</summary>
+    /// <summary>
+    /// Builds the Debug page's test events: made-up people through the same notifier, pop-ups and
+    /// overlay loop real ones go through, and nowhere near the queues, the journal or the event
+    /// backup (<see cref="TestEvents"/>). Only while the window has a Debug page.
+    /// </summary>
+    private void StartTestEvents()
+    {
+        if (_testEvents is not null || _notices is null)
+            return;
+
+        _testEvents = new TestEvents(
+            debugMode: true,
+            _clock,
+            _notices,
+            _popUps,
+            () => CurrentInstance,
+            live => _overlay?.TakeTestEvent(live) == true,
+            alert => ((IOverlayListener)this).AlertShown(alert),
+            version => _updatePrompt?.ShowTest(version));
+    }
+
+    /// <summary>What the Debug page needs besides its row in the window, when it is switched on mid-run.</summary>
+    private void StartDebugPage()
+    {
+        StartTestEvents();
+
+        if (_overlayHost is null)
+            return;
+
+        // Keeping a frame draws at once, headset or no headset, so a graphics card can throw here
+        // as it can while the panel is built.
+        try
+        {
+            _overlayHost.KeepLastFrame = true;
+        }
+        catch (Exception ex) when (PanelRetries.IsPanelFailure(ex))
+        {
+            OverlayFailed(ex);
+        }
+    }
+
+    /// <summary>
+    /// Undoes everything that only the Debug page could have set going: a test run, its windows, a
+    /// pinned sample and the kept picture. With no headset the panel's next look gives the
+    /// graphics device back.
+    /// </summary>
+    private void StopDebugPage()
+    {
+        _testRunStop.Cancel();
+        _testRunStop = new CancellationTokenSource();
+        _testEvents = null;
+
+        _preview?.Close();
+        _escapeBubble?.Close();
+
+        // The live screen first, while the picture is still kept.
+        PinOverlaySample(null);
+
+        if (_overlayHost is not null)
+            _overlayHost.KeepLastFrame = false;
+    }
+
+    /// <summary>The Debug page's Send: one test event. Does nothing while the window has no Debug page.</summary>
     private void SendTestEvent(TestEvent test)
     {
         if (_testEvents?.Send(test) == true)
@@ -4881,13 +4959,17 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (_testEvents is not { IsOn: true })
             return;
 
+        // This run's own: switching the Debug page off cancels it, even if it is back on before
+        // the next step.
+        var stop = _testRunStop.Token;
+
         _ = CrashGuard.RunAsync("sending test events", async () =>
         {
             var steps = TestEvents.Run(from);
             for (var i = 0; i < steps.Count; i++)
             {
                 if (i > 0)
-                    await Task.Delay(TestEvents.RunGap, _testRunStop.Token);
+                    await Task.Delay(TestEvents.RunGap, stop);
 
                 SendTestEvent(steps[i]);
             }

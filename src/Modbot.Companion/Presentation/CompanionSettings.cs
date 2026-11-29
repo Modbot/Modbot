@@ -89,6 +89,14 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     public bool CloseToTray { get; init; } = true;
 
     /// <summary>
+    /// Whether the window has a Debug page, from the Advanced card's switch. Off unless
+    /// <c>"debugPage": true</c> is in the file. <c>MODBOT_DEBUG_MODE=1</c> shows the page whatever this
+    /// says. This setting never opens the test remote: that needs the environment variable
+    /// (<see cref="TestRemote.TestRemoteSwitch"/>).
+    /// </summary>
+    public bool DebugPage { get; init; }
+
+    /// <summary>
     /// Where the event backup goes, and whether it is sent: the environment, then the file's
     /// <c>cloud</c> object, then on to <c>https://cloud.modbot.co</c>.
     /// </summary>
@@ -395,6 +403,8 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
 
     public const string CloseToTrayField = "closeToTray";
 
+    public const string DebugPageField = "debugPage";
+
     public const string VRChatLogFolderField = "vrchatLogFolder";
 
     public const string OverlayOnField = "overlayOn";
@@ -504,6 +514,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             CheckForUpdates = shape?.CheckForUpdates ?? true,
             StartWithWindows = shape?.StartWithWindows ?? true,
             CloseToTray = shape?.CloseToTray ?? true,
+            DebugPage = shape?.DebugPage ?? false,
             VRChatLogFolder = string.IsNullOrWhiteSpace(shape?.VRChatLogFolder) ? null : shape.VRChatLogFolder.Trim(),
             Cloud = CloudSettings.Resolve(shape?.Cloud?.Endpoint, shape?.Cloud?.Disabled, environment),
             OverlayOn = shape?.OverlayOn ?? true,
@@ -1149,7 +1160,8 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         [property: JsonPropertyName("overlayOpacity")] int? OverlayOpacity = null,
         [property: JsonPropertyName("popUpSpot")] string? PopUpSpot = null,
         [property: JsonPropertyName("desktopBubble")] JsonObject? DesktopBubble = null,
-        [property: JsonPropertyName("desktopChatSwitches")] JsonObject? DesktopChatSwitches = null);
+        [property: JsonPropertyName("desktopChatSwitches")] JsonObject? DesktopChatSwitches = null,
+        [property: JsonPropertyName("debugPage")] bool? DebugPage = null);
 
     private sealed record TalkShape(
         [property: JsonPropertyName("on")] bool? On,

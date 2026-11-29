@@ -32,7 +32,7 @@ internal enum Page
     Settings,
     Credits,
 
-    /// <summary>Only with <c>MODBOT_DEBUG_MODE=1</c>.</summary>
+    /// <summary>Only with the Debug page switch on, or <c>MODBOT_DEBUG_MODE=1</c>.</summary>
     Debug,
 }
 
@@ -134,6 +134,9 @@ public sealed partial class MainWindow : Window
     // stands empty when the start-with-Windows switch is hidden.
     private readonly CheckBox _closeToTrayBox;
 
+    // The Advanced card's one switch.
+    private readonly CheckBox _debugPageBox;
+
     private readonly CheckBox _overlayOnBox;
 
     /// <summary>How fast the thumbstick pushes and pulls a carried panel, 1 to 10. Kept, like the sliders under it.</summary>
@@ -207,6 +210,13 @@ public sealed partial class MainWindow : Window
         {
             if (!Quiet)
                 _actions.SetCloseToTray(_closeToTrayBox.IsChecked == true);
+        };
+
+        _debugPageBox = new CheckBox { Content = Ui.Text("Debug page", Ui.T.Density.TextSmall, Ui.T.TextBrush) };
+        _debugPageBox.IsCheckedChanged += (_, _) =>
+        {
+            if (!Quiet)
+                _actions.SetDebugPage(_debugPageBox.IsChecked == true);
         };
 
         _overlayOnBox = new CheckBox { Content = Ui.Text("Overlay on", Ui.T.Density.TextSmall, Ui.T.TextBrush) };
@@ -587,6 +597,10 @@ public sealed partial class MainWindow : Window
 
     private void RenderNav()
     {
+        // The Debug page can stop being there while it is the open one.
+        if (_page is Page.Debug && !_snapshot.DebugPage)
+            _page = Page.Servers;
+
         NavItem(Page.Servers, "Servers", _snapshot.Servers.Count == 0 ? null : $"{_snapshot.Servers.Count}");
         NavItem(Page.Events, "Audit Log", _snapshot.Events.Count == 0 ? null : $"{_snapshot.Events.Count}");
 
@@ -598,8 +612,10 @@ public sealed partial class MainWindow : Window
         NavItem(Page.Log, "Log", null);
         NavItem(Page.Settings, "Settings", null);
 
-        if (_snapshot.DebugMode)
-            NavItem(Page.Debug, "Debug", null);
+        // Always built, in its place, and shown or hidden: a row first added when the switch is
+        // turned on would land under Credits.
+        NavItem(Page.Debug, "Debug", null);
+        _navRows[Page.Debug].Button.IsVisible = _snapshot.DebugPage;
 
         // Last, whatever else is shown: the thank-yous are not a page anybody works in.
         NavItem(Page.Credits, "Credits", null);
@@ -669,7 +685,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows a page: from the sidebar, the palette, or <c>g</c> then its letter.</summary>
     private void GoTo(Page page)
     {
-        if (page is Page.Debug && !_snapshot.DebugMode)
+        if (page is Page.Debug && !_snapshot.DebugPage)
             return;
 
         CancelTalkCapture();
@@ -806,6 +822,7 @@ public sealed partial class MainWindow : Window
                 Clips = drawn.Clips,
                 Listening = drawn.Listening,
                 SoundProblem = drawn.SoundProblem,
+                DebugPage = drawn.DebugPage,
             };
         }
 
@@ -938,7 +955,7 @@ public sealed partial class MainWindow : Window
             case Page.Credits:
                 RenderCredits();
                 break;
-            case Page.Debug when _snapshot.DebugMode:
+            case Page.Debug when _snapshot.DebugPage:
                 RenderDebug();
                 break;
             default:
@@ -1417,6 +1434,9 @@ public sealed partial class MainWindow : Window
 
         _body.Children.Add(Ui.Card(LogFolderSettings(), "VRChat log folder"));
 
+        DetachFromParent(_debugPageBox);
+        _body.Children.Add(Ui.Card(new StackPanel { Children = { _debugPageBox } }, "Advanced"));
+
         _body.Children.Add(Ui.Card(RestartCard(), "Restart"));
     }
 
@@ -1436,6 +1456,10 @@ public sealed partial class MainWindow : Window
         _startupBox.IsEnabled = startup is { TurnedOffInWindows: false };
 
         _closeToTrayBox.IsChecked = _snapshot.CloseToTray;
+
+        // On and greyed while MODBOT_DEBUG_MODE keeps the page there.
+        _debugPageBox.IsChecked = _snapshot.DebugPage;
+        _debugPageBox.IsEnabled = !_snapshot.DebugMode;
 
         RefreshDesktopOverlayControls();
         RefreshDesktopNotifyControls();
@@ -1763,7 +1787,7 @@ public sealed partial class MainWindow : Window
         return row;
     }
 
-    /// <summary>Only with <c>MODBOT_DEBUG_MODE=1</c>: the overlay's picture on the desktop, and sample screens to pin into it.</summary>
+    /// <summary>The Debug page: the overlay's picture on the desktop, and sample screens to pin into it.</summary>
     private void RenderDebug()
     {
         var overlay = _snapshot.OverlayOrNone;
@@ -1943,6 +1967,9 @@ public sealed record MainWindowActions(
 
     /// <summary>The Settings page's Close to tray box.</summary>
     public Action<bool> SetCloseToTray { get; init; } = _ => { };
+
+    /// <summary>The Advanced card's Debug page switch.</summary>
+    public Action<bool> SetDebugPage { get; init; } = _ => { };
 
     /// <summary>Quits: stops everything, then exits. The same as the tray menu's Quit.</summary>
     public Action Quit { get; init; } = () => { };

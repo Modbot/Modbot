@@ -144,7 +144,7 @@ public sealed partial class MainWindow
             new("g t", "Settings", ShortcutGroup.GoTo, () => GoTo(Page.Settings)),
         };
 
-        if (_snapshot.DebugMode)
+        if (_snapshot.DebugPage)
             keys.Add(new("g d", "Debug", ShortcutGroup.GoTo, () => GoTo(Page.Debug)));
 
         // Last, as in the sidebar.
@@ -367,7 +367,7 @@ public sealed partial class MainWindow
             (Page.Credits, "Credits"),
         })
         {
-            if (page is Page.Debug && !_snapshot.DebugMode)
+            if (page is Page.Debug && !_snapshot.DebugPage)
                 continue;
 
             var chosen = page;
@@ -428,7 +428,7 @@ public sealed partial class MainWindow
                 yield return new PaletteItem(group, "Test voice", null, _actions.TestVoice);
                 break;
 
-            case Page.Debug when _snapshot.DebugMode:
+            case Page.Debug when _snapshot.DebugPage:
                 yield return new PaletteItem(group, "Show overlay window", null, _actions.ShowOverlayWindow);
                 yield return new PaletteItem(group, "Look for SteamVR now", null, _actions.AttachSteamVr);
                 break;
