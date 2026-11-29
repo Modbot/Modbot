@@ -80,6 +80,11 @@ internal sealed class EscapeBubbleWindow : Window
     /// <summary>A click goes through to what is behind.</summary>
     private const long WsExTransparent = 0x00000020;
 
+    /// <summary>The window is layered, which <see cref="WsExTransparent"/> needs to reach another program.</summary>
+    private const long WsExLayered = 0x00080000;
+
+    private const uint LwaAlpha = 0x00000002;
+
     private const uint WmMouseActivate = 0x0021;
 
     private const int MaNoActivate = 3;
@@ -510,7 +515,7 @@ internal sealed class EscapeBubbleWindow : Window
     /// <summary>
     /// A press on a bubble. Outside edit mode, or locked, it answers at once. In edit mode it waits:
     /// a mouse that moves is dragging the panel, and one let go where it was is a click. With the
-    /// hand on only Dictate's bubble answers.
+    /// hand slashed neither bubble answers.
     /// </summary>
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -529,10 +534,10 @@ internal sealed class EscapeBubbleWindow : Window
             return;
         }
 
-        var mic = at.X >= _micFrom;
-        if (!mic && _settings.ClickThrough)
+        if (_settings.ClickThrough)
             return;
 
+        var mic = at.X >= _micFrom;
         e.Handled = true;
 
         if (movable)
@@ -628,15 +633,15 @@ internal sealed class EscapeBubbleWindow : Window
     }
 
     /// <summary>
-    /// Whether only parts of the window take clicks: with the hand on, or locked in edit mode, when
-    /// the strips beside the bar have nothing to answer with.
+    /// Whether only parts of the window take clicks: with the hand slashed, or locked in edit mode,
+    /// when the strips beside the bar have nothing to answer with.
     /// </summary>
     private bool PartsOnly => _settings.ClickThrough || (_editMode && _settings.Locked);
 
     /// <summary>
     /// Whether a click lands on the window now; otherwise it goes through to the game. With the hand
-    /// on, only over the edit bar or Dictate's bubble; locked in edit mode, only over the bar and
-    /// the panel. And for the whole of a press or a drag. It is never activated either way.
+    /// slashed, only over the edit bar; locked in edit mode, only over the bar and the panel. And for
+    /// the whole of a press or a drag. It is never activated either way.
     /// </summary>
     private bool TakesClicks => _drag is not null || _pressed is not null || !PartsOnly || _overPart;
 
@@ -652,12 +657,16 @@ internal sealed class EscapeBubbleWindow : Window
 
     /// <summary>
     /// Starts or stops watching the mouse, which is only needed while the window is up, only parts of
-    /// it take clicks, and one of them answers: the edit bar or Dictate's bubble.
+    /// it take clicks, and the edit bar is there. Outside edit mode, with the hand slashed, there is
+    /// no part left to find.
     /// </summary>
     private void WatchTheMouseWhileNeeded()
     {
-        if (!_closed && IsVisible && PartsOnly && (_editMode || _dictate is not null) && OperatingSystem.IsWindows())
+        if (!_closed && IsVisible && PartsOnly && _editMode && OperatingSystem.IsWindows())
         {
+            // A bar just drawn again has no size until it is laid out, and would read as not under the
+            // mouse until a later look, letting a quick second press through to the game.
+            UpdateLayout();
             _throughWatch.Start();
             WatchTheMouse();
         }
@@ -689,14 +698,9 @@ internal sealed class EscapeBubbleWindow : Window
             && bar.GetVisualRoot() is not null
             && Over(bar, new Rect(bar.Bounds.Size), mouse);
 
-    /// <summary>Dictate's bubble always; the whole panel while the hand is off.</summary>
+    /// <summary>The whole panel with the plain hand; with the slashed hand neither bubble takes a click.</summary>
     private bool OverBubbles(MousePoint mouse)
-    {
-        var from = _settings.ClickThrough ? _micFrom : 0;
-
-        return from < _panel.Width
-            && Over(this, new Rect(from, 0, _panel.Width - from, _metrics.PanelHeight), mouse);
-    }
+        => !_settings.ClickThrough && Over(this, new Rect(0, 0, _panel.Width, _metrics.PanelHeight), mouse);
 
     private static bool Over(Visual part, Rect inside, MousePoint at)
     {
@@ -710,6 +714,10 @@ internal sealed class EscapeBubbleWindow : Window
     /// whether a click lands on it now. Windows only; elsewhere the window is still shown without
     /// being activated.
     /// </summary>
+    /// <remarks>
+    /// Windows only lets a click through a window to another program when the window is layered as well
+    /// as transparent, so the layered bit goes on with the first pass and stays on.
+    /// </remarks>
     private bool ApplyStyle()
     {
         if (!OperatingSystem.IsWindows())
@@ -721,11 +729,19 @@ internal sealed class EscapeBubbleWindow : Window
         try
         {
             var style = (long)GetWindowLongPtrW(handle, GwlExStyle);
-            var wanted = (style | WsExNoActivate | WsExToolWindow) & ~WsExTransparent;
+            var wanted = (style | WsExNoActivate | WsExToolWindow | WsExLayered) & ~WsExTransparent;
             if (!TakesClicks)
                 wanted |= WsExTransparent;
 
             SetWindowLongPtrW(handle, GwlExStyle, (IntPtr)wanted);
+
+            // Windows wants to be told once how solid a newly layered window is before it counts on
+            // drawing it: all of it, as the see-through ground is still what Avalonia draws. A layered
+            // window never told may not draw at all, so if telling it fails the bit comes off again, and
+            // the next pass adds it and tells Windows afresh.
+            if ((style & WsExLayered) == 0 && !SetLayeredWindowAttributes(handle, 0, byte.MaxValue, LwaAlpha))
+                SetWindowLongPtrW(handle, GwlExStyle, (IntPtr)(wanted & ~WsExLayered));
+
             return true;
         }
         catch (EntryPointNotFoundException)
@@ -780,6 +796,10 @@ internal sealed class EscapeBubbleWindow : Window
         public int X;
         public int Y;
     }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetLayeredWindowAttributes(IntPtr window, uint colourKey, byte alpha, uint flags);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
