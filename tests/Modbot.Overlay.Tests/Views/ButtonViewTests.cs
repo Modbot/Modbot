@@ -10,8 +10,8 @@ using Modbot.Overlay.Views;
 namespace Modbot.Overlay.Tests.Views;
 
 /// <summary>
-/// The show and hide button's face, in both states and both looks: "Hide" while the panel is up,
-/// "Show" while it is down, the shortcut under the label, and one thing to point at.
+/// The show and hide button's face, in both states and both looks: an eye with "HUD/UI" beside it,
+/// the shortcut under them, and one thing to point at.
 /// </summary>
 public class ButtonViewTests
 {
@@ -50,27 +50,36 @@ public class ButtonViewTests
 
     [Theory]
     [MemberData(nameof(Looks))]
-    public void WhileThePanelIsUpTheButtonOffersToHideIt(bool headset)
+    public void InBothStatesTheButtonReadsHudUiAndNeitherHideNorShow(bool headset)
     {
         AvaloniaTestHost.Run(() =>
         {
-            var root = Laid(ButtonScreen.Shown, headset ? OverlayLook.Headset : VRChatLook());
+            foreach (var screen in new[] { ButtonScreen.Shown, ButtonScreen.Hidden })
+            {
+                var root = Laid(screen, headset ? OverlayLook.Headset : VRChatLook());
 
-            Assert.NotNull(Words(root, "Hide"));
-            Assert.DoesNotContain(root.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Show");
+                Assert.NotNull(Words(root, "HUD/UI"));
+                Assert.DoesNotContain(root.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text is "Hide" or "Show");
+            }
         });
     }
 
     [Theory]
     [MemberData(nameof(Looks))]
-    public void WhileThePanelIsDownTheButtonOffersToShowIt(bool headset)
+    public void WithDictateOffTheLabelIsBesideTheEye(bool headset)
     {
         AvaloniaTestHost.Run(() =>
         {
-            var root = Laid(ButtonScreen.Hidden, headset ? OverlayLook.Headset : VRChatLook());
+            var root = Laid(ButtonScreen.Shown, headset ? OverlayLook.Headset : VRChatLook());
+            var label = Words(root, "HUD/UI");
+            var eye = root.GetLogicalDescendants().OfType<Viewbox>().Single(v => v.Child is Canvas);
 
-            Assert.NotNull(Words(root, "Show"));
-            Assert.DoesNotContain(root.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Hide");
+            var labelAt = label.TranslatePoint(new Point(0, 0), root)!.Value;
+            var eyeLeft = eye.TranslatePoint(new Point(0, 0), root)!.Value;
+            var eyeRight = eye.TranslatePoint(new Point(eye.Bounds.Width, eye.Bounds.Height), root)!.Value;
+
+            Assert.True(labelAt.X >= eyeRight.X - 1, "The label starts right of the eye.");
+            Assert.True(labelAt.Y >= eyeLeft.Y && labelAt.Y < eyeRight.Y, "The label is level with the eye.");
         });
     }
 
@@ -194,7 +203,7 @@ public class ButtonViewTests
         {
             var root = Laid(ButtonScreen.Shown with { Shortcut = "" }, OverlayLook.Headset);
 
-            Assert.Equal(["Hide"], root.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToArray());
+            Assert.Equal(["HUD/UI"], root.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToArray());
         });
     }
 
@@ -215,7 +224,7 @@ public class ButtonViewTests
             var root = Laid(ButtonScreen.Shown, headset ? OverlayLook.Headset : VRChatLook());
 
             Assert.DoesNotContain(OverlayTargets.Find(root), p => p.Target is OverlayTarget.DictateButton);
-            Assert.DoesNotContain(root.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Dictate");
+            Assert.DoesNotContain(root.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "AI");
         });
     }
 
@@ -240,7 +249,7 @@ public class ButtonViewTests
     {
         var shown = ButtonScreen.Shown;
 
-        Assert.Equal("Dictate", shown.WithDictate(DictationState.Idle, 0).DictateLabel);
+        Assert.Equal("AI", shown.WithDictate(DictationState.Idle, 0).DictateLabel);
         Assert.Equal("Starting", shown.WithDictate(DictationState.Starting, 0).DictateLabel);
         Assert.Equal("Listening", shown.WithDictate(DictationState.Listening, 0).DictateLabel);
         Assert.Equal("Writing", shown.WithDictate(DictationState.Writing, 0).DictateLabel);
@@ -255,8 +264,8 @@ public class ButtonViewTests
     }
 
     [Theory]
-    [InlineData(DictateState.Idle, true, "Dictate")]
-    [InlineData(DictateState.Idle, false, "Dictate")]
+    [InlineData(DictateState.Idle, true, "AI")]
+    [InlineData(DictateState.Idle, false, "AI")]
     [InlineData(DictateState.Starting, true, "Starting")]
     [InlineData(DictateState.Starting, false, "Starting")]
     [InlineData(DictateState.Listening, true, "Listening")]

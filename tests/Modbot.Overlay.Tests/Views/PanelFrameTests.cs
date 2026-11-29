@@ -206,6 +206,27 @@ public class PanelFrameTests
     }
 
     [Fact]
+    public void WithAtBottomThePopUpsSitAtTheFootOfTheirBox()
+    {
+        var screen = new NotificationScreen([new PopUp("a", "Flagged user joined · Cat Lounge", "Somebody", "kicked before", PopUpTone.Flagged)]);
+
+        // Locked, so nothing but the cards is drawn.
+        (int First, int Last) Rows(bool atBottom)
+        {
+            var (pixels, _) = Draw(() => PanelFrame.Notification(NotificationView.Build(screen), new PanelBar(false, true, false), null, PopUps, atBottom: atBottom), PopUps);
+            var drawn = Enumerable.Range(0, PopUps).Where(y => Enumerable.Range(0, PopUps).Any(x => pixels[(((y * PopUps) + x) * 4) + 3] != 0)).ToList();
+
+            return (drawn[0], drawn[^1]);
+        }
+
+        var top = Rows(false);
+        var foot = Rows(true);
+
+        Assert.True(foot.First > top.First, "The card moved down.");
+        Assert.InRange(foot.Last, NotifyOverlaySettings.BoxPixels - 24, NotifyOverlaySettings.BoxPixels - 1);
+    }
+
+    [Fact]
     public void AnEmptyLockedPopUpPanelWithNoRayOnItDrawsNothing()
     {
         var (pixels, _) = Draw(() => PanelFrame.Notification(NotificationView.Build(NotificationScreen.Empty), new PanelBar(false, true, false), null, PopUps), PopUps);

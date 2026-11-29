@@ -60,6 +60,48 @@ public class PanelSwitchesTests
         Assert.Equal(NotifyOverlaySettings.Default.Width, settings.Width);
     }
 
+    [Theory]
+    [InlineData(ScreenSpot.TopLeft, false)]
+    [InlineData(ScreenSpot.TopMiddle, false)]
+    [InlineData(ScreenSpot.TopRight, false)]
+    [InlineData(ScreenSpot.BottomLeft, true)]
+    [InlineData(ScreenSpot.BottomMiddle, true)]
+    [InlineData(ScreenSpot.BottomRight, true)]
+    public void PopUpsKeepToTheFootOfTheirBoxOnABottomSpotUnlessPlacedByHand(ScreenSpot spot, bool bottom)
+    {
+        var settings = NotifyOverlaySettings.Default with { Spot = spot };
+
+        Assert.Equal(bottom, settings.KeepsToBottom);
+
+        var letGo = new OverlayPlacement(OverlayAnchor.Head, new OverlayPose(0.3f, 0f, -0.9f), 0.5f);
+        Assert.False(settings.WithPlacement(letGo).KeepsToBottom);
+    }
+
+    [Fact]
+    public void ASwitchPressedOnAPanelOnItsSpotDoesNotCountAsPlacingIt()
+    {
+        var settings = NotifyOverlaySettings.Default with { Spot = ScreenSpot.BottomMiddle };
+
+        var locked = settings.WithPlacement(settings.ToPlacement() with { Locked = true });
+
+        Assert.Null(locked.Placed);
+        Assert.True(locked.Locked);
+        Assert.True(locked.KeepsToBottom);
+    }
+
+    [Fact]
+    public void APanelSentBackToItsSpotIsOnTheSpotAgain()
+    {
+        var spot = NotifyOverlaySettings.Default with { Spot = ScreenSpot.BottomRight };
+        var moved = spot.WithPlacement(new OverlayPlacement(OverlayAnchor.Head, new OverlayPose(0.3f, 0f, -0.9f), 0.5f));
+
+        var home = moved.WithPlacement(moved.SpotPlacement());
+
+        Assert.NotNull(moved.Placed);
+        Assert.Null(home.Placed);
+        Assert.True(home.KeepsToBottom);
+    }
+
     [Fact]
     public void TheDistanceSlidesAPlacedPanelAlongTheLineFromTheHead()
     {
