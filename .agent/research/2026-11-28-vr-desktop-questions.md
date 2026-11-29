@@ -34,6 +34,9 @@ they must. The answer decides whether the "Merge VR and desktop settings" chip m
 - **Why it differs:** the code comment gives a reason only for the switches staying reachable.
 - **If yes:** on both, X and Dictate keep working with the hand on (headset gains them).
 - **If no:** on both, only the lock and hand bar answers (desktop loses X, Dictate and dragging while the hand is on).
+- (changed 2026-11-29: the user chose "no" for every panel, and it is built. With the slashed hand only the bar
+  answers, in the headset and on a monitor; a desktop window can still be dragged by its bar while unlocked. With the
+  plain hand the panel and its buttons take clicks.)
 
 ## U3. Where pop-ups appear
 

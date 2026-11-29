@@ -166,6 +166,12 @@ is no longer plugged in is a window nobody can find.
 > drags the window too. A drag that ends with the window partly off the screen is followed by a
 > snap back inside the screen's working area, so the window and its bar never stay out of reach; it is
 > not held at the edge while the button is down. The chat windows do the same.
+>
+> **2026-11-29 note.** This narrows "Not click-through" in the table in §3. By the user's decision the hand on
+> the bar means the same on every panel, in the headset and on a monitor: plain, the window and all its buttons take
+> clicks; struck through, a click passes through the whole window, title strip and buttons included, and only the bar
+> answers, which still drags the window while it is unlocked. The overlay, chat and bubble windows follow it with
+> `WS_EX_TRANSPARENT` and `WS_EX_LAYERED` together (§7.1's note; measurements in the companion map §8.5).
 
 **Multi-monitor.** The screen is worked out each time it is summoned, from **the screen Modbot's
 own window is on**. That is as close to "the monitor the moderator is using" as this client can get

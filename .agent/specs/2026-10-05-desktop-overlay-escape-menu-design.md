@@ -258,6 +258,9 @@ real one appears is closed, so there is never a second bubble.
 The bubble takes clicks only on itself. Everywhere else in its window is click-through, so it can
 never block a click meant for VRChat.
 
+*(Narrowed 2026-11-29, by the user's decision: with the hand on the bubble's bar struck through, a click goes through
+the bubble itself too, **AI** included, and only the bar takes clicks. This is the one rule for every panel.)*
+
 ### 3.6 Where the desktop overlay goes
 
 Built 2026-10-05. The overlay used to be a fixed 520 × 720 window down the screen's right-hand

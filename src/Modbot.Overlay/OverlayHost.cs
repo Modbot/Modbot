@@ -135,8 +135,8 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     /// <remarks>
     /// Off, the bar is never drawn and its buttons cannot be pressed, so a panel set up the way
     /// its moderator wants it stays that way: nothing appears when a ray passes over it, a hidden
-    /// switch cannot be hit by accident, and a click-through panel lets every ray through except
-    /// one on its X or Dictate. What the switches were left at still holds.
+    /// switch cannot be hit by accident, and a click-through panel lets every ray through.
+    /// What the switches were left at still holds.
     /// </remarks>
     /// <summary>
     /// How fast the thumbstick pushes and pulls the panel while it is carried, in metres per poll

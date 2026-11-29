@@ -1039,6 +1039,24 @@ There are no companion plans in `.agent/plans/`.
 | 12 | Possible race: engine tick walks `Connections` on a pool thread while pairing changes it. | `CompanionEngine.cs:154-160` |
 | 13 | An OpenXR-only runtime on Windows probably gets no picture (the D3D11 surface has no bytes to hand over). | `Ov/OpenXr/OpenXrOverlayRuntime.cs:224-235`, `Ov/Rendering/OverlaySurface.cs:126` |
 
+**#5, the other windows (changed 2026-11-29).** The overlay, bubble and chat windows were measured and changed after
+the line in #5 was written. Method: `WindowFromPoint` from a third process on a grid of 5 by 8 points, no input sent;
+each pair is points that hit our window / points that hit the window behind, of 40. Before the change, the overlay,
+chat and bubble windows were 40/0 in every state and none had `WS_EX_LAYERED` (the pop-up was not measured again
+before). After:
+
+| Window | Slashed: pointer away or on a panel spot | Slashed: pointer on Lock or hand | Plain: pointer on a spot or the bar | Lowest "still draws" count |
+|---|---|---|---|---|
+| Overlay (title strip, X, AI, body) | 0/40 | 40/0 | 40/0 | 35 of 40 |
+| Chat (title strip, X, microphone, text box, body) | 0/40 | 40/0 | 40/0 | 36 of 40 |
+| Bubble (eye, AI) | 0/40 | 40/0 | 40/0 | 34 of 40 |
+| Pop-up (body) | 0/40 | 40/0 | 40/0 except as designed | 26 of 40 |
+
+With the plain hand, 0/40 appears only where it is designed: the bubble and the pop-up locked in edit mode with the
+pointer away (only their parts take clicks then), and the pop-up with edit mode off (the sample card has no buttons).
+The other plain states with the pointer away were 40/0. "Still draws" counts grid points whose colour differs from
+the window behind. VRChat and SteamVR were not running, and no real click was made.
+
 ### 8.6 Other observations
 
 - **No view model.** State is an immutable snapshot polled every second; the window is a
