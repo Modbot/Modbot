@@ -271,6 +271,29 @@ public sealed class PresenceObserverTests : IDisposable
     }
 
     [Fact]
+    public void ACrashThatLeftHalfALineBehindDoesNotKeepTheOldSessionStanding()
+    {
+        File.Copy(LogFixture.Path, LogPath);
+        File.AppendAllText(LogPath, "2026.09.03 21:00:00 Debug      -  [Behav");
+        var observer = Observer();
+        observer.Poll();
+
+        var relaunched = Path.Combine(_directory, "output_log_2026-09-03_22-00-00.txt");
+        File.WriteAllLines(relaunched,
+        [
+            "2026.09.03 22:00:00 Debug      -  [Behaviour] Using server environment: Release, bf0942f7",
+        ]);
+
+        File.SetLastWriteTimeUtc(relaunched, File.GetLastWriteTimeUtc(LogPath).AddMinutes(1));
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        observer.Poll();
+
+        Assert.True(observer.LogIsLive);
+        Assert.Null(observer.CurrentInstance);
+    }
+
+    [Fact]
     public void LeavingAnInstanceIsNotStillBeingInIt()
     {
         File.Copy(LogFixture.Path, LogPath);

@@ -13,7 +13,7 @@ public readonly record struct TailedLine(string Text, bool IsReplay);
 /// <summary>What one pass read from one followed log.</summary>
 /// <param name="File">The log's full path.</param>
 /// <param name="Lines">The complete lines it gained since the last pass; often none.</param>
-/// <param name="Grew">Whether it holds bytes that had not been handed out before this pass.</param>
+/// <param name="Grew">Whether lines were read from it in this pass, or it is longer than at the last one.</param>
 /// <param name="IsNew">Whether this is the first pass that hands this log out.</param>
 /// <param name="Launched">
 /// Whether the file appeared while the folder was being watched: VRChat has just been started.
@@ -84,6 +84,9 @@ public sealed class VRChatLogTail
 
         /// <summary>Where history stops: lines starting before this are replay. Null until measured.</summary>
         public long? HistoryEnd;
+
+        /// <summary>How long the file was at the last pass that could open it.</summary>
+        public long SeenLength;
 
         public bool IsFollowed;
         public bool HandedOut;
@@ -233,6 +236,7 @@ public sealed class VRChatLogTail
     private (IReadOnlyList<TailedLine> Lines, bool Grew) Read(string path, Followed log)
     {
         byte[] chunk;
+        bool longer;
         try
         {
             // FileShare.ReadWrite | Delete: VRChat holds this file open for writing and may delete
@@ -253,7 +257,13 @@ public sealed class VRChatLogTail
                 // built to avoid.
                 log.Position = 0;
                 log.HistoryEnd = 0;
+                log.SeenLength = 0;
             }
+
+            // Not "has bytes still to hand out": a VRChat that crashed half-way through a line
+            // leaves those behind for ever, and its log must not pass for one being written.
+            longer = length > log.SeenLength;
+            log.SeenLength = length;
 
             if (!log.IsFollowed)
             {
@@ -288,7 +298,7 @@ public sealed class VRChatLogTail
         // is left behind it so the next pass picks it up whole.
         var lastNewline = Array.LastIndexOf(chunk, (byte)'\n');
         if (lastNewline < 0)
-            return ([], true);
+            return ([], longer);
 
         var complete = lastNewline + 1;
 
