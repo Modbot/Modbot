@@ -6,9 +6,11 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Avalonia.Win32;
 using Modbot.Companion.Presentation;
 using Modbot.Overlay;
+using Modbot.Overlay.Interaction;
 using Modbot.Overlay.Views;
 
 namespace Modbot.Companion.App;
@@ -29,11 +31,15 @@ namespace Modbot.Companion.App;
 /// <para><strong>Its own text box and microphone</strong> at the foot, for this chat only: Enter or Send
 /// raises <see cref="TextSent"/>, a tap on the microphone raises <see cref="MicTapped"/>, and the host
 /// sends both to this window's own conversation.</para>
-/// <para><strong>Its own strip.</strong> Grab it to move the window unless it is locked; the X at the
-/// top right ends this chat and takes its window and its headset panel down; the other chats stay. In edit mode the strip also
-/// has the lock and the hand, which are the desktop overlay's own two switches (one setting,
-/// <see cref="DesktopOverlaySettings"/>), and the shared resize corner (<see cref="ResizeCorner"/>) makes the window bigger, up to twice its
-/// first size, while the window is neither locked nor click-through. With the hand on, clicks go through to the game everywhere but the strip.</para>
+/// <para><strong>Its own strip,</strong> headed "Chat". Grab it to move the window unless it is locked; the X at the
+/// top right ends this chat and takes its window and its headset panel down; the other chats stay.</para>
+/// <para><strong>In edit mode,</strong> as on the main window: a bar under the chat with the lock and the
+/// hand, which are this window's own (<see cref="ChatSwitches"/>), and the shared resize corner
+/// (<see cref="ResizeCorner"/>), there while the window is neither locked nor click-through. The corner makes
+/// the window bigger, up to twice its first size; two quick clicks on it put back the first size and spot.
+/// The bar takes its room inside the window, so the saved spot and size are the same with it and without.</para>
+/// <para><strong>With the hand on,</strong> clicks go through to the game everywhere but the strip, the bar and
+/// the microphone.</para>
 /// </remarks>
 internal sealed class DesktopChatWindow : Window
 {
@@ -61,14 +67,16 @@ internal sealed class DesktopChatWindow : Window
 
     // The same heading as the headset chat panel's, in the strip.
     private readonly TextBlock _heading = Ui.Text("Chat", Ui.T.Density.TextBase, Ui.T.TextBrush, FontWeight.SemiBold, wrap: false);
-    private readonly Button _lockButton = DesktopOverlayWindow.SwitchButton();
-    private readonly Button _throughButton = DesktopOverlayWindow.SwitchButton();
     private readonly Button _closeButton = DesktopOverlayWindow.SwitchButton();
-    private readonly StackPanel _switches = new() { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+
+    // The bar under the chat, there in edit mode: the lock and the hand, as under the main window.
+    private readonly Border _barHost = new() { IsVisible = false, HorizontalAlignment = HorizontalAlignment.Center, Background = Brushes.Transparent };
+    private readonly Lit _barLit = new();
+    private OverlayTarget? _barLitTarget;
     private readonly List<Style> _hoverStyles = [];
 
     // While click-through is on: where the mouse is, looked at often enough that reaching for the
-    // strip finds it answering.
+    // strip, the bar or the microphone finds it answering.
     private readonly DispatcherTimer _throughWatch = new() { Interval = TimeSpan.FromMilliseconds(50) };
 
     // The three dots move a step every frame while an answer is waiting to start.
@@ -120,20 +128,13 @@ internal sealed class DesktopChatWindow : Window
         Height = DesktopChatSpot.ClampHeight(spot?.Height ?? DesktopChatSpot.DefaultHeight);
         _spot = spot;
 
-        _lockButton.Click += (_, _) => SwitchPressed?.Invoke(_chat with { Locked = !_chat.Locked });
-        _throughButton.Click += (_, _) => SwitchPressed?.Invoke(_chat with { ClickThrough = !_chat.ClickThrough });
         _closeButton.Click += (_, _) => CloseTapped?.Invoke();
-        _switches.Children.Add(_lockButton);
-        _switches.Children.Add(_throughButton);
 
         var handle = new Border { Background = Brushes.Transparent };
         handle.PointerPressed += (_, e) =>
         {
             if (!_chat.Locked && e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed)
-            {
-                BeginMoveDrag(e);
-                this.BackOnScreen();
-            }
+                MoveByDrag(e);
         };
 
         // A press on the heading goes through to the handle under it, so the window still drags there.
@@ -142,13 +143,12 @@ internal sealed class DesktopChatWindow : Window
         _heading.Margin = new Thickness(0, 0, 12, 0);
         DockPanel.SetDock(_closeButton, Dock.Right);
         DockPanel.SetDock(_heading, Dock.Left);
-        DockPanel.SetDock(_switches, Dock.Left);
         _strip.Child = new Grid
         {
             Children =
             {
                 handle,
-                new DockPanel { LastChildFill = false, Children = { _closeButton, _heading, _switches } },
+                new DockPanel { LastChildFill = false, Children = { _closeButton, _heading } },
             },
         };
 
@@ -183,7 +183,11 @@ internal sealed class DesktopChatWindow : Window
         _grip.PointerReleased += GripReleased;
         _grip.PointerCaptureLost += (_, _) => _resizing = null;
 
-        Content = new Grid { Children = { _frame, _grip } };
+        DockPanel.SetDock(_barHost, Dock.Bottom);
+        _barHost.PointerPressed += OnBarPressed;
+        _barHost.PointerMoved += OnBarMoved;
+        _barHost.PointerExited += (_, _) => LightBar(null);
+        Content = new DockPanel { Children = { _barHost, new Grid { Children = { _frame, _grip } } } };
 
         _log.PointerWheelChanged += (_, e) =>
         {
@@ -248,7 +252,7 @@ internal sealed class DesktopChatWindow : Window
     public bool Hidden => !IsVisible;
 
     /// <summary>
-    /// Whether the strip shows the lock and the hand, and the resize corner is there. Set from the
+    /// Whether the bar with the lock and the hand is under the chat, and the resize corner is there. Set from the
     /// Edit mode switch, as for the other panels.
     /// </summary>
     public bool EditMode
@@ -258,6 +262,10 @@ internal sealed class DesktopChatWindow : Window
         {
             _editMode = value;
             PaintEdit();
+
+            // The bar takes room from the log, or gives it back: drawn again, so the newest words stay in sight.
+            if (_everDrawn)
+                Draw();
         }
     }
 
@@ -276,7 +284,7 @@ internal sealed class DesktopChatWindow : Window
         ArgumentNullException.ThrowIfNull(switches);
 
         _chat = switches;
-        PaintButtons();
+        PaintBar();
         PaintEdit();
         WatchTheMouseWhileNeeded();
     }
@@ -387,7 +395,8 @@ internal sealed class DesktopChatWindow : Window
     {
         PaintGround();
         PaintHoverStyle();
-        PaintButtons();
+        PaintClose();
+        PaintBar();
         PaintEdit();
         PaintFoot();
     }
@@ -459,32 +468,78 @@ internal sealed class DesktopChatWindow : Window
         _heading.Foreground = v.Text;
     }
 
-    /// <summary>The strip's buttons: the lock and the hand as the desktop overlay's own, and the X.</summary>
-    private void PaintButtons()
+    /// <summary>The strip's button: the X.</summary>
+    private void PaintClose()
     {
         var v = _look.VRChat;
 
-        foreach (var button in new[] { _lockButton, _throughButton, _closeButton })
-            button.Classes.Set("vrchat", true);
+        _closeButton.Classes.Set("vrchat", true);
+        _closeButton.Background = v.Button;
+        _closeButton.BorderBrush = v.RaisedEdge;
+        _closeButton.Width = _closeButton.Height = VRChatLook.RoundButton;
+        _closeButton.CornerRadius = new CornerRadius(VRChatLook.RoundButton / 2);
+        _closeButton.BorderThickness = new Thickness(VRChatLook.EdgeWidth);
+        _closeButton.Padding = new Thickness(9);
+        _closeButton.Content = new Viewbox { Child = DesktopOverlayWindow.CloseIcon(v.Icon) };
+    }
 
-        PaintButton(_lockButton, _chat.Locked, on => PanelFrame.LockIcon(on, Ink(on)));
-        PaintButton(_throughButton, _chat.ClickThrough, on => PanelFrame.HandIcon(on, Ink(on), Fill(on)));
-        PaintButton(_closeButton, false, _ => DesktopOverlayWindow.CloseIcon(Ink(false)));
+    /// <summary>The bar under the chat, drawn as this window's lock and hand stand (the headset's bar, in the same look in every palette).</summary>
+    private void PaintBar()
+    {
+        _barHost.Child = PanelFrame.EditBar(_chat.Locked, _chat.ClickThrough);
+        _barLitTarget = null;
+    }
 
-        IBrush Ink(bool on) => on ? v.SelectedText : v.Icon;
+    private void OnBarMoved(object? sender, PointerEventArgs e)
+    {
+        if (_barHost.Child is not Visual root)
+            return;
 
-        IBrush Fill(bool on) => on ? v.Selected : v.Button;
+        var under = OverlayTargets.At(root, e.GetPosition(root));
+        LightBar(Lit.Lights(under, editMode: true) ? under : null);
+    }
 
-        void PaintButton(Button button, bool on, Func<bool, Control> icon)
+    private void LightBar(OverlayTarget? target)
+    {
+        if (target == _barLitTarget || _barHost.Child is not Visual root)
+            return;
+
+        _barLitTarget = target;
+        _barLit.Show(root, target, DesignTokens.Vr);
+    }
+
+    /// <summary>A press on the bar: on the lock or the hand it presses that; anywhere else on it moves the window, unless it is locked.</summary>
+    private void OnBarPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_barHost.Child is not Visual root || !e.GetCurrentPoint(_barHost).Properties.IsLeftButtonPressed)
+            return;
+
+        switch (OverlayTargets.At(root, e.GetPosition(root)))
         {
-            button.Background = Fill(on);
-            button.BorderBrush = on ? v.RaisedBrightEdge : v.RaisedEdge;
-            button.Width = button.Height = VRChatLook.RoundButton;
-            button.CornerRadius = new CornerRadius(VRChatLook.RoundButton / 2);
-            button.BorderThickness = new Thickness(VRChatLook.EdgeWidth);
-            button.Padding = new Thickness(9);
-            button.Content = new Viewbox { Child = icon(on) };
+            case OverlayTarget.Lock:
+                SwitchPressed?.Invoke(_chat with { Locked = !_chat.Locked });
+                break;
+            case OverlayTarget.ClickThrough:
+                SwitchPressed?.Invoke(_chat with { ClickThrough = !_chat.ClickThrough });
+                break;
+            default:
+                if (!_chat.Locked)
+                    MoveByDrag(e);
+
+                break;
         }
+
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// Windows' own window drag, which returns when the button is let go; the window is then put back
+    /// inside the screen if the drag left any of it outside.
+    /// </summary>
+    private void MoveByDrag(PointerPressedEventArgs e)
+    {
+        BeginMoveDrag(e);
+        this.BackOnScreen();
     }
 
     /// <summary>The buttons light up under the mouse in the palette's own colours rather than in the theme's grey.</summary>
@@ -507,10 +562,10 @@ internal sealed class DesktopChatWindow : Window
         }
     }
 
-    /// <summary>The lock, the hand and the corner, only in edit mode; the corner only while the window is neither locked nor click-through.</summary>
+    /// <summary>The bar and the corner, only in edit mode; the corner only while the window is neither locked nor click-through.</summary>
     private void PaintEdit()
     {
-        _switches.IsVisible = _editMode;
+        _barHost.IsVisible = _editMode;
         _grip.IsVisible = _editMode && !_chat.Locked && !_chat.ClickThrough;
         ResizeCorner.Ink(_grip, _look.VRChat.Icon);
     }
@@ -666,17 +721,24 @@ internal sealed class DesktopChatWindow : Window
         PassClicks(false);
     }
 
-    /// <summary>Clicks go through everywhere but the strip: over it the window takes them (the corner is not shown while click-through).</summary>
+    /// <summary>
+    /// Clicks go through everywhere but the strip, the bar under the chat (while it shows) and the
+    /// microphone (while there is one): over those the window takes them, so the X, the hand and Dictate
+    /// can be pressed, and anywhere else the game gets them (the corner is not shown while click-through).
+    /// </summary>
     private void WatchTheMouse()
     {
         if (!GetCursorPos(out var mouse))
             return;
 
-        PassClicks(!Over(_strip, mouse));
+        PassClicks(!(Over(_strip, mouse) || Over(_barHost, mouse) || Over(_mic, mouse)));
     }
 
     private static bool Over(Control control, MousePoint mouse)
     {
+        if (!control.IsEffectivelyVisible || control.GetVisualRoot() is null)
+            return false;
+
         var topLeft = control.PointToScreen(new Point(0, 0));
         var bottomRight = control.PointToScreen(new Point(control.Bounds.Width, control.Bounds.Height));
 
