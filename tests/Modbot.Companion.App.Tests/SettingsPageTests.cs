@@ -1,4 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
@@ -27,6 +30,7 @@ public sealed class SettingsPageTests
     private static readonly string[] SettingsCards =
     [
         "Settings",
+        "Overlay",
         "Desktop overlay",
         "Notification overlay",
         "Notifications",
@@ -50,9 +54,9 @@ public sealed class SettingsPageTests
             Clips = ClipsStatus.None with { Settings = new ClipSettings(On: true, Minutes: 4) },
             DesktopOverlay = DesktopOverlayStatus.None with
             {
-                Settings = DesktopOverlaySettings.Default with { On = true, Opacity = 80 },
+                Settings = DesktopOverlaySettings.Default with { On = true },
             },
-            DesktopNotifyOverlay = DesktopNotifySettings.Default with { Seconds = 9 },
+            SharedOverlay = SharedOverlaySettings.Default with { PopUpSeconds = 9, Opacity = 80 },
             Listening = ListeningStatus.None with { Settings = new ListeningSettings(On: true) },
             LogFolder = "C:\\VRChat",
         };
@@ -75,6 +79,11 @@ public sealed class SettingsPageTests
                 SetOverlayOn = _ => Wrote("overlay on", n => n),
                 SetNotifyOverlay = _ => Wrote("notify overlay", n => n),
                 PlaceOverlay = _ => Wrote("overlay placement", n => n),
+                SetSharedOverlay = s => Wrote("shared overlay", n => n with { SharedOverlay = s }),
+                ChoosePopUpSpot = s => Wrote("pop-up spot", n => n with { SharedOverlay = n.SharedOverlay with { PopUpSpot = s } }),
+                SetOverlayEditMode = on => Wrote("edit mode", n => n with { OverlayEditMode = on }),
+                SetOverlayButtonOn = on => Wrote("Modbot button", n => n with { OverlayButtonOn = on }),
+                SetVRChatColours = on => Wrote("colours", n => n with { VRChatColours = on }),
             };
         }
 
@@ -110,6 +119,13 @@ public sealed class SettingsPageTests
         {
             Window.Render(Snapshot, Actions);
             Dispatcher.UIThread.RunJobs();
+        }
+
+        /// <summary>A change made somewhere else: the headset's dashboard, a shortcut or the tray.</summary>
+        public void ChangeElsewhere(Func<CompanionAppSnapshot, CompanionAppSnapshot> change)
+        {
+            Snapshot = change(Snapshot);
+            Tick();
         }
 
         /// <summary>The card headed <paramref name="title"/> on the open page.</summary>
@@ -166,8 +182,7 @@ public sealed class SettingsPageTests
 
             harness.Press("Settings");
 
-            Assert.Equal(80, Slider(harness.Card("Desktop overlay")).Value);
-            Assert.Equal(9, Slider(harness.Card("Notification overlay")).Value);
+            Assert.Equal([9, 80], SharedValues(harness));
             Assert.Equal(4, Slider(harness.Card("Clips")).Value);
             Assert.True(harness.Card("Clips").GetLogicalDescendants().OfType<CheckBox>().First().IsChecked);
         });
@@ -188,6 +203,81 @@ public sealed class SettingsPageTests
             Assert.Equal(["clips"], harness.Writes);
             Assert.Equal(3, harness.Snapshot.ClipsOrNone.Settings.Minutes);
             Assert.True(harness.Snapshot.ClipsOrNone.Settings.On);
+        });
+    }
+
+    [Fact]
+    public void BothCopiesOfTheOverlayCardShowASharedChange()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+            harness.Press("SteamVR");
+
+            harness.ChangeElsewhere(n => n with { SharedOverlay = n.SharedOverlay with { PopUpSeconds = 12, Opacity = 55 } });
+
+            Assert.Equal([12, 55], SharedValues(harness));
+            harness.Press("Settings");
+            Assert.Equal([12, 55], SharedValues(harness));
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void AFocusedSharedSliderFollowsAChangeMadeElsewhere()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+
+            var seconds = Slider(harness.Card("Overlay"));
+            seconds.Focus();
+            harness.ChangeElsewhere(n => n with { SharedOverlay = n.SharedOverlay with { PopUpSeconds = 12 } });
+
+            Assert.Equal(12, seconds.Value);
+            Assert.Empty(harness.Writes);
+
+            // The arrow keys step from the new value, and what they do is saved.
+            harness.Window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(13, seconds.Value);
+            Assert.Equal(13, harness.Snapshot.SharedOverlay.PopUpSeconds);
+        });
+    }
+
+    [Fact]
+    public void ASharedSliderBeingDraggedIsNotPulledAway()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+
+            var seconds = Slider(harness.Card("Overlay"));
+            seconds.BringIntoView();
+            harness.Window.UpdateLayout();
+            var middle = Assert.NotNull(seconds.TranslatePoint(
+                new Point(seconds.Bounds.Width / 2, seconds.Bounds.Height / 2), harness.Window));
+
+            harness.Window.MouseDown(middle, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            var held = seconds.Value;
+            var other = held > 5 ? held - 2 : held + 2;
+
+            harness.ChangeElsewhere(n => n with { SharedOverlay = n.SharedOverlay with { PopUpSeconds = (float)other } });
+            Assert.Equal(held, seconds.Value);
+
+            // Let go, and the next tick puts the thumb where the value is.
+            harness.Window.MouseUp(middle, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            harness.Tick();
+            Assert.Equal(other, seconds.Value);
         });
     }
 
@@ -213,4 +303,8 @@ public sealed class SettingsPageTests
     }
 
     private static Slider Slider(Control card) => card.GetLogicalDescendants().OfType<Slider>().First();
+
+    /// <summary>The Overlay card's two sliders on the open page: Pop-up stays, then Opacity.</summary>
+    private static IEnumerable<double> SharedValues(Harness harness)
+        => [.. harness.Card("Overlay").GetLogicalDescendants().OfType<Slider>().Select(s => s.Value)];
 }

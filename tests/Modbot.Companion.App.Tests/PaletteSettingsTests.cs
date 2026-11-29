@@ -53,19 +53,25 @@ public sealed class PaletteSettingsTests
         {
             var window = Open();
 
-            var cards = window.SettingsIndex()
-                .Where(e => e.Label == "Opacity")
+            var index = window.SettingsIndex();
+
+            var cards = index
+                .Where(e => e.Label == "Width")
                 .Select(e => (e.Page, e.Card))
                 .ToList();
 
-            // All three are drawn whether or not an overlay is on or a headset is there.
+            // Both are drawn whether or not an overlay is on or a headset is there.
             Assert.Equal(
                 [
-                    (Page.Settings, "Desktop overlay"),
                     (Page.SteamVr, "Placement"),
                     (Page.SteamVr, "Notification overlay"),
                 ],
                 cards);
+
+            // What the headset and the desktop share is on a card on both pages, and listed once.
+            Assert.Equal(
+                new SettingEntry(Page.Settings, "Overlay", "Opacity"),
+                Assert.Single(index, e => e.Label == "Opacity"));
         });
     }
 
@@ -80,8 +86,8 @@ public sealed class PaletteSettingsTests
             Assert.Contains(new SettingEntry(Page.SteamVr, "Placement", "Width"), index);
             Assert.Contains(new SettingEntry(Page.SteamVr, "Notification overlay", "Width"), index);
 
-            // "Notification stays 6 s", a label only the refresh writes.
-            Assert.Contains(new SettingEntry(Page.Settings, "Notification overlay", "Notification stays"), index);
+            // "Pop-up stays 6 s", a label with its value in it.
+            Assert.Contains(new SettingEntry(Page.Settings, "Overlay", "Pop-up stays"), index);
         });
     }
 
@@ -146,14 +152,28 @@ public sealed class PaletteSettingsTests
     }
 
     [Fact]
+    public void TheSharedCardIsListedOnTheSteamVrPageWhileThatPageIsOpen()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var window = Open();
+            Press(window, "SteamVR");
+
+            Assert.Equal(
+                new SettingEntry(Page.SteamVr, "Overlay", "Opacity"),
+                Assert.Single(window.SettingsIndex(), e => e.Label == "Opacity"));
+        });
+    }
+
+    [Fact]
     public void ASettingThatIsTurnedOffLeavesFocusOnItsCard()
     {
         AvaloniaTestHost.Run(() =>
         {
             var window = Open(Snapshot with { DesktopOverlay = DesktopOverlayStatus.None });
 
-            // The desktop overlay's Opacity is listed first, and is off while that overlay is.
-            Pick(window, "opacity");
+            // The desktop overlay's Dictate shortcut is off while that overlay is.
+            Pick(window, "dictate");
 
             var focused = Assert.IsAssignableFrom<Control>(window.FocusManager?.GetFocusedElement());
             Assert.Contains(Card(window, "Desktop overlay"), focused.GetLogicalAncestors());

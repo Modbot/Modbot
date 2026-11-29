@@ -99,6 +99,7 @@ internal static class Names
     public static IReadOnlyList<SettingsCard> SettingsCards { get; } =
     [
         Card("Settings", "general", "Start with Windows and Close to tray"),
+        Card("Overlay", "overlay"),
         Card("Desktop overlay", "desktop-overlay"),
         Card("Notification overlay", "notification-overlay"),
         Card("Notifications", "notifications"),

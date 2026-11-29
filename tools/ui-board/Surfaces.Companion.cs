@@ -123,8 +123,8 @@ internal static partial class Surfaces
             [new CreditPerson("Sample Early Group", "", "", "grp_sample_early", null, null)],
             [new CreditContributor("sample-contributor", "https://example.invalid/sample-contributor", "")]),
         Clips = ClipsStatus.None with { Settings = new ClipSettings(On: true, Minutes: 4) },
-        DesktopOverlay = DesktopOverlayStatus.None with { Settings = DesktopOverlaySettings.Default with { On = true, Opacity = 80 } },
-        DesktopNotifyOverlay = DesktopNotifySettings.Default with { Seconds = 9 },
+        DesktopOverlay = DesktopOverlayStatus.None with { Settings = DesktopOverlaySettings.Default with { On = true } },
+        SharedOverlay = SharedOverlaySettings.Default with { PopUpSeconds = 9, Opacity = 80 },
         Listening = ListeningStatus.None with { Settings = new ListeningSettings(On: true) },
     };
 
