@@ -82,6 +82,7 @@ internal sealed class DesktopNotifyWindow : Window
     private NotificationScreen _drawn = NotificationScreen.Empty;
     private DesktopNotifySettings _settings = DesktopNotifySettings.Default;
     private OverlayLook _look = OverlayLook.Headset;
+    private int _groundOpacity = SharedOverlaySettings.MaximumOpacity;
 
     // What the mouse is on and lights up, by the same rule the headset's laser lights things by.
     private readonly Lit _lit = new();
@@ -128,6 +129,10 @@ internal sealed class DesktopNotifyWindow : Window
         // corner with one short card in it is not a slab over the game.
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         Background = Brushes.Transparent;
+
+        // Words on a see-through ground are smoothed in grey. Smoothing by a screen's red, green and
+        // blue stripes leaves solid black and coloured blocks around them there.
+        RenderOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
 
         _corner.Margin = new Thickness(0, 0, 4, 4);
         _corner.PointerPressed += CornerPressed;
@@ -208,19 +213,42 @@ internal sealed class DesktopNotifyWindow : Window
 
             _look = value;
             PaintCorner();
-
-            if (!_drawn.IsEmpty)
-            {
-                _cards.Content = Cards(_drawn);
-                Relight();
-                Place();
-            }
+            DrawAgain();
         }
+    }
+
+    /// <summary>
+    /// How solid the ground under each card is, from 10 to 100: the one opacity every panel shares.
+    /// Only the ground thins out; what is written on a card stays solid.
+    /// </summary>
+    public int GroundOpacity
+    {
+        get => _groundOpacity;
+        set
+        {
+            var opacity = SharedOverlaySettings.ClampOpacity(value);
+            if (_groundOpacity == opacity)
+                return;
+
+            _groundOpacity = opacity;
+            DrawAgain();
+        }
+    }
+
+    /// <summary>The cards that are up, drawn again after something about how they are drawn changed.</summary>
+    private void DrawAgain()
+    {
+        if (_drawn.IsEmpty)
+            return;
+
+        _cards.Content = Cards(_drawn);
+        Relight();
+        Place();
     }
 
     /// <summary>The cards in the colours in use. Drawn smaller than the headset's, which are sized for a panel a metre away: a card that size on a monitor would cover a corner of the game.</summary>
     private Control Cards(NotificationScreen screen)
-        => NotificationView.Build(screen, _look, NotificationView.DesktopScale);
+        => NotificationView.Build(screen, _look, NotificationView.DesktopScale, (byte)(_groundOpacity * 255 / 100));
 
     /// <summary>The corner, the seconds, and whether it may be up at all.</summary>
     public void Apply(DesktopNotifySettings settings)

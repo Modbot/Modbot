@@ -2908,7 +2908,12 @@ internal sealed partial class CompanionHost : IOverlayListener
 
         _desktopOverlay?.Apply(changed.DesktopOverlay);
         ApplyToChatWindows(changed.DesktopOverlay);
-        _desktopNotify?.Apply(changed.DesktopNotifyOverlay);
+        if (_desktopNotify is not null)
+        {
+            _desktopNotify.GroundOpacity = shared.Opacity;
+            _desktopNotify.Apply(changed.DesktopNotifyOverlay);
+        }
+
         _escapeBubbleHost?.SetButtonShown(shared.ShowButton);
 
         if (shared.ShowButton != old.SharedOverlay.ShowButton)
@@ -3588,7 +3593,12 @@ internal sealed partial class CompanionHost : IOverlayListener
 
         try
         {
-            _desktopNotify = new DesktopNotifyWindow { PlaceNear = Window, EditMode = _state.Settings.OverlayEditMode };
+            _desktopNotify = new DesktopNotifyWindow
+            {
+                PlaceNear = Window,
+                EditMode = _state.Settings.OverlayEditMode,
+                GroundOpacity = _state.Settings.SharedOverlay.Opacity,
+            };
             _desktopNotify.PopUpAnswered += UpdatePromptAnswered;
             _desktopNotify.SizeDragged += SetDesktopNotifyOverlay;
             _desktopNotify.Apply(settings);
