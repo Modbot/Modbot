@@ -43,6 +43,8 @@ public class OverlayDriverClientSwitchTests
 
         public TaskCompletionSource<ReadResult<UserSummary>>? User { get; set; }
 
+        public Queue<ReadResult<LivePollPage>> Live { get; } = new();
+
         public Task<ReadResult<InstanceContext>> GetContextAsync(ServerPairing pairing, string instanceId, string? worldId, CancellationToken cancellationToken)
             => Task.FromResult(Rosters.TryGetValue(instanceId, out var names)
                 ? new ReadResult<InstanceContext>(
@@ -51,7 +53,7 @@ public class OverlayDriverClientSwitchTests
                 : new ReadResult<InstanceContext>(ReadOutcome.Unreachable));
 
         public Task<ReadResult<LivePollPage>> PollLiveAsync(ServerPairing pairing, string instanceId, string? worldId, string? after, int waitSeconds, CancellationToken cancellationToken)
-            => Task.FromResult(new ReadResult<LivePollPage>(ReadOutcome.NothingWaiting, Elapsed: TimeSpan.FromSeconds(waitSeconds)));
+            => Task.FromResult(Live.Count > 0 ? Live.Dequeue() : new ReadResult<LivePollPage>(ReadOutcome.NothingWaiting, Elapsed: TimeSpan.FromSeconds(waitSeconds)));
 
         public Task<ReadResult<UserSummary>> GetUserAsync(ServerPairing pairing, string subjectId, CancellationToken cancellationToken)
             => User?.Task ?? Task.FromResult(new ReadResult<UserSummary>(ReadOutcome.Unreachable));
@@ -240,6 +242,61 @@ public class OverlayDriverClientSwitchTests
         setup.Driver.ChooseInstance(Main);
 
         Assert.Empty(Left(await setup.Tick()));
+    }
+
+    private static LiveEvent Flagged(string name, string instance, DateTimeOffset at)
+        => Joined(name, at) with
+        {
+            Kind = LiveEventKinds.FlaggedJoin,
+            InstanceId = instance,
+            WorldId = World,
+            Flagged = true,
+        };
+
+    private static async Task<OverlayScreen> Hear(Setup setup, params LiveEvent[] events)
+    {
+        setup.Reads.Live.Enqueue(new ReadResult<LivePollPage>(ReadOutcome.Fetched, new LivePollPage(events, "next", false)));
+
+        // The first tick starts the poll, the second takes its answer.
+        await setup.Tick();
+        return await setup.Tick();
+    }
+
+    [Fact]
+    public async Task AfterSwitchingBackWhatHappenedInBetweenIsListedAndRaisesNothing()
+    {
+        var setup = Build();
+        setup.Driver.FollowClients([Client(Main, Location("1")), Client(Second, Location("2", synced: false))]);
+        await setup.Tick();
+        setup.Driver.ChooseInstance(Second);
+        await setup.Tick();
+
+        var then = setup.Clock.UtcNow;
+        setup.Clock.Advance(TimeSpan.FromMinutes(20));
+        setup.Driver.ChooseInstance(Main);
+        var back = await Hear(setup, Flagged("Jo", "1", then));
+
+        Assert.Equal(["Jo"], Rows(back));
+        Assert.Null(back.Alert);
+        Assert.Empty(setup.PopUps.Current());
+
+        // The same person rejoining now is news.
+        var live = await Hear(setup, Flagged("Jo", "1", setup.Clock.UtcNow) with { Id = "row-again" });
+
+        Assert.NotNull(live.Alert);
+        Assert.Single(setup.PopUps.Current());
+    }
+
+    [Fact]
+    public async Task OneClientStillGetsACardForWhatItsLinkCatchesUpOn()
+    {
+        var setup = Build();
+        setup.Driver.FollowClients([Client(Main, Location("1"))]);
+        await setup.Tick();
+
+        var screen = await Hear(setup, Flagged("Jo", "1", setup.Clock.UtcNow - TimeSpan.FromMinutes(20)));
+
+        Assert.NotNull(screen.Alert);
     }
 
     [Fact]

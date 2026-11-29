@@ -127,6 +127,16 @@ public sealed class OverlayDriver : IDisposable
     // can be told apart and dropped.
     private int _shownChanges;
 
+    // When the moderator started looking at the shown instance, where they came to it with another
+    // client in play; null for one moderator walking from place to place. A link that was closed or
+    // pointed elsewhere carries on from where it was, so the server then sends what happened in
+    // between, and that is not news.
+    private DateTimeOffset? _lookingSince;
+
+    // How much older than that an event may be and still count as news: the log is read, and the
+    // loop told, a moment after the fact, and this PC's clock need not agree with the server's.
+    private static readonly TimeSpan LateAllowance = TimeSpan.FromMinutes(1);
+
     private KnownPeople _known => _state.Known;
 
     private RecentLeavers _leavers => _state.Leavers;
@@ -513,6 +523,7 @@ public sealed class OverlayDriver : IDisposable
 
         _instance = shown;
         _shownChanges++;
+        _lookingSince = othersLive ? _clock.UtcNow : null;
         _state = shown is null ? new InstanceState(_clock) : StateOf(shown);
 
         // A list of who was here that long ago says nothing about who has just left.
@@ -1559,6 +1570,12 @@ public sealed class OverlayDriver : IDisposable
         // kicked or banned them: the moderator alone in an instance, whose client is always
         // the one reporting, was the one moderator never warned. The cooldown in Accept still
         // keeps it to one card per person.
+        //
+        // What happened before the moderator started looking is only a row: no card, sound or voice,
+        // and it does not start the cooldown that would hold back a card for a rejoin now.
+        if (HappenedBeforeLooking(@event))
+            return false;
+
         if (@event.ToAlert() is { } alert && Accept(alert))
             raised = true;
 
@@ -1567,6 +1584,9 @@ public sealed class OverlayDriver : IDisposable
 
         return raised;
     }
+
+    private bool HappenedBeforeLooking(LiveEvent @event)
+        => _lookingSince is { } since && @event.At < since - LateAllowance;
 
     /// <summary>
     /// Puts an event at the top of the Events screen, and drops the oldest past <see cref="MostEventsKept"/>.
