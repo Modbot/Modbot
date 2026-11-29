@@ -42,7 +42,7 @@ public class ChatHostTests
     }
 
     /// <summary>Attached, with whatever tracking a test sets.</summary>
-    private sealed class AttachedRuntime : IOverlayRuntime
+    private class AttachedRuntime : IOverlayRuntime
     {
         public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted);
 
@@ -75,7 +75,59 @@ public class ChatHostTests
         }
     }
 
+    /// <summary>Attached, with a keyboard that remembers what it was shown with and hands out what a test types.</summary>
+    private sealed class TypingRuntime : AttachedRuntime, IOverlayKeyboard
+    {
+        public List<(string Text, int Longest)> Shown { get; } = [];
+
+        public string? Typed { get; set; }
+
+        public bool CanType => true;
+
+        public bool ShowKeyboard(string text, int longest = IOverlayKeyboard.LongestName)
+        {
+            Shown.Add((text, longest));
+            return true;
+        }
+
+        public string? TakeTyped()
+        {
+            var typed = Typed;
+            Typed = null;
+            return typed;
+        }
+    }
+
     private static ChatScreen Said(params ChatLine[] lines) => new(lines);
+
+    private static ChatScreen WithMic()
+        => new([new ChatLine(true, "Hello", ChatLineState.Done)], new ChatMicScreen(DictateState.Idle));
+
+    private static (ChatHost Host, TypingRuntime Runtime, List<string> Sent) BuildTyping(ChatScreen? screen = null)
+    {
+        var runtime = new TypingRuntime();
+        var host = new ChatHost(runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size));
+        var sent = new List<string>();
+        host.TextSent += sent.Add;
+        runtime.Start();
+        host.Start();
+        host.Show(screen ?? WithMic());
+        return (host, runtime, sent);
+    }
+
+    private static void PressBox(ChatHost host, AttachedRuntime runtime, double at)
+        => Press(host, runtime, Find(host, t => t is OverlayTarget.ChatBox)!.Value, at);
+
+    private static void PressSend(ChatHost host, AttachedRuntime runtime, double at)
+        => Press(host, runtime, Find(host, t => t is OverlayTarget.ChatSend)!.Value, at);
+
+    /// <summary>Taps the box, then has the keyboard say Done with <paramref name="words"/>.</summary>
+    private static void Type(ChatHost host, TypingRuntime runtime, string words, double at)
+    {
+        PressBox(host, runtime, at);
+        runtime.Typed = words;
+        host.Poll();
+    }
 
     private static (ChatHost Host, AttachedRuntime Runtime) Build(ChatScreen? screen = null)
     {
@@ -265,6 +317,145 @@ public class ChatHostTests
             Assert.Equal(1, taps);
             Assert.Equal(1, closed);
             Assert.True(host.Hidden);
+        });
+    }
+
+    [Fact]
+    public void ThereIsATextBoxAndSendOnlyWithAKeyboardAndAMicrophone()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (noKeyboard, _) = Build(WithMic());
+            using var first = noKeyboard;
+            var (noMic, _, _) = BuildTyping(Said(new ChatLine(true, "Hello", ChatLineState.Done)));
+            using var second = noMic;
+            var (both, _, _) = BuildTyping();
+            using var third = both;
+
+            Assert.Null(Find(noKeyboard, t => t is OverlayTarget.ChatBox or OverlayTarget.ChatSend));
+            Assert.NotNull(Find(noKeyboard, t => t is OverlayTarget.ChatMic));
+            Assert.Null(Find(noMic, t => t is OverlayTarget.ChatBox or OverlayTarget.ChatSend));
+            Assert.NotNull(Find(both, t => t is OverlayTarget.ChatBox));
+            Assert.NotNull(Find(both, t => t is OverlayTarget.ChatSend));
+            Assert.NotNull(Find(both, t => t is OverlayTarget.ChatMic));
+        });
+    }
+
+    [Fact]
+    public void DoneOnlyFillsTheBoxAndSendSendsItOnceAndEmptiesIt()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime, sent) = BuildTyping();
+            using var chat = host;
+
+            Type(host, runtime, "  Who is here?  ", at: 0);
+
+            Assert.Equal((string.Empty, 4000), Assert.Single(runtime.Shown));
+            Assert.Empty(sent);
+
+            PressSend(host, runtime, at: 2);
+            PressSend(host, runtime, at: 4);
+
+            Assert.Equal("Who is here?", Assert.Single(sent));
+
+            // The keyboard comes up with what the box holds, which is nothing now.
+            PressBox(host, runtime, at: 6);
+
+            Assert.Equal(string.Empty, runtime.Shown[^1].Text);
+        });
+    }
+
+    [Fact]
+    public void ABlankTextBoxSendsNothing()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime, sent) = BuildTyping();
+            using var chat = host;
+
+            PressSend(host, runtime, at: 0);
+            Type(host, runtime, "   ", at: 2);
+            PressSend(host, runtime, at: 4);
+
+            Assert.Empty(sent);
+        });
+    }
+
+    [Fact]
+    public void TwoChatsNeverShareTypedWords()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (one, first, sentByOne) = BuildTyping();
+            using var chatOne = one;
+            var (two, second, sentByTwo) = BuildTyping();
+            using var chatTwo = two;
+
+            Type(one, first, "for the first chat", at: 0);
+            two.Poll();
+            PressSend(two, second, at: 2);
+            PressBox(two, second, at: 4);
+            PressSend(one, first, at: 6);
+
+            Assert.Equal(string.Empty, second.Shown[^1].Text);
+            Assert.Empty(sentByTwo);
+            Assert.Equal("for the first chat", Assert.Single(sentByOne));
+        });
+    }
+
+    [Fact]
+    public void DoneAfterThePanelIsPutAwayIsDroppedAndTheBoxKeepsItsWords()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime, sent) = BuildTyping();
+            using var chat = host;
+            Type(host, runtime, "kept", at: 0);
+
+            PressBox(host, runtime, at: 2);
+            host.Hide();
+            runtime.Typed = "too late";
+            host.Poll();
+            host.Show(WithMic());
+            PressSend(host, runtime, at: 4);
+
+            Assert.Equal("kept", Assert.Single(sent));
+        });
+    }
+
+    [Fact]
+    public void DoneNobodyAskedForIsDropped()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime, sent) = BuildTyping();
+            using var chat = host;
+
+            runtime.Typed = "not asked for";
+            host.Poll();
+            PressSend(host, runtime, at: 0);
+
+            Assert.Null(runtime.Typed);
+            Assert.Empty(sent);
+        });
+    }
+
+    [Fact]
+    public void WithTheHandOnTheTextBoxAndSendDoNotAnswer()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime, sent) = BuildTyping();
+            using var chat = host;
+            Type(host, runtime, "waiting", at: 0);
+            host.Place(host.Placement with { ClickThrough = true });
+
+            PressBox(host, runtime, at: 2);
+            PressSend(host, runtime, at: 4);
+
+            Assert.Single(runtime.Shown);
+            Assert.Empty(sent);
         });
     }
 
