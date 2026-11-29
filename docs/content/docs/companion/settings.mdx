@@ -5,7 +5,7 @@ description: Every setting in the companion, including starting with Windows, th
 
 The client's **Settings** page has the start-with-Windows switch, the **Close to tray** box, the **Tell me about**,
 **Voice**, [**Clips**](/companion/clips), [**Listening**](/companion/listening) and
-[**Talk in Discord or VRChat**](/companion/talk) cards, and the VRChat log folder. The rest is set in the client's settings file or in environment variables on your PC.
+[**Talk in Discord or VRChat**](/companion/talk) cards, the VRChat log folder, and the [**Debug page**](#debug-mode) box in its **Advanced** card. The rest is set in the client's settings file or in environment variables on your PC.
 
 Nothing on this page is sent to any server. These settings decide what the client does on your PC.
 
@@ -222,6 +222,7 @@ the file:
 | `startWithWindows` | `true` | The **Start Modbot Companion when my computer starts** switch. |
 | `closeToTray` | `true` | The [**Close to tray**](#close-to-tray) box. `false` makes the X button quit. |
 | `vrchatLogFolder` | blank | The [VRChat log folder](#vrchat-log-folder). |
+| `debugPage` | `false` | The **Debug page** box in the **Advanced** card. See [Debug mode](#debug-mode). |
 | `overlayOn` | `true` | The **Overlay on** switch on the **SteamVR** page. `false` stops the main headset panel entirely. See [Turning it off](/companion/overlay#turning-it-off). |
 | `overlayButtonPlace` | `corner` | Where the [show and hide button](/companion/overlay#the-show-and-hide-button) sits, the **Button place** choice on the **SteamVR** page: `corner` or `wrist`. Anything else is the corner. Whether the panel is hidden is not saved. |
 | `showModbotButton` | `true` | **Show Modbot button** on the [Overlay card](#overlay-card) and on the [dashboard tab](/companion/overlay#the-modbot-tab-in-the-steamvr-dashboard). `false` hides the [show and hide button](/companion/overlay#the-show-and-hide-button) in the headset and the [bubble](/companion/overlay#the-desktop-overlay-and-its-bubble) on a monitor. The stick shortcut and the desktop overlay's keys still work. |
@@ -673,8 +674,16 @@ shows them once the server has said them, but nothing here decides by them.
 
 ## Debug mode
 
-Set the environment variable `MODBOT_DEBUG_MODE` to `1` for your account and restart the client,
-and the window gains a **Debug** page:
+Tick **Debug page** in the **Advanced** card on the **Settings** page, and the window gains a
+**Debug** page at once. Untick it and the page goes: a **Send a run** still playing stops, the
+overlay window closes and a pinned sample gives way to the live screen. It is off until you tick
+it, and is saved as `debugPage` in `settings.json`.
+
+The second way is to set the environment variable `MODBOT_DEBUG_MODE` to `1` for your account and
+restart the client. While it is set the page is always there, and the **Debug page** box shows
+ticked and cannot be unticked.
+
+The page has:
 
 - **Show overlay window** opens a window showing the overlay's last drawn frame: the same
   picture SteamVR is handed, so you can see the panel without a headset.
@@ -703,7 +712,8 @@ and the window gains a **Debug** page:
 
   Test events do not come from VRChat's log, so they never show on your Events page.
 
-Everything else runs as normal in debug mode, and the setting is read once, at start.
+Everything else runs as normal with the Debug page on. The environment variable is read once, at
+start. The box never opens [the test remote](#the-test-remote), which needs the variable.
 
 ### A test copy with its own folder
 
