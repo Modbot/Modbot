@@ -309,9 +309,10 @@ public sealed class SettingsPageTests
             var cards = SteamVrCards(harness);
             var sliders = Sliders(harness);
 
+            // Only status changes: each panel's placement and settings stay as the page was drawn with.
             harness.ChangeElsewhere(n => n with
             {
-                Overlay = OverlayStatus.None with
+                Overlay = n.OverlayOrNone with
                 {
                     Attached = true,
                     State = "attached",
@@ -320,7 +321,7 @@ public sealed class SettingsPageTests
                     People = 37,
                     RosterAge = "2 s ago",
                 },
-                NotifyOverlay = NotifyOverlayStatus.None with { Attached = true, State = "attached", FramesDrawn = 1286 },
+                NotifyOverlay = n.NotifyOverlayOrNone with { Attached = true, State = "attached", FramesDrawn = 1286 },
             });
 
             AssertSame(cards, SteamVrCards(harness));

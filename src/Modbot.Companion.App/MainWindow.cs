@@ -144,7 +144,7 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock _logFolderWatching = Ui.Faint("");
 
     // The panel's size and curve: sliders, built once so a drag is not cut short by the
-    // timer, and only refilled while nobody is on them.
+    // timer. They follow a change made elsewhere, except while being dragged.
     private readonly SliderRow _widthSlider;
     private readonly SliderRow _curveSlider;
     // The Voice card, built once too: a slider being dragged and a list being opened both die
