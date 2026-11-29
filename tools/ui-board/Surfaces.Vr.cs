@@ -105,7 +105,7 @@ internal static partial class Surfaces
             ChatHost.DesignPixels,
             shape.Wide,
             shape.Tall,
-            ChatView.Foot(screen, Frame, look));
+            ChatView.Foot(screen, Frame, look, string.Empty));
 
         return new Viewbox
         {

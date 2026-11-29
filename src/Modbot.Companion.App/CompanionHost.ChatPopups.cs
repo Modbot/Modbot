@@ -105,6 +105,7 @@ internal sealed partial class CompanionHost
             // The X ends this conversation and no other.
             host.Closed += () => ClosePopup(popup);
             host.MicTapped += () => ToggleChatMic(panels);
+            host.TextSent += text => _ = CrashGuard.RunAsync("asking AI Chat", () => panels.Input!.SendAsync(text));
         }
 
         if (_desktopOverlay is { } overlay)

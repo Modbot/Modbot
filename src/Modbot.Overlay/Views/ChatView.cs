@@ -77,10 +77,13 @@ public static class ChatView
     }
 
     /// <summary>
-    /// What goes under the messages on the headset panel: the chat's own microphone button across its
-    /// width, or null for a screen with none. The headset has no keyboard, so there is no text box here.
+    /// What goes under the messages on the headset panel, or null for a screen with no microphone, which
+    /// is the rule that hides the desktop window's box too. With a keyboard it is the desktop's row: the
+    /// text box, Send and the chat's microphone button. With none it is the microphone button across the
+    /// panel's width.
     /// </summary>
-    public static Control? Foot(ChatScreen screen, int frame, OverlayLook look)
+    /// <param name="words">What is in the text box, or null where there is no keyboard to type with.</param>
+    public static Control? Foot(ChatScreen screen, int frame, OverlayLook look, string? words = null)
     {
         ArgumentNullException.ThrowIfNull(screen);
         ArgumentNullException.ThrowIfNull(look);
@@ -89,10 +92,78 @@ public static class ChatView
             return null;
 
         var button = MicButton(mic, frame, look);
-        button.HorizontalAlignment = HorizontalAlignment.Stretch;
-        button.Margin = new Thickness(0, 6, 0, 0);
+        var top = new Thickness(0, 6, 0, 0);
 
-        return button;
+        if (words is null)
+        {
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            button.Margin = top;
+
+            return button;
+        }
+
+        var box = WordBox(words, look);
+        var send = SendButton(look);
+
+        send.Margin = new Thickness(6, 0, 0, 0);
+        button.Margin = new Thickness(6, 0, 0, 0);
+
+        Grid.SetColumn(send, 1);
+        Grid.SetColumn(button, 2);
+
+        return new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"),
+            Margin = top,
+            Children = { box, send, button },
+        };
+    }
+
+    /// <summary>The headset chat's text box: one line of what was typed, or the desktop box's watermark while it is empty.</summary>
+    private static Border WordBox(string words, OverlayLook look)
+    {
+        var t = look.Tokens;
+        var v = look.VRChat;
+        var empty = words.Length == 0;
+
+        var line = Words(empty ? "Message" : words, empty ? v.Subtext : v.Text, t);
+        line.TextWrapping = TextWrapping.NoWrap;
+        line.TextTrimming = TextTrimming.CharacterEllipsis;
+        line.MaxLines = 1;
+        line.VerticalAlignment = VerticalAlignment.Center;
+
+        return new Border
+        {
+            Tag = new OverlayTarget.ChatBox(),
+            Background = v.Button,
+            BorderBrush = v.RaisedEdge,
+            BorderThickness = new Thickness(VRChatLook.EdgeWidth),
+            CornerRadius = new CornerRadius(t.Density.Radius * 2),
+            Padding = new Thickness(10, 6),
+            Child = line,
+        };
+    }
+
+    private static Border SendButton(OverlayLook look)
+    {
+        var t = look.Tokens;
+        var v = look.VRChat;
+
+        var label = Words("Send", v.SelectedText, t);
+        label.TextWrapping = TextWrapping.NoWrap;
+        label.FontWeight = FontWeight.SemiBold;
+        label.VerticalAlignment = VerticalAlignment.Center;
+
+        return new Border
+        {
+            Tag = new OverlayTarget.ChatSend(),
+            Background = v.Selected,
+            BorderBrush = v.RaisedBrightEdge,
+            BorderThickness = new Thickness(VRChatLook.EdgeWidth),
+            CornerRadius = new CornerRadius(t.Density.Radius * 2),
+            Padding = new Thickness(10, 6),
+            Child = label,
+        };
     }
 
     /// <summary>

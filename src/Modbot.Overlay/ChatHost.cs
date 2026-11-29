@@ -42,6 +42,9 @@ public sealed class ChatHost : IDisposable
     /// <summary>The cursor is placed to this fraction, so a trembling hand does not redraw every poll.</summary>
     private const float CursorStep = 1f / 128f;
 
+    /// <summary>The most the keyboard takes: the longest one AI Chat message may be (ChatSettingsRules.MaxMessageLength in Modbot.AI).</summary>
+    private const int LongestMessage = 4000;
+
     /// <summary>The longest a step of scrolling may take, in seconds, so a pause in the polling does not throw a list.</summary>
     private const double MostScrollStep = 0.1;
 
@@ -85,6 +88,11 @@ public sealed class ChatHost : IDisposable
     private bool _dragging;
     private bool _dragOnList;
     private TimeSpan _lastPoll;
+
+    // What is in this chat's text box, and whether this chat has put the keyboard up and not heard
+    // Done yet. Each pop-up chat has a host of its own, so no two chats share either. Never logged.
+    private string _words = string.Empty;
+    private bool _typing;
 
     /// <summary>A panel drawing into a surface that already exists, and starts drawing when shown.</summary>
     public ChatHost(
@@ -287,6 +295,9 @@ public sealed class ChatHost : IDisposable
     /// <summary>Raised when the chat's own microphone button is tapped.</summary>
     public event Action? MicTapped;
 
+    /// <summary>Raised when Send is tapped with words in the text box. The box is empty by then.</summary>
+    public event Action<string>? TextSent;
+
     /// <summary>Puts the panel where the settings say. UI thread only.</summary>
     public void Place(OverlayPlacement placement)
     {
@@ -331,6 +342,10 @@ public sealed class ChatHost : IDisposable
         _lit = null;
         _dragging = false;
         _scroll.Touch();
+
+        // A keyboard still up when the panel is put away is not waited for. The words in the box
+        // stay, as they do in a hidden desktop window's.
+        _typing = false;
         _runtime.Hide();
     }
 
@@ -394,6 +409,13 @@ public sealed class ChatHost : IDisposable
                 case OverlayTarget.ChatMic:
                     MicTapped?.Invoke();
                     break;
+                case OverlayTarget.ChatBox when _runtime is IOverlayKeyboard { CanType: true } keyboard:
+                    if (keyboard.ShowKeyboard(_words, LongestMessage))
+                        _typing = true;
+                    break;
+                case OverlayTarget.ChatSend:
+                    SendTyped();
+                    break;
                 case OverlayTarget.CloseChat:
                     Hide();
                     Closed?.Invoke();
@@ -405,6 +427,20 @@ public sealed class ChatHost : IDisposable
             Draw();
         else
             Redraw();
+    }
+
+    /// <summary>Sends what is in the box, if there is anything, and empties it, as the desktop window does.</summary>
+    private void SendTyped()
+    {
+        var text = _words.Trim();
+        if (text.Length == 0)
+            return;
+
+        _words = string.Empty;
+        TextSent?.Invoke(text);
+
+        // The words in the box are not part of the screen, so Redraw would not see them go.
+        Draw();
     }
 
     /// <summary>
@@ -579,6 +615,15 @@ public sealed class ChatHost : IDisposable
 
         if (_runtime.Status.State is not OverlayRuntimeState.Running)
             LetGo();
+
+        // Taken whether or not it is wanted, so words nobody is waiting for are not heard later. Done
+        // only fills the box; Send sends.
+        if ((_runtime as IOverlayKeyboard)?.TakeTyped() is { } typed && _typing && !Hidden)
+        {
+            _words = typed;
+            _typing = false;
+            Draw();
+        }
     }
 
     /// <summary>
@@ -633,7 +678,7 @@ public sealed class ChatHost : IDisposable
             DesignPixels,
             placement.Wide,
             placement.Tall,
-            ChatView.Foot(_drawn, _frame, _look),
+            ChatView.Foot(_drawn, _frame, _look, _runtime is IOverlayKeyboard { CanType: true } ? _words : null),
             placement.GroundAlpha);
         var fit = Height / (DesignPixels * placement.Longest);
         if (Math.Abs(fit - 1) > 1e-6)

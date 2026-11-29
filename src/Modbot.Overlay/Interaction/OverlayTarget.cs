@@ -107,6 +107,14 @@ public abstract record OverlayTarget
     /// <remarks>Handled by the chat panel's own host, never by the drive loop.</remarks>
     public sealed record ChatMic : OverlayTarget;
 
+    /// <summary>The text box at the foot of the headset chat panel. A tap here opens SteamVR's keyboard.</summary>
+    /// <remarks>Handled by the chat panel's own host, never by the drive loop.</remarks>
+    public sealed record ChatBox : OverlayTarget;
+
+    /// <summary>Send, beside the headset chat panel's text box. A tap here sends what is in the box.</summary>
+    /// <remarks>Handled by the chat panel's own host, never by the drive loop.</remarks>
+    public sealed record ChatSend : OverlayTarget;
+
     /// <summary>The chat panel's messages: the list a drag or the right stick scrolls. A tap here does nothing.</summary>
     public sealed record ChatLog : OverlayTarget;
 
