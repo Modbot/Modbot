@@ -254,6 +254,28 @@ public sealed class NotificationHost : IDisposable
     }
 
     /// <summary>
+    /// Whether the cards sit on the foot of the box, as they do on a bottom spot
+    /// (<see cref="NotifyOverlaySettings.KeepsToBottom"/>), rather than hang from its top. Drawn again
+    /// at once when it changes. UI thread only.
+    /// </summary>
+    public bool StacksAtBottom
+    {
+        get => _stacksAtBottom;
+        set
+        {
+            if (_stacksAtBottom == value)
+                return;
+
+            _stacksAtBottom = value;
+
+            if (_everDrawn)
+                Draw();
+        }
+    }
+
+    private bool _stacksAtBottom;
+
+    /// <summary>
     /// Raised whenever a controller changes the placement or a switch on the bar, so it can be
     /// saved. Not raised by <see cref="Place"/>, whose caller already has what it placed.
     /// </summary>
@@ -497,7 +519,8 @@ public sealed class NotificationHost : IDisposable
             _cursor,
             OverlayHost.DefaultNotificationResolution,
             placement.Wide,
-            placement.Tall);
+            placement.Tall,
+            StacksAtBottom);
         var fit = Height / (OverlayHost.DefaultNotificationResolution * placement.Longest);
         if (Math.Abs(fit - 1) > 1e-6)
             root = new Zoom(fit, root);

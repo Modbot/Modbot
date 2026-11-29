@@ -2449,6 +2449,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         {
             _notifyHost = NotificationHost.Create(placement: settings.ToPlacement());
             _notifyHost.Home = settings.SpotPlacement();
+            _notifyHost.StacksAtBottom = settings.KeepsToBottom;
             _notifyHost.EditMode = _state?.Settings.OverlayEditMode is true;
             _notifyHost.PushStep = PushStep(_state?.Settings.OverlayPushSpeed);
             _notifyHost.PlacementChanged += NotifyPlacementChanged;
@@ -2516,6 +2517,11 @@ internal sealed partial class CompanionHost : IOverlayListener
             return;
 
         _state.Settings = _state.Settings with { NotifyOverlay = next };
+
+        // A panel let go somewhere by hand stops keeping to the bottom; one sent back to a bottom spot starts again.
+        if (_notifyHost is not null)
+            _notifyHost.StacksAtBottom = next.KeepsToBottom;
+
         _notifyPlacementSave.Stop();
         _notifyPlacementSave.Start();
     }
@@ -2873,6 +2879,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (_notifyHost is not null)
         {
             _notifyHost.Home = changed.NotifyOverlay.SpotPlacement();
+            _notifyHost.StacksAtBottom = changed.NotifyOverlay.KeepsToBottom;
 
             // Placing the panel also lets go of it, so only when the spot, the opacity or the place
             // a hand left it changed: switching Modbot's button off must not drop a held panel.
@@ -3700,6 +3707,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (_notifyHost is not null)
         {
             _notifyHost.Home = clamped.SpotPlacement();
+            _notifyHost.StacksAtBottom = clamped.KeepsToBottom;
             _notifyHost.Place(clamped.ToPlacement());
         }
 

@@ -377,11 +377,13 @@ public static class PanelFrame
     /// <param name="side">The panel's design size in pixels before it is made wider or taller; the box is the same share of it at any size.</param>
     /// <param name="wide">How many times wider than ordinary the box is.</param>
     /// <param name="tall">How many times taller than ordinary the box is: room for more pop-ups.</param>
-    public static Control Notification(Control cards, PanelBar bar, PanelCursor? cursor, double side, double wide = 1, double tall = 1)
+    /// <param name="atBottom">Whether the cards sit on the foot of the box rather than hang from its top, for a panel on a bottom spot.</param>
+    public static Control Notification(Control cards, PanelBar bar, PanelCursor? cursor, double side, double wide = 1, double tall = 1, bool atBottom = false)
     {
         ArgumentNullException.ThrowIfNull(cards);
 
-        cards.VerticalAlignment = VerticalAlignment.Top;
+        var edge = atBottom ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        cards.VerticalAlignment = edge;
 
         var boxSide = side * NotifyOverlaySettings.BoxPixels / NotifyOverlaySettings.PanelPixels;
         var canvas = side * Math.Max(wide, tall);
@@ -414,7 +416,7 @@ public static class PanelFrame
         {
             Background = Brushes.Transparent,
             Padding = new Thickness(NotificationBoxPadding),
-            Child = Whole(cards, boxWide - (2 * NotificationBoxPadding), (boxSide * tall) - (2 * NotificationBoxPadding)),
+            Child = Whole(cards, boxWide - (2 * NotificationBoxPadding), (boxSide * tall) - (2 * NotificationBoxPadding), edge),
         });
 
         if (bar.Hints is { } hints)
@@ -457,14 +459,14 @@ public static class PanelFrame
     /// <see cref="Zoom"/> lays them out wider by the same step it draws them smaller, so they still
     /// fill the box's width, and a tap is still matched to the card and button under it.
     /// </remarks>
-    private static Control Whole(Control cards, double width, double height)
+    private static Control Whole(Control cards, double width, double height, VerticalAlignment edge)
     {
         cards.Measure(new Size(width, double.PositiveInfinity));
         var needed = cards.DesiredSize.Height;
 
         return needed <= height
             ? cards
-            : new Zoom(height / needed, cards) { VerticalAlignment = VerticalAlignment.Top };
+            : new Zoom(height / needed, cards) { VerticalAlignment = edge };
     }
 
     /// <summary>The share of the chat panel's square its box takes: the same as the pop-up panel's.</summary>

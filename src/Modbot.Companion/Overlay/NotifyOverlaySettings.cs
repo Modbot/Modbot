@@ -167,6 +167,12 @@ public sealed record NotifyOverlaySettings(
         _ => 1f,
     };
 
+    /// <summary>
+    /// Whether the pop-ups sit on the foot of their box: on a bottom spot, so they stay at the edge
+    /// of the view the spot names. Not once the panel has been put somewhere by hand.
+    /// </summary>
+    public bool KeepsToBottom => Placed is null && DownOf(Spot) < 0f;
+
     /// <summary>The spot in plain words, for the settings page.</summary>
     public static string Name(ScreenSpot spot) => spot switch
     {
@@ -234,8 +240,11 @@ public sealed record NotifyOverlaySettings(
     /// place, so it starts again from nothing, and the distance is how far away it was left.
     /// </summary>
     /// <remarks>
-    /// A placement fixed to anything but the head is not a place this panel can stay, only one it
-    /// passes through while being carried; only the switches are taken from it.
+    /// <para>A placement fixed to anything but the head is not a place this panel can stay, only one
+    /// it passes through while being carried; only the switches are taken from it.</para>
+    /// <para>A panel that has not moved stays where the settings have it, so pressing the lock or the
+    /// hand on a panel on its spot does not count as putting it there by hand; and one two quick grips
+    /// sent back to its spot is on the spot again.</para>
     /// </remarks>
     public NotifyOverlaySettings WithPlacement(OverlayPlacement placement)
     {
@@ -252,14 +261,29 @@ public sealed record NotifyOverlaySettings(
             return switched;
 
         var offset = placement.Offset;
-        return (switched with
+        var sized = switched with { Width = placement.Width / PanelPerBox };
+        if (Same(offset, ToPlacement().Offset))
+            return sized.Clamped();
+
+        if (Same(offset, SpotPlacement().Offset))
+            return (sized with { Placed = null, Across = 0f, Down = 0f, Distance = DefaultDistance }).Clamped();
+
+        return (sized with
         {
             Placed = offset,
             Across = 0f,
             Down = 0f,
             Distance = Length(offset),
-            Width = placement.Width / PanelPerBox,
         }).Clamped();
+    }
+
+    /// <summary>Whether two poses are one place, give or take what the sums lose in rounding.</summary>
+    private static bool Same(OverlayPose a, OverlayPose b)
+    {
+        const float Near = 0.0001f;
+        return MathF.Abs(a.X - b.X) < Near && MathF.Abs(a.Y - b.Y) < Near && MathF.Abs(a.Z - b.Z) < Near
+            && MathF.Abs(a.QX - b.QX) < Near && MathF.Abs(a.QY - b.QY) < Near
+            && MathF.Abs(a.QZ - b.QZ) < Near && MathF.Abs(a.QW - b.QW) < Near;
     }
 
     private static float Length(OverlayPose pose)
