@@ -24,14 +24,17 @@ namespace Modbot.Companion.App;
 /// <para><strong>It is a window of its own, because VRChat's HUD is not ours to draw in.</strong>
 /// The window is the bubbles and their faint backing panel, drawn like the one VRChat puts behind
 /// its own four bubbles, so it has no empty margin to block a click meant for the game. In edit
-/// mode the lock and the hand sit under the panel; the panel's top left stays where it was.</para>
+/// mode the lock and the hand sit under the panel. For a saved spot near a screen's edge the owner
+/// may show the larger window moved inside the screen (<see cref="EscapeBubbleHost.ShownAt"/>); that
+/// move is never saved.</para>
 /// <para><strong>It never takes the keyboard from VRChat.</strong> It is shown without being
 /// activated and, on Windows, marked as a window a click does not activate.</para>
 /// <para><strong>It reads nothing and sends nothing.</strong> It is told what to say and whether
 /// the overlay is open; it tells its owner when a bubble is clicked and what a hand changed.</para>
-/// <para><strong>Where it goes is not decided here.</strong> The owner places it from
-/// <see cref="EscapeBubbleMetrics.Place"/> once VRChat's window is known, or on the spot a hand
-/// left it; this only draws, and follows a hand's drag.</para>
+/// <para><strong>Where it goes is not decided here.</strong> The owner places it on the plan's
+/// point (<see cref="EscapeBubbleMetrics.PanelOrigin"/> in VRChat's window, once that is known), or
+/// on the spot a hand left it, fitted inside that screen; this only draws, and follows a hand's
+/// drag.</para>
 /// </remarks>
 internal sealed class EscapeBubbleWindow : Window
 {
