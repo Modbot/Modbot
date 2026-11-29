@@ -128,6 +128,9 @@ public sealed class OverlayDriver : IDisposable
     // What the live link has heard for the instance the moderator is in, newest first.
     private readonly List<LiveEvent> _events = [];
 
+    // The made-up ones among them, told apart by being the very object (ForgetTestEvents).
+    private readonly HashSet<LiveEvent> _testRows = new(ReferenceEqualityComparer.Instance);
+
     // Who joined, left or was already here in an instance no paired server manages, as this PC's own log
     // said, newest first. It is the Audit Log there, where no server has anything to say. Each is
     // tagged with its instance, because the log is read a moment before the driver is told which
@@ -1332,8 +1335,27 @@ public sealed class OverlayDriver : IDisposable
         if (placed.Person is { } person)
             _lastAlerted.Remove(person.SubjectId);
 
+        _testRows.Add(placed);
         Take(server, placed);
         return true;
+    }
+
+    /// <summary>
+    /// The Debug page was switched off: takes its made-up rows off the Events list, and its test
+    /// flagged join's card off the panel.
+    /// </summary>
+    /// <remarks>
+    /// A row goes only if it is the very one <see cref="TakeTestEvent"/> put there (a moderation row
+    /// names no person to tell it by), and the card only if it is about a made-up person, so nothing
+    /// a server sent can be taken.
+    /// </remarks>
+    public void ForgetTestEvents()
+    {
+        _events.RemoveAll(_testRows.Contains);
+        _testRows.Clear();
+
+        if (_showing is { } alert && TestPeople.IsTest(alert.SubjectId))
+            Dismiss();
     }
 
     /// <summary>

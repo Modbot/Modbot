@@ -676,8 +676,9 @@ shows them once the server has said them, but nothing here decides by them.
 
 Tick **Debug page** in the **Advanced** card on the **Settings** page, and the window gains a
 **Debug** page at once. Untick it and the page goes: a **Send a run** still playing stops, the
-overlay window closes and a pinned sample gives way to the live screen. It is off until you tick
-it, and is saved as `debugPage` in `settings.json`.
+overlay window closes, a pinned sample gives way to the live screen, a test **Update ready** card
+closes, and made-up Audit Log rows and a test flagged join's card leave the main panel. It is off
+until you tick it, and is saved as `debugPage` in `settings.json`.
 
 The second way is to set the environment variable `MODBOT_DEBUG_MODE` to `1` for your account and
 restart the client. While it is set the page is always there, and the **Debug page** box shows
@@ -755,8 +756,9 @@ panels while you play, with nobody holding the controllers. It can press the Ste
 tab's controls, point and click on the main panel with a made-up controller, send test events,
 and read what every panel is showing.
 
-- It exists **only in a test copy in debug mode**. Your real copy never has one, and nor does a
-  test copy started without debug mode: nothing listens at all.
+- It exists **only in a test copy started with `MODBOT_DEBUG_MODE=1`**. Your real copy never
+  has one, and nor does a test copy started without the variable: nothing listens at all. The
+  **Debug page** box never opens it.
 - It is **local to your Windows account**: a named pipe named after the test copy's folder, which
   only your account can open (a Unix socket only you can open on Linux). There is no network
   port, and it never crosses the network.

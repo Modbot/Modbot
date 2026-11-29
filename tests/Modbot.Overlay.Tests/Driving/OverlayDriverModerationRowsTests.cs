@@ -225,6 +225,25 @@ public class OverlayDriverModerationRowsTests
     }
 
     [Fact]
+    public async Task ForgettingTestEventsTakesTheMadeUpRowAndLeavesTheServersRows()
+    {
+        var (driver, presenter, reads, _) = Build();
+
+        await Poll(driver, reads, Moderation("e1"), Joined("e2", LiveEventKinds.FlaggedJoin));
+
+        // A moderation row names no person, and this one even carries a server row's wording.
+        Assert.True(driver.TakeTestEvent(Moderation("test-1", "00000", "Modbot")));
+
+        driver.ForgetTestEvents();
+
+        Assert.Equal(["e2", "e1"], driver.Events.Select(e => e.Id));
+
+        // The server's own flagged join keeps its card.
+        await driver.TickAsync(Ct);
+        Assert.NotNull(presenter.Last.Alert);
+    }
+
+    [Fact]
     public async Task AnAvatarChangeRowIsKeptAndTheChangedAvatarKindCanBePicked()
     {
         var (driver, presenter, reads, _) = Build();

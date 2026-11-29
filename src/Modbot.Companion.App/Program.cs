@@ -2338,6 +2338,8 @@ internal sealed partial class CompanionHost : IOverlayListener
         _preview?.Close();
         _overlayHost?.Dispose();
         _overlayHost = null;
+        // Gone with the panel it was pinned into: the next one starts on the live screen.
+        _pinnedSample = null;
         DisposeButton();
         DisposeChat();
         _overlayAttachedAt = null;
@@ -4926,9 +4928,9 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// Undoes everything that only the Debug page could have set going: a test run, its windows, a
-    /// pinned sample and the kept picture. With no headset the panel's next look gives the
-    /// graphics device back.
+    /// Undoes what only the Debug page could have set going: a test run, its windows, the test
+    /// update card, made-up rows and a test alert on the main panel, a pinned sample and the kept
+    /// picture. With no headset the panel's next look gives the graphics device back.
     /// </summary>
     private void StopDebugPage()
     {
@@ -4938,6 +4940,17 @@ internal sealed partial class CompanionHost : IOverlayListener
 
         _preview?.Close();
         _escapeBubble?.Close();
+
+        // Later on the test update card closes it and puts back a real one it had replaced. Only
+        // while the card showing is the test one: a real question is never answered from here.
+        if (_updatePrompt is { } prompt
+            && _popUps?.Current().Any(card => card.Id == UpdatePrompt.CardId
+                && card.Body.Contains(TestEvents.TestUpdateVersion, StringComparison.Ordinal)) is true)
+        {
+            _ = prompt.AnsweredAsync(UpdatePrompt.CardId, false);
+        }
+
+        _overlay?.ForgetTestEvents();
 
         // The live screen first, while the picture is still kept.
         PinOverlaySample(null);

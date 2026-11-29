@@ -108,6 +108,29 @@ public class OverlayHostTests
     }
 
     [Fact]
+    public void SwitchingTheKeptFrameOffAndOnNeverShowsAnOldPicture()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            using var host = new OverlayHost(new HeadlessOverlayRuntime(), new FakeSurface(), new AvaloniaFrameRenderer(Size, Size));
+
+            host.KeepLastFrame = true;
+            host.Update(Roster("Rin"));
+            Assert.False(host.LastFrame.IsEmpty);
+
+            host.KeepLastFrame = false;
+            Assert.True(host.LastFrame.IsEmpty);
+
+            // On again with the same screen up: a frame is drawn afresh at once, so there is a
+            // picture to show without waiting for the screen to change.
+            var drawn = host.FramesDrawn;
+            host.KeepLastFrame = true;
+            Assert.Equal(drawn + 1, host.FramesDrawn);
+            Assert.Equal(Size * Size * 4, host.LastFrame.Length);
+        });
+    }
+
+    [Fact]
     public void ShowAndHideReachThePanelWithoutTakingItDown()
     {
         // This is what "Modbot, show overlay" and "Modbot, hide overlay" arrive at. It is the show

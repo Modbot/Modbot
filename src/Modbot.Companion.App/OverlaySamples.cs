@@ -26,6 +26,13 @@ internal static class OverlaySamples
     private const string Group = "Sample group";
     private const string Instance = "wrld_sample:12345~group(grp_sample)~groupAccessType(members)";
 
+    // Marked as made up (TestPeople): a sample is pinned while the real loop runs, and tapping one
+    // of its people must never ask a paired server about them.
+    private const string Rin = TestPeople.Prefix + "sample-rin";
+    private const string Kai = TestPeople.Prefix + "sample-kai";
+    private const string Mira = TestPeople.Prefix + "sample-mira";
+    private const string Jo = TestPeople.Prefix + "sample-jo";
+
     public static string Name(OverlaySample sample) => sample switch
     {
         OverlaySample.Idle => "idle",
@@ -47,7 +54,7 @@ internal static class OverlaySamples
             new Cached<InstanceContext>(Roster(), Freshness.Fresh, TimeSpan.Zero),
             Freshness.Fresh,
             Alert: new FlaggedJoinAlert(
-                "sample-alert", "usr_sample_1", "Rin Sample", Instance, "2 kicks or bans · 5 warns", 2, DateTimeOffset.UnixEpoch,
+                "sample-alert", Rin, "Rin Sample",Instance, "2 kicks or bans · 5 warns", 2, DateTimeOffset.UnixEpoch,
                 TrustRank.NewUser)),
 
         OverlaySample.Problem => new OverlayScreen(
@@ -63,9 +70,9 @@ internal static class OverlaySamples
     private static InstanceContext Roster() => new(
         Instance,
         [
-            new RosterMember("usr_sample_1", "Rin Sample", RosterStanding.Flagged, 2, ["2 kicks or bans", "5 warns"], TrustRank.NewUser),
-            new RosterMember("usr_sample_2", "Kai Sample", RosterStanding.Staff, 0, [], TrustRank.TrustedUser),
-            new RosterMember("usr_sample_3", "Mira Sample", RosterStanding.Member, 0, [], TrustRank.KnownUser),
-            new RosterMember("usr_sample_4", "Jo Sample", RosterStanding.Ordinary, 0, []),
+            new RosterMember(Rin, "Rin Sample", RosterStanding.Flagged, 2, ["2 kicks or bans", "5 warns"], TrustRank.NewUser),
+            new RosterMember(Kai, "Kai Sample", RosterStanding.Staff, 0, [], TrustRank.TrustedUser),
+            new RosterMember(Mira, "Mira Sample", RosterStanding.Member, 0, [], TrustRank.KnownUser),
+            new RosterMember(Jo, "Jo Sample", RosterStanding.Ordinary, 0, []),
         ]);
 }

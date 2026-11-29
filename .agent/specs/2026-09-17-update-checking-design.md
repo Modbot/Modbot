@@ -340,11 +340,13 @@ words.
   it out, or when the moderator leaves an instance (`PopUps.ClearAll` leaves it).
 - **Nothing is sent and nothing is read** for any of this. The card is made out of the version
   the updater already holds (`UpdatePrompt`).
-- **A test card.** With `MODBOT_DEBUG_MODE=1`, the Debug page's Test events has an **Update ready**
-  kind that puts up this same card with a made-up version (`9.9.9-test`). It leaves the updater's
-  state and the version asked about alone, so a real update is still asked about as above. On it
-  **Restart now** only takes the card away; nothing restarts. If a real question was still up when
-  the test card replaced it, closing the test card puts the real one back.
+- **A test card.** The Debug page (the **Debug page** box in the Settings page's **Advanced** card,
+  or `MODBOT_DEBUG_MODE=1`) has an **Update ready** kind under Test events that puts up this same
+  card with a made-up version (`9.9.9-test`). It leaves the updater's state and the version asked
+  about alone, so a real update is still asked about as above. On it **Restart now** only takes the
+  card away; nothing restarts. If a real question was still up when the test card replaced it,
+  closing the test card puts the real one back. Switching the Debug page off while the test card is
+  showing answers it **Later**, which closes it the same way; a real card is never answered.
 
 This narrows two rules that said the pop-ups could not be pressed, and only for this card:
 

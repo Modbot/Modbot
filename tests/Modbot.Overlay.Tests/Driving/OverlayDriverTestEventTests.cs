@@ -195,6 +195,25 @@ public class OverlayDriverTestEventTests
     }
 
     [Fact]
+    public async Task ForgettingTestEventsTakesTheTestFlaggedJoinOffThePanel()
+    {
+        var screen = new LastScreen();
+        var driver = new OverlayDriver(screen, new CountedReads(), new FakeClock(), new Heard());
+        driver.Add(new ServerPairing("cats", new Uri("https://cats.example"), "token", Group), "Cat Lounge");
+        driver.EnteredInstance(Location());
+        await driver.TickAsync(Ct);
+        driver.TakeTestEvent(TestFlagged());
+        await driver.TickAsync(Ct);
+        Assert.NotNull(screen.Screen?.Alert);
+
+        driver.ForgetTestEvents();
+        await driver.TickAsync(Ct);
+
+        Assert.Null(screen.Screen?.Alert);
+        Assert.Empty(driver.Events);
+    }
+
+    [Fact]
     public async Task ASecondTestFlaggedJoinIsNotHeldBackByTheFiveMinuteRule()
     {
         var clock = new FakeClock();
