@@ -2976,6 +2976,18 @@ internal sealed partial class CompanionHost : IOverlayListener
         _desktopChatSpotSave.Start();
     }
 
+    /// <summary>Pop-up chat <paramref name="number"/>'s window has this lock and hand: kept under that number, and saved at once.</summary>
+    private void DesktopChatSwitchesChanged(int number, ChatSwitches switches)
+    {
+        if (_state is null)
+            return;
+
+        _state.Settings = _state.Settings.WithDesktopChatSwitches(number, switches);
+
+        if (!CompanionSettings.SaveDesktopChatSwitches(_settingsPath, _state.Settings.DesktopChatSwitches))
+            Log.Warning("The chat window's lock and hand could not be saved to {Path}", _settingsPath);
+    }
+
     /// <summary>Pop-up chat <paramref name="number"/>'s window was put back to its first spot and size: the saved spot goes, at once.</summary>
     private void DesktopChatSpotCleared(int number)
     {

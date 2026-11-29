@@ -118,13 +118,25 @@ internal sealed partial class CompanionHost
             };
             panels.Window = window;
             window.Apply(settings.DesktopOverlay);
+
+            // Kept under the number from the first time it opens: until then they are read from the
+            // main window's, and a later press there would change what this number gets next.
+            var switches = settings.DesktopChatSwitchesFor(number);
+            if (settings.DesktopChatSwitches.For(number) is null)
+                DesktopChatSwitchesChanged(number, switches);
+
+            window.UseSwitches(switches);
             window.UseLook(overlay.Look);
 
             Action lookChanged = () => window.UseLook(overlay.Look);
             overlay.LookChanged += lookChanged;
             panels.Unhook = () => overlay.LookChanged -= lookChanged;
 
-            window.SwitchPressed += SetDesktopOverlay;
+            window.SwitchPressed += pressed =>
+            {
+                DesktopChatSwitchesChanged(number, pressed);
+                window.UseSwitches(pressed);
+            };
             window.CloseTapped += () => ClosePopup(popup);
             window.MicTapped += () => ToggleChatMic(panels);
             window.TextSent += text => _ = CrashGuard.RunAsync("asking AI Chat", () => panels.Input!.SendAsync(text));

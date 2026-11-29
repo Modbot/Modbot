@@ -75,7 +75,10 @@ internal sealed class DesktopChatWindow : Window
     private readonly DispatcherTimer _typing = new() { Interval = TimeSpan.FromMilliseconds(ChatView.FrameMilliseconds) };
 
     private ChatScreen _screen = ChatScreen.Empty;
-    private DesktopOverlaySettings _settings = DesktopOverlaySettings.Default;
+    private byte _alpha = DesktopOverlaySettings.Default.Alpha;
+
+    // This window's own lock and hand: not the main window's, and not another chat's.
+    private ChatSwitches _chat = new();
     private OverlayLook _look = OverlayLook.Headset;
     private bool _editMode;
     private bool _everDrawn;
@@ -117,8 +120,8 @@ internal sealed class DesktopChatWindow : Window
         Height = DesktopChatSpot.ClampHeight(spot?.Height ?? DesktopChatSpot.DefaultHeight);
         _spot = spot;
 
-        _lockButton.Click += (_, _) => SwitchPressed?.Invoke(_settings with { Locked = !_settings.Locked });
-        _throughButton.Click += (_, _) => SwitchPressed?.Invoke(_settings with { ClickThrough = !_settings.ClickThrough });
+        _lockButton.Click += (_, _) => SwitchPressed?.Invoke(_chat with { Locked = !_chat.Locked });
+        _throughButton.Click += (_, _) => SwitchPressed?.Invoke(_chat with { ClickThrough = !_chat.ClickThrough });
         _closeButton.Click += (_, _) => CloseTapped?.Invoke();
         _switches.Children.Add(_lockButton);
         _switches.Children.Add(_throughButton);
@@ -126,7 +129,7 @@ internal sealed class DesktopChatWindow : Window
         var handle = new Border { Background = Brushes.Transparent };
         handle.PointerPressed += (_, e) =>
         {
-            if (!_settings.Locked && e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed)
+            if (!_chat.Locked && e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed)
             {
                 BeginMoveDrag(e);
                 this.BackOnScreen();
@@ -232,8 +235,8 @@ internal sealed class DesktopChatWindow : Window
     /// <summary>The microphone button, tapped.</summary>
     public event Action? MicTapped;
 
-    /// <summary>The lock or the hand, pressed: the settings as they should now be.</summary>
-    public event Action<DesktopOverlaySettings>? SwitchPressed;
+    /// <summary>This window's lock or hand, pressed: its two switches as they should now be.</summary>
+    public event Action<ChatSwitches>? SwitchPressed;
 
     /// <summary>The window was moved or resized, and where it is now.</summary>
     public event Action<DesktopChatSpot>? SpotChanged;
@@ -258,13 +261,23 @@ internal sealed class DesktopChatWindow : Window
         }
     }
 
-    /// <summary>The opacity, the lock and the hand.</summary>
+    /// <summary>The opacity, which is the desktop overlay's. Its lock and hand are the main window's own and are not read here.</summary>
     public void Apply(DesktopOverlaySettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
-        _settings = settings;
+        _alpha = settings.Alpha;
         Paint();
+    }
+
+    /// <summary>This window's own lock and hand.</summary>
+    public void UseSwitches(ChatSwitches switches)
+    {
+        ArgumentNullException.ThrowIfNull(switches);
+
+        _chat = switches;
+        PaintButtons();
+        PaintEdit();
         WatchTheMouseWhileNeeded();
     }
 
@@ -384,7 +397,7 @@ internal sealed class DesktopChatWindow : Window
     {
         var v = _look.VRChat;
 
-        _foot.Background = v.Bar(_settings.Alpha);
+        _foot.Background = v.Bar(_alpha);
         _input.Background = v.Button;
         _input.Foreground = v.Text;
         _input.BorderBrush = v.RaisedEdge;
@@ -433,13 +446,13 @@ internal sealed class DesktopChatWindow : Window
     {
         var v = _look.VRChat;
         var round = CanRoundTheCorners;
-        _frame.Background = v.Panel(_settings.Alpha);
+        _frame.Background = v.Panel(_alpha);
         _frame.BorderBrush = v.Edge;
         _frame.BorderThickness = new Thickness(VRChatLook.EdgeWidth);
         _frame.CornerRadius = round ? new CornerRadius(VRChatLook.FrameRadius) : default;
 
         var inner = round ? VRChatLook.FrameRadius - VRChatLook.EdgeWidth : 0;
-        _strip.Background = v.Bar(_settings.Alpha);
+        _strip.Background = v.Bar(_alpha);
         _strip.BorderThickness = default;
         _strip.CornerRadius = new CornerRadius(inner, inner, 0, 0);
         _strip.Padding = new Thickness(14, 8);
@@ -454,8 +467,8 @@ internal sealed class DesktopChatWindow : Window
         foreach (var button in new[] { _lockButton, _throughButton, _closeButton })
             button.Classes.Set("vrchat", true);
 
-        PaintButton(_lockButton, _settings.Locked, on => PanelFrame.LockIcon(on, Ink(on)));
-        PaintButton(_throughButton, _settings.ClickThrough, on => PanelFrame.HandIcon(on, Ink(on), Fill(on)));
+        PaintButton(_lockButton, _chat.Locked, on => PanelFrame.LockIcon(on, Ink(on)));
+        PaintButton(_throughButton, _chat.ClickThrough, on => PanelFrame.HandIcon(on, Ink(on), Fill(on)));
         PaintButton(_closeButton, false, _ => DesktopOverlayWindow.CloseIcon(Ink(false)));
 
         IBrush Ink(bool on) => on ? v.SelectedText : v.Icon;
@@ -498,13 +511,13 @@ internal sealed class DesktopChatWindow : Window
     private void PaintEdit()
     {
         _switches.IsVisible = _editMode;
-        _grip.IsVisible = _editMode && !_settings.Locked && !_settings.ClickThrough;
+        _grip.IsVisible = _editMode && !_chat.Locked && !_chat.ClickThrough;
         ResizeCorner.Ink(_grip, _look.VRChat.Icon);
     }
 
     private void GripPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_settings.Locked || !e.GetCurrentPoint(_grip).Properties.IsLeftButtonPressed)
+        if (_chat.Locked || !e.GetCurrentPoint(_grip).Properties.IsLeftButtonPressed)
             return;
 
         e.Handled = true;
@@ -642,7 +655,7 @@ internal sealed class DesktopChatWindow : Window
     /// <summary>Starts or stops watching the mouse, and lets clicks through again only when it should.</summary>
     private void WatchTheMouseWhileNeeded()
     {
-        if (_settings.ClickThrough && IsVisible && OperatingSystem.IsWindows())
+        if (_chat.ClickThrough && IsVisible && OperatingSystem.IsWindows())
         {
             _throughWatch.Start();
             WatchTheMouse();
