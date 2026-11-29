@@ -30,6 +30,7 @@ they must. The answer decides whether the "Merge VR and desktop settings" chip m
 - **Headset today:** only the bar (lock and hand) answers; X, Dictate and tabs let the laser pass through.
 - **Desktop today:** the title strip and the bar answer: X, Dictate and dragging still work
   (`DesktopOverlayWindow.cs:1096-1111`, `App/DesktopChatWindow.cs:34-35`). Pop-up Update / Later stay clickable too.
+  (changed 2026-11-29: with the slashed hand the buttons let clicks through)
 - **Why it differs:** the code comment gives a reason only for the switches staying reachable.
 - **If yes:** on both, X and Dictate keep working with the hand on (headset gains them).
 - **If no:** on both, only the lock and hand bar answers (desktop loses X, Dictate and dragging while the hand is on).
