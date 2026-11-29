@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -63,6 +64,10 @@ namespace Modbot.Companion.App;
 /// ordinary size is the fit beside VRChat's menu, so a dragged size is a number of times that and
 /// still follows VRChat's window; it replaces the automatic fit, which two quick clicks on the corner
 /// bring back. It is saved in <see cref="DesktopOverlaySettings"/>.</para>
+/// <para><strong>The saved spot.</strong> Where a drag by the bar or the title strip leaves the window is
+/// saved, and it comes up there from then on, wherever VRChat's window is; only its size goes on
+/// following VRChat's. Resizing it is not moving it. A spot that is on no screen is passed over and kept,
+/// and the window goes beside VRChat; two quick clicks on the corner forget it.</para>
 /// <para><strong>VRChat's colours.</strong> With the Colours choice on VRChat
 /// (<see cref="VRChatColours"/>), when the person using this PC has a colour palette selected in
 /// VRChat and the client knows who they are from VRChat's log, the window is drawn in that palette;
@@ -193,7 +198,10 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
     private readonly DispatcherTimer _followWatch = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly LayoutTransformControl _scaler = new();
     private nint _vrchat;
-    private (bool Usable, int Left, int Top, int Width, int Height)? _lastVRChat;
+    private (bool Usable, int Left, int Top, int Width, int Height, PixelRect? SavedSpotsScreen)? _lastVRChat;
+
+    /// <summary>A hand is dragging the window: where it goes is the hand's until it lets go.</summary>
+    private bool _dragging;
     private bool _scaled;
     private double _fittedScaling = 1;
     private int _scalingRetries;
@@ -535,15 +543,21 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
             SwitchPressed?.Invoke(next);
     }
 
-    /// <summary>The ordinary size again, and the place the fit gives: what two quick clicks on the corner do.</summary>
+    /// <summary>The ordinary size again, the saved spot forgotten, and the place the fit gives: what two quick clicks on the corner do.</summary>
     private void UseTheFit()
     {
         _wide = 1;
         _tall = 1;
         PaintFrameWidth();
+
+        // The saved spot goes first, so the placing below is the fit's.
+        var next = _settings with { Wide = 1, Tall = 1, Placed = null };
+
+        if (next != _settings)
+            SwitchPressed?.Invoke(next);
+
         _lastVRChat = null;
         FollowVRChat();
-        SaveTheSize();
     }
 
     /// <summary>A cross on a 24-unit square, for the Close button's round icon.</summary>
@@ -979,6 +993,7 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
     {
         ArgumentNullException.ThrowIfNull(settings);
 
+        var spotChanged = settings.Placed != _settings.Placed;
         _settings = settings;
 
         // A size the window did not just make itself (the corner being dragged hands its own on): lay the
@@ -992,7 +1007,7 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         PaintGround();
         WatchTheMouseWhileNeeded();
 
-        if (resized && IsVisible)
+        if ((resized || spotChanged) && IsVisible)
         {
             _lastVRChat = null;
             FollowVRChat();
@@ -1103,14 +1118,41 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         e.Handled = true;
     }
 
+    /// <summary>Windows' own window drag, which returns when the button is let go.</summary>
+    private void MoveByDrag(PointerPressedEventArgs e) => DragByHand(() => BeginMoveDrag(e));
+
     /// <summary>
-    /// Windows' own window drag, which returns when the button is let go; the window, with its bar, is then put
-    /// back inside the screen if the drag left any of it outside.
+    /// One drag by a hand, and the only thing that saves a spot: every other move of the window is the
+    /// code's. The window, with its bar, is put back inside the screen if the drag left any of it outside,
+    /// and where it then is becomes its saved spot. A press that moved nothing saves nothing.
     /// </summary>
-    private void MoveByDrag(PointerPressedEventArgs e)
+    /// <param name="drag">The drag itself; it returns when the hand lets go.</param>
+    internal void DragByHand(Action drag)
     {
-        BeginMoveDrag(e);
-        this.BackOnScreen();
+        var from = Position;
+        bool moved;
+
+        // The follow watch can tick while Windows drags the window: it must not take it back mid-drag.
+        _dragging = true;
+
+        try
+        {
+            drag();
+            moved = Position != from;
+            this.BackOnScreen();
+        }
+        finally
+        {
+            _dragging = false;
+        }
+
+        if (!moved)
+            return;
+
+        // The screen it was let go on may have another scale: sized and placed there once more.
+        _scalingRetries = 0;
+        _lastVRChat = null;
+        SwitchPressed?.Invoke(_settings with { Placed = new DesktopPoint(Position.X, Position.Y) });
     }
 
     /// <summary>Starts or stops watching the mouse, and lets clicks through again only when it should.</summary>
@@ -1284,13 +1326,28 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
     }
 
     /// <summary>
-    /// Down the right-hand side, where VRChat's own menus, nameplates and HUD are not. On the
-    /// screen the client's window is on, so a moderator with two monitors gets it on the one they
-    /// put Modbot on, and on the main screen when that cannot be worked out.
+    /// The spot a hand left the window at and the screen it is on, while there is one. Null with no saved
+    /// spot, and with one that is on no screen there is now (a monitor unplugged or moved): the window then
+    /// goes beside VRChat, and the spot stays saved for when its screen is back.
     /// </summary>
-    private void Place(Visual? near)
+    private (PixelPoint At, Screen On)? SavedSpot()
     {
-        var screen = (near is not null ? Screens.ScreenFromVisual(near) : null)
+        if (_settings.Placed is not { } placed)
+            return null;
+
+        var at = new PixelPoint(placed.Left, placed.Top);
+        return Screens.ScreenFromPoint(at) is { } screen ? (at, screen) : null;
+    }
+
+    /// <summary>
+    /// The saved spot while there is one. Otherwise down the right-hand side, where VRChat's own menus,
+    /// nameplates and HUD are not. On the screen the client's window is on, so a moderator with two
+    /// monitors gets it on the one they put Modbot on, and on the main screen when that cannot be worked out.
+    /// </summary>
+    private void Place(Visual? near, (PixelPoint At, Screen On)? saved)
+    {
+        var screen = saved?.On
+            ?? (near is not null ? Screens.ScreenFromVisual(near) : null)
             ?? Screens.Primary
             ?? Screens.All.FirstOrDefault();
 
@@ -1307,6 +1364,14 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         var height = (int)(Height * scaling);
         var margin = (int)(EdgeMargin * scaling);
 
+        if (saved is { At: var at })
+        {
+            // Bigger than it was when it was left there, it stays wholly on that screen. Nothing is saved.
+            var (x, y) = KeepOnScreen.Inside(new ScreenBox(at.X, at.Y, width, height), WindowSnap.Box(area));
+            Position = new PixelPoint(x, y);
+            return;
+        }
+
         Position = new PixelPoint(
             area.X + Math.Max(0, area.Width - width - margin),
             area.Y + Math.Max(0, (area.Height - height) / 2));
@@ -1319,14 +1384,14 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
     /// plain placement down the screen's right-hand side, at the panel's own size.
     /// </summary>
     /// <remarks>
-    /// It does nothing when VRChat's window is where it was, so a moderator who drags the panel
-    /// somewhere keeps it there until VRChat moves. It only moves and sizes this window; it never
-    /// activates it, and it asks nothing of VRChat's.
+    /// It does nothing when VRChat's window is where it was. With a saved spot (<see cref="SavedSpot"/>)
+    /// the size still follows VRChat's window and the place is the saved one. It only moves and sizes this
+    /// window; it never activates it, it saves nothing, and it asks nothing of VRChat's.
     /// </remarks>
     private void FollowVRChat()
     {
-        // A drag on the resize corner is under way: the size is the pointer's until it lets go.
-        if (_resizing is not null)
+        // A drag on the window or on the resize corner is under way: it is the pointer's until it lets go.
+        if (_resizing is not null || _dragging)
             return;
 
         var look = VRChatWindow.Look(_vrchat);
@@ -1334,7 +1399,10 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
 
         var window = look.Window;
         var usable = window.HasPicture;
-        var seen = (usable, usable ? look.Left : 0, usable ? look.Top : 0, usable ? window.Width : 0, usable ? window.Height : 0);
+
+        // With the saved spot's screen in it, so a monitor that goes or comes back places the window again.
+        var saved = SavedSpot();
+        var seen = (usable, usable ? look.Left : 0, usable ? look.Top : 0, usable ? window.Width : 0, usable ? window.Height : 0, saved?.On.WorkingArea);
 
         // A screen whose scale is not what the window was sized for is put right again, a few
         // times at most, so a window that never agrees cannot be rewritten four times a second.
@@ -1349,7 +1417,7 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
 
         _lastVRChat = seen;
 
-        if (usable && FitBesideTheMenu(look))
+        if (usable && FitBesideTheMenu(look, saved))
             return;
 
         if (_scaled)
@@ -1363,14 +1431,15 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         Width = _ordinaryWidth * _wide;
         Height = _ordinaryHeight * _tall;
         PaintFrameWidth();
-        Place(PlaceNear);
+        Place(PlaceNear, saved);
     }
 
     /// <summary>
-    /// Sizes and places the window for VRChat's picture as it is now. False when nothing fits, and
-    /// then the window is left as it was.
+    /// Sizes and places the window for VRChat's picture as it is now; with a saved spot it is sized for
+    /// VRChat's picture and placed at the spot. False when nothing fits, and then the window is left as
+    /// it was.
     /// </summary>
-    private bool FitBesideTheMenu(GameWindowLook look)
+    private bool FitBesideTheMenu(GameWindowLook look, (PixelPoint At, Screen On)? saved)
     {
         if (VRChatHudLayout.OverlayFor(look.Window) is not { } fit)
             return false;
@@ -1381,8 +1450,11 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         var left = look.Left + fit.X;
         var top = look.Top + fit.Y;
         var centre = new PixelPoint(left + (fit.Width / 2), top + (fit.Height / 2));
-        var screen = Screens.ScreenFromPoint(centre) ?? Screens.Primary;
+        var screen = saved?.On ?? Screens.ScreenFromPoint(centre) ?? Screens.Primary;
         var scaling = screen is { Scaling: > 0 } ? screen.Scaling : 1;
+
+        if (saved is { At: var at })
+            (left, top) = (at.X, at.Y);
 
         var factor = fit.Scale / scaling;
         _scaler.LayoutTransform = new ScaleTransform(factor, factor);
