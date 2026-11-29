@@ -39,8 +39,8 @@ public enum DictateState
 /// under the label, and the count while the shortcut stick is being held.
 /// </summary>
 /// <param name="PanelShown">
-/// Whether the headset panel is showing. The button reads "Hide" while it is and "Show" while it is
-/// not.
+/// Whether the headset panel is showing. The eye is struck through while it is and open while it is
+/// not; the countdown says "Hide" or "Show" to match.
 /// </param>
 /// <param name="Shortcut">The words under the label. Empty while the shortcut is off. One place holds the default (<see cref="OverlayButton.DefaultShortcut"/>).</param>
 /// <param name="Countdown">Set while the stick is held, which puts the seconds left and a filling bar on the face.</param>
@@ -65,14 +65,17 @@ public sealed record ButtonScreen(
     /// <summary>The panel is down: the button offers to bring it back.</summary>
     public static ButtonScreen Hidden { get; } = new(false, OverlayButton.DefaultShortcut);
 
-    /// <summary>What the button says: what a click will do.</summary>
-    public string Label => PanelShown ? "Hide" : "Show";
+    /// <summary>What the button says beside its eye. The eye, open or struck through, says what a click will do.</summary>
+    public string Label => "HUD/UI";
+
+    /// <summary>What a click, or a finished stick hold, will do.</summary>
+    private string Verb => PanelShown ? "Hide" : "Show";
 
     /// <summary>
     /// The line under the label: the shortcut, or while the stick is held what it will do and when
     /// ("Hide in 3"), so the hold can be seen counting down.
     /// </summary>
-    public string Line => Countdown is { } count ? $"{Label} in {count.SecondsLeft}" : Shortcut;
+    public string Line => Countdown is { } count ? $"{Verb} in {count.SecondsLeft}" : Shortcut;
 
     /// <summary>
     /// The screen with the Dictate row set from where the controller is. A <paramref name="state"/> of
@@ -92,7 +95,7 @@ public sealed record ButtonScreen(
         _ => this with { Dictate = DictateState.Idle, Percent = 0, Level = 0, Notice = notice },
     };
 
-    /// <summary>What the Dictate button says: what it is doing, or what a tap will do. A notice takes its place while there is one.</summary>
+    /// <summary>What the Dictate button says: "AI" while it waits for a tap, otherwise what it is doing. A notice takes its place while there is one.</summary>
     public string DictateLabel => Notice is { Length: > 0 } notice && Dictate is DictateState.Idle
         ? notice
         : Dictate switch
@@ -102,7 +105,7 @@ public sealed record ButtonScreen(
             DictateState.Writing => "Writing",
             DictateState.Sending => "Sending",
             DictateState.GettingReady => "Getting ready",
-            _ => "Dictate",
+            _ => "AI",
         };
 
     /// <summary>The words beside the Dictate label while the model comes down, or empty.</summary>

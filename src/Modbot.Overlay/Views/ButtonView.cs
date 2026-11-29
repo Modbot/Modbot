@@ -12,9 +12,9 @@ namespace Modbot.Overlay.Views;
 /// Builds the Avalonia visual tree for the show and hide button.
 /// </summary>
 /// <remarks>
-/// <para><strong>One card, one thing to point at.</strong> An eye, the label and the shortcut under
-/// it. The eye is open on "Show" and struck through on "Hide", so the picture says what the click
-/// will do as the word does.</para>
+/// <para><strong>One card, one thing to point at.</strong> An eye with the label beside it and the
+/// shortcut under them. The eye is open while a click will show the panel and struck through while a
+/// click will hide it, so the picture says what the click will do.</para>
 /// <para><strong>One card in every colour choice.</strong> It uses the button colour, the raised
 /// edge and the soft shadow the pop-ups use.</para>
 /// <para>The shortcut is text that was handed in, placed as text and kept to one line. A long one is
@@ -72,6 +72,11 @@ public static class ButtonView
 
         if (screen.Dictate is DictateState.Off)
         {
+            var eye = Eye(screen.PanelShown, ink, fill);
+            eye.VerticalAlignment = VerticalAlignment.Center;
+            var name = Text(screen.Label, 36, words, FontWeight.Bold);
+            name.VerticalAlignment = VerticalAlignment.Center;
+
             var lines = new StackPanel
             {
                 Spacing = 2,
@@ -79,8 +84,12 @@ public static class ButtonView
                 VerticalAlignment = VerticalAlignment.Center,
                 Children =
                 {
-                    Eye(screen.PanelShown, ink, fill),
-                    Text(screen.Label, 36, words, FontWeight.Bold),
+                    Shrunk(new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        Spacing = 8,
+                        Children = { eye, name },
+                    }),
                 },
             };
 

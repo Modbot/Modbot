@@ -96,7 +96,7 @@ public static class ChatView
     }
 
     /// <summary>
-    /// The chat's microphone button: the Dictate picture, what it says (Dictate, Listening, Writing,
+    /// The chat's microphone button: the Dictate picture, what it says (AI, Listening, Writing,
     /// Sending, Getting ready or a notice) and, while listening, the level meter. One target
     /// (<see cref="OverlayTarget.ChatMic"/>, or <paramref name="target"/> where another panel draws it),
     /// so a ray or a click on any part of it is a tap.
