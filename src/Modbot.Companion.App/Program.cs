@@ -3559,7 +3559,8 @@ internal sealed partial class CompanionHost : IOverlayListener
             SaveDesktopChatSpot();
         }
 
-        // The chats' windows go with it; a chat that had only a window ends.
+        // The chats' windows go with it. A chat with no other panel ends: one that had only a window,
+        // or one whose only other panel is a headset panel with no headset attached.
         CloseChatWindows();
 
         if (_desktopOverlay is not null)
