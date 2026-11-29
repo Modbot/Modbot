@@ -9,7 +9,7 @@ namespace Modbot.Companion.App;
 /// <summary>A titled card, marked so the palette can find it. See <see cref="Ui.Card"/>.</summary>
 internal sealed record CardMark(string Title);
 
-/// <summary>A field's label and its control. The label's text is read when it is needed.</summary>
+/// <summary>A field's label and its control. See <see cref="Ui.Field"/>.</summary>
 internal sealed record FieldMark(TextBlock Label, Control Input);
 
 /// <summary>An uppercase label's text as it was written. See <see cref="Ui.Label"/>.</summary>
@@ -298,9 +298,9 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// Called before the page is built again, which the headset overlay can ask for every second.
-    /// What this returns, run once the page is built, moves a highlight that is still running to
-    /// the new card. It ends when it would have.
+    /// Called before the page is built again, which can happen while a highlight is running.
+    /// What this returns, run once the page is built, moves that highlight to the new card. It
+    /// ends when it would have.
     /// </summary>
     private Action? KeepJump()
     {

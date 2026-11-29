@@ -369,8 +369,9 @@ internal sealed class EscapeBubbleWindow : Window
     public void PlaceAt(PixelPoint point) => Position = point;
 
     /// <summary>
-    /// One drag by a hand, and the only thing that saves a spot: every other move of the window is the
-    /// code's.
+    /// One whole drag, from taking hold to letting go, for a caller that has no mouse. A mouse's own
+    /// drag does not come through here. Both end in <see cref="EndDrag"/>, the only place that saves a
+    /// spot: every other move of the window is the code's.
     /// </summary>
     /// <param name="drag">What the hand does to the window; it returns when the hand lets go.</param>
     internal void DragByHand(Action drag)

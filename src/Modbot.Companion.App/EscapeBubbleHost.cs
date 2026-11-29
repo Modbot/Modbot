@@ -18,7 +18,8 @@ namespace Modbot.Companion.App;
 /// activated, and a click on the eye is the same action as the shortcut (the owner's
 /// <c>toggle</c>), so the overlay opens and closes by the one piece of code that already does.</para>
 /// <para><strong>Following VRChat saves nothing.</strong> Only a hand's drag saves a spot, and a
-/// spot that is on no screen now is left alone: the bubble takes its place in the row instead.</para>
+/// spot that is on no screen now is left alone: the bubble takes its place in the row instead. A
+/// window that would reach off the saved spot's screen is shown inside it (<see cref="ShownAt"/>).</para>
 /// <para><strong>Sizes.</strong> VRChat's rectangle and the bubble's position are in desktop pixels;
 /// the bubble window's own sizes are in a screen's pixels over its scale. So the sizes are asked of
 /// the metrics at the scale divided by the scale of the screen the bubble lands on, which makes the
@@ -31,7 +32,7 @@ internal sealed class EscapeBubbleHost
     private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(120) };
 
     private EscapeBubbleWindow? _window;
-    private (EscapeBubblePlan Plan, PixelPoint At, double Scaling)? _drawn;
+    private (EscapeBubblePlan Plan, PixelPoint At, double Scaling, PixelRect? FitIn, Size Size)? _drawn;
     private DesktopBubbleSettings _settings = DesktopBubbleSettings.Default;
     private ButtonScreen? _dictate;
     private bool _editMode;
@@ -169,25 +170,29 @@ internal sealed class EscapeBubbleHost
         window.Apply(_settings, _editMode);
         window.SetDictate(_dictate);
 
-        var at = _settings.Placed is { } placed
-            && window.Screens.ScreenFromPoint(new PixelPoint(placed.Left, placed.Top)) is not null
-                ? new PixelPoint(placed.Left, placed.Top)
-                : new PixelPoint(plan.ScreenX, plan.ScreenY);
-        var screen = window.Screens.ScreenFromPoint(at) ?? window.Screens.Primary;
+        PixelPoint? saved = _settings.Placed is { } placed ? new PixelPoint(placed.Left, placed.Top) : null;
+        var savedScreen = saved is { } spot ? window.Screens.ScreenFromPoint(spot) : null;
+        var at = savedScreen is not null && saved is { } kept ? kept : new PixelPoint(plan.ScreenX, plan.ScreenY);
+        var screen = savedScreen ?? window.Screens.ScreenFromPoint(at) ?? window.Screens.Primary;
         var scaling = screen is { Scaling: > 0 } ? screen.Scaling : 1;
+
+        // Only a saved spot is fitted inside its screen; the place in VRChat's row is VRChat's to decide.
+        var fitIn = savedScreen?.WorkingArea;
 
         // A window a hand is holding is not touched: it is placed again once it is let go.
         if (window.IsDragging)
         {
             _drawn = null;
         }
-        else if (appeared || _drawn != (plan, at, scaling))
+        else if (appeared || _drawn != (plan, at, scaling, fitIn, new Size(window.Width, window.Height)))
         {
             window.Apply(new EscapeBubbleMetrics(plan.Metrics.Scale / scaling));
             window.SetLabel(plan.Label);
             window.SetLit(plan.Lit);
-            window.PlaceAt(at);
-            _drawn = (plan, at, scaling);
+
+            var size = new Size(window.Width, window.Height);
+            window.PlaceAt(fitIn is { } area ? ShownAt(at, size, scaling, area) : at);
+            _drawn = (plan, at, scaling, fitIn, size);
         }
 
         if (appeared)
@@ -195,6 +200,22 @@ internal sealed class EscapeBubbleHost
             window.Show();
             Appeared?.Invoke();
         }
+    }
+
+    /// <summary>
+    /// Where a window of this size is shown for a saved spot: on it, or moved only as far as it needs
+    /// to be wholly inside the screen's work area. Worked out from the saved spot every time and never
+    /// saved, so a window that gets smaller again goes back to the spot.
+    /// </summary>
+    internal static PixelPoint ShownAt(PixelPoint saved, Size size, double scaling, PixelRect workArea)
+    {
+        var box = new ScreenBox(
+            saved.X,
+            saved.Y,
+            (int)Math.Round(size.Width * scaling),
+            (int)Math.Round(size.Height * scaling));
+        var (x, y) = KeepOnScreen.Inside(box, WindowSnap.Box(workArea));
+        return new PixelPoint(x, y);
     }
 
     private EscapeBubbleWindow Build()

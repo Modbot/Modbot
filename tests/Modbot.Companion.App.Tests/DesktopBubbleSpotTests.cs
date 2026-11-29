@@ -29,6 +29,16 @@ public sealed class DesktopBubbleSpotTests
     }
 
     [Fact]
+    public void ABubbleThatGrowsOffItsScreenIsShownInsideItAndGoesBackWhenItShrinks()
+    {
+        var saved = new PixelPoint(1700, 900);
+        var workArea = new PixelRect(0, 0, 1920, 1040);
+
+        Assert.Equal(new PixelPoint(1520, 840), EscapeBubbleHost.ShownAt(saved, new Size(200, 100), 2, workArea));
+        Assert.Equal(saved, EscapeBubbleHost.ShownAt(saved, new Size(100, 60), 2, workArea));
+    }
+
+    [Fact]
     public void APressThatMovedNothingSavesNoSpot()
     {
         AvaloniaTestHost.Run(() =>

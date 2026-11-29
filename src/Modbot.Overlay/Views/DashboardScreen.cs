@@ -20,7 +20,7 @@ namespace Modbot.Overlay.Views;
 /// <param name="Anchor">What the main panel is fixed to (<c>overlay.anchor</c>).</param>
 /// <param name="Notify">The notification overlay (<c>notifyOverlay</c>).</param>
 /// <param name="Filters">Which kinds of event pop up (<c>notificationFilters.popUp</c>), with the other two ways as they are.</param>
-/// <param name="ButtonOn">Whether the show and hide button is in the headset (<c>overlayButtonOn</c>).</param>
+/// <param name="ButtonOn">The shared Show Modbot button switch, headset and desktop (<c>showModbotButton</c>).</param>
 /// <param name="GripSensitivity">How lightly a squeeze takes hold of a panel, 1 to 14 (<c>overlayGripSensitivity</c>).</param>
 /// <param name="EditMode">Whether the lock and the hand show under the headset panels (<c>overlayEditMode</c>).</param>
 /// <param name="DesktopPopUpsMoved">Whether the pop-ups on the monitor were put somewhere by hand (<c>desktopNotifyOverlay.placed</c>).</param>
@@ -57,7 +57,7 @@ public enum DashboardSwitch
     /// <summary>The notification overlay, on or off.</summary>
     Notifications,
 
-    /// <summary>The show and hide button, on or off.</summary>
+    /// <summary>Show Modbot button, on or off: Modbot's button, in the headset and on the desktop.</summary>
     Button,
 
     /// <summary>Edit mode, on or off: the lock and the hand under the headset panels.</summary>

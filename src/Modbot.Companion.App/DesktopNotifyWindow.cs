@@ -44,7 +44,8 @@ namespace Modbot.Companion.App;
 /// room is room for more pop-ups. In a corner of the screen the drag grows it away from the anchored
 /// edges: pull toward the middle of the screen. Two quick clicks on the corner put it back in its
 /// chosen corner at its ordinary size. With the hand on, only the bar and a card's buttons answer
-/// the mouse.</para>
+/// the mouse. Locked in edit mode with the hand off, only the bar does, and the cards while there
+/// are any; the empty parts of the window pass a click through.</para>
 /// <para><strong>Nothing is drawn while nothing is happening.</strong> Outside edit mode an empty
 /// stack hides the window outright rather than leaving an empty frame in the corner, which is the
 /// thing that makes people turn overlays off.</para>
