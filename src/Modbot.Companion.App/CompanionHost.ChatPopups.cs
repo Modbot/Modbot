@@ -219,7 +219,8 @@ internal sealed partial class CompanionHost
     /// </summary>
     private void AskChat(string text)
     {
-        if (_chatPopups is not { } popups || (_overlayHost is null && _desktopOverlay is null))
+        // No chat is opened that nothing could show: no window, and no headset attached.
+        if (_chatPopups is not { } popups || (_desktopOverlay is null && _overlayHost?.Status.State is not OverlayRuntimeState.Running))
         {
             LogDictation("the chat panel is not up, so what was said was not sent", null);
             _dictation?.SendEnded("The chat panel is not up");
@@ -394,7 +395,42 @@ internal sealed partial class CompanionHost
             panels.Window?.Apply(settings);
     }
 
-    /// <summary>The desktop overlay is going: every chat window closes, and a chat left with no panel ends.</summary>
+    /// <summary>
+    /// The headset panel is going: every chat's headset panel is taken down, and a chat with no window
+    /// ends. A chat with a window goes on there, with its conversation.
+    /// </summary>
+    private void CloseChatHeadsetPanels()
+    {
+        foreach (var panels in _chatPanelList)
+        {
+            if (panels.Host is { } host)
+            {
+                panels.Host = null;
+                host.Dispose();
+            }
+        }
+
+        EndChatsNothingShows();
+    }
+
+    /// <summary>
+    /// Ends every chat that has no window and no headset panel with a headset attached: a headset panel
+    /// nobody can see does not keep a chat open. Looked at when an overlay is switched off, not when a
+    /// VR runtime closes: that chat's panel is attached again once the runtime is back.
+    /// </summary>
+    private void EndChatsNothingShows()
+    {
+        var attached = _overlayHost?.Status.State is OverlayRuntimeState.Running;
+
+        // The list is replaced, never changed, so a chat ending here does not upset the walk.
+        foreach (var panels in _chatPanelList)
+        {
+            if (panels.Window is null && (panels.Host is null || !attached))
+                ClosePopup(panels.Popup);
+        }
+    }
+
+    /// <summary>The desktop overlay is going: every chat window closes, and a chat nothing else can show ends.</summary>
     private void CloseChatWindows()
     {
         foreach (var panels in _chatPanelList)
@@ -407,10 +443,9 @@ internal sealed partial class CompanionHost
                 window.Dismiss();
                 window.Close();
             }
-
-            if (panels.Host is null)
-                ClosePopup(panels.Popup);
         }
+
+        EndChatsNothingShows();
     }
 
     /// <summary>The companion is going: every chat panel lets go of its overlay.</summary>

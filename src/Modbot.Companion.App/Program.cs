@@ -3164,7 +3164,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         }
     }
 
-    /// <summary>Takes the pop-up chats down; they go with the panel they belong to.</summary>
+    /// <summary>Takes the pop-up chats' headset panels down; a chat with a window on a monitor goes on.</summary>
     private void DisposeChat()
     {
         // A move not yet written is written now, so switching the panel off does not lose it.
@@ -3174,8 +3174,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             SaveOverlayChatSpots();
         }
 
-        // Every chat goes with the headset panel: its panel is let go of, and its conversation ends.
-        _chatPopups?.CloseAll();
+        CloseChatHeadsetPanels();
     }
 
     /// <summary>
