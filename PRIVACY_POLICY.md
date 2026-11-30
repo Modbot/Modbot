@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated 3 October 2026.
+Last updated 29 November 2026.
 
 Modbot is a moderation tool for VRChat groups. Anyone can run a copy of it on their own server, and
 most copies are run by the moderators of one group, not by us.
@@ -145,7 +145,7 @@ instance warnings, with the place they happened.
   server can ask for a clip of a ban, kick or warning they made and receive it. And a moderator can switch on **Listening**, which opens their microphone to hear a
   few short phrases; nothing it hears is recorded, kept or sent. A moderator can also use **Dictate**, which opens their microphone between two taps to
   speak a question to AI Chat; the sound is turned into text on their PC and never saved or sent, and only the written words go to the server they paired with. Clips and Listening are off unless that person
-  turns them on, and Dictate does nothing until they tap its button.
+  turns them on, and Dictate does nothing until they tap its **AI** button.
 - If you linked your Discord and VRChat accounts through Modbot, the link between them, with both
   names.
 - If you entered a giveaway, your entry, with your name and account ids.
@@ -670,7 +670,7 @@ which speakers and headphones the PC has, for its own notification sounds and sp
 that list also stays on the PC.
 
 **Dictate sends the words you speak, never the sound.** On the button panel in the headset and on the desktop overlay, a
-**Dictate** button (or a key the person records) shows only when AI Chat is on for the server that PC is paired with and the
+**AI** button (or a key the person records) shows only when AI Chat is on for the server that PC is paired with and the
 person using it is allowed to use AI Chat. Tapping it opens the microphone, shared the way a voice chat
 program shares it, until the second tap or 60 seconds, whichever comes first. The sound is turned into
 text on that PC by a speech model, held in memory only until the words are written out, and then
