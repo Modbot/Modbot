@@ -3,7 +3,7 @@ using Modbot.Api.Features.AutomaticRoles;
 namespace Modbot.Api.Features.Companion.Alerts;
 
 /// <summary>
-/// Which instance each paired device was last standing in, so an alert can be sent to the
+/// Which instances each paired device was last standing in, so an alert can be sent to the
 /// moderators who can act on it and to nobody else.
 /// </summary>
 /// <remarks>
@@ -21,22 +21,34 @@ namespace Modbot.Api.Features.Companion.Alerts;
 /// overlay's long poll declare its location every thirty seconds — was rejected for exactly that
 /// reason: it would be a second, slower presence report under a different name, and one that kept
 /// reporting a moderator's whereabouts after they had paused everything else.</para>
-/// <para>A batch whose newest event says VRChat's log stopped (<c>LogStopped</c>, sent once per stop
-/// and never repeated) forgets the device instead: it can no longer see the instance, so it is offered
-/// nothing more about it. That is still a by-product of a batch, not a location report.</para>
+/// <para><strong>One PC can be in several instances at once</strong>, because it can run any number
+/// of VRChat clients. So a device holds a set of instances, and beside each one the accounts of
+/// that PC's clients known to be there: an event says which client's log it came from. A request
+/// that names no account, such as a roster read, adds or refreshes its instance and drops nothing.
+/// One client is in one instance at a time, so a report from it takes its account out of every
+/// other instance. A client's own leave takes it out of the instance it left, whichever of the PC's
+/// logs reported it. An instance that had accounts and has none left is dropped; one where another
+/// client of the PC is known to be stays. An app built before events named an account runs one
+/// client, so each of its reports replaces the whole set.</para>
+/// <para>A report that VRChat's log stopped (<c>LogStopped</c>) says that no running client of the
+/// PC is left in the instance it names. It may be a late one, dated when the PC left, so that one
+/// instance is forgotten and the others stay. From an app that names no account it forgets the whole
+/// device, which can no longer see anywhere. That is still a by-product of a batch, not a location
+/// report.</para>
 /// <para><strong>Nothing here is durable, and nothing here is a fact.</strong> This is in-memory
 /// routing state for one push channel, sitting beside the queues it routes into. Presence history
 /// lives in the fact log; this is a hint about the present and is allowed to be wrong. It is never
 /// written down, never queried, and lost on restart, which costs one refresh.</para>
 /// <para><strong>It expires, because the ordinary way a session ends is that it stops.</strong> A
 /// client whose VRChat was closed, crashed or slept sends no goodbye — the log simply stops and so
-/// does the client. A device that has not named an instance recently is therefore treated as
-/// somewhere unknown and told nothing, rather than being credited with a location forever.</para>
+/// does the client. Each instance is remembered from its own last report, and one that has not been
+/// named recently is forgotten rather than being credited to the device forever. A device with none
+/// left is treated as somewhere unknown and told nothing.</para>
 /// </remarks>
 public sealed class DeviceLocations
 {
     /// <summary>
-    /// How long a device is believed to still be where it last said it was.
+    /// How long a device is believed to still be in an instance after it last reported from it.
     /// </summary>
     /// <remarks>
     /// <para>A running overlay re-reads its instance roster every twenty seconds and an active
@@ -50,59 +62,131 @@ public sealed class DeviceLocations
     /// </remarks>
     public static readonly TimeSpan RememberedFor = TimeSpan.FromMinutes(10);
 
-    private readonly Dictionary<Guid, Entry> _known = [];
+    private readonly Dictionary<Guid, List<Place>> _known = [];
     private readonly Lock _gate = new();
     private readonly AutomaticRoleSignal? _signal;
 
-    /// <param name="signal">Told when a device moves to another instance, so the automatic roles job looks at once.</param>
+    /// <param name="signal">Told when a device gains or loses an instance, so the automatic roles job looks at once.</param>
     public DeviceLocations(AutomaticRoleSignal? signal = null)
     {
         _signal = signal;
     }
 
     /// <summary>
-    /// Notes that this device just named this instance in a request it was making anyway.
+    /// Notes that this device just named this instance in a request it was making anyway, without
+    /// saying which of its clients is there. The device's other instances are left as they are.
     /// </summary>
     /// <remarks>
     /// <para><strong>The instance is its world and its number, and neither alone.</strong> A number
     /// is only unique inside one world, so a device that names its world is placed by both. A
     /// client built before it sent one names the number alone and is placed by that, as it always
     /// was; an empty world counts as none.</para>
-    /// A client replaying an offline buffer names the instance those observations came from, which
-    /// it may since have left. That is left uncorrected on purpose: guessing at which reports are
-    /// "current enough" would add a second threshold nobody can tune, and the error it would guard
-    /// against is one stale alert that the receiving client already drops.
     /// </remarks>
     public void Record(Guid deviceId, string instanceId, DateTimeOffset now, string? worldId = null)
     {
         if (instanceId is not { Length: > 0 })
             return;
 
-        bool moved;
+        bool changed;
         lock (_gate)
         {
-            // Swept here rather than on a timer. The set is bounded by a group's staff list, so
-            // walking it costs nothing, and a background sweep would be machinery for a dictionary
-            // with a dozen entries in it.
-            foreach (var (id, entry) in _known)
-            {
-                if (now - entry.At > RememberedFor)
-                    _known.Remove(id);
-            }
-
-            var world = worldId is { Length: > 0 } ? worldId : null;
-            moved = !_known.TryGetValue(deviceId, out var before) || before.InstanceId != instanceId || before.WorldId != world;
-            _known[deviceId] = new Entry(instanceId, world, now);
+            changed = Sweep(now);
+            Refresh(PlacesOf(deviceId), instanceId, Named(worldId), now, ref changed);
         }
 
-        if (moved)
-            _signal?.Tell();
+        Tell(changed);
+    }
+
+    /// <summary>
+    /// Notes an ingested event from this instance. <paramref name="signedInAs"/> is the account of
+    /// the client whose log reported it: that client is here and nowhere else. With no account the
+    /// app runs one client, and this instance replaces whatever the device had.
+    /// </summary>
+    /// <remarks>
+    /// A client replaying an offline buffer names the instance those observations came from, which
+    /// it may since have left. That is left uncorrected on purpose: guessing at which reports are
+    /// "current enough" would add a second threshold nobody can tune, and the error it would guard
+    /// against is one stale alert that the receiving client already drops.
+    /// </remarks>
+    public void RecordReport(
+        Guid deviceId, string instanceId, DateTimeOffset now, string? worldId, string? signedInAs)
+    {
+        if (instanceId is not { Length: > 0 })
+            return;
+
+        bool changed;
+        lock (_gate)
+        {
+            changed = Sweep(now);
+
+            if (signedInAs is { Length: > 0 })
+                PlaceClient(PlacesOf(deviceId), instanceId, Named(worldId), now, signedInAs, ref changed);
+            else
+                ReplaceAll(deviceId, instanceId, Named(worldId), now, ref changed);
+        }
+
+        Tell(changed);
+    }
+
+    /// <summary>
+    /// Notes an ingested leave: <paramref name="subjectId"/> left this instance, as reported by the
+    /// log of the client signed in as <paramref name="signedInAs"/>.
+    /// </summary>
+    /// <remarks>
+    /// When the one who left is one of this PC's clients it is no longer counted here, and the
+    /// instance is dropped once none of the PC's accounts is left in it. A leave about anybody else,
+    /// or one read by another client's log, also shows that the reporting client is here. With no
+    /// account the app runs one client, and a leave is treated as any other report from it.
+    /// </remarks>
+    public void RecordLeave(
+        Guid deviceId, string instanceId, DateTimeOffset now, string? worldId, string subjectId, string? signedInAs)
+    {
+        if (instanceId is not { Length: > 0 })
+            return;
+
+        if (signedInAs is not { Length: > 0 })
+        {
+            RecordReport(deviceId, instanceId, now, worldId, signedInAs);
+            return;
+        }
+
+        var world = Named(worldId);
+        bool changed;
+        lock (_gate)
+        {
+            changed = Sweep(now);
+
+            var left = _known.TryGetValue(deviceId, out var places) ? Find(places, instanceId, world) : null;
+            left?.Accounts.Remove(subjectId);
+
+            if (!string.Equals(subjectId, signedInAs, StringComparison.Ordinal))
+            {
+                PlaceClient(PlacesOf(deviceId), instanceId, world, now, signedInAs, ref changed);
+            }
+            else if (left is { Accounts.Count: > 0 })
+            {
+                // Another client of this PC is still there.
+                Refresh(places!, instanceId, world, now, ref changed);
+            }
+            else if (left is not null)
+            {
+                // The client's own leave never puts it back.
+                places!.Remove(left);
+                if (places.Count == 0)
+                    _known.Remove(deviceId);
+
+                changed = true;
+            }
+        }
+
+        Tell(changed);
     }
 
     /// <summary>
     /// Whether this device is believed to be standing in this instance right now.
     /// </summary>
     /// <remarks>
+    /// <para>True when any of the device's clients is there.</para>
     /// <para>A device that has never said where it is answers <c>false</c>, so an alert reaches nobody
     /// rather than everybody. That is the right default for the same reason the client filters
     /// again on receipt: the failure worth designing against is context reaching somewhere it was
@@ -116,31 +200,24 @@ public sealed class DeviceLocations
     {
         lock (_gate)
         {
-            return _known.TryGetValue(deviceId, out var entry) && Matches(entry, instanceId, now, worldId);
+            return _known.TryGetValue(deviceId, out var places) && IsAmong(places, instanceId, now, worldId);
         }
     }
 
     /// <summary>
-    /// The instance this device is believed to be in right now, by the same expiry as
-    /// <see cref="IsIn"/>, or null when it has not said where it is recently. The world is null for
+    /// Every instance this device is believed to be in right now, by the same expiry as
+    /// <see cref="IsIn"/>; empty when it has not said where it is recently. The world is null for
     /// a client that named the number alone.
     /// </summary>
-    public (string InstanceId, string? WorldId)? Where(Guid deviceId, DateTimeOffset now)
+    public IReadOnlyList<(string InstanceId, string? WorldId)> Where(Guid deviceId, DateTimeOffset now)
     {
         lock (_gate)
         {
-            return _known.TryGetValue(deviceId, out var entry) && now - entry.At <= RememberedFor
-                ? (entry.InstanceId, entry.WorldId)
-                : null;
+            return _known.TryGetValue(deviceId, out var places)
+                ? [.. places.Where(place => IsCurrent(place, now)).Select(place => (place.InstanceId, place.WorldId))]
+                : [];
         }
     }
-
-    private static bool Matches(Entry entry, string instanceId, DateTimeOffset now, string? worldId)
-        => now - entry.At <= RememberedFor
-            && string.Equals(entry.InstanceId, instanceId, StringComparison.Ordinal)
-            && (entry.WorldId is null
-                || worldId is not { Length: > 0 }
-                || string.Equals(entry.WorldId, worldId, StringComparison.Ordinal));
 
     /// <summary>
     /// Every device believed to be standing in this instance right now, by the same rule as
@@ -154,7 +231,7 @@ public sealed class DeviceLocations
     {
         lock (_gate)
         {
-            return [.. _known.Where(pair => Matches(pair.Value, instanceId, now, worldId)).Select(pair => pair.Key)];
+            return [.. _known.Where(pair => IsAmong(pair.Value, instanceId, now, worldId)).Select(pair => pair.Key)];
         }
     }
 
@@ -166,16 +243,136 @@ public sealed class DeviceLocations
     {
         lock (_gate)
         {
-            return _known.Values.Any(entry => now - entry.At <= RememberedFor);
+            return _known.Values.Any(places => places.Any(place => IsCurrent(place, now)));
         }
     }
 
-    /// <summary>Forgets a device. Called when its token is revoked.</summary>
-    public void Forget(Guid deviceId)
+    /// <summary>
+    /// Forgets one of a device's instances and keeps the others. Called when no client of that PC
+    /// is left in it.
+    /// </summary>
+    public void Forget(Guid deviceId, string instanceId, string? worldId)
     {
+        var changed = false;
         lock (_gate)
-            _known.Remove(deviceId);
+        {
+            if (_known.TryGetValue(deviceId, out var places))
+            {
+                changed = places.RemoveAll(place => IsSame(place, instanceId, Named(worldId))) > 0;
+                if (places.Count == 0)
+                    _known.Remove(deviceId);
+            }
+        }
+
+        Tell(changed);
     }
 
-    private readonly record struct Entry(string InstanceId, string? WorldId, DateTimeOffset At);
+    /// <summary>Forgets a device and every instance it was in. Called when its token is revoked.</summary>
+    public void Forget(Guid deviceId)
+    {
+        bool changed;
+        lock (_gate)
+            changed = _known.Remove(deviceId);
+
+        Tell(changed);
+    }
+
+    private void Tell(bool changed)
+    {
+        if (changed)
+            _signal?.Tell();
+    }
+
+    // Swept on a write rather than on a timer. The set is bounded by a group's staff list, so
+    // walking it costs nothing, and a background sweep would be machinery for a dictionary with
+    // a dozen entries in it.
+    private bool Sweep(DateTimeOffset now)
+    {
+        var removed = false;
+        foreach (var (id, places) in _known)
+        {
+            removed |= places.RemoveAll(place => !IsCurrent(place, now)) > 0;
+            if (places.Count == 0)
+                _known.Remove(id);
+        }
+
+        return removed;
+    }
+
+    private List<Place> PlacesOf(Guid deviceId)
+    {
+        if (!_known.TryGetValue(deviceId, out var places))
+            _known[deviceId] = places = [];
+
+        return places;
+    }
+
+    private static Place Refresh(
+        List<Place> places, string instanceId, string? worldId, DateTimeOffset now, ref bool changed)
+    {
+        var place = Find(places, instanceId, worldId);
+        if (place is null)
+        {
+            place = new Place(instanceId);
+            places.Add(place);
+            changed = true;
+        }
+
+        // Whichever report named the world, it is kept.
+        place.WorldId ??= worldId;
+        place.At = now;
+        return place;
+    }
+
+    private static void PlaceClient(
+        List<Place> places, string instanceId, string? worldId, DateTimeOffset now, string account, ref bool changed)
+    {
+        var here = Refresh(places, instanceId, worldId, now, ref changed);
+        here.Accounts.Add(account);
+
+        // One client is in one instance, so a client that moved without a leave is taken out of
+        // the one before. Only an instance this account was in can be dropped here.
+        if (places.RemoveAll(other => other != here && other.Accounts.Remove(account) && other.Accounts.Count == 0) > 0)
+            changed = true;
+    }
+
+    private void ReplaceAll(Guid deviceId, string instanceId, string? worldId, DateTimeOffset now, ref bool changed)
+    {
+        var places = PlacesOf(deviceId);
+        if (places is not [var only] || only.InstanceId != instanceId || only.WorldId != worldId)
+            changed = true;
+
+        places.Clear();
+        places.Add(new Place(instanceId) { WorldId = worldId, At = now });
+    }
+
+    // The one naming the same world first; failing that, the latest that could be the same one.
+    private static Place? Find(List<Place> places, string instanceId, string? worldId)
+        => places.FirstOrDefault(place => place.InstanceId == instanceId && place.WorldId == worldId)
+            ?? places.Where(place => IsSame(place, instanceId, worldId)).MaxBy(place => place.At);
+
+    private static string? Named(string? worldId) => worldId is { Length: > 0 } ? worldId : null;
+
+    private static bool IsCurrent(Place place, DateTimeOffset now) => now - place.At <= RememberedFor;
+
+    private static bool IsSame(Place place, string instanceId, string? worldId)
+        => string.Equals(place.InstanceId, instanceId, StringComparison.Ordinal)
+            && (place.WorldId is null
+                || worldId is not { Length: > 0 }
+                || string.Equals(place.WorldId, worldId, StringComparison.Ordinal));
+
+    private static bool IsAmong(List<Place> places, string instanceId, DateTimeOffset now, string? worldId)
+        => places.Any(place => IsCurrent(place, now) && IsSame(place, instanceId, worldId));
+
+    /// <summary>One instance a device is in, and which of its accounts are known to be there.</summary>
+    private sealed class Place(string instanceId)
+    {
+        public string InstanceId { get; } = instanceId;
+
+        public string? WorldId { get; set; }
+
+        public DateTimeOffset At { get; set; }
+
+        public HashSet<string> Accounts { get; } = new(StringComparer.Ordinal);
+    }
 }

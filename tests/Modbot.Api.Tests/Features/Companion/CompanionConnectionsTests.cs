@@ -76,8 +76,8 @@ public class CompanionConnectionsTests
 
         locations.Record(device, "39911", Noon, "wrld_cats");
 
-        Assert.Equal(("39911", "wrld_cats"), locations.Where(device, Noon.AddMinutes(10)));
-        Assert.Null(locations.Where(device, Noon.AddMinutes(10).AddSeconds(1)));
-        Assert.Null(locations.Where(Guid.NewGuid(), Noon));
+        Assert.Equal(("39911", "wrld_cats"), Assert.Single(locations.Where(device, Noon.AddMinutes(10))));
+        Assert.Empty(locations.Where(device, Noon.AddMinutes(10).AddSeconds(1)));
+        Assert.Empty(locations.Where(Guid.NewGuid(), Noon));
     }
 }

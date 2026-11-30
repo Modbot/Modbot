@@ -286,7 +286,8 @@ public static class EventFilters
 
         if (sentence.EndsWith(" joined your world", StringComparison.Ordinal))
             kinds.Add("joined");
-        else if (sentence.EndsWith(" was already in your world when you arrived", StringComparison.Ordinal))
+        else if (sentence.EndsWith(" was already in your world when you arrived", StringComparison.Ordinal)
+                 || sentence.EndsWith(" is here too", StringComparison.Ordinal))
             kinds.Add("already there");
         else if (sentence.EndsWith(" left your world", StringComparison.Ordinal))
             kinds.Add("left");

@@ -154,12 +154,7 @@ public static class EventsHandler
         // go to the moderators who can act on it instead of to every paired device. It is read out
         // of a request the client was making anyway -- no extra field, no extra call, and nothing
         // a paused client discloses, because a paused client sends no batches.
-        // A stopped log is the opposite: this device can no longer see anywhere, so it is forgotten
-        // rather than credited with the instance it stopped in, and is offered no more alerts for it.
-        if (Newest(candidates) is { Type: FactType.InstanceLogStopped })
-            locations.Forget(authentication.Device!.Id);
-        else if (Newest(candidates) is { InstanceId: { Length: > 0 } here } newest)
-            locations.Record(authentication.Device!.Id, here, clock.UtcNow, newest.WorldId);
+        NoteWhere(locations, authentication.Device!.Id, candidates, clock.UtcNow);
 
         var results = await facts.WriteManyAsync(candidates, ct);
 
@@ -331,24 +326,43 @@ public static class EventsHandler
     }
 
     /// <summary>
-    /// The latest thing in the batch, which is where the reporting moderator was standing when
-    /// they observed it.
+    /// Tells <see cref="DeviceLocations"/> what a batch shows about where this PC's VRChat clients
+    /// are.
     /// </summary>
     /// <remarks>
-    /// A batch can span two instances, because a moderator may walk from one into another between
-    /// flushes. The newest event names the one they ended up in; ties break towards the end of the
-    /// list, which is the order the client observed them in.
+    /// A batch can span several instances, because a PC may run several clients and any of them may
+    /// walk from one into another between flushes. So every event is applied, oldest first, which
+    /// ends with where they ended up; events of the same time keep the order of the list, which is
+    /// the order the client observed them in. A stopped log means no client of this PC is left in
+    /// that instance, so it is forgotten rather than offered more alerts for it; an app that names
+    /// no account runs one client, which can then see nowhere.
     /// </remarks>
-    private static FactRecord? Newest(IReadOnlyList<FactRecord> facts)
+    private static void NoteWhere(
+        DeviceLocations locations, Guid deviceId, IReadOnlyList<FactRecord> facts, DateTimeOffset now)
     {
-        FactRecord? newest = null;
-        foreach (var fact in facts)
+        foreach (var fact in facts.OrderBy(f => f.OccurredAt))
         {
-            if (newest is null || fact.OccurredAt >= newest.OccurredAt)
-                newest = fact;
-        }
+            if (fact.InstanceId is not { Length: > 0 } instance)
+                continue;
 
-        return newest;
+            var signedInAs = fact.Data?[ClientReport.SignedInAsKey]?.GetValue<string>();
+
+            if (fact.Type == FactType.InstanceLogStopped)
+            {
+                if (signedInAs is null)
+                    locations.Forget(deviceId);
+                else
+                    locations.Forget(deviceId, instance, fact.WorldId);
+            }
+            else if (fact.Type == FactType.InstanceLeft)
+            {
+                locations.RecordLeave(deviceId, instance, now, fact.WorldId, fact.SubjectId, signedInAs);
+            }
+            else
+            {
+                locations.RecordReport(deviceId, instance, now, fact.WorldId, signedInAs);
+            }
+        }
     }
 
     private static string Reason(CompanionEventDto submitted, string managedGroupId, ClipOwner? owner)

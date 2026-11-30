@@ -197,8 +197,9 @@ public sealed class ModeratorFactsGatherer
 
     /// <summary>
     /// The accounts with a paired computer standing in an instance of the managed group that is
-    /// still open. The device's instance is its world and number; a client that named the number
-    /// alone is matched by the number.
+    /// still open. A device can be in several instances, one for each of its VRChat clients, and
+    /// any of them counts. Each is its world and number; a client that named the number alone is
+    /// matched by the number.
     /// </summary>
     private async Task<HashSet<Guid>> UsersInGroupInstanceAsync(
         string? groupId, ILookup<Guid, Guid> devices, DateTimeOffset now, CancellationToken ct)
@@ -208,7 +209,7 @@ public sealed class ModeratorFactsGatherer
         {
             foreach (var device in owner)
             {
-                if (_locations.Where(device, now) is { } there)
+                foreach (var there in _locations.Where(device, now))
                     standing.Add((owner.Key, there.InstanceId, there.WorldId));
             }
         }

@@ -54,6 +54,10 @@ public static class DiscordEventTypes
         FactType.PartitionCreated,
         FactType.RetentionPruned,
 
+        // One of a PC's several VRChat clients saying it is in the instance too. Not news: it
+        // says nothing about anybody arriving.
+        FactType.InstanceClientHere,
+
         // Somebody looking at, or downloading, a piece of evidence. The lines name the file, and
         // reading them in the audit log needs View evidence; a Discord channel has no such gate,
         // so anybody in it would read what people without that permission may not. Attached, taken
