@@ -102,6 +102,7 @@ internal sealed class EscapeBubbleWindow : Window
     // The shortcut, small, under the eye's pill: inside the backing panel, so the panel is no taller for it.
     private readonly TextBlock _line = new()
     {
+        FontFamily = Ui.Sans,
         HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center,
     };
@@ -789,6 +790,7 @@ internal sealed class EscapeBubbleWindow : Window
         {
             Label = new TextBlock
             {
+                FontFamily = Ui.Sans,
                 FontWeight = FontWeight.Bold,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
