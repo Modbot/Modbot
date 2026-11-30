@@ -192,9 +192,13 @@ public sealed class CompanionEngine
         // Two separate flows. The Modbot Cloud backup hears about every observation, whichever
         // instance it is in, and whether or not anything is paired; the servers below hear only about
         // their own group's. Offer only queues, so it costs this turn nothing.
-        _backup?.Offer(observations);
-        _voice?.Offer(observations);
-        _notices?.Offer(observations);
+        // A quiet observation (see ObservedPresence.Quiet) is for the servers, not news to the user.
+        IReadOnlyList<ObservedPresence> news = observations.Any(o => o.Quiet)
+            ? [.. observations.Where(o => !o.Quiet)]
+            : observations;
+        _backup?.Offer(news);
+        _voice?.Offer(news);
+        _notices?.Offer(news);
 
         if (observations.Count > 0)
             Observed?.Invoke(observations);

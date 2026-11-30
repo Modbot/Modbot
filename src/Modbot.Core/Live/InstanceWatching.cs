@@ -103,7 +103,8 @@ public sealed record InstancePeople(
 /// rule: its account is the device's owner, only that device's reports of the owner leaving count,
 /// and any report from the device elsewhere ends it. It also ends when the device reports a client's
 /// own account leaving, so a client that named its account only part way through a stay does not
-/// leave the unnamed watch open.</para>
+/// leave the unnamed watch open. That is not routine: the app sets a log's account once and never
+/// resets it. Another device's stored copy of the same leave is not covered.</para>
 /// <para><strong>Overlapping watches are one watch.</strong> Moderator A arrives at eight, B at
 /// half past, A leaves at nine: the instance has been watched without a break since eight, and the
 /// roster is built from everything reported since eight.</para>

@@ -193,6 +193,15 @@ public sealed class PresenceObserver
     /// <summary>Instances whose stopping has been reported and about which nothing has been said since.</summary>
     private readonly HashSet<(string World, string Instance)> _stoppedInstances = [];
 
+    /// <summary>
+    /// The group instances each account reported from and has not been seen to leave or stop in: the
+    /// watches the server may still hold open for this PC.
+    /// </summary>
+    private readonly Dictionary<(string Account, (string World, string Instance) Place), (InstanceLocation Instance, string? DisplayName)> _openWatches = [];
+
+    /// <summary>The latest time any log wrote, live, while standing in each instance.</summary>
+    private readonly Dictionary<(string World, string Instance), DateTime> _lastThere = [];
+
     private int _redirections;
 
     private long _behaviourLines;
@@ -356,6 +365,8 @@ public sealed class PresenceObserver
             _clients = [];
             _happenings.Clear();
             _stoppedInstances.Clear();
+            _openWatches.Clear();
+            _lastThere.Clear();
         }
 
         ForgetOldHappenings();
@@ -372,6 +383,7 @@ public sealed class PresenceObserver
         // Only once every log has been read: whether a stop is worth reporting depends on whether
         // another client is still in that instance.
         ReportStops(observations);
+        ReportOwedStops(observations);
 
         return observations;
     }
@@ -479,6 +491,14 @@ public sealed class PresenceObserver
             log.StopSaid = false;
         }
 
+        // Before the line is applied, so the line that leaves an instance still counts for it.
+        if (!line.IsReplay && log.Tracker.CurrentInstance is { } standingIn)
+        {
+            var there = Place(standingIn);
+            if (!_lastThere.TryGetValue(there, out var latest) || parsed.Timestamp > latest)
+                _lastThere[there] = parsed.Timestamp;
+        }
+
         if (parsed.Tag is null && parsed.Message.Trim() == DesktopOnlyArgument)
             log.DesktopOnly = true;
 
@@ -524,11 +544,25 @@ public sealed class PresenceObserver
             else if (observation.Kind is PresenceKind.Left)
                 log.Told.Remove(observation.SubjectId);
 
+            var place = Place(observation.Instance);
+
+            // Even when another log already reported the leave: the server ends the watch whoever says it.
+            if (observation.Kind is PresenceKind.Left)
+                _openWatches.Remove((observation.SubjectId, place));
+
             if (repeated)
                 continue;
 
-            _stoppedInstances.Remove(Place(observation.Instance));
+            _stoppedInstances.Remove(place);
             observations.Add(observation with { SignedInAs = log.Tracker.LocalUserId });
+
+            if (observation.Instance.IsGroupInstance
+                && log.Tracker.LocalUserId is { } account
+                && !(observation.Kind is PresenceKind.Left
+                    && string.Equals(observation.SubjectId, account, StringComparison.Ordinal)))
+            {
+                _openWatches[(account, place)] = (observation.Instance, log.Tracker.LocalDisplayName);
+            }
         }
     }
 
@@ -654,11 +688,64 @@ public sealed class PresenceObserver
 
             if (_stoppedInstances.Add(place))
             {
+                var at = _lastThere.TryGetValue(place, out var there) && there > lastWritten ? there : lastWritten;
                 observations.Add(new ObservedPresence(
-                    PresenceKind.LogStopped, lastWritten, moderator, log.Tracker.LocalDisplayName, instance,
+                    PresenceKind.LogStopped, at, moderator, log.Tracker.LocalDisplayName, instance,
                     SignedInAs: moderator));
+                ForgetWatches(place);
             }
         }
+    }
+
+    /// <summary>
+    /// Says the stop still owed for an instance an account reported from and no running client stands
+    /// in any more. A restart into another account, or a client closed while a second one stayed,
+    /// leaves nothing else that would ever end that account's watch. One report per instance is
+    /// enough: the server ends every watch this PC has there.
+    /// </summary>
+    private void ReportOwedStops(List<ObservedPresence> observations)
+    {
+        if (_openWatches.Count == 0)
+            return;
+
+        // Set-aside logs count too: one that is still writing may be a client that is still running.
+        var writing = _clients.Where(WroteRecently).ToArray();
+
+        // A log that has not said who it is may be about to say where it is.
+        if (writing.Any(c => c.Tracker.LocalUserId is null))
+            return;
+
+        foreach (var watches in _openWatches.GroupBy(w => w.Key.Place).ToList())
+        {
+            var place = watches.Key;
+            if (_stoppedInstances.Contains(place) || writing.Any(c => IsIn(c, place)))
+                continue;
+
+            var (key, watch) = watches.First();
+            var at = _lastThere.GetValueOrDefault(place);
+
+            foreach (var standing in _clients.Where(c => IsIn(c, place)))
+            {
+                if (standing.LastLineWritten is { } written && written > at)
+                    at = written;
+
+                standing.StopSettled = true;
+                standing.StopSaid = true;
+                standing.Told.Clear();
+            }
+
+            _stoppedInstances.Add(place);
+            observations.Add(new ObservedPresence(
+                PresenceKind.LogStopped, at, key.Account, watch.DisplayName, watch.Instance,
+                SignedInAs: key.Account, Quiet: true));
+            ForgetWatches(place);
+        }
+    }
+
+    private void ForgetWatches((string World, string Instance) place)
+    {
+        foreach (var key in _openWatches.Keys.Where(k => k.Place == place).ToList())
+            _openWatches.Remove(key);
     }
 
     /// <summary>Whether it grew while this client was watching, has gone silent since, and was not set aside.</summary>
@@ -686,8 +773,10 @@ public sealed class PresenceObserver
         return byStart != 0 ? byStart : StringComparer.OrdinalIgnoreCase.Compare(first.File, second.File);
     }
 
-    private bool IsLive(ClientLog log) =>
-        !log.SetAside && log.LastLineAt is { } last && _clock.UtcNow - last <= InstanceStaleAfter;
+    private bool IsLive(ClientLog log) => !log.SetAside && WroteRecently(log);
+
+    private bool WroteRecently(ClientLog log) =>
+        log.LastLineAt is { } last && _clock.UtcNow - last <= InstanceStaleAfter;
 
     private bool IsLiveIn(ClientLog log, (string World, string Instance) place) => IsLive(log) && IsIn(log, place);
 

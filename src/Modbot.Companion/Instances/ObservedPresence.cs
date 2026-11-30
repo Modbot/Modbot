@@ -55,6 +55,10 @@ public enum PresenceKind
 /// The VRChat id the log this was read from is signed in as, or null until that log has said. One PC
 /// can run several VRChat clients, and this is what says which of them saw it.
 /// </param>
+/// <param name="Quiet">
+/// A stop report owed for a client closed earlier, sent when the PC leaves the instance. True, but not
+/// news to the user, so it goes to the servers and the journal and not to the backup, voice or notices.
+/// </param>
 public sealed record ObservedPresence(
     PresenceKind Kind,
     DateTime OccurredAtLocal,
@@ -62,7 +66,8 @@ public sealed record ObservedPresence(
     string? DisplayName,
     InstanceLocation Instance,
     string? AvatarName = null,
-    string? SignedInAs = null);
+    string? SignedInAs = null,
+    bool Quiet = false);
 
 /// <summary>One person in the moderator's instance, as the log last described them.</summary>
 /// <param name="UserId">Their VRChat id. Opaque; never validated for shape.</param>

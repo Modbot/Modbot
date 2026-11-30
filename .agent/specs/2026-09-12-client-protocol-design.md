@@ -218,6 +218,10 @@ expected (M3 §5.1), not a failure to report.
 }
 ```
 
+`signedInAs` (optional) is the VRChat id of the account signed in to the client whose log the event
+was read from; one PC can run several. A `LogStopped` ends every watch that PC has in the instance,
+and one owed for a client closed earlier may be sent late, when the PC leaves the instance.
+
 `InstancePresenceObserved` is the one that stops phantom bursts becoming fake joins (M3 §7.1): it
 means *this person was here when I arrived*, arrival time unknown and earlier. It carries no
 `occurredBefore` upper bound because there isn't one — the lower bound is unknown, not the upper.
