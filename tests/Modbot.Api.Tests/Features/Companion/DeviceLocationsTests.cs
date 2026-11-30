@@ -96,7 +96,7 @@ public class DeviceLocationsTests
     }
 
     [Fact]
-    public void ThreeClientsInOneInstance_TwoLeave_ItStays_UntilTheLastDoes()
+    public void ThreeClientsInOneInstance_AllLeave_ItStaysTenMinutesFromTheLastLeave()
     {
         Report(One, X);
         Report(Two, X);
@@ -106,8 +106,24 @@ public class DeviceLocationsTests
         Leave(Two, X, reportedBy: Two);
         AssertIn(0, X);
 
-        Leave(Three, X, reportedBy: Three);
-        AssertIn(0);
+        Leave(Three, X, reportedBy: Three, minutes: 2);
+        AssertIn(12, X);
+        AssertIn(12.5);
+    }
+
+    [Fact]
+    public void ThreeClientsInOneInstance_TwoMoveOn_ItStaysForTheThird()
+    {
+        Report(One, X);
+        Report(Two, X);
+        Report(Three, X);
+
+        Leave(One, X, reportedBy: One);
+        Report(One, Y);
+        Leave(Two, X, reportedBy: Two);
+        Report(Two, Z);
+
+        AssertIn(0, X, Y, Z);
     }
 
     /// <summary>Two reports of one leave are stored once, so the one sent may be another client's.</summary>
@@ -120,9 +136,9 @@ public class DeviceLocationsTests
         Leave(Two, X, reportedBy: One);
         AssertIn(0, X);
 
-        // One is the only account left, so its own leave drops the instance.
-        Leave(One, X, reportedBy: One);
-        AssertIn(0);
+        // Two is no longer counted in X, so One moving on drops it.
+        Report(One, Y);
+        AssertIn(0, Y);
     }
 
     [Fact]
@@ -133,26 +149,80 @@ public class DeviceLocationsTests
         AssertIn(0, X);
     }
 
+    /// <summary>A home world reports nothing, and a ban made just after leaving still asks for a clip.</summary>
     [Fact]
-    public void OneClientLeavingForAnUnreportedPlace_DropsOnlyTheInstanceItWasAloneIn()
+    public void OneClientLeavingForAnUnreportedPlace_TheInstanceStaysTenMinutesFromTheLeave()
     {
         Report(One, X);
         Report(Two, Y);
         Report(Three, Y);
 
-        Leave(One, X, reportedBy: One);
+        Leave(One, X, reportedBy: One, minutes: 3);
+        AssertIn(3, X, Y);
 
-        AssertIn(0, Y);
+        Report(Two, Y, 8);
+        AssertIn(13, X, Y);
+        AssertIn(13.5, Y);
     }
 
     [Fact]
-    public void AClientsOwnLeave_OfAnInstanceNeverRecorded_DoesNotPutItThere()
+    public void APcWithOneClient_IsStillCountedJustAfterLeaving()
+    {
+        Report(One, X);
+
+        Leave(One, X, reportedBy: One, minutes: 1);
+
+        AssertIn(4, X);
+    }
+
+    [Fact]
+    public void AClientThatLeftAndIsThenReportedElsewhere_DropsTheOldInstance()
+    {
+        Report(One, X);
+        Report(Two, Y);
+
+        Leave(One, X, reportedBy: One, minutes: 1);
+        Report(One, Z, 2);
+
+        AssertIn(2, Y, Z);
+    }
+
+    [Fact]
+    public void AClientsOwnLeave_OfAnInstanceNeverRecorded_PutsItThereUntilThatClientMovesOn()
     {
         Report(One, X);
 
         Leave(Two, Y, reportedBy: Two);
+        AssertIn(0, X, Y);
 
-        AssertIn(0, X);
+        Report(Two, Z);
+        AssertIn(0, X, Z);
+    }
+
+    [Fact]
+    public void AClientsOwnLeave_TakesNothingOutOfAnotherInstance()
+    {
+        Report(One, Y);
+
+        // A leave that arrives after the report of where the client went.
+        Leave(One, X, reportedBy: One);
+        AssertIn(0, X, Y);
+
+        Report(One, Y);
+        AssertIn(0, Y);
+    }
+
+    /// <summary>The client closed some time after it left, and said so late.</summary>
+    [Fact]
+    public void ALateQuietLogStop_AfterAClientsOwnLeave_DropsTheInstanceAtOnce()
+    {
+        Apply(Joins(One, X, 0), Joins(Two, Y, 1));
+        Apply(Leaves(One, X, 10));
+        AssertIn(0, X, Y);
+
+        Apply(Stops(One, X, 10));
+
+        AssertIn(0, Y);
     }
 
     [Fact]
@@ -231,11 +301,11 @@ public class DeviceLocationsTests
             Report($"usr_{i}", X);
 
         // The one past the cap was never remembered, so it does not hold the instance once
-        // all the others have left.
+        // all the others have moved on.
         for (var i = 0; i < DeviceLocations.MaxAccountsPerInstance; i++)
-            Leave($"usr_{i}", X, reportedBy: $"usr_{i}");
+            Report($"usr_{i}", Y);
 
-        AssertIn(0);
+        AssertIn(0, Y);
     }
 
     [Fact]
@@ -366,10 +436,10 @@ public class DeviceLocationsTests
         // The clip's instance is added back without an account, and nothing is dropped.
         AssertIn(0, X, Y);
 
-        // One is still counted in Y and nowhere else: its leave there drops Y.
-        Apply(Leaves(One, Y, 20));
+        // One is still counted in Y and nowhere else: moving on drops Y.
+        Apply(Joins(One, Z, 20));
 
-        AssertIn(0, X);
+        AssertIn(0, X, Z);
     }
 
     /// <summary>The same from an app that names no account, whose other reports replace the set.</summary>

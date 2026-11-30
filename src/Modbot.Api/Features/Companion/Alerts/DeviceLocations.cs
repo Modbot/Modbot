@@ -25,12 +25,18 @@ namespace Modbot.Api.Features.Companion.Alerts;
 /// of VRChat clients. So a device holds a set of instances, and beside each one the accounts of
 /// that PC's clients known to be there: an event says which client's log it came from. A request
 /// that names no account, such as a roster read, adds or refreshes its instance and drops nothing.
-/// One client is in one instance at a time, so a report from it takes its account out of every
-/// other instance. A client's own leave takes it out of the instance it left, whichever of the PC's
-/// logs reported it. An instance that had accounts and has none left is dropped; one where another
+/// One client is in one instance at a time, so a report that it is in one takes its account out of
+/// every other. An instance whose accounts have all gone that way is dropped; one where another
 /// client of the PC is known to be stays. An app built before events named an account runs one
-/// client, so each of its reports replaces the whole set. The exception is a saved clip: one with
-/// no account drops nothing, because it can be sent long after the client has moved on.</para>
+/// client, so each of its reports replaces the whole set. The exception is a saved clip: it can be
+/// sent long after its client has moved on, so every saved clip, with or without an account, drops
+/// nothing.</para>
+/// <para><strong>A client's own leave is a report of the instance it left.</strong> It may have gone
+/// somewhere nothing is reported from, such as a home world, and a ban made from that instance just
+/// afterwards should still ask for a clip. So the instance stays, counted from the leave, until it
+/// expires, that account is reported in another, or VRChat's log stops there. A leave of one of the
+/// PC's accounts that only another client's log reports takes that account out of the instance and
+/// shows the reporting client there.</para>
 /// <para>A report that VRChat's log stopped (<c>LogStopped</c>) says that no running client of the
 /// PC is left in the instance it names. It may be a late one, dated when the PC left, so that one
 /// instance is forgotten and the others stay. From an app that names no account it forgets the whole
@@ -149,10 +155,11 @@ public sealed class DeviceLocations
     /// log of the client signed in as <paramref name="signedInAs"/>.
     /// </summary>
     /// <remarks>
-    /// When the one who left is one of this PC's clients it is no longer counted here, and the
-    /// instance is dropped once none of the PC's accounts is left in it. A leave about anybody else,
-    /// or one read by another client's log, also shows that the reporting client is here. With no
-    /// account the app runs one client, and a leave is treated as any other report from it.
+    /// <para>A client's own leave adds or refreshes the instance it left, with that client's account,
+    /// and changes none of the others: where it went is for a later report to say.</para>
+    /// <para>A leave about anybody else, or one read by another client's log, shows that the reporting
+    /// client is here, and the one who left is no longer counted here. With no account the app runs
+    /// one client, and a leave is treated as any other report from it.</para>
     /// </remarks>
     public void RecordLeave(
         Guid deviceId, string instanceId, DateTimeOffset now, string? worldId, string subjectId, string? signedInAs)
@@ -171,27 +178,18 @@ public sealed class DeviceLocations
         lock (_gate)
         {
             changed = Sweep(now);
+            var places = PlacesOf(deviceId);
 
-            var left = _known.TryGetValue(deviceId, out var places) ? Find(places, instanceId, world) : null;
-            left?.Accounts.Remove(subjectId);
-
-            if (!string.Equals(subjectId, signedInAs, StringComparison.Ordinal))
+            if (string.Equals(subjectId, signedInAs, StringComparison.Ordinal))
             {
-                PlaceClient(PlacesOf(deviceId), instanceId, world, now, signedInAs, ref changed);
+                var left = Refresh(places, instanceId, world, now, ref changed);
+                Remember(left, signedInAs);
+                Trim(places, keep: left);
             }
-            else if (left is { Accounts.Count: > 0 })
+            else
             {
-                // Another client of this PC is still there.
-                Refresh(places!, instanceId, world, now, ref changed);
-            }
-            else if (left is not null)
-            {
-                // The client's own leave never puts it back.
-                places!.Remove(left);
-                if (places.Count == 0)
-                    _known.Remove(deviceId);
-
-                changed = true;
+                Find(places, instanceId, world)?.Accounts.Remove(subjectId);
+                PlaceClient(places, instanceId, world, now, signedInAs, ref changed);
             }
         }
 
@@ -344,8 +342,7 @@ public sealed class DeviceLocations
         List<Place> places, string instanceId, string? worldId, DateTimeOffset now, string account, ref bool changed)
     {
         var here = Refresh(places, instanceId, worldId, now, ref changed);
-        if (here.Accounts.Count < MaxAccountsPerInstance)
-            here.Accounts.Add(account);
+        Remember(here, account);
 
         // One client is in one instance, so a client that moved without a leave is taken out of
         // the one before. Only an instance this account was in can be dropped here.
@@ -353,6 +350,12 @@ public sealed class DeviceLocations
             changed = true;
 
         Trim(places, keep: here);
+    }
+
+    private static void Remember(Place place, string account)
+    {
+        if (place.Accounts.Count < MaxAccountsPerInstance)
+            place.Accounts.Add(account);
     }
 
     // Only ever follows an addition, which has already marked the set as changed.

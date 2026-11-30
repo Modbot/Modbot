@@ -333,10 +333,13 @@ public static class EventsHandler
     /// A batch can span several instances, because a PC may run several clients and any of them may
     /// walk from one into another between flushes. So every event is applied, oldest first, which
     /// ends with where they ended up; events of the same time keep the order of the list, which is
-    /// the order the client observed them in. A stopped log means no client of this PC is left in
-    /// that instance, so it is forgotten rather than offered more alerts for it; an app that names
-    /// no account runs one client, which can then see nowhere. A saved clip can be sent long after
-    /// its client has moved on, so it moves no client: its instance is only added or refreshed.
+    /// the order the client observed them in. A client's own leave keeps the instance it left for a
+    /// while, since it may have gone where nothing is reported from (see
+    /// <see cref="DeviceLocations.RecordLeave"/>). A stopped log means no client of this PC is left
+    /// in that instance, so it is forgotten rather than offered more alerts for it; an app that
+    /// names no account runs one client, which can then see nowhere. A saved clip can be sent long
+    /// after its client has moved on, so it moves no client: its instance is only added or
+    /// refreshed.
     /// </remarks>
     public static void NoteWhere(
         DeviceLocations locations, Guid deviceId, IReadOnlyList<FactRecord> facts, DateTimeOffset now)

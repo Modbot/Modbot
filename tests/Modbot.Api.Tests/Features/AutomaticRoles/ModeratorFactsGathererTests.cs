@@ -312,7 +312,8 @@ public class ModeratorFactsGathererTests
 
         Assert.True((await GatherAsync(clock, moderator.Id, new AutomaticRole(), ct, locations)).InGroupInstance);
 
-        locations.RecordLeave(device, number, Noon, "wrld_a", "usr_three", "usr_three");
+        // It moves on to where the second client is, so none is left in the group's instance.
+        locations.RecordReport(device, "22222", Noon, "wrld_a", "usr_three");
 
         Assert.False((await GatherAsync(clock, moderator.Id, new AutomaticRole(), ct, locations)).InGroupInstance);
     }
