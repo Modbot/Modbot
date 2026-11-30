@@ -236,6 +236,18 @@ public class NotificationViewTests
         Ask: new PopUpAsk(UpdatePrompt.UpdateWords, UpdatePrompt.LaterWords));
 
     [Fact]
+    public void ACardsHeadingIsDrawnSmallerThanItsOtherSmallLine()
+    {
+        var sizes = AvaloniaTestHost.Run(() => NotificationView.Build(new NotificationScreen([Flagged()]))
+            .GetLogicalDescendants()
+            .OfType<Avalonia.Controls.TextBlock>()
+            .ToDictionary(t => t.Text!, t => t.FontSize));
+
+        Assert.Equal(13, sizes["Cat Lounge"]);
+        Assert.Equal(15, sizes["kicked before"]);
+    }
+
+    [Fact]
     public void ACardThatOnlyTellsHasNothingToTap()
     {
         var targets = AvaloniaTestHost.Run(() =>

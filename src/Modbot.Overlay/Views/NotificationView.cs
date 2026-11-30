@@ -87,7 +87,9 @@ public static class NotificationView
     {
         var lines = new StackPanel { Spacing = 0 };
 
-        lines.Children.Add(Text(popUp.Heading, t.Density.TextSmall, t.TextDimBrush, FontWeight.SemiBold));
+        // The smallest size: a flag and where it happened have to fit on one line, and in Inter at
+        // the next size up they do not once there are three cards.
+        lines.Children.Add(Text(popUp.Heading, t.Density.TextTiny, t.TextDimBrush, FontWeight.SemiBold));
         lines.Children.Add(Text(popUp.Body, t.Density.TextBase * 1.3, t.TextBrush, FontWeight.SemiBold));
 
         if (popUp.Detail is { Length: > 0 } detail)
