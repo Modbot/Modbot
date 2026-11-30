@@ -40,7 +40,7 @@ public sealed partial class MainWindow
             head.Children.Add(attach);
         }
 
-        _body.Children.Add(Ui.Card(new StackPanel { Spacing = 12, Children = { head, _steamVrStatus } }));
+        _body.Children.Add(Ui.Card(new StackPanel { Spacing = 12, Children = { head, _steamVrStatus } }, "Status"));
 
         if (!on)
         {
