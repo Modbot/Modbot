@@ -506,4 +506,336 @@ public sealed class SeveralClientsTests : IDisposable
             Assert.Equal("222", observer.Clients[0].Instance?.InstanceId);
         }
     }
+
+    // Three clients and more. The accounts are "mod" (log A), "alt" (log B), "zed" (log C) and so on.
+
+    private const string NoGroup = "wrld_p:999~private(usr_owner)~region(use)";
+
+    private static readonly string[] Accounts = ["mod", "alt", "zed", "dee", "eve"];
+
+    private string LogC => Path.Combine(_directory, "output_log_2026-09-03_20-50-00.txt");
+
+    private string LogOf(int client) =>
+        client switch
+        {
+            0 => LogA,
+            1 => LogB,
+            2 => LogC,
+            _ => Path.Combine(_directory, $"output_log_2026-09-03_20-5{client}-00.txt"),
+        };
+
+    /// <summary>One client's own lines for walking into an instance where the others are already.</summary>
+    private static string[] Arrival(string time, string instance, string own, params string[] others) =>
+        [Joining(time, instance), .. others.Select(o => Joined(time, o)), Joined(time, own), IsLocal(time, own)];
+
+    /// <summary>
+    /// One client's own lines for walking out: after the first, VRChat lists everybody as leaving,
+    /// the client itself included.
+    /// </summary>
+    private static string[] WalkingOut(string time, params string[] everybody) =>
+        [Line(time, "[Behaviour] OnLeftRoom"), .. everybody.Select(o => Left(time, o))];
+
+    private static (PresenceKind Kind, string Subject, string? SignedInAs, bool Quiet, string Instance) Report(
+        PresenceKind kind, string subject, string signedInAs, string instance, bool quiet = false) =>
+        (kind, $"usr_{subject}", $"usr_{signedInAs}", quiet, instance);
+
+    private static (PresenceKind Kind, string Subject, string? SignedInAs, bool Quiet, string Instance)[] Exactly(
+        IEnumerable<ObservedPresence> observations) =>
+        [.. observations.Select(o => (o.Kind, o.SubjectId, o.SignedInAs, o.Quiet, o.Instance.InstanceId))];
+
+    private static DateTime At(int hour, int minute, int second) => new(2026, 9, 3, hour, minute, second);
+
+    /// <summary>Time passes, these logs go on growing, and everything told meanwhile is returned.</summary>
+    private List<ObservedPresence> KeepWriting(PresenceObserver observer, int minutes, params string[] logs)
+    {
+        var told = new List<ObservedPresence>();
+
+        for (var half = 0; half < minutes * 2; half++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(30));
+            foreach (var log in logs)
+                Write(log, Frame("21:20:00"));
+
+            told.AddRange(observer.Poll());
+        }
+
+        return told;
+    }
+
+    /// <summary>Long enough after everything went silent for any stop still owed to have been said.</summary>
+    private void AssertNothingMoreIsOwed(PresenceObserver observer)
+    {
+        for (var turn = 0; turn < 3; turn++)
+        {
+            _clock.Advance(PresenceObserver.InstanceStaleAfter + TimeSpan.FromSeconds(1));
+            Assert.Empty(observer.Poll());
+        }
+    }
+
+    /// <summary>
+    /// This many clients walk into the first instance one after another, while Modbot watches.
+    /// Everything told on the way is added to <paramref name="told"/>.
+    /// </summary>
+    private PresenceObserver AllInOneInstance(int clients, List<ObservedPresence> told)
+    {
+        var observer = Observer();
+        Assert.Empty(observer.Poll());
+
+        for (var client = 0; client < clients; client++)
+        {
+            var time = $"21:0{client}:00";
+
+            for (var earlier = 0; earlier < client; earlier++)
+                Write(LogOf(earlier), Joined(time, Accounts[client]));
+
+            Write(LogOf(client), Arrival(time, First, Accounts[client], ["ada", .. Accounts.Take(client)]));
+            told.AddRange(observer.Poll());
+        }
+
+        return observer;
+    }
+
+    [Fact]
+    public void ThreeClients_TwoTogetherAndOneApart_EachSaysItIsHereOnce_AndALeaveSaysNothingMore()
+    {
+        var observer = Observer();
+        Assert.Empty(observer.Poll());
+
+        // One client alone has nothing to say about itself.
+        Write(LogA, Arrival("21:00:10", First, "mod", "ada"));
+        var alone = observer.Poll();
+        Assert.DoesNotContain(alone, o => o.Kind is PresenceKind.ClientHere);
+
+        Write(LogC, Arrival("21:00:35", Second, "zed", "cy"));
+        var two = observer.Poll();
+        AssertSaysHere(two, ("usr_mod", "111"), ("usr_zed", "222"));
+
+        // The third walks in beside the first, which logs it first.
+        Write(LogA, Joined("21:01:05", "alt"));
+        Assert.Equal([Report(PresenceKind.Joined, "alt", "mod", "111")], Exactly(observer.Poll()));
+
+        Write(LogB, Arrival("21:01:05", First, "alt", "ada", "mod"));
+        Assert.Equal([Report(PresenceKind.ClientHere, "alt", "alt", "111", quiet: true)], Exactly(observer.Poll()));
+
+        Assert.Empty(KeepWriting(observer, 5, LogA, LogB, LogC));
+
+        Write(LogA, WalkingOut("21:05:00", "ada", "alt", "mod"));
+        Assert.Equal([Report(PresenceKind.Left, "mod", "mod", "111")], Exactly(observer.Poll()));
+
+        Write(LogB, Left("21:05:00", "mod"));
+        Assert.Empty(observer.Poll());
+
+        // No stop for the instance one stayed in, and neither of those left says it again.
+        Assert.Empty(KeepWriting(observer, 5, LogA, LogB, LogC));
+        Assert.Equal(["usr_ada", "usr_alt"], RosterOf(observer, "111"));
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(5)]
+    public void ClientsLeavingOneAfterAnother_EachGivesItsOwnLeave_AndNoStop(int clients)
+    {
+        var told = new List<ObservedPresence>();
+        var observer = AllInOneInstance(clients, told);
+
+        AssertSaysHere(told, [.. Accounts.Take(clients).Select(a => ($"usr_{a}", "111"))]);
+        Assert.DoesNotContain(told, o => o.Kind is PresenceKind.LogStopped);
+
+        // Whoever has gone goes on writing: a client that left the instance is still running.
+        var logs = Enumerable.Range(0, clients).Select(LogOf).ToArray();
+
+        for (var leaver = 0; leaver < clients; leaver++)
+        {
+            var time = $"21:1{leaver}:00";
+            var account = Accounts[leaver];
+
+            Write(LogOf(leaver), WalkingOut(time, ["ada", .. Accounts.Skip(leaver)]));
+            Assert.Equal([Report(PresenceKind.Left, account, account, "111")], Exactly(observer.Poll()));
+
+            for (var stayer = leaver + 1; stayer < clients; stayer++)
+                Write(LogOf(stayer), Left(time, account));
+
+            Assert.Empty(observer.Poll());
+
+            // No stop while any client stays, and none after the last: every watch was ended by
+            // its own account's leave.
+            Assert.Empty(KeepWriting(observer, 3, logs));
+        }
+
+        AssertNothingMoreIsOwed(observer);
+    }
+
+    [Fact]
+    public void OneOfThreeLeavingForAnInstanceNoGroupOwns_SaysNothingOfItselfThere()
+    {
+        var told = new List<ObservedPresence>();
+        var observer = AllInOneInstance(3, told);
+
+        Write(LogC, WalkingOut("21:05:00", "ada", "mod", "alt", "zed"));
+        Assert.Equal([Report(PresenceKind.Left, "zed", "zed", "111")], Exactly(observer.Poll()));
+
+        Write(LogA, Left("21:05:00", "zed"));
+        Write(LogB, Left("21:05:00", "zed"));
+        Assert.Empty(observer.Poll());
+
+        // What it sees where it went is read as ever (no server is sent it), with no word of itself.
+        Write(LogC, Arrival("21:06:00", NoGroup, "zed", "stranger"));
+        var there = observer.Poll();
+        Assert.All(there, o => Assert.Equal("999", o.Instance.InstanceId));
+        Assert.DoesNotContain(there, o => o.Kind is PresenceKind.ClientHere or PresenceKind.LogStopped);
+
+        Assert.Empty(KeepWriting(observer, 5, LogA, LogB, LogC));
+
+        // Walking back in is a new stay, said once more.
+        Write(LogC, WalkingOut("21:15:00", "stranger", "zed"));
+        observer.Poll();
+        Write(LogA, Joined("21:16:00", "zed"));
+        Write(LogB, Joined("21:16:00", "zed"));
+        Assert.Equal([(PresenceKind.Joined, "usr_zed")], Told(observer.Poll()));
+
+        Write(LogC, Arrival("21:16:00", First, "zed", "ada", "mod", "alt"));
+        Assert.Equal([Report(PresenceKind.ClientHere, "zed", "zed", "111", quiet: true)], Exactly(observer.Poll()));
+        Assert.Empty(KeepWriting(observer, 3, LogA, LogB, LogC));
+    }
+
+    /// <summary>
+    /// The oldest client's leave is read either in the same pass as the others' first new lines, or
+    /// a pass before them.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ThreeAlreadyTogetherAtStart_TheOldestLeaving_TheOtherTwoWereThereBeforeIt(bool readTogether)
+    {
+        Write(LogA, [.. Arrival("21:00:00", First, "mod", "ada"), Joined("21:01:00", "alt"), Joined("21:02:00", "zed")]);
+        Write(LogB, [.. Arrival("21:01:00", First, "alt", "ada", "mod"), Joined("21:02:00", "zed")]);
+        Write(LogC, Arrival("21:02:00", First, "zed", "ada", "mod", "alt"));
+        var observer = Observer();
+        Assert.Empty(observer.Poll());
+
+        var told = new List<ObservedPresence>();
+
+        Write(LogA, WalkingOut("21:30:00", "ada", "alt", "zed", "mod"));
+        if (!readTogether)
+            told.AddRange(observer.Poll());
+
+        Write(LogB, Left("21:30:00", "mod"));
+        Write(LogC, Left("21:30:00", "mod"));
+        told.AddRange(observer.Poll());
+
+        AssertSaysHere(told, ("usr_alt", "111"), ("usr_zed", "111"));
+        Assert.All(
+            told.Where(o => o.Kind is PresenceKind.ClientHere),
+            o => Assert.True(o.OccurredAtLocal <= At(21, 30, 0)));
+
+        var left = Assert.Single(told, o => o.Kind is PresenceKind.Left);
+        Assert.Equal(("usr_mod", "111", false), (left.SubjectId, left.Instance.InstanceId, left.Quiet));
+        Assert.DoesNotContain(told, o => o.Kind is PresenceKind.LogStopped);
+
+        // The one that left is not listed as here again after it left.
+        Assert.DoesNotContain(told.SkipWhile(o => o != left).Skip(1), o => o.SubjectId == "usr_mod");
+
+        Assert.Empty(KeepWriting(observer, 5, LogB, LogC));
+    }
+
+    [Fact]
+    public void OneOfThreeCrashing_AndTheOthersLeavingLater_GivesOneQuietStop_AfterTheLastHasGone()
+    {
+        var told = new List<ObservedPresence>();
+        var observer = AllInOneInstance(3, told);
+
+        // The third has crashed; its log grows no more.
+        Assert.Empty(KeepWriting(observer, 5, LogA, LogB));
+
+        Write(LogA, WalkingOut("21:25:00", "ada", "alt", "zed", "mod"));
+        Assert.Equal([Report(PresenceKind.Left, "mod", "mod", "111")], Exactly(observer.Poll()));
+        Write(LogB, Left("21:25:00", "mod"));
+        Assert.Empty(observer.Poll());
+        Assert.Empty(KeepWriting(observer, 5, LogA, LogB));
+
+        Write(LogB, WalkingOut("21:30:00", "ada", "zed", "alt"));
+        var last = observer.Poll();
+
+        Assert.Equal(
+            [Report(PresenceKind.Left, "alt", "alt", "111"), Report(PresenceKind.LogStopped, "zed", "zed", "111", quiet: true)],
+            Exactly(last));
+        Assert.Equal(At(21, 30, 0), last[1].OccurredAtLocal);
+
+        Assert.Empty(KeepWriting(observer, 3, LogA, LogB));
+        AssertNothingMoreIsOwed(observer);
+    }
+
+    /// <summary>An older run's log lying in the folder is history, not a second client.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OneClientAlone_NeverSaysItIsHere_AndNeverStopsQuietly(bool anOlderLogInTheFolder)
+    {
+        if (anOlderLogInTheFolder)
+            Write(LogC, Arrival("20:00:00", "wrld_o:333~group(grp_cats)~groupAccessType(plus)~region(use)", "mod", "cy"));
+
+        var observer = Observer();
+        Assert.Empty(observer.Poll());
+        var told = new List<ObservedPresence>();
+
+        void Next(params string[] lines)
+        {
+            Write(LogB, lines);
+            told.AddRange(observer.Poll());
+        }
+
+        Next(Arrival("21:00:00", First, "mod", "ada"));
+        Next(Joined("21:01:00", "bo"));
+        Next(Left("21:02:00", "bo"));
+        told.AddRange(KeepWriting(observer, 5, LogB));
+        Next(WalkingOut("21:08:00", "ada", "mod"));
+        Next(Arrival("21:09:00", Second, "mod", "cy"));
+
+        // Silent long enough to count as stopped, and then back.
+        _clock.Advance(PresenceObserver.InstanceStaleAfter + TimeSpan.FromSeconds(1));
+        told.AddRange(observer.Poll());
+        Next(Frame("21:15:00"));
+
+        Next(WalkingOut("21:16:00", "cy", "mod"));
+        Next(Arrival("21:17:00", NoGroup, "mod", "stranger"));
+        Next(WalkingOut("21:18:00", "stranger", "mod"));
+        told.AddRange(KeepWriting(observer, 5, LogB));
+
+        Assert.DoesNotContain(told, o => o.Kind is PresenceKind.ClientHere);
+        Assert.DoesNotContain(told, o => o.Quiet);
+
+        var stopped = Assert.Single(told, o => o.Kind is PresenceKind.LogStopped);
+        Assert.Equal(("usr_mod", "222"), (stopped.SubjectId, stopped.Instance.InstanceId));
+
+        AssertNothingMoreIsOwed(observer);
+    }
+
+    [Fact]
+    public void BothClientsInOneInstanceClosing_GivesOneStopForIt_AndNothingForTheThirdsInstance()
+    {
+        var observer = Observer();
+        Assert.Empty(observer.Poll());
+
+        Write(LogC, Arrival("21:00:00", Second, "zed", "cy"));
+        observer.Poll();
+        Write(LogA, Arrival("21:00:10", First, "mod", "ada"));
+        observer.Poll();
+        Write(LogA, Joined("21:01:05", "alt"));
+        Write(LogB, Arrival("21:01:05", First, "alt", "ada", "mod"));
+        observer.Poll();
+
+        Write(LogA, Frame("21:06:00"));
+        Write(LogB, Frame("21:06:05"));
+        Assert.Empty(observer.Poll());
+
+        var stopped = Assert.Single(KeepWriting(observer, 6, LogC));
+
+        Assert.Equal([Report(PresenceKind.LogStopped, "alt", "alt", "111")], Exactly([stopped]));
+        Assert.Equal(At(21, 6, 5), stopped.OccurredAtLocal);
+
+        // The third is untouched, and leaves like any client.
+        Write(LogC, WalkingOut("21:30:00", "cy", "zed"));
+        Assert.Equal([Report(PresenceKind.Left, "zed", "zed", "222")], Exactly(observer.Poll()));
+        AssertNothingMoreIsOwed(observer);
+    }
 }

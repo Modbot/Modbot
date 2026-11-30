@@ -41,6 +41,14 @@ public sealed class CompanionEngineTests : IDisposable
         }
     }
 
+    /// <summary>What the backup, the voice or the notices were offered.</summary>
+    private sealed class RecordingSink : IObservationSink
+    {
+        public List<ObservedPresence> Offered { get; } = [];
+
+        public void Offer(IReadOnlyList<ObservedPresence> observations) => Offered.AddRange(observations);
+    }
+
     private static readonly TimeZoneInfo Utc =
         TimeZoneInfo.CreateCustomTimeZone("Test/Utc", TimeSpan.Zero, "UTC", "UTC");
 
@@ -437,5 +445,70 @@ public sealed class CompanionEngineTests : IDisposable
 
         Assert.Equal(0, buffer.Count);
         Assert.Empty(File.ReadAllText(Path.Combine(_directory, "cats.jsonl")).Trim());
+    }
+
+    [Fact]
+    public async Task AQuietReportReachesTheServer_ButNotTheBackupTheVoiceOrTheNotices()
+    {
+        Directory.CreateDirectory(LogDirectory);
+        var observer = new PresenceObserver(new VRChatLogTail(LogDirectory, heldByWriter: _ => true), _clock);
+        var cats = Connection("cats", "grp_cats");
+        var backup = new RecordingSink();
+        var voice = new RecordingSink();
+        var notices = new RecordingSink();
+        var engine = new CompanionEngine(observer, _clock, [cats], backup: backup, voice: voice, notices: notices);
+
+        var observed = new List<ObservedPresence>();
+        engine.Observed += offered => observed.AddRange(offered);
+        await engine.TickAsync(TestContext.Current.CancellationToken);
+
+        var first = Path.Combine(LogDirectory, "output_log_2026-09-03_20-26-45.txt");
+        var second = Path.Combine(LogDirectory, "output_log_2026-09-03_20-40-00.txt");
+        const string Joining = "2026.09.03 21:00:00 Debug      -  [Behaviour] Joining wrld_a:1~group(grp_cats)~region(use)";
+
+        static string In(string time, string text) => $"2026.09.03 {time} Debug      -  [Behaviour] {text}";
+
+        // Two clients in one group instance: each says it is here, quietly.
+        File.AppendAllLines(first,
+        [
+            Joining, In("21:00:01", "OnPlayerJoined mod (usr_mod)"), In("21:00:01", "Initialized PlayerAPI \"mod\" is local"),
+            In("21:00:02", "OnPlayerJoined alt (usr_alt)"),
+        ]);
+        File.AppendAllLines(second,
+        [
+            Joining, In("21:00:02", "OnPlayerJoined mod (usr_mod)"), In("21:00:02", "OnPlayerJoined alt (usr_alt)"),
+            In("21:00:02", "Initialized PlayerAPI \"alt\" is local"),
+        ]);
+        await DrainAsync(engine);
+
+        // The second goes silent, and the first leaves a few minutes later: a quiet stop for it.
+        for (var minute = 0; minute < 3; minute++)
+        {
+            _clock.Advance(TimeSpan.FromMinutes(1));
+            File.AppendAllLines(first, ["2026.09.03 21:03:00 Debug      -  [IK Debug Log] fps"]);
+            await engine.TickAsync(TestContext.Current.CancellationToken);
+        }
+
+        File.AppendAllLines(first, [In("21:04:00", "OnLeftRoom"), In("21:04:00", "OnPlayerLeft mod (usr_mod)")]);
+        await DrainAsync(engine);
+
+        // Both kinds of quiet report were completed, and the listener heard them.
+        Assert.Equal(2, observed.Count(o => o.Kind is PresenceKind.ClientHere && o.Quiet));
+        Assert.Single(observed, o => o.Kind is PresenceKind.LogStopped && o.Quiet);
+
+        // The backup, the voice and the notices were given everything else, and nothing quiet.
+        var loud = observed.Where(o => !o.Quiet).ToList();
+        Assert.Contains(loud, o => o.Kind is PresenceKind.Left && o.SubjectId == "usr_mod");
+        Assert.All([backup, voice, notices], sink => Assert.Equal(loud, sink.Offered));
+
+        // The server is sent them, each in the account's own name.
+        var sent = _transport.ByServer["cats"];
+        Assert.Equal(
+            [("usr_alt", "usr_alt"), ("usr_mod", "usr_mod")],
+            sent.Where(e => e.Type is CompanionEventType.ClientHere)
+                .Select(e => (e.SubjectId, e.SignedInAs!))
+                .OrderBy(e => e.SubjectId, StringComparer.Ordinal));
+        var stop = Assert.Single(sent, e => e.Type is CompanionEventType.LogStopped);
+        Assert.Equal(("usr_alt", "usr_alt"), (stop.SubjectId, stop.SignedInAs));
     }
 }
