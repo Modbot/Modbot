@@ -19,31 +19,33 @@ export function GroupStep({ eyebrow, status, run, refresh, busy }: StepProps) {
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState<string | null>(status.group?.id ?? null)
 
-  // `retry` distinguishes the first load, whose state is already the initial state, from a press
-  // of "Check again" -- so the effect below starts no synchronous render of its own.
-  const load = async (retry: boolean) => {
-    if (retry) {
-      setLoading(true)
-      setError(null)
-      setDiagnosis(null)
-    }
+  // Sets state only once the answer is in, so the effect below starts no synchronous render of
+  // its own.
+  const load = () =>
+    api
+      .listGroups()
+      .then((result) => {
+        setCandidates(result)
+        setSelected((current) => current ?? result.groups[0]?.id ?? null)
+      })
+      .catch((e: unknown) => {
+        // "You have no groups" and "Cloudflare is blocking this host" must not look the same, or
+        // the operator goes off to audit their group roles for a network problem.
+        if (e instanceof ApiError && e.diagnosis) setDiagnosis(e.diagnosis)
+        else setError(e instanceof ApiError ? e.message : 'Could not load your groups.')
+      })
+      .finally(() => setLoading(false))
 
-    try {
-      const result = await api.listGroups()
-      setCandidates(result)
-      setSelected((current) => current ?? result.groups[0]?.id ?? null)
-    } catch (e) {
-      // "You have no groups" and "Cloudflare is blocking this host" must not look the same, or
-      // the operator goes off to audit their group roles for a network problem.
-      if (e instanceof ApiError && e.diagnosis) setDiagnosis(e.diagnosis)
-      else setError(e instanceof ApiError ? e.message : 'Could not load your groups.')
-    } finally {
-      setLoading(false)
-    }
+  // The first load's state is already the initial state. A press has to put it back.
+  const checkAgain = () => {
+    setLoading(true)
+    setError(null)
+    setDiagnosis(null)
+    void load()
   }
 
   useEffect(() => {
-    void load(false)
+    void load()
     // Deliberately once, on arrival: this fires a VRChat request, and re-running it
     // whenever a dependency identity changes would spend rate-limit budget on nothing.
   }, [])
@@ -156,7 +158,7 @@ export function GroupStep({ eyebrow, status, run, refresh, busy }: StepProps) {
         <Button
           type="button"
           variant="outline"
-          onClick={() => void load(true)}
+          onClick={checkAgain}
           disabled={loading || busy}
         >
           {loading ? 'Checking…' : 'Check again'}

@@ -91,6 +91,10 @@ type View = (typeof VIEWS)[number]
 // Kept while the page is open, so switching form tabs keeps the view.
 let lastViews: View[] = ['Website: event page']
 let lastScale = 1
+// Written from out here: a component may read what is kept, but not write it.
+const keepViews = (views: View[]) => {
+  lastViews = views
+}
 
 /** Draws at real size, then shrinks the whole thing, so every ratio stays VRChat's. */
 function Scaled({ by, children }: { by: number; children: React.ReactNode }) {
@@ -106,7 +110,7 @@ export function VRChatPreviews(p: Props) {
   const [view, setViewState] = useState<View[]>(lastViews)
   const setView = (v: View) => {
     const next = view.includes(v) ? view.filter((x) => x !== v) : VIEWS.filter((x) => x === v || view.includes(x))
-    lastViews = next
+    keepViews(next)
     setViewState(next)
   }
   const [scale, setScaleState] = useState(lastScale)

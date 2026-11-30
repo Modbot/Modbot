@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Popover } from 'radix-ui'
-import { badgeVariants } from '@/components/ui/badge'
+import { badgeVariants } from '@/components/ui/badge-variants'
 import { Button } from '@/components/ui/button'
 import { OtherTags } from '@/components/ProfileBadges'
 import { ProfileHeader } from '@/components/ProfileHeader'

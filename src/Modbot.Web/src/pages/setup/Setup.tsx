@@ -45,8 +45,12 @@ export function Setup({ onFinished }: { onFinished: () => void }) {
   }, [])
 
   useEffect(() => {
-    refresh()
+    // The first read takes the status and the step from the same answer, as it arrives.
+    api
+      .onboardingStatus()
       .then((first) => {
+        setStatus(first)
+
         // Resume where the server says setup got to, rather than at step one. Closing the browser
         // halfway through must not mean creating a second administrator account.
         const resumeAt = STEPS.findIndex((step) => step.key === first.nextStep)
@@ -55,7 +59,7 @@ export function Setup({ onFinished }: { onFinished: () => void }) {
       .catch((e: unknown) =>
         setFatal(e instanceof ApiError ? e.message : 'Could not reach the Modbot server.'),
       )
-  }, [refresh])
+  }, [])
 
   const run = useCallback(
     (action: () => Promise<boolean>) => {

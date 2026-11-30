@@ -307,24 +307,27 @@ export default function App() {
   // should not be handed a white screen at midnight.
   const prefs = usePreferences()
 
-  const refresh = useCallback(async () => {
-    const next = await api.onboardingStatus()
-    setStatus(next)
+  const refresh = useCallback(
+    () =>
+      api.onboardingStatus().then(async (next) => {
+        setStatus(next)
 
-    // Every link to the selector is built from these, so they are set before anything renders.
-    // The group rides in the register link, which is why it is kept here and not fetched again.
-    setMyModbotOrigin(next.myModbotUrl)
-    setServerGroup(next.group)
+        // Every link to the selector is built from these, so they are set before anything renders.
+        // The group rides in the register link, which is why it is kept here and not fetched again.
+        setMyModbotOrigin(next.myModbotUrl)
+        setServerGroup(next.group)
 
-    // And every picture address, for the same reason.
-    setVRChatImagesProxied(next.vrchatImagesProxied)
+        // And every picture address, for the same reason.
+        setVRChatImagesProxied(next.vrchatImagesProxied)
 
-    // Who is signed in decides what the shell shows (accounts and access design §8). Read
-    // alongside status so a permission change, a rename or a fresh VRChat link shows up on the
-    // next refresh rather than the next sign-in.
-    setMe(next.authenticated ? await api.me().catch(() => null) : null)
-    return next
-  }, [])
+        // Who is signed in decides what the shell shows (accounts and access design §8). Read
+        // alongside status so a permission change, a rename or a fresh VRChat link shows up on the
+        // next refresh rather than the next sign-in.
+        setMe(next.authenticated ? await api.me().catch(() => null) : null)
+        return next
+      }),
+    [],
+  )
 
   useEffect(() => {
     void refresh()

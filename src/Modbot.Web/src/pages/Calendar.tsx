@@ -168,27 +168,36 @@ export function Calendar({ me }: { me: CurrentUser }) {
   // VRChat's own calendar, for the dates on screen: read when they come into view and on Refresh,
   // never on a timer (calendar design §12.1). The server remembers each month for five minutes, so
   // moving back and forth costs nothing; Refresh asks again.
-  const [reading, setReading] = useState(0)
   const [readProblem, setReadProblem] = useState<string | null>(null)
+  // Reads still out. New dates join the list in the render that first shows them, so Refresh is
+  // already busy there; each leaves it when its own read is back.
+  const [unread, setUnread] = useState({ latest: range, waiting: [range] })
+  if (unread.latest !== range) setUnread(({ waiting }) => ({ latest: range, waiting: [...waiting, range] }))
+  const [refreshing, setRefreshing] = useState(0)
+  const reading = refreshing > 0 || unread.waiting.length > 0
 
   const readVRChat = useCallback(
-    (refresh: boolean) => {
-      setReading((n) => n + 1)
-      return calendarApi
+    (refresh: boolean) =>
+      calendarApi
         .readVRChat({ from: range.from, to: range.to, refresh })
         .then((read) => {
           setReadProblem(vrchatReadProblem(read))
           if (read.outcome === 'read') return load()
         })
-        .catch((e: unknown) => setReadProblem(e instanceof ApiError ? e.message : "Could not read VRChat's calendar."))
-        .finally(() => setReading((n) => n - 1))
-    },
+        .catch((e: unknown) => setReadProblem(e instanceof ApiError ? e.message : "Could not read VRChat's calendar.")),
     [range, load],
   )
 
   useEffect(() => {
-    void readVRChat(false)
-  }, [readVRChat])
+    void readVRChat(false).finally(() =>
+      setUnread((last) => ({ latest: last.latest, waiting: last.waiting.filter((r) => r !== range) })),
+    )
+  }, [readVRChat, range])
+
+  const refreshVRChat = () => {
+    setRefreshing((n) => n + 1)
+    void readVRChat(true).finally(() => setRefreshing((n) => n - 1))
+  }
 
   // Covers chosen before Bluesky had its own copy get one made here, quietly, once the calendar has
   // shown: an editor's browser is what has an image library.
@@ -295,7 +304,7 @@ export function Calendar({ me }: { me: CurrentUser }) {
     { keys: 'k', label: 'Previous', group: 'Calendar', page: true, run: () => step(-1) },
     { keys: 'arrowleft', label: 'Previous', group: 'Calendar', page: true, hidden: true, run: () => step(-1) },
     ...(canManage ? [{ keys: 'c', label: 'New event', group: 'Calendar' as const, page: true, run: newEvent }] : []),
-    { label: 'Refresh', group: 'Calendar', page: true, run: () => void readVRChat(true) },
+    { label: 'Refresh', group: 'Calendar', page: true, run: refreshVRChat },
   ])
 
   const say = useCallback((next: Omit<Toast, 'id'>) => setToast({ ...next, id: ++toastCount.current }), [])
@@ -494,8 +503,8 @@ export function Calendar({ me }: { me: CurrentUser }) {
         </h2>
         <div className="flex-1" />
         <SwitchBank value={view} onChange={pickView} options={VIEWS} label="View" />
-        <Button variant="outline" onClick={() => void readVRChat(true)} disabled={reading > 0}>
-          <RefreshCw className={reading > 0 ? 'animate-spin' : undefined} /> Refresh
+        <Button variant="outline" onClick={refreshVRChat} disabled={reading}>
+          <RefreshCw className={reading ? 'animate-spin' : undefined} /> Refresh
         </Button>
         {canManage && <UseTemplate version={templatesVersion} onUse={(initial) => setEditing({ event: null, initial, templateTitle: initial.title })} />}
         {canManage && <Button onClick={newEvent}>New event</Button>}

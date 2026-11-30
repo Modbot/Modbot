@@ -33,10 +33,7 @@ export function ProblemAvatarsCard() {
 
   useEffect(() => {
     const typed = text.trim()
-    if (typed.length < SUGGEST_FROM) {
-      setSuggestions([])
-      return
-    }
+    if (typed.length < SUGGEST_FROM) return
 
     // Wait for a pause in typing, and drop an answer that a later keystroke has already outdated.
     let current = true
@@ -71,6 +68,12 @@ export function ProblemAvatarsCard() {
       .finally(() => setAdding(false))
   }
 
+  // Too little typed to suggest from also drops what was suggested, so it cannot come back stale.
+  const type = (value: string) => {
+    setText(value)
+    if (value.trim().length < SUGGEST_FROM) setSuggestions([])
+  }
+
   const submit = (event: FormEvent) => {
     event.preventDefault()
     add(text)
@@ -93,7 +96,7 @@ export function ProblemAvatarsCard() {
         <div className="flex items-center gap-2">
           <Input
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => type(e.target.value)}
             placeholder="Avatar name or link"
             aria-label="Avatar name or link"
             autoComplete="off"

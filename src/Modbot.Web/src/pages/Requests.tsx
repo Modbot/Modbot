@@ -94,9 +94,18 @@ export function JoinRequests({
 
   const [open, setOpen] = useState<{ answer: JoinRequestAnswer; row: JoinRequestRow } | null>(null)
 
+  // The only two things that read the list again, so it is loading from the press itself.
+  const refresh = () => {
+    setLoading(true)
+    setReload((n) => n + 1)
+  }
+  const turnPage = (by: 1 | -1) => {
+    setLoading(true)
+    setPage((p) => p + by)
+  }
+
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
 
     api
       .joinRequests({ page, pageSize: JOIN_REQUEST_PAGE_SIZE })
@@ -142,7 +151,7 @@ export function JoinRequests({
   const canAnswer = mayAnswer(me)
 
   useShortcuts([
-    { label: title ? 'Refresh join requests' : 'Refresh', group: 'Page', page: true, run: () => setReload((n) => n + 1) },
+    { label: title ? 'Refresh join requests' : 'Refresh', group: 'Page', page: true, run: refresh },
   ])
 
   return (
@@ -152,7 +161,7 @@ export function JoinRequests({
           screen rather than driving it. */}
       {!title && (
         <div className="flex items-center justify-end">
-          <Button variant="outline" onClick={() => setReload((n) => n + 1)} disabled={loading}>
+          <Button variant="outline" onClick={refresh} disabled={loading}>
             Refresh
           </Button>
         </div>
@@ -163,14 +172,14 @@ export function JoinRequests({
           <CardHeader>
             <CardTitle>{title}</CardTitle>
             <CardAction>
-              <Button size="xs" variant="outline" onClick={() => setReload((n) => n + 1)} disabled={loading} aria-label="Refresh join requests">
+              <Button size="xs" variant="outline" onClick={refresh} disabled={loading} aria-label="Refresh join requests">
                 <RefreshCw className={loading ? 'animate-spin' : undefined} /> Refresh
               </Button>
             </CardAction>
           </CardHeader>
         )}
         {error ? (
-          <EmptyRow tone="danger" onTryAgain={() => setReload((n) => n + 1)}>
+          <EmptyRow tone="danger" onTryAgain={refresh}>
             {missing ? <VRChatPermissionMissing missing={missing} /> : error}
           </EmptyRow>
         ) : loading && !list ? (
@@ -279,10 +288,10 @@ export function JoinRequests({
 
         {list && (list.page > 1 || list.hasMore) && (
           <CardFooter className="flex-wrap gap-1" style={{ fontSize: 'var(--text-small)' }}>
-            <Button size="xs" variant="outline" disabled={list.page <= 1} onClick={() => setPage((p) => p - 1)}>
+            <Button size="xs" variant="outline" disabled={list.page <= 1} onClick={() => turnPage(-1)}>
               Previous
             </Button>
-            <Button size="xs" variant="outline" disabled={!list.hasMore} onClick={() => setPage((p) => p + 1)}>
+            <Button size="xs" variant="outline" disabled={!list.hasMore} onClick={() => turnPage(1)}>
               Next
             </Button>
           </CardFooter>
