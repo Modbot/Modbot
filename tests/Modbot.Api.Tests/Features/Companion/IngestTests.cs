@@ -168,6 +168,34 @@ public class IngestTests
     }
 
     [Fact]
+    public async Task TheMarkOnAListSentBesideAnotherClientIsStoredOnAlreadyHereReportsOnly()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, token) = await ReadyAsync(ct);
+        await using var _ = host;
+
+        await PostAsync(
+            host,
+            token,
+            Batch(
+                Event(type: "InstancePresenceObserved", subject: "usr_marked") with { OtherClientHere = true },
+                Event(type: "InstancePresenceObserved", subject: "usr_plain"),
+                Event(type: "InstanceJoined", subject: "usr_walked") with { OtherClientHere = true }),
+            ct);
+
+        await using var context = _db.NewContext();
+        var data = context.Events.ToList().ToDictionary(
+            f => f.SubjectId!,
+            f => System.Text.Json.Nodes.JsonNode.Parse(f.Data)!.AsObject());
+
+        var key = Core.Data.Entities.ClientReport.OtherClientHereKey;
+
+        Assert.True(data["usr_marked"][key]!.GetValue<bool>());
+        Assert.False(data["usr_plain"].ContainsKey(key));
+        Assert.False(data["usr_walked"].ContainsKey(key));
+    }
+
+    [Fact]
     public async Task EveryFactRecordsWhichDeviceReportedIt()
     {
         // What makes a compromised or misbehaving client identifiable, and its facts revocable as

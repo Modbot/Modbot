@@ -411,4 +411,212 @@ public class CompanionGapsTests
         var a = StayOf(stays, "usr_a");
         Assert.Equal((At(10), false), (a.Ended, a.LeaveSeen));
     }
+
+    /// <summary>An "already here" report sent while another client on that PC was already reporting.</summary>
+    private static PresenceReport Marked(string who, DateTimeOffset at, string? device = "d1")
+        => Seen(who, at, device) with { OtherClientHere = true };
+
+    private static (DateTimeOffset Started, DateTimeOffset Ended) Span(IReadOnlyList<PresenceStay> stays, string who)
+    {
+        var stay = StayOf(stays, who);
+        return (stay.Started, stay.Ended);
+    }
+
+    /// <summary>
+    /// One PC, two VRChat clients. The first lists Ada and sees Bea walk in. The second arrives as Zed
+    /// walks in, and its own list holds only Zed, the one name the PC had not sent yet.
+    /// </summary>
+    [Fact]
+    public void ATrimmedListFromASecondClientOnThePc_RemovesNobody()
+    {
+        var stays = CompanionGaps.Stays(
+        [
+            Seen("usr_a", At(0)),
+            Joined("usr_mod0", At(0, 1)),
+            Joined("usr_b", At(5)),
+            Marked("usr_z", At(11)),
+            Joined("usr_mod1", At(11, 1)),
+            Left("usr_a", At(40)),
+            Left("usr_b", At(40, 1)),
+            Left("usr_z", At(40, 2)),
+        ]);
+
+        Assert.Equal(5, stays.Count);
+        Assert.Equal((At(0), At(40)), Span(stays, "usr_a"));
+        Assert.Equal((At(5), At(40, 1)), Span(stays, "usr_b"));
+        Assert.Equal((At(11), At(40, 2)), Span(stays, "usr_z"));
+        Assert.Equal((At(0, 1), At(40, 2)), Span(stays, "usr_mod0"));
+    }
+
+    /// <summary>Three clients arriving one after another, each with a list of nothing but newcomers.</summary>
+    [Fact]
+    public void TrimmedListsFromTwoMoreClients_RemoveNobody()
+    {
+        var stays = CompanionGaps.Stays(
+        [
+            Seen("usr_a", At(0)),
+            Joined("usr_mod0", At(0, 1)),
+            Joined("usr_b", At(5)),
+            Joined("usr_mod1", At(11)),
+            Marked("usr_z", At(12)),
+            Joined("usr_mod2", At(12)),
+            Left("usr_a", At(40)),
+            Left("usr_b", At(40, 1)),
+        ]);
+
+        Assert.Equal((At(0), At(40)), Span(stays, "usr_a"));
+        Assert.Equal((At(5), At(40, 1)), Span(stays, "usr_b"));
+        Assert.Equal((At(11), At(40, 1)), Span(stays, "usr_mod1"));
+        Assert.Equal((At(12), At(40, 1)), Span(stays, "usr_z"));
+    }
+
+    /// <summary>A report that sorts before a full list of the same moment is not removed by it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AMarkedReportAndAFullListAtTheSameTime_NeitherRemovesTheOther(bool markedSortsFirst)
+    {
+        var marked = markedSortsFirst ? Marked("usr_z", At(10)) : null as PresenceReport?;
+        var first = Seen("usr_a", At(10));
+        marked ??= Marked("usr_z", At(10));
+
+        var stays = CompanionGaps.Stays(
+        [
+            Seen("usr_a", At(0)),
+            Joined("usr_mod", At(0, 1)),
+            marked.Value,
+            first,
+            Joined("usr_mod", At(10, 1)),
+            Left("usr_a", At(30)),
+            Left("usr_z", At(30, 1)),
+        ]);
+
+        Assert.Equal((At(0), At(30)), Span(stays, "usr_a"));
+        Assert.Equal((At(10), At(30, 1)), Span(stays, "usr_z"));
+    }
+
+    /// <summary>
+    /// Zed was only ever in a marked report, which sorts before the full list of the same moment, and
+    /// that list leaves Zed out because the PC had just sent them.
+    /// </summary>
+    [Fact]
+    public void AMarkedReportJustBeforeAFullListThatLeavesThemOut_IsKept()
+    {
+        var stays = CompanionGaps.Stays(
+        [
+            Seen("usr_a", At(0)),
+            Joined("usr_mod", At(0, 1)),
+            Marked("usr_z", At(9, 52)),
+            Seen("usr_a", At(10)),
+            Left("usr_z", At(30)),
+        ]);
+
+        Assert.Equal((At(9, 52), At(30)), Span(stays, "usr_z"));
+        Assert.Equal((At(0, 1), At(9, 52)), Span(stays, "usr_mod"));
+    }
+
+    /// <summary>A marked report in the middle of a full list leaves that list in one piece.</summary>
+    [Fact]
+    public void AMarkedReportInsideAFullList_DoesNotSplitIt()
+    {
+        var stays = CompanionGaps.Stays(
+        [
+            Seen("usr_a", At(0)),
+            Seen("usr_b", At(0)),
+            Seen("usr_gone", At(0)),
+            Joined("usr_mod", At(0, 1)),
+            Seen("usr_a", At(20)),
+            Marked("usr_z", At(20, 1)),
+            Seen("usr_b", At(20, 2)),
+            Joined("usr_mod", At(20, 3)),
+            Left("usr_a", At(30)),
+            Left("usr_b", At(30, 1)),
+        ]);
+
+        Assert.Equal((At(0), At(30)), Span(stays, "usr_a"));
+        Assert.Equal((At(0), At(30, 1)), Span(stays, "usr_b"));
+        Assert.Equal((At(0), At(0, 1)), Span(stays, "usr_gone"));
+        Assert.Equal((At(20, 1), At(30, 1)), Span(stays, "usr_z"));
+    }
+
+    /// <summary>
+    /// The watching client froze. Bea left while it was frozen. A second client arrived within the two
+    /// minutes, with a marked list. When the frozen client timed out the app sent one full list without
+    /// Bea, so she is removed at the PC's last report before it, which is after she really left.
+    /// </summary>
+    [Fact]
+    public void AFrozenWatcher_TheFullListThatFollows_RemovesOnlyWhoHadGone()
+    {
+        var stays = CompanionGaps.Stays(
+        [
+            Seen("usr_a", At(0)),
+            Joined("usr_mod0", At(0, 1)),
+            Joined("usr_b", At(5)),
+            // Bea leaves at about 9:30, unseen. The second client arrives at 10:00.
+            Marked("usr_z", At(10)),
+            Joined("usr_mod1", At(10)),
+            Seen("usr_a", At(12)),
+            Seen("usr_z", At(12)),
+            Seen("usr_mod1", At(12)),
+            Left("usr_a", At(30)),
+            Left("usr_z", At(30, 1)),
+        ]);
+
+        Assert.Equal((At(5), At(10)), Span(stays, "usr_b"));
+        Assert.False(StayOf(stays, "usr_b").LeaveSeen);
+        Assert.Equal((At(0), At(30)), Span(stays, "usr_a"));
+        Assert.Equal((At(10), At(30, 1)), Span(stays, "usr_z"));
+        Assert.Equal((At(10), At(30, 1)), Span(stays, "usr_mod1"));
+    }
+
+    /// <summary>
+    /// The fact writer throws away a report that repeats one of the same kind within its window, so a
+    /// full list can reach the server without somebody this PC sent as "already here" a moment before.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SomebodyThePcSentAsAlreadyHereWithinTheDedupWindow_IsKeptWhenTheFullListLacksThem(bool marked)
+    {
+        var justSent = new[] { "usr_a", "usr_z" }
+            .Select(who => Seen(who, At(11, 57)) with { OtherClientHere = marked })
+            .ToList();
+
+        var stays = CompanionGaps.Stays(
+        [
+            Seen("usr_a", At(0)),
+            Joined("usr_mod", At(0, 1)),
+            .. justSent,
+            Joined("usr_mod1", At(11, 58)),
+            Seen("usr_mod1", At(12)),
+            Left("usr_a", At(30)),
+            Left("usr_z", At(30, 1)),
+        ]);
+
+        Assert.Equal((At(11, 57), At(30, 1)), Span(stays, "usr_z"));
+        Assert.Equal((At(0), At(30)), Span(stays, "usr_a"));
+    }
+
+    /// <summary>
+    /// A marked report protects only against a full list of about the same moment: after a later
+    /// crash with no other client running, the new list still removes whoever it leaves out.
+    /// </summary>
+    [Fact]
+    public void ARealCrashAfterMarkedReports_StillRemovesWhoTheNewListLeavesOut()
+    {
+        var stays = CompanionGaps.Stays(
+        [
+            Seen("usr_a", At(0)),
+            Joined("usr_mod0", At(0, 1)),
+            Marked("usr_z", At(10)),
+            Joined("usr_mod1", At(10, 1)),
+            Seen("usr_a", At(20)),
+            Joined("usr_mod0", At(20, 1)),
+            Left("usr_a", At(30)),
+        ]);
+
+        Assert.Equal((At(10), At(10, 1)), Span(stays, "usr_z"));
+        Assert.Equal((At(10, 1), At(10, 1)), Span(stays, "usr_mod1"));
+        Assert.Equal((At(0), At(30)), Span(stays, "usr_a"));
+    }
 }

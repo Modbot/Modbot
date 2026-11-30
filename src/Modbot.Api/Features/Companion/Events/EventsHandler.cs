@@ -30,7 +30,8 @@ public sealed record CompanionEventDto(
     [property: JsonPropertyName("instanceId")] string? InstanceId,
     [property: JsonPropertyName("groupId")] string? GroupId,
     [property: JsonPropertyName("data")] Dictionary<string, string>? Data,
-    [property: JsonPropertyName("signedInAs")] string? SignedInAs = null);
+    [property: JsonPropertyName("signedInAs")] string? SignedInAs = null,
+    [property: JsonPropertyName("otherClientHere")] bool OtherClientHere = false);
 
 public sealed record EventBatchDto(
     [property: JsonPropertyName("batchId")] string? BatchId,
@@ -444,6 +445,11 @@ public static class EventsHandler
         // checked against the pairing -- a second client is signed in as another account.
         if (submitted.SignedInAs is { Length: > 0 } signedInAs)
             data[ClientReport.SignedInAsKey] = signedInAs;
+
+        // An "already here" list sent beside another client of the same PC, which only adds people.
+        // On any other kind of report it means nothing and is not kept.
+        if (submitted.OtherClientHere && type == FactType.InstancePresenceObserved)
+            data[ClientReport.OtherClientHereKey] = true;
 
         // Clamped and flagged, never rejected and never trusted. A moderator whose PC clock is
         // years out still sees genuine arrivals, and their observations are worth keeping -- but

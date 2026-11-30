@@ -313,7 +313,8 @@ public sealed class PresenceCounts(ModbotContext db)
     public async Task<IReadOnlyList<PresenceStay>> StaysInInstanceAsync(InstanceLife instance, CancellationToken ct)
     {
         const string Sql = """
-            SELECT e.id, e.type, e.subject_id, e.occurred_at, e.data->>'deviceId'
+            SELECT e.id, e.type, e.subject_id, e.occurred_at, e.data->>'deviceId',
+                   COALESCE(e.data->>'otherClientHere' = 'true', false)
             FROM modbot_event e
             WHERE e.type = ANY(@types)
               AND e.occurred_at >= @from AND e.occurred_at < @to
@@ -328,7 +329,8 @@ public sealed class PresenceCounts(ModbotContext db)
                 r.GetString(1),
                 r.IsDBNull(2) ? null : r.GetString(2),
                 AnalyticsSql.InstantOf(r, 3),
-                r.IsDBNull(4) ? null : r.GetString(4)),
+                r.IsDBNull(4) ? null : r.GetString(4),
+                r.GetBoolean(5)),
             ct,
             ("types", (string[])[.. AnalyticsSql.PresenceTypes, FactType.InstanceLogStopped]),
             // Inclusive of the moment the instance opened and of the moment it was last known to exist:

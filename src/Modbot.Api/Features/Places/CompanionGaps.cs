@@ -40,6 +40,22 @@ namespace Modbot.Api.Features.Places;
 /// therefore still here, and stays on this moderator's list.
 /// </para>
 /// <para>
+/// <strong>A list sent beside another client of the same PC only adds.</strong> One paired PC can run
+/// several VRChat clients, and the app sends each person once for all of them, so the "already here"
+/// reports of a client arriving where another is already reporting hold only the names not sent yet.
+/// The app marks them (<see cref="PresenceReport.OtherClientHere"/>). A marked report adds that person
+/// and nothing else: it starts no new list, so it removes nobody, and it does not split a list it
+/// falls inside. The other client was watching and reports whoever leaves. When that client goes
+/// silent or is relaunched while another one stays, and it had told of someone no remaining client
+/// still has, the app sends one full, unmarked list, which removes them here by the ordinary rule.
+/// </para>
+/// <para>
+/// A full list does not remove somebody the same PC sent as "already here" just before it: within the
+/// fact writer's dedup window the list's own copy of them was thrown away as a repeat, and a marked
+/// report within <see cref="InstanceWatching.ArrivalBurstAllowance"/> is the same moment, whichever
+/// of the two sorts first.
+/// </para>
+/// <para>
 /// Pure: no database and no clock, so the rule can be read and tested on its own.
 /// </para>
 /// </remarks>
@@ -161,6 +177,9 @@ public static class CompanionGaps
         var vouched = new Dictionary<string, List<(DateTimeOffset From, DateTimeOffset Until)>>(StringComparer.Ordinal);
         var drops = new List<Drop>();
 
+        // This PC's latest "already here" report of each person.
+        var alreadyHere = new Dictionary<string, PresenceReport>(StringComparer.Ordinal);
+
         void Close(string userId, DateTimeOffset at)
         {
             if (!open.Remove(userId, out var from))
@@ -172,11 +191,27 @@ public static class CompanionGaps
             spans.Add((from, at));
         }
 
-        void CloseAll(DateTimeOffset at)
+        void CloseAll(DateTimeOffset at, HashSet<string>? except = null)
         {
             foreach (var userId in open.Keys.ToList())
-                Close(userId, at);
+            {
+                if (except?.Contains(userId) != true)
+                    Close(userId, at);
+            }
         }
+
+        void NoteAlreadyHere(PresenceReport report)
+        {
+            if (report.Type == FactType.InstancePresenceObserved)
+                alreadyHere[report.SubjectId!] = report;
+        }
+
+        // Whether a full list starting at this time can lack somebody only because this PC had just
+        // sent them: the list's copy was thrown away as a repeat, or a marked report of them is of the
+        // same moment and happened to sort first.
+        bool SentJustBefore(string userId, DateTimeOffset listStart)
+            => alreadyHere.TryGetValue(userId, out var sent)
+                && sent.At >= listStart - (sent.OtherClientHere && allowance > window ? allowance : window);
 
         PresenceReport? previous = null;
         PresenceReport? stopped = null;
@@ -198,12 +233,14 @@ public static class CompanionGaps
                 continue;
             }
 
-            var startsStint = report.Type == FactType.InstancePresenceObserved
+            // A marked report only adds its person. It leaves any stop and the last list as they were.
+            var startsStint = (report.Type == FactType.InstancePresenceObserved && !report.OtherClientHere)
                 || (stopped is not null && report.Type == FactType.InstanceJoined);
 
             if (!startsStint)
             {
                 Apply(report);
+                NoteAlreadyHere(report);
                 previous = report;
                 index++;
                 continue;
@@ -237,6 +274,7 @@ public static class CompanionGaps
             var inBurst = burst.Select(r => r.SubjectId!).ToHashSet(StringComparer.Ordinal);
 
             var keptByOthers = new List<string>();
+            var keptAsJustSent = new HashSet<string>(StringComparer.Ordinal);
 
             if (gap is { } start)
             {
@@ -257,16 +295,18 @@ public static class CompanionGaps
 
                 foreach (var userId in roster.Where(u => !inBurst.Contains(u)).Order(StringComparer.Ordinal))
                 {
+                    if (SentJustBefore(userId, burst[0].At))
+                        keptAsJustSent.Add(userId);
                     // Reported by another moderator around this restatement: this one's copy was
                     // most likely thrown away as a duplicate, not left out.
-                    if (reported.TryGetValue(userId, out var by)
+                    else if (reported.TryGetValue(userId, out var by)
                         && by.Any(b => b.Device != device && b.At > after && b.At <= to))
                         keptByOthers.Add(userId);
                     else
                         drops.Add(new Drop(userId, start.At, start.Id));
                 }
 
-                CloseAll(start.At);
+                CloseAll(start.At, except: keptAsJustSent);
             }
             else
             {
@@ -278,6 +318,14 @@ public static class CompanionGaps
             {
                 roster.Add(member.SubjectId!);
                 open.TryAdd(member.SubjectId!, member.At);
+                NoteAlreadyHere(member);
+            }
+
+            // These never stopped being on this client's list.
+            foreach (var userId in keptAsJustSent)
+            {
+                roster.Add(userId);
+                open.TryAdd(userId, burst[0].At);
             }
 
             // Kept people are open again from the start of the restatement, so the stretch between
@@ -353,7 +401,18 @@ public static class CompanionGaps
 
 /// <summary>One report about who is in an instance, or that a moderator's log stopped.</summary>
 /// <param name="Device">The moderator's client that sent it, or null when the fact names none.</param>
-public readonly record struct PresenceReport(long Id, string Type, string? SubjectId, DateTimeOffset At, string? Device);
+/// <param name="OtherClientHere">
+/// An "already here" report sent while another VRChat client on the same PC was already reporting from
+/// the instance, so its list may leave out people the PC has told of
+/// (<see cref="ClientReport.OtherClientHereKey"/>).
+/// </param>
+public readonly record struct PresenceReport(
+    long Id,
+    string Type,
+    string? SubjectId,
+    DateTimeOffset At,
+    string? Device,
+    bool OtherClientHere = false);
 
 /// <summary>One person present from <paramref name="Started"/> until <paramref name="Ended"/>.</summary>
 /// <param name="ArrivalSeen">A moderator saw them walk in, as opposed to finding them already there.</param>

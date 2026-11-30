@@ -22,6 +22,13 @@ public static class ClientReport
     /// </summary>
     public const string SignedInAsKey = "signedInAs";
 
+    /// <summary>
+    /// True on an "already here" report the app sent while another VRChat client on the same PC was
+    /// already reporting from the instance. That list may leave out people the PC has told of, so it
+    /// only ever adds people. Absent otherwise.
+    /// </summary>
+    public const string OtherClientHereKey = "otherClientHere";
+
     /// <summary>The client named on a fact's payload, or null when it names none.</summary>
     public static Guid? DeviceIdOf(JsonObject? data)
         => data is not null
