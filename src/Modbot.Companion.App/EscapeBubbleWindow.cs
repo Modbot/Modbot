@@ -60,6 +60,14 @@ internal sealed class EscapeBubbleWindow : Window
 
     private const double MicSize = 1.2;
 
+    /// <summary>
+    /// The dark edge round the eye and the microphone, in the pills' dark: the faint panel alone loses
+    /// them over a white world. One pixel wide at scale 1, and grows with the bubble.
+    /// </summary>
+    /// <param name="times">The size of the icon's square, as <see cref="EyeSize"/> or <see cref="MicSize"/>.</param>
+    private static (IBrush Brush, double Width) IconEdge(double times)
+        => (new SolidColorBrush(PillOff), 24 / (new EscapeBubbleMetrics(1.0).IconHeight * times));
+
     /// <summary>Between the two bubbles, at scale 1.</summary>
     private const double BetweenAtOne = 8;
 
@@ -435,7 +443,7 @@ internal sealed class EscapeBubbleWindow : Window
     private void PaintEye()
     {
         var brush = new SolidColorBrush(_lit ? DesignTokens.Desktop.Palette.AccentForeground : IconIdle);
-        _eye.Icon.Child = ButtonView.Eye(_lit, brush, new SolidColorBrush(PillOff), _eye.Icon.Width);
+        _eye.Icon.Child = ButtonView.Eye(_lit, brush, new SolidColorBrush(PillOff), _eye.Icon.Width, IconEdge(EyeSize));
     }
 
     private void PaintMic()
@@ -451,7 +459,8 @@ internal sealed class EscapeBubbleWindow : Window
             _frame,
             new SolidColorBrush(card.Dictate is DictateState.Idle ? IconIdle : IconOff),
             new SolidColorBrush(DesignTokens.Desktop.Palette.AccentForeground),
-            card.Level);
+            card.Level,
+            IconEdge(MicSize));
         picture.Width = picture.Height = _mic.Icon.Width;
         _mic.Icon.Child = picture;
     }

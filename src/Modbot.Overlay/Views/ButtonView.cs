@@ -201,7 +201,8 @@ public static class ButtonView
     /// voice is (<paramref name="level"/>) while listening; a ring of dots that turns while starting,
     /// writing, sending or getting ready.
     /// </summary>
-    public static Control Dictation(DictateState state, int frame, IBrush ink, IBrush bright, int level = 0)
+    /// <param name="edge">A thin edge round the drawing, as <see cref="Eye"/> takes it; null for none.</param>
+    public static Control Dictation(DictateState state, int frame, IBrush ink, IBrush bright, int level = 0, (IBrush Brush, double Width)? edge = null)
     {
         var canvas = new Canvas { Width = 24, Height = 24 };
 
@@ -211,27 +212,42 @@ public static class ButtonView
             {
                 var angle = i * Math.PI / 4;
                 var age = (((frame - i) % 8) + 8) % 8;
-                var dot = new Ellipse { Width = 3.6, Height = 3.6, Fill = ink, Opacity = 1 - (age * 0.11) };
-                Canvas.SetLeft(dot, 12 + (8.5 * Math.Sin(angle)) - 1.8);
-                Canvas.SetTop(dot, 12 - (8.5 * Math.Cos(angle)) - 1.8);
-                canvas.Children.Add(dot);
+
+                Ellipse Dot(IBrush brush, double grow)
+                {
+                    var dot = new Ellipse { Width = 3.6 + (2 * grow), Height = 3.6 + (2 * grow), Fill = brush };
+                    Canvas.SetLeft(dot, 12 + (8.5 * Math.Sin(angle)) - 1.8 - grow);
+                    Canvas.SetTop(dot, 12 - (8.5 * Math.Cos(angle)) - 1.8 - grow);
+                    return dot;
+                }
+
+                canvas.Children.Add(Faded(Dot(ink, 0), edge is { } rim ? Dot(rim.Brush, rim.Width) : null, 1 - (age * 0.11)));
             }
         }
         else
         {
             var mic = state is DictateState.Listening ? bright : ink;
+            string[] parts =
+            [
+                "M9,5 A3,3 0 0 1 15,5 L15,11 A3,3 0 0 1 9,11 Z",
+                "M6,11 A6,6 0 0 0 18,11 M12,17 L12,21 M8.5,21 L15.5,21",
+            ];
 
-            canvas.Children.Add(Stroke("M9,5 A3,3 0 0 1 15,5 L15,11 A3,3 0 0 1 9,11 Z", mic));
-            canvas.Children.Add(Stroke("M6,11 A6,6 0 0 0 18,11 M12,17 L12,21 M8.5,21 L15.5,21", mic));
+            // The whole edge goes down before the microphone, so no part's edge lies over another part.
+            if (edge is { } under)
+                canvas.Children.AddRange(parts.Select(part => Stroke(part, under.Brush, 1.8 + (2 * under.Width))));
+
+            canvas.Children.AddRange(parts.Select(part => Stroke(part, mic)));
 
             if (state is DictateState.Listening)
             {
-                var inner = Stroke("M20,8 A4,4 0 0 1 20,14 M4,8 A4,4 0 0 0 4,14", bright);
-                var outer = Stroke("M21.8,7.5 A5,5 0 0 1 21.8,15.5 M2.2,7.5 A5,5 0 0 0 2.2,15.5", bright);
-                inner.Opacity = level >= 2 ? 1 : 0.25;
-                outer.Opacity = level >= 5 ? 1 : 0.25;
-                canvas.Children.Add(inner);
-                canvas.Children.Add(outer);
+                Control Arcs(string data, double opacity) => Faded(
+                    Stroke(data, bright),
+                    edge is { } rim ? Stroke(data, rim.Brush, 1.8 + (2 * rim.Width)) : null,
+                    opacity);
+
+                canvas.Children.Add(Arcs("M20,8 A4,4 0 0 1 20,14 M4,8 A4,4 0 0 0 4,14", level >= 2 ? 1 : 0.25));
+                canvas.Children.Add(Arcs("M21.8,7.5 A5,5 0 0 1 21.8,15.5 M2.2,7.5 A5,5 0 0 0 2.2,15.5", level >= 5 ? 1 : 0.25));
             }
         }
 
@@ -263,14 +279,31 @@ public static class ButtonView
         return row;
     }
 
-    private static Path Stroke(string data, IBrush brush) => new()
+    private static Path Stroke(string data, IBrush brush, double thickness = 1.8) => new()
     {
         Data = Geometry.Parse(data),
         Stroke = brush,
-        StrokeThickness = 1.8,
+        StrokeThickness = thickness,
         StrokeJoin = PenLineJoin.Round,
         StrokeLineCap = PenLineCap.Round,
     };
+
+    /// <summary>
+    /// A part of a drawing at <paramref name="opacity"/>, with its edge under it when it has one. The
+    /// two fade as one picture, so a faint part's own colour is not darkened by the edge behind it.
+    /// </summary>
+    private static Control Faded(Control part, Control? edge, double opacity)
+    {
+        if (edge is null)
+        {
+            part.Opacity = opacity;
+            return part;
+        }
+
+        var both = new Canvas { Width = 24, Height = 24, Opacity = opacity, Children = { edge, part } };
+        RenderOptions.SetRequiresFullOpacityHandling(both, true);
+        return both;
+    }
 
     /// <summary>
     /// A bar along the foot of the card, filled from the left as far as <paramref name="progress"/>
@@ -316,22 +349,35 @@ public static class ButtonView
     /// </summary>
     /// <param name="struckThrough">True while the panel is showing, when a click hides it.</param>
     /// <param name="background">What the strike is cut out of, so it reads as a gap in the eye.</param>
-    public static Control Eye(bool struckThrough, IBrush brush, IBrush background, double size = IconSize)
+    /// <param name="edge">
+    /// A thin edge round the drawing, for an eye with nothing solid behind it: its colour, and how far
+    /// it shows past each side of a line, in units of the 24-unit square. Null for none.
+    /// </param>
+    public static Control Eye(bool struckThrough, IBrush brush, IBrush background, double size = IconSize, (IBrush Brush, double Width)? edge = null)
     {
         var canvas = new Canvas { Width = 24, Height = 24 };
 
-        canvas.Children.Add(new Path
+        // The outline and the pupil, each line made wider by grow on both its sides.
+        void Open(IBrush ink, double grow)
         {
-            Data = Geometry.Parse("M2,12 C5,6.5 8.5,5 12,5 C15.5,5 19,6.5 22,12 C19,17.5 15.5,19 12,19 C8.5,19 5,17.5 2,12 Z"),
-            Stroke = brush,
-            StrokeThickness = 1.8,
-            StrokeJoin = PenLineJoin.Round,
-        });
+            canvas.Children.Add(new Path
+            {
+                Data = Geometry.Parse("M2,12 C5,6.5 8.5,5 12,5 C15.5,5 19,6.5 22,12 C19,17.5 15.5,19 12,19 C8.5,19 5,17.5 2,12 Z"),
+                Stroke = ink,
+                StrokeThickness = 1.8 + (2 * grow),
+                StrokeJoin = PenLineJoin.Round,
+            });
 
-        var pupil = new Ellipse { Width = 6.4, Height = 6.4, Stroke = brush, StrokeThickness = 1.8 };
-        Canvas.SetLeft(pupil, 8.8);
-        Canvas.SetTop(pupil, 8.8);
-        canvas.Children.Add(pupil);
+            var pupil = new Ellipse { Width = 6.4 + (2 * grow), Height = 6.4 + (2 * grow), Stroke = ink, StrokeThickness = 1.8 + (2 * grow) };
+            Canvas.SetLeft(pupil, 8.8 - grow);
+            Canvas.SetTop(pupil, 8.8 - grow);
+            canvas.Children.Add(pupil);
+        }
+
+        if (edge is { } rim)
+            Open(rim.Brush, rim.Width);
+
+        Open(brush, 0);
 
         if (struckThrough)
         {
