@@ -4,8 +4,8 @@ description: Download and install the Modbot companion on Windows or Linux, keep
 ---
 
 The Modbot companion is a small program for moderators, for Windows and for Linux. It reads
-VRChat's own log file on your PC, works out which instance you are in and who comes and goes, and
-tells your group's Modbot. That is what fills the [Live](/moderation/live) page and each person's
+VRChat's own log files on your PC, works out which instance each running VRChat is in and who comes
+and goes, and tells your group's Modbot. That is what fills the [Live](/moderation/live) page and each person's
 presence history. On Windows it sits in the tray (the icons near the clock) for as long as it
 runs; on Linux it is an ordinary window.
 
@@ -127,7 +127,7 @@ The window has six pages:
 | **Servers** | Each paired server, whether it is reporting, and the pairing controls. See [Pairing](/companion/pairing). |
 | **Audit Log** | Every event the client has handled, newest first — one line each, with the group it was for and whether it was **sent**, **waiting**, **withheld** or **failed**. Events held back, for example while paused, are listed too, along with notes such as "Paused" or "Resumed reporting". An event the server took the batch for but would not keep is **failed**, with a note saying why. An event that was for no paired server has the time and the sentence and nothing else. It shows the latest 200 events and keeps 1,500 lines on disk. |
 | **SteamVR** | Whether the [overlay](/companion/overlay) is attached to SteamVR, what it is showing, how many frames it has drawn, and where the panel sits. **Look for SteamVR now** attaches without waiting for the next ten-second look. |
-| **Log** | What the client makes of VRChat's log: **lines seen**, **lines Modbot looks at** and **recognised**. You can open the same file in Notepad and check the counts. Also **Copy crash details**: see [below](#crash-details). |
+| **Log** | What the client makes of VRChat's logs: **lines seen**, **lines Modbot looks at** and **recognised**, added up over every log it follows. You can open the same files in Notepad and check what they hold. Also **Copy crash details**: see [below](#crash-details). |
 | **Settings** | The client's switches, the voice and the VRChat log folder. See [Client settings](/companion/settings). |
 | **Credits** | Sponsors, early adopters and contributors, read from Modbot Cloud. See [Credits in the client](/companion/credits). |
 
@@ -153,6 +153,10 @@ ticket:
 Press it **before you start VRChat again**: a new VRChat session starts a new log, and the companion
 forgets the old instance when it does. The times are your PC's own clock, and the text says which
 timezone that is.
+
+With more than one VRChat running, the button copies one of them only: the main one, which is the one
+not started with `--no-vr`, or else the one started first. If the main one stops while another is
+still writing its log, the button soon copies the other one instead.
 
 **Nothing is sent.** The text goes onto your clipboard and nowhere else — not to your group's
 Modbot, not to Modbot Cloud, not to VRChat. Where it goes next is wherever you paste it. The secret
@@ -209,10 +213,18 @@ library, `steamapps/compatdata/438100/pfx/drive_c/users/steamuser/AppData/LocalL
 the companion looks for it under `~/.local/share/Steam`, `~/.steam/steam`, the Flatpak and Snap
 Steam folders, and last a plain Wine prefix under `~/.wine`. A library somewhere else is set under
 **Settings**, **VRChat log folder**. Inside the folder, only the files VRChat names
-`output_log_*.txt`, and only the newest one. The client opens the file to
-read while VRChat is still writing it, never changes it, and makes no copy.
+`output_log_*.txt`. The client opens them to read while VRChat is still writing them, never changes
+them, and makes no copy.
 
-Of all the lines in that file, the client only looks at lines VRChat tags `[Behaviour]`, and inside
+It follows every log VRChat is still writing, not only the newest. When the client starts, that is
+the newest log and any other written within two minutes of it; after that, any new log, and any older
+one that starts growing. To notice that, it also opens the older logs, only to see how long they are.
+
+**Running more than one VRChat.** Each one has its own instance, its own list of people and its own
+joins and leaves. Moving between their logs never reads a line twice. When two of them are in the
+same instance, each join, leave and avatar change counts once.
+
+Of all the lines in those files, the client only looks at lines VRChat tags `[Behaviour]`, and inside
 those it recognises a handful of shapes:
 
 - you joining an instance (which world and instance),
@@ -221,7 +233,7 @@ those it recognises a handful of shapes:
 - someone joining or leaving, with their display name and VRChat user id,
 - someone switching avatar (VRChat logs the avatar's name, never its id).
 
-Everything else is skipped. Lines that were already in the file when the client started are read
+Everything else is skipped. Lines that were already in a log when the client started are read
 only to work out which instance you are in and who is in it with you. None of those comings and
 goings is reported — an evening of them is over. The people they leave standing in the instance
 with you are sent once, as **already there**, as soon as VRChat writes its next line, because
@@ -270,7 +282,7 @@ From what it recognises, and from what you do in it, the client builds six kinds
 | Already there | Someone was in the instance when you arrived. |
 | Left | Someone left. |
 | Changed avatar | Someone switched avatar. Carries the avatar's name. |
-| Log stopped | VRChat's log stopped growing for about two minutes while you were in an instance. Names you, and is sent once per stop. |
+| Log stopped | VRChat's log stopped growing for about two minutes while you were in an instance. Names you, and is sent once per stop. It is not sent while another VRChat of yours is still in that instance. |
 | Clip saved | You saved a [clip](/companion/clips) in the instance. Names you, and carries the file's SHA-256 and size — never the clip, its name or where it is on your PC. Only sent if you ticked **Tell the group's Modbot when I save a clip**, and never to Modbot Cloud. The server keeps it only if it names the VRChat account linked to your Modbot account. |
 
 Each event carries a random event id, its type, the time it happened (adjusted to the server's
@@ -300,7 +312,7 @@ The client also talks to a paired server in these ways:
   automatically**). It sends nothing of the kind unasked.
 - It asks the server's time soon after it starts or pairs, and every two hours after that, so its
   timestamps line up with the server's clock.
-- While you are in that group's instance, the [overlay](/companion/overlay) asks for the
+- While the [overlay](/companion/overlay) is showing one of that group's instances, it asks for the
   instance's roster (which tells the server the instance id) and waits for flagged-user alerts.
   The desktop overlay and the headset panel also ask that server for the picture of each person the
   roster names one for, from the server's own saved copies, never VRChat.
