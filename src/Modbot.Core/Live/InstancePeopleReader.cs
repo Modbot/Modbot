@@ -179,7 +179,7 @@ public sealed class InstancePeopleReader
     }
 
     /// <summary>
-    /// Facts placing these moderators anywhere, which is how "their presence turned up in a
+    /// Facts placing these accounts anywhere, which is how "their presence turned up in a
     /// different instance" is noticed. Few people, a bounded stretch of time.
     /// </summary>
     private async Task<List<PresenceMark>> ElsewhereAsync(
@@ -211,8 +211,9 @@ public sealed class InstancePeopleReader
         return rows
             .Select(r =>
             {
-                var (device, name) = ReadPayload(r.Data);
-                return new PresenceMark(r.Type, r.SubjectId, r.OccurredAt, r.WorldId, r.InstanceId, device, name);
+                var (device, name, signedInAs) = ReadPayload(r.Data);
+                return new PresenceMark(
+                    r.Type, r.SubjectId, r.OccurredAt, r.WorldId, r.InstanceId, device, name, signedInAs);
             })
             .ToList();
     }
@@ -237,13 +238,14 @@ public sealed class InstancePeopleReader
     }
 
     /// <summary>
-    /// The reporting device and the display name out of a fact's payload. A payload that cannot be
-    /// read yields neither, rather than taking a whole instance's answer down with it.
+    /// The reporting device, the display name and the reporting client's account out of a fact's
+    /// payload. A payload that cannot be read yields none of them, rather than taking a whole
+    /// instance's answer down with it.
     /// </summary>
-    private static (Guid? Device, string? Name) ReadPayload(string? data)
+    private static (Guid? Device, string? Name, string? SignedInAs) ReadPayload(string? data)
     {
         if (data is not { Length: > 2 })
-            return (null, null);
+            return (null, null, null);
 
         try
         {
@@ -260,11 +262,17 @@ public sealed class InstancePeopleReader
                 ? n.GetString()
                 : null;
 
-            return (device, name);
+            var signedInAs = root.TryGetProperty(ClientReport.SignedInAsKey, out var s)
+                && s.ValueKind == JsonValueKind.String
+                && s.GetString() is { Length: > 0 } account
+                ? account
+                : null;
+
+            return (device, name, signedInAs);
         }
         catch (JsonException)
         {
-            return (null, null);
+            return (null, null, null);
         }
     }
 }

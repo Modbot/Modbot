@@ -29,7 +29,8 @@ public sealed record CompanionEventDto(
     [property: JsonPropertyName("worldId")] string? WorldId,
     [property: JsonPropertyName("instanceId")] string? InstanceId,
     [property: JsonPropertyName("groupId")] string? GroupId,
-    [property: JsonPropertyName("data")] Dictionary<string, string>? Data);
+    [property: JsonPropertyName("data")] Dictionary<string, string>? Data,
+    [property: JsonPropertyName("signedInAs")] string? SignedInAs = null);
 
 public sealed record EventBatchDto(
     [property: JsonPropertyName("batchId")] string? BatchId,
@@ -416,6 +417,11 @@ public static class EventsHandler
             // Which device reported it, so a misbehaving client's facts are revocable as a set.
             [ClientReport.DeviceIdKey] = deviceId.ToString(),
         };
+
+        // Which of that PC's VRChat clients saw it: the account its log is signed in as. Not
+        // checked against the pairing -- a second client is signed in as another account.
+        if (submitted.SignedInAs is { Length: > 0 } signedInAs)
+            data[ClientReport.SignedInAsKey] = signedInAs;
 
         // Clamped and flagged, never rejected and never trusted. A moderator whose PC clock is
         // years out still sees genuine arrivals, and their observations are worth keeping -- but

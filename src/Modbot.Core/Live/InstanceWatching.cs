@@ -7,6 +7,11 @@ namespace Modbot.Core.Live;
 /// Which paired client reported it, read from the fact's payload. Null for a fact no client
 /// reported, which can never start a watch.
 /// </param>
+/// <param name="SignedInAs">
+/// The VRChat account the reporting client's log was signed in as, read from the fact's payload. One
+/// PC can run several VRChat clients, and this is what tells them apart. Null from an app that does
+/// not send it, or when the app did not know the account yet.
+/// </param>
 public sealed record PresenceMark(
     string Type,
     string SubjectId,
@@ -14,7 +19,8 @@ public sealed record PresenceMark(
     string? WorldId,
     string? InstanceId,
     Guid? DeviceId = null,
-    string? DisplayName = null);
+    string? DisplayName = null,
+    string? SignedInAs = null);
 
 /// <summary>
 /// Which instance: VRChat's instance number, and the world when it is known.
@@ -81,10 +87,23 @@ public sealed record InstancePeople(
 /// trusted", and the answer turns on a client reporting from inside the instance, not on whose
 /// account the reports happen to be about. The team analytics coverage query has counted cover this
 /// way since it was written.</para>
-/// <para><strong>When it ends</strong>, whichever comes first: that client reporting its own
-/// moderator's leave; that client saying VRChat's log stopped; that client reporting from a
-/// different instance; the moderator's presence turning up in a different instance; the instance
-/// closing.</para>
+/// <para><strong>One PC, several VRChat clients.</strong> A paired app follows every VRChat client
+/// on its PC, and each can be in a different instance. A report names the account its client is
+/// signed in as, and each device and account together is watched on its own, so one client's report
+/// from elsewhere does not end another's watch. The watch is still credited to the moderator the
+/// device belongs to. A report that names no account could be from any client on its device: from
+/// another instance it can end the watch of any of them, as any report did before accounts were
+/// named, but it only starts the watch of the device's unnamed client.</para>
+/// <para><strong>When it ends</strong>, whichever comes first: the client's account leaving, whoever
+/// reports it (two reports of one leave are stored once, so the stored one may be somebody else's);
+/// the device saying VRChat's log stopped here, which the app only says when none of its running
+/// clients is left; that client reporting from a different instance; its account's presence turning
+/// up in a different instance; the instance closing.</para>
+/// <para><strong>A device's unnamed watch</strong> (reports naming no account) keeps the older
+/// rule: its account is the device's owner, only that device's reports of the owner leaving count,
+/// and any report from the device elsewhere ends it. It also ends when the device reports a client's
+/// own account leaving, so a client that named its account only part way through a stay does not
+/// leave the unnamed watch open.</para>
 /// <para><strong>Overlapping watches are one watch.</strong> Moderator A arrives at eight, B at
 /// half past, A leaves at nine: the instance has been watched without a break since eight, and the
 /// roster is built from everything reported since eight.</para>
@@ -106,9 +125,13 @@ public static class InstanceWatching
     public static readonly TimeSpan ArrivalBurstAllowance = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    /// The moderators whose clients reported something in this instance -- the only people whose
-    /// facts elsewhere can matter. Callers use it to decide what else to load.
+    /// The VRChat accounts of the clients that reported something in this instance -- the only
+    /// people whose facts elsewhere can matter. Callers use it to decide what else to load.
     /// </summary>
+    /// <remarks>
+    /// Not always the moderators' linked accounts: a client signed in as another account is listed
+    /// under that account, because that is whose moves its reports are about.
+    /// </remarks>
     public static IReadOnlyList<string> PossibleWatchers(
         InstanceKey instance,
         IEnumerable<PresenceMark> marks,
@@ -118,35 +141,34 @@ public static class InstanceWatching
         ArgumentNullException.ThrowIfNull(deviceOwners);
 
         return ClientsHere(instance, marks, deviceOwners)
-            .Select(device => deviceOwners[device])
+            .Select(client => client.SignedInAs ?? deviceOwners[client.Device])
             .Distinct(StringComparer.Ordinal)
             .ToList();
     }
 
     /// <summary>
-    /// The paired clients that reported anything in this instance, in the order they first did.
+    /// The clients that reported anything in this instance, in the order they first did: each paired
+    /// device, once for every signed-in account its reports name.
     /// </summary>
     /// <remarks>
     /// A client Modbot cannot name an owner for is left out: there would be nobody to credit the
-    /// watch to, and nothing to compare a leave against. Pairing requires a linked VRChat account,
-    /// so in practice every live client has one.
+    /// watch to. Pairing requires a linked VRChat account, so in practice every live client has one.
     /// </remarks>
-    private static List<Guid> ClientsHere(
+    private static List<(Guid Device, string? SignedInAs)> ClientsHere(
         InstanceKey instance,
         IEnumerable<PresenceMark> marks,
         IReadOnlyDictionary<Guid, string> deviceOwners)
         => marks
             .Where(instance.Holds)
-            .Select(m => m.DeviceId)
-            .OfType<Guid>()
-            .Where(deviceOwners.ContainsKey)
+            .Where(m => m.DeviceId is { } device && deviceOwners.ContainsKey(device))
+            .Select(m => (m.DeviceId!.Value, m.SignedInAs))
             .Distinct()
             .ToList();
 
     /// <param name="instance">The instance being asked about.</param>
     /// <param name="marks">
-    /// Presence facts in this instance, plus any facts placing its possible watchers in other instances.
-    /// Facts in other instances about anybody else are ignored.
+    /// Presence facts in this instance, plus any facts placing its <see cref="PossibleWatchers"/> in
+    /// other instances. Facts in other instances about anybody else are ignored.
     /// </param>
     /// <param name="deviceOwners">Device id to the VRChat account linked to whoever it was issued to.</param>
     /// <param name="closedAt">When the instance closed, or null while it is open.</param>
@@ -166,11 +188,12 @@ public static class InstanceWatching
 
         var stretches = new List<(string UserId, DateTimeOffset Start, DateTimeOffset? End)>();
 
-        // One stretch per client, not per moderator: a moderator running two PCs in one instance is
-        // watching it twice over, and the two stretches start and end independently.
-        foreach (var client in ClientsHere(instance, inInstance, deviceOwners))
+        // One stretch per client, not per moderator: a moderator running two PCs, or two VRChat
+        // clients on one PC, is watching twice over, and the stretches start and end independently.
+        foreach (var (device, signedInAs) in ClientsHere(instance, inInstance, deviceOwners))
         {
-            var moderator = deviceOwners[client];
+            var moderator = deviceOwners[device];
+            var account = signedInAs ?? moderator;
             DateTimeOffset? start = null;
 
             foreach (var mark in ordered)
@@ -178,37 +201,48 @@ public static class InstanceWatching
                 if (closedAt is { } closed && mark.At > closed)
                     break;
 
-                var reportedByThisClient = mark.DeviceId == client;
-                var aboutTheModerator = string.Equals(mark.SubjectId, moderator, StringComparison.Ordinal);
+                var fromThisDevice = mark.DeviceId == device;
+                var namesThisClient = fromThisDevice
+                    && string.Equals(mark.SignedInAs, signedInAs, StringComparison.Ordinal);
 
-                if (!reportedByThisClient && !aboutTheModerator)
-                    continue;
+                // A report naming no account, or any report when this client has none, could be
+                // this client's.
+                var mayBeThisClient = namesThisClient
+                    || (fromThisDevice && (signedInAs is null || mark.SignedInAs is null));
+                var aboutTheAccount = string.Equals(mark.SubjectId, account, StringComparison.Ordinal);
 
                 if (instance.Holds(mark))
                 {
-                    // Somebody else's client saying the moderator is here says where the moderator
-                    // is, not where this client is, and only this client's own reports can tell us
-                    // that.
-                    if (!reportedByThisClient)
-                        continue;
-
-                    // The moderator's own leave, and the log going dark, are this client saying it
-                    // can no longer see the instance. Anybody else's leave is just news from inside
-                    // it, and the client is still there to report it.
-                    var stops = mark.Type is FactType.InstanceLogStopped
-                        || (mark.Type is FactType.InstanceLeft && aboutTheModerator);
+                    // The app says the log stopped only when none of its running clients is left
+                    // here, so it ends every watch the device has here, whichever client it names.
+                    // The account's own leave ends its watch. Anybody else's leave is just news
+                    // from inside, and the client is still there to report it.
+                    var stops = mark.Type switch
+                    {
+                        FactType.InstanceLogStopped => fromThisDevice,
+                        FactType.InstanceLeft when signedInAs is not null => aboutTheAccount,
+                        FactType.InstanceLeft => fromThisDevice
+                            && (aboutTheAccount
+                                || string.Equals(mark.SubjectId, mark.SignedInAs, StringComparison.Ordinal)),
+                        _ => false,
+                    };
 
                     if (!stops)
                     {
-                        start ??= mark.At;
+                        // Somebody else's client saying the account is here says where the account
+                        // is, not where this client is, and only this client's own reports can tell
+                        // us that.
+                        if (namesThisClient)
+                            start ??= mark.At;
+
                         continue;
                     }
                 }
-                else if (!reportedByThisClient && !IsPresent(mark.Type))
+                else if (!mayBeThisClient && !(aboutTheAccount && IsPresent(mark.Type)))
                 {
                     // Elsewhere: this client reporting from another instance is it having moved,
-                    // and so is the moderator's presence turning up in one. Their leave somewhere
-                    // else says nothing about here.
+                    // and so is its account's presence turning up in one. A leave somewhere else
+                    // says nothing about here.
                     continue;
                 }
 

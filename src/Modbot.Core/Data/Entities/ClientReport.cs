@@ -4,16 +4,23 @@ using System.Text.Json.Nodes;
 namespace Modbot.Core.Data.Entities;
 
 /// <summary>
-/// The one field the server itself puts on a client-reported fact: which client reported it.
+/// The fields on a client-reported fact that say which client reported it.
 /// </summary>
 /// <remarks>
 /// Written by the companion ingest endpoint and read by the Live page, the audit log and the team
-/// figures. The name lives here so those four agree on it by construction rather than by four
+/// figures. The names live here so those four agree on them by construction rather than by four
 /// string literals agreeing by luck.
 /// </remarks>
 public static class ClientReport
 {
+    /// <summary>The paired device, which the server puts there itself.</summary>
     public const string DeviceIdKey = "deviceId";
+
+    /// <summary>
+    /// The VRChat account the reporting client was signed in as, as the app sent it. It tells apart
+    /// several VRChat clients on one paired PC. Absent when the app sent none.
+    /// </summary>
+    public const string SignedInAsKey = "signedInAs";
 
     /// <summary>The client named on a fact's payload, or null when it names none.</summary>
     public static Guid? DeviceIdOf(JsonObject? data)
