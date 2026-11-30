@@ -22,8 +22,8 @@ not want it, [turn it off](#turning-it-off).
 - **You in one of that group's instances** for the group's roster, flags and alerts. In a public,
   friends-only or private instance, or in a group instance none of your servers manages, the panel
   still lists the people from your own copy of VRChat's log (see
-  [Outside group instances](#outside-group-instances)). With no server paired, the panel is blank
-  (see [Idle screen](#idle-screen)) and no server is contacted.
+  [Outside group instances](#outside-group-instances)). With no server paired, no server is
+  contacted and the panel is blank (see [Idle screen](#idle-screen) for the one exception).
 
 Without SteamVR, or without a headset, the client simply runs without an overlay and keeps
 reporting presence as normal. The overlay never stops the rest of the client from working: if it
@@ -103,6 +103,31 @@ switch the main panel back on from inside the headset. Like the panels, the comp
 SteamVR to put it there. WiVRn and Monado have no dashboard, so there is no tab on them.
 
 ## What it shows
+
+### One tab for each instance
+
+If you run more than one VRChat on this PC, Modbot follows them all. Each has its own instance,
+user list, joins and leaves. When two are in the same instance, a join counts once.
+
+The headset panel and the desktop overlay show a tab for each different instance once there are two
+or more. One tab also shows when the VRChat on the panel is between worlds and another is in an
+instance. A tab is named after the world, or shows the world's id if there is no name. When two
+names match, the instance number is added. The wrist card has no tabs. With one instance, there are
+no instance tabs.
+
+At first the panel shows the main VRChat's instance. A VRChat started without `--no-vr` comes
+first; otherwise the one started first is the main one. If you choose another VRChat's tab, the
+panel stays with that VRChat as it moves.
+
+- **From every instance:** pop-ups, sound and voice for people who joined, left or were already
+  there, for avatar changes and for a log that stopped. Your own accounts coming and going stay
+  quiet. A join pop-up from an instance that is not shown has the person's rank and 18+ only if
+  Modbot already knows them.
+- **Only from the instance shown:** [flagged user cards](#flagged-user-card),
+  [possible crash cards](#possible-crash-card), [heads-ups](/companion/heads-ups) and
+  **Keep an eye**.
+
+[Clips](/companion/clips) go by the main VRChat, whichever tab is shown.
 
 ### Whose group it is
 
@@ -249,7 +274,7 @@ is the colour of the title strip.
 ### The Audit Log tab
 
 Despite its name this is not your group's audit log (that is on the web app). It is the live feed
-for the instance you are in, newest first: who joined, who left, who was already here, flagged joins
+for the instance the panel is showing, newest first: who joined, who left, who was already here, flagged joins
 and a watch ending. It is made from the same live connection as the roster.
 
 If your Modbot account holds [**See the audit log**](/accounts/roles-and-permissions#see-the-audit-log), it also lists
@@ -276,7 +301,7 @@ arrival it shows no time on your row.
 ### Flagged user card
 
 When someone one of your group's [flag rules](/moderation/live#who-is-flagged) matches joins the
-instance you are in, a card appears above the roster: **Flagged user joined**, followed by your
+instance the panel is showing, a card appears above the roster: **Flagged user joined**, followed by your
 group's name, then the person's display name and a line saying what matched, such as
 `1 kick or ban · 5 warns`. Someone who was already in the instance when you arrived gets the same
 card if they are flagged.
@@ -287,7 +312,7 @@ before is something only the server knows, so your own client is warned too.
 
 ### Possible crash card
 
-When many people leave the instance you are in within a few seconds, a red card appears in the same
+When many people leave the instance the panel is showing within a few seconds, a red card appears in the same
 place as the flagged user card: **Possible crash**, followed by your group's name, then how many
 people left and in how many seconds. Under it are up to five buttons, one for each person who joined
 or changed avatar just before, such as `Rin · changed avatar`. Pressing one opens that person's
@@ -379,7 +404,9 @@ been in any.
 
 When there is nothing to show, the panel shows nothing at all, and the client contacts no server
 for it. That is when you are not in any instance yet, when VRChat's log has stopped, and when no
-server is paired. The **idle**
+server is paired. One exception: with no server paired and your VRChats in different instances, the
+panel shows the [instance tabs](#one-tab-for-each-instance) with no list of people, plus the
+**Clip** and Talk buttons if they are on. The **idle**
 sample on the [Debug page](/companion/settings#debug-mode) draws a card reading **Not in a group
 instance** in the panel's place, so you can see where it sits. The panel draws the same card by
 itself for 5 seconds after you press
@@ -591,13 +618,15 @@ A controller with no thumbstick or trackpad has no shortcut either; the click st
 
 ## How it follows you
 
-The overlay uses the same reading of VRChat's log as the rest of the client, so it knows which
-instance you are in without asking anyone. If you are paired with several groups, it shows only the
-server whose group owns the instance you are standing in. Walking into another instance clears any
-card about the one you left.
+The overlay uses the same reading of VRChat's logs as the rest of the client, so it knows which
+instance each of your VRChats is in without asking anyone. It follows every log VRChat is still
+writing. What a log already held when Modbot started counts as history, and going from one log to
+another never replays it. If you are paired with several groups, the panel shows only the server
+whose group owns the instance shown. Walking into another instance clears any card about the one
+you left.
 
-If VRChat's log stops growing for about two minutes, the client treats you as no longer in that
-instance and the panel goes back to idle.
+If a VRChat's log stops growing for about two minutes, the client treats that VRChat as no longer
+in its instance. When none of them is in an instance, the panel goes back to idle.
 
 ## How fresh it is
 
@@ -619,9 +648,9 @@ server or quit the client.
 - **One card at a time.** A flagged user card stays up for 25 seconds, then clears itself.
 - **The same person raises at most one card every five minutes**, so someone rejoining again and
   again does not flood the panel.
-- **Only cards for your current instance.** A flagged join in a different instance is dropped, not
-  saved for later.
-- **The roster follows the instance.** While you are in a group instance the companion keeps a
+- **Only cards for the instance shown.** A flagged user card for a different instance is dropped,
+  not saved for later.
+- **The roster follows the instance shown.** While it is a group instance the companion keeps a
   [live connection](/api/live-updates) to that group's server; a join or a leave re-reads the
   roster at once, and it is re-read every 20 seconds regardless.
 - **Nothing on the panel moderates.** The trigger dismisses a card, opens a person's card, goes back
@@ -710,10 +739,10 @@ move, resize or press anything in it, and nothing about it is sent anywhere.
 
 ## What it sends
 
-Nothing at all while the overlay is [switched off](#turning-it-off). Otherwise, while you are in an
-instance belonging to one of your paired groups, only to that group's server:
+Nothing at all while the overlay is [switched off](#turning-it-off). Otherwise, while the instance
+shown belongs to one of your paired groups, only to that group's server:
 
-- a request for the roster of the instance you are in, every 20 seconds and again after each
+- a request for the roster of that instance, every 20 seconds and again after each
   join or leave, which tells the server the instance id;
 - one live connection for that instance, which carries who joins and leaves and the flagged user
   card. It is a WebSocket; when the socket cannot be opened or keeps dropping, the companion asks
@@ -727,7 +756,7 @@ instance belonging to one of your paired groups, only to that group's server:
   kept in memory while they are on the screen, never written to disk, and VRChat is not contacted
   from your PC for them.
 
-The first two carry the client's token for that server, the instance you are in, and nothing else.
+The first two carry the client's token for that server, that instance's id, and nothing else.
 The person's card also goes out while you are in an [instance outside any group](#outside-group-instances),
 to one paired server, carrying the token and the person and nothing about the instance. Nothing
 the overlay does is sent to Modbot Cloud, and SteamVR is only handed the picture to draw.
