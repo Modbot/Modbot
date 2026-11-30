@@ -215,9 +215,14 @@ public static class ButtonView
 
                 Ellipse Dot(IBrush brush, double grow)
                 {
-                    var dot = new Ellipse { Width = 3.6 + (2 * grow), Height = 3.6 + (2 * grow), Fill = brush };
-                    Canvas.SetLeft(dot, 12 + (8.5 * Math.Sin(angle)) - 1.8 - grow);
-                    Canvas.SetTop(dot, 12 - (8.5 * Math.Cos(angle)) - 1.8 - grow);
+                    var dot = new Ellipse { Width = 3.6, Height = 3.6, Fill = brush };
+                    Canvas.SetLeft(dot, 12 + (8.5 * Math.Sin(angle)) - 1.8);
+                    Canvas.SetTop(dot, 12 - (8.5 * Math.Cos(angle)) - 1.8);
+
+                    // Scaled, not laid out bigger: see the eye's pupil.
+                    if (grow > 0)
+                        dot.RenderTransform = new ScaleTransform((1.8 + grow) / 1.8, (1.8 + grow) / 1.8);
+
                     return dot;
                 }
 
@@ -251,13 +256,20 @@ public static class ButtonView
             }
         }
 
-        return new Viewbox
+        var picture = new Viewbox
         {
             Width = RowIconSize,
             Height = RowIconSize,
             HorizontalAlignment = HorizontalAlignment.Center,
             Child = canvas,
         };
+
+        // A viewbox cuts at its square, and the outer sound arcs reach just past it: with an edge
+        // asked for, none of it is cut off.
+        if (edge is not null)
+            picture.ClipToBounds = false;
+
+        return picture;
     }
 
     /// <summary>A row of small bars, <paramref name="level"/> of them lit: how loud the voice is.</summary>
@@ -368,9 +380,17 @@ public static class ButtonView
                 StrokeJoin = PenLineJoin.Round,
             });
 
-            var pupil = new Ellipse { Width = 6.4 + (2 * grow), Height = 6.4 + (2 * grow), Stroke = ink, StrokeThickness = 1.8 + (2 * grow) };
-            Canvas.SetLeft(pupil, 8.8 - grow);
-            Canvas.SetTop(pupil, 8.8 - grow);
+            // A wider pupil is laid out exactly as the pupil is and then scaled about its middle:
+            // layout rounds a shape's place and size, so a bigger circle laid out on its own comes
+            // out off centre. The line is thinned by as much as the scale will thicken it.
+            var scale = (3.2 + grow) / 3.2;
+            var pupil = new Ellipse { Width = 6.4, Height = 6.4, Stroke = ink, StrokeThickness = (1.8 + (2 * grow)) / scale };
+
+            if (grow > 0)
+                pupil.RenderTransform = new ScaleTransform(scale, scale);
+
+            Canvas.SetLeft(pupil, 8.8);
+            Canvas.SetTop(pupil, 8.8);
             canvas.Children.Add(pupil);
         }
 
