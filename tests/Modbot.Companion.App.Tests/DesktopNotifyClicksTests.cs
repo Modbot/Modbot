@@ -92,6 +92,35 @@ public class DesktopNotifyClicksTests
         });
     }
 
+    /// <summary>A press on the middle of the bar's lock and hand, where they are drawn, presses that one, with either hand.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheBarsLockAndHandAnswerWithEitherHand(bool clickThrough)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var window = new DesktopNotifyWindow { EditMode = true };
+            var saved = new List<DesktopNotifySettings>();
+            window.SettingsChanged += saved.Add;
+            var settings = DesktopNotifySettings.Default with { ClickThrough = clickThrough };
+            window.Apply(settings);
+            Dispatcher.UIThread.RunJobs();
+
+            foreach (var wanted in new OverlayTarget[] { new OverlayTarget.Lock(), new OverlayTarget.ClickThrough() })
+            {
+                var at = Assert.Single(OverlayTargets.Find(window), placed => placed.Target == wanted).Bounds.Center;
+                window.MouseDown(at, MouseButton.Left);
+                window.MouseUp(at, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            window.Clear();
+
+            Assert.Equal([settings with { Locked = !settings.Locked }, settings with { ClickThrough = !clickThrough }], saved);
+        });
+    }
+
     /// <summary>
     /// The window looks for the mouse on the bar as soon as the hand changes, so the bar drawn again
     /// has to be laid out by then: a bar with no size is never under the mouse, and a quick second

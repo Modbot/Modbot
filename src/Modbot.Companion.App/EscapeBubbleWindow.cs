@@ -467,7 +467,7 @@ internal sealed class EscapeBubbleWindow : Window
         if (_barHost.Child is not Visual root)
             return;
 
-        var under = OverlayTargets.At(root, e.GetPosition(root));
+        var under = OverlayTargets.At(root, e.GetPosition(_barHost));
         LightBar(Lit.Lights(under, editMode: true) ? under : null);
     }
 
@@ -491,7 +491,7 @@ internal sealed class EscapeBubbleWindow : Window
 
         e.Handled = true;
 
-        switch (OverlayTargets.At(root, e.GetPosition(root)))
+        switch (OverlayTargets.At(root, e.GetPosition(_barHost)))
         {
             case OverlayTarget.Lock:
                 SwitchesChanged?.Invoke(_settings with { Locked = !_settings.Locked });

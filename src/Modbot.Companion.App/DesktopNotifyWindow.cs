@@ -722,7 +722,7 @@ internal sealed class DesktopNotifyWindow : Window
         if (_barHost.Child is not Visual root)
             return;
 
-        var under = OverlayTargets.At(root, e.GetPosition(root));
+        var under = OverlayTargets.At(root, e.GetPosition(_barHost));
         LightBar(Lit.Lights(under, editMode: true) ? under : null);
     }
 
@@ -741,7 +741,7 @@ internal sealed class DesktopNotifyWindow : Window
         if (_barHost.Child is not Visual root || !e.GetCurrentPoint(_barHost).Properties.IsLeftButtonPressed)
             return;
 
-        switch (OverlayTargets.At(root, e.GetPosition(root)))
+        switch (OverlayTargets.At(root, e.GetPosition(_barHost)))
         {
             case OverlayTarget.Lock:
                 SettingsChanged?.Invoke(_settings with { Locked = !_settings.Locked });

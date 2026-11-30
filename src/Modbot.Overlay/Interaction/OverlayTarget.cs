@@ -252,6 +252,10 @@ public readonly record struct PlacedTarget(OverlayTarget Target, Rect Bounds);
 public static class OverlayTargets
 {
     /// <summary>Every target in the tree, with its bounds in the root's coordinates, outermost first.</summary>
+    /// <remarks>
+    /// The root's own place in its parent is counted in. For a root drawn inside a window, such as a
+    /// desktop window's edit bar, a point given to <see cref="At"/> is measured from that parent.
+    /// </remarks>
     public static IReadOnlyList<PlacedTarget> Find(Visual root)
     {
         ArgumentNullException.ThrowIfNull(root);
