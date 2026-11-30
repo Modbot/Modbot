@@ -295,6 +295,8 @@ function Decisions({
     reviews?.error && !reviews.data ? 'reviews' : null,
     requests?.error && !requests.data && !noGroup ? 'join requests' : null,
   ].filter((x): x is string => x !== null)
+  // With no group, join requests have their own row and its own Try again.
+  const retried = [followUps, flags, reviews, noGroup ? null : requests]
 
   return (
     <Card>
@@ -327,9 +329,9 @@ function Decisions({
         <EmptyRow
           tone="danger"
           onTryAgain={
-            [followUps, flags, reviews, requests].some((part) => part?.error && !part.data && part.reload)
+            retried.some((part) => part?.error && !part.data && part.reload)
               ? () => {
-                  for (const part of [followUps, flags, reviews, requests]) if (part?.error && !part.data) part.reload?.()
+                  for (const part of retried) if (part?.error && !part.data) part.reload?.()
                 }
               : null
           }
@@ -415,7 +417,9 @@ function Decisions({
           })}
         </ul>
       ) : (
-        failed.length === 0 && !noGroup && <EmptyRow tone={loading ? 'loading' : undefined}>Nothing waiting</EmptyRow>
+        // With no group the queue was never read, so the settled card cannot say nothing is waiting.
+        failed.length === 0 &&
+        (loading || !noGroup) && <EmptyRow tone={loading ? 'loading' : undefined}>Nothing waiting</EmptyRow>
       )}
 
       <Dialog open={answering !== null} onOpenChange={(next) => !next && setAnswering(null)}>
