@@ -382,6 +382,28 @@ public class OverlayDriverClientSwitchTests
     }
 
     [Fact]
+    public async Task APollAnsweredButNotTakenAtASwitchStaysOnTheListOfTheInstanceItWasFor()
+    {
+        var setup = Build();
+        setup.Driver.FollowClients([Client(Main, Location("1")), Client(Second, Location("2"))]);
+        var now = setup.Clock.UtcNow;
+        setup.Reads.Live.Enqueue(new ReadResult<LivePollPage>(
+            ReadOutcome.Fetched,
+            new LivePollPage([Joined("Jo", now) with { InstanceId = "1", WorldId = World }, Moderation("group", now)], "next", false)));
+
+        // This tick starts the poll. Its answer is in, and nothing has taken it when the switch comes.
+        await setup.Tick();
+        setup.Driver.ChooseInstance(Second);
+        await setup.Tick();
+
+        Assert.Empty(setup.Driver.Events);
+
+        setup.Driver.ChooseInstance(Main);
+
+        Assert.Equal(["group", "row-Jo"], setup.Driver.Events.Select(e => e.Id));
+    }
+
+    [Fact]
     public async Task RowsQueuedAtASwitchStayOnTheListOfTheInstanceTheyCameFor()
     {
         var (setup, socket) = await Connected();

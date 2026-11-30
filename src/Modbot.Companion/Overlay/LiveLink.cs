@@ -177,6 +177,31 @@ public sealed class LiveLink : IDisposable
             _ = SubscribeAsync(_socket, instanceId, worldId);
     }
 
+    /// <summary>
+    /// Queues what a poll that has finished brought, where no pump has collected it yet. For a
+    /// caller about to <see cref="Follow"/> another instance, which drops the poll: to be drained
+    /// first, because the next poll names the new instance and these rows might never come again.
+    /// A poll still waiting is left alone, and so is the clip link.
+    /// </summary>
+    public void CollectFinishedPoll()
+    {
+        if (_clipsOnly
+            || _polling is not { IsCompletedSuccessfully: true } polled
+            || polled.Result is not { Outcome: ReadOutcome.Fetched, Value: { } page })
+        {
+            return;
+        }
+
+        _polling = null;
+
+        foreach (var @event in page.Events)
+            Receive(@event);
+
+        Cursor = page.Cursor;
+        _failures = 0;
+        _notBefore = null;
+    }
+
     /// <summary>Takes the moderation rows out of what has been received and not yet drained; presence stays in order.</summary>
     private void DropQueuedModeration()
     {

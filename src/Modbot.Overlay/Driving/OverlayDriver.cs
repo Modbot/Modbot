@@ -531,7 +531,9 @@ public sealed class OverlayDriver : IDisposable
 
         _instance = shown;
         _shownChanges++;
-        _lookingSince = othersLive ? _clock.UtcNow : null;
+        // The same while several clients run, even with all of them between worlds: the next one to
+        // arrive brings what its link had missed, and some of that has been told already.
+        _lookingSince = othersLive || _clients.Count > 1 ? _clock.UtcNow : null;
         _state = shown is null ? new InstanceState(_clock) : StateOf(shown);
 
         // A list of who was here that long ago says nothing about who has just left.
@@ -1469,9 +1471,11 @@ public sealed class OverlayDriver : IDisposable
         // instance while the read was on its way, and its answer belongs to the one it named.
         var worldId = _instance!.WorldId;
 
+        // No ConfigureAwait(false): what follows files the answer under the instance shown, and a tap
+        // on an instance tab changes that on the UI thread. Resuming there keeps the check of which
+        // instance the answer is for and the filing of it in one piece.
         var result = await _reads
-            .GetContextAsync(server.Pairing, _instance!.InstanceId, _instance.WorldId, cancellationToken)
-            .ConfigureAwait(false);
+            .GetContextAsync(server.Pairing, _instance!.InstanceId, _instance.WorldId, cancellationToken);
 
         switch (result.Outcome)
         {
@@ -1663,6 +1667,9 @@ public sealed class OverlayDriver : IDisposable
             return;
 
         var state = StateOf(followed);
+
+        // An answer that has arrived and not been taken yet counts as queued.
+        server.Link.CollectFinishedPoll();
 
         foreach (var @event in server.Link.Drain())
             ListRow(@event, followed, state);
