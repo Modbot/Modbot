@@ -1022,6 +1022,51 @@ public sealed class SeveralClientsTests : IDisposable
     }
 
     /// <summary>
+    /// The only client in the instance is started again and walks back in. Nobody else was watching
+    /// meanwhile, so its own list is the whole room: not marked, which is how the server drops Bo,
+    /// who left unseen. No second list follows.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void TheOnlyClientThereRelaunched_SendsItsOwnArrivalListUnmarked(bool anotherElsewhere, bool inOneRead)
+    {
+        var closed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var observer = new PresenceObserver(
+            new VRChatLogTail(_directory, heldByWriter: file => !closed.Contains(Path.GetFileName(file))), _clock);
+        Assert.Empty(observer.Poll());
+
+        Write(LogA, FirstArrival);
+        Write(LogA, Joined("21:00:20", "bo"));
+        if (anotherElsewhere)
+            Write(LogB, ElsewhereArrival);
+        observer.Poll();
+
+        var relaunched = anotherElsewhere ? LogC : LogB;
+        string[] elsewhere = anotherElsewhere ? [LogB] : [];
+        string[] arrival = Arrival("21:20:30", First, "mod", "ada");
+
+        closed.Add(Path.GetFileName(LogA));
+        foreach (var log in elsewhere)
+            Write(log, Frame("21:20:00"));
+
+        if (!inOneRead)
+        {
+            Write(relaunched, Frame("21:20:00"));
+            Assert.Empty(AlreadyHere(observer.Poll()));
+            Assert.DoesNotContain(LogA, observer.Clients.Select(c => c.LogFile));
+        }
+
+        Write(relaunched, arrival);
+        Assert.Equal([("usr_ada", false)], AlreadyHere(observer.Poll()));
+        Assert.DoesNotContain(LogA, observer.Clients.Select(c => c.LogFile));
+
+        Assert.Empty(Seen(KeepWriting(observer, 5, [relaunched, .. elsewhere])));
+    }
+
+    /// <summary>
     /// The check waits until the client that stays has written past the gone one's last line, since
     /// its log may not hold the newest arrival yet.
     /// </summary>

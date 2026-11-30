@@ -598,6 +598,41 @@ public class CompanionGapsTests
     }
 
     /// <summary>
+    /// The extra full list can come seconds after this PC's previous report, because the PC never
+    /// stopped watching. Another moderator arrived just then and reported Xena, still here, as
+    /// "already here" no later than that previous report but within the fact writer's window of the
+    /// list, so the list's own copy of her was thrown away. Their copy of their own join was thrown
+    /// away too (this PC's arrived first), so nothing of theirs reaches the previous report. Xena
+    /// stays; Yan, whom only the silent second client had told of, still goes.
+    /// </summary>
+    [Theory]
+    [InlineData(57)]
+    [InlineData(58)]
+    [InlineData(59)]
+    public void SomebodyAnotherCompanionReportedJustBeforeTheFullList_IsKeptThoughNotAfterThePreviousReport(
+        int theirSecond)
+    {
+        var stays = CompanionGaps.Stays(
+        [
+            Seen("usr_x", At(0)),
+            Joined("usr_mod0", At(0, 1)),
+            Marked("usr_y", At(10)),
+            Joined("usr_mod1", At(10, 1)),
+            Seen("usr_x", At(11, theirSecond), "d2"),
+            // This PC saw the other moderator walk in: its previous report.
+            Joined("usr_mod2", At(11, 59)),
+            // The full list, three seconds later, without Xena.
+            Seen("usr_mod0", At(12, 2)),
+            Seen("usr_mod2", At(12, 2)),
+            Left("usr_x", At(30)),
+        ]);
+
+        Assert.Equal((At(0), At(30)), Span(stays, "usr_x"));
+        Assert.True(StayOf(stays, "usr_x").LeaveSeen);
+        Assert.Equal((At(10), At(11, 59)), Span(stays, "usr_y"));
+    }
+
+    /// <summary>
     /// A marked report protects only against a full list of about the same moment: after a later
     /// crash with no other client running, the new list still removes whoever it leaves out.
     /// </summary>

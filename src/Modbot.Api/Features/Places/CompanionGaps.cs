@@ -36,8 +36,11 @@ namespace Modbot.Api.Features.Places;
 /// When two moderators restate together, the fact writer keeps only the first report of each person
 /// within its dedup window and throws the second moderator's copy away, so that moderator's
 /// restatement reaches the database as a few stragglers. Someone another moderator reported after
-/// the gap began, and no later than the dedup window past the restatement's last report, is
-/// therefore still here, and stays on this moderator's list.
+/// the gap began, or no earlier than the dedup window before the restatement's first report, and no
+/// later than the dedup window past its last report, is therefore still here, and stays on this
+/// moderator's list. The second start matters when the gap began only seconds before the
+/// restatement, as before the extra full list below: the report that got this moderator's copy
+/// thrown away can then be no later than the gap's start.
 /// </para>
 /// <para>
 /// <strong>A list sent beside another client of the same PC only adds.</strong> One paired PC can run
@@ -280,16 +283,19 @@ public static class CompanionGaps
             {
                 // The reports the fact writer threw away can sit anywhere in the restatement, not
                 // only in the span of the ones that survived, so another moderator's report counts
-                // from the moment the gap began (not from before it: that would be a twin of this
-                // client's own earlier report). A run of stragglers more than the burst allowance
+                // from the moment the gap began. A run of stragglers more than the burst allowance
                 // apart is read as several bursts; a burst that follows the last one closely, with
                 // no stop between, is the same restatement and counts from where that one began.
+                // A report within the dedup window before the restatement counts too, even from
+                // before the gap began: the fact writer would have thrown this one's copy away, and
+                // a full list sent beside another client can follow the last report by seconds.
                 var continues = stopped is null
                     && lastBurstEnd is { } ended
                     && burst[0].At - ended <= RestatementSpan;
 
                 var after = continues && restatementFrom is { } run ? run : start.At;
                 var to = burst[^1].At + window;
+                var justBefore = burst[0].At - window;
 
                 restatementFrom = after;
 
@@ -300,7 +306,7 @@ public static class CompanionGaps
                     // Reported by another moderator around this restatement: this one's copy was
                     // most likely thrown away as a duplicate, not left out.
                     else if (reported.TryGetValue(userId, out var by)
-                        && by.Any(b => b.Device != device && b.At > after && b.At <= to))
+                        && by.Any(b => b.Device != device && (b.At > after || b.At >= justBefore) && b.At <= to))
                         keptByOthers.Add(userId);
                     else
                         drops.Add(new Drop(userId, start.At, start.Id));
