@@ -46,12 +46,10 @@ internal sealed class EscapeBubbleWindow : Window
 
     private static readonly Color PillText = Color.Parse("#d8d8e4");
 
-    /// <summary>The grey of VRChat's icons: the ring that turns while Dictate is busy.</summary>
-    private static readonly Color IconOff = Color.Parse("#b4b2b4");
-
     /// <summary>
-    /// The eye while the overlay is closed and the microphone while it waits for a tap: the pills'
-    /// own light grey, because VRChat's icon grey looks faint on these two. Still short of the white of one that is on.
+    /// The eye while the overlay is closed, the microphone while it waits for a tap and the ring that
+    /// turns while Dictate is busy: the pills' own light grey, because VRChat's icon grey looks faint
+    /// here. Still short of the white of one that is on.
     /// </summary>
     private static readonly Color IconIdle = PillText;
 
@@ -457,7 +455,7 @@ internal sealed class EscapeBubbleWindow : Window
         var picture = ButtonView.Dictation(
             card.Dictate,
             _frame,
-            new SolidColorBrush(card.Dictate is DictateState.Idle ? IconIdle : IconOff),
+            new SolidColorBrush(IconIdle),
             new SolidColorBrush(DesignTokens.Desktop.Palette.AccentForeground),
             card.Level,
             IconEdge(MicSize));
