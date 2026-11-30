@@ -66,7 +66,13 @@ public enum PresenceKind
 /// Said to keep the servers right, not because something new happened: a stop report owed for a client
 /// closed earlier, sent when the PC leaves the instance, or a client saying it is here while the PC
 /// runs more than one. True, but not news to the user, so it goes to the servers and the journal and
-/// not to the backup, voice or notices.
+/// not to the backup, voice or notices. Also the full "already here" list sent when a client stopped
+/// watching beside another one and left somebody over.
+/// </param>
+/// <param name="OtherClientHere">
+/// Set on an "already here" report read while another VRChat client on this PC was already reporting
+/// from the instance. Each person is told once for the whole PC, so such a list may leave people out,
+/// and the server must only add from it.
 /// </param>
 public sealed record ObservedPresence(
     PresenceKind Kind,
@@ -76,7 +82,8 @@ public sealed record ObservedPresence(
     InstanceLocation Instance,
     string? AvatarName = null,
     string? SignedInAs = null,
-    bool Quiet = false);
+    bool Quiet = false,
+    bool OtherClientHere = false);
 
 /// <summary>One person in the moderator's instance, as the log last described them.</summary>
 /// <param name="UserId">Their VRChat id. Opaque; never validated for shape.</param>

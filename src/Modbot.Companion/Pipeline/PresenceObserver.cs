@@ -202,6 +202,24 @@ public sealed class PresenceObserver
         public HashSet<string> ReadIn { get; } = new(StringComparer.OrdinalIgnoreCase) { ReportedFrom };
     }
 
+    /// <summary>
+    /// A client that stopped watching an instance while another one on this PC might still be in it:
+    /// it went silent, was set aside, or walked out. Held until the clients that stay can say whether
+    /// it had told of somebody who is no longer there. See <c>ReportLeftOvers</c>.
+    /// </summary>
+    /// <param name="Told">The people it had told of, less whoever has since been reported leaving.</param>
+    /// <param name="LastWritten">VRChat's timestamp on the last line it had written there.</param>
+    /// <param name="WalkedOut">
+    /// It is still writing, and left. One that went silent or was set aside is watching again as soon
+    /// as it writes.
+    /// </param>
+    private sealed record Unwatched(
+        ClientLog Gone,
+        (string World, string Instance) Place,
+        HashSet<string> Told,
+        DateTime LastWritten,
+        bool WalkedOut);
+
     private readonly VRChatLogTail _tail;
     private readonly IModbotClock _clock;
 
@@ -221,6 +239,9 @@ public sealed class PresenceObserver
 
     /// <summary>The latest time any log wrote, live, while standing in each instance.</summary>
     private readonly Dictionary<(string World, string Instance), DateTime> _lastThere = [];
+
+    /// <summary>The clients that stopped watching and have not been checked against those that stayed.</summary>
+    private readonly List<Unwatched> _unwatched = [];
 
     private int _redirections;
 
@@ -387,6 +408,7 @@ public sealed class PresenceObserver
             _stoppedInstances.Clear();
             _openWatches.Clear();
             _lastThere.Clear();
+            _unwatched.Clear();
         }
 
         ForgetOldHappenings();
@@ -403,6 +425,7 @@ public sealed class PresenceObserver
         // Only once every log has been read: whether a stop is worth reporting depends on whether
         // another client is still in that instance.
         ReportStops(observations);
+        ReportLeftOvers(observations);
         ReportClientsHere(observations);
         ReportOwedStops(observations);
 
@@ -462,6 +485,9 @@ public sealed class PresenceObserver
                     && !_tail.IsHeldByWriter(other.File))
                 {
                     other.SetAside = true;
+
+                    if (other.Tracker.CurrentInstance is { } watched)
+                        StoppedWatching(other, Place(watched), walkedOut: false);
                 }
             }
         }
@@ -483,6 +509,9 @@ public sealed class PresenceObserver
         {
             log.SetAside = false;
             log.SawLiveLine = true;
+
+            // It had only gone quiet, so it is watching again and answers for its own list.
+            _unwatched.RemoveAll(u => u.Gone == log && !u.WalkedOut);
 
             // The history this client replayed to find out where the moderator is standing also
             // told it who is standing there with them. Those people are here now, and nothing
@@ -552,6 +581,7 @@ public sealed class PresenceObserver
         _recognisedEvents++;
         _lastRecognisedAt = _clock.UtcNow;
 
+        var standingIn = log.Tracker.CurrentInstance;
         var completed = log.Tracker.Observe(logEvent).ToList();
 
         // Replayed history rebuilds the tracker's state and is then discarded. The client reports
@@ -561,6 +591,11 @@ public sealed class PresenceObserver
 
         if (logEvent is JoiningInstanceEvent or LocalPlayerLeftRoomEvent)
         {
+            // It walks out with whatever it never logged leaving: a client that lost its connection
+            // lists nobody's departure first.
+            if (!line.IsReplay && standingIn is not null)
+                StoppedWatching(log, Place(standingIn), walkedOut: true);
+
             log.Told.Clear();
             log.ForgetStay();
         }
@@ -585,6 +620,9 @@ public sealed class PresenceObserver
 
             var place = Place(observation.Instance);
 
+            if (observation.Kind is PresenceKind.Left)
+                AccountForLeave(log, observation.SubjectId, place, repeated);
+
             // Even when another log already reported the leave: the server ends the watch whoever says it.
             if (observation.Kind is PresenceKind.Left)
                 _openWatches.Remove((observation.SubjectId, place));
@@ -593,7 +631,16 @@ public sealed class PresenceObserver
                 continue;
 
             _stoppedInstances.Remove(place);
-            observations.Add(observation with { SignedInAs = log.Tracker.LocalUserId });
+
+            // Beside another client that has told of people here, this one's "already here" list
+            // holds only what that one had not, so it is marked as not being the whole room.
+            var beside = observation.Kind is PresenceKind.PresenceObserved
+                && _clients.Any(other => other != log && other.Told.Count > 0 && IsLiveIn(other, place));
+
+            if (observation.Kind is PresenceKind.PresenceObserved && !beside)
+                ReplacedLists(place);
+
+            observations.Add(observation with { SignedInAs = log.Tracker.LocalUserId, OtherClientHere = beside });
 
             if (observation.Instance.IsGroupInstance
                 && log.Tracker.LocalUserId is { } account
@@ -604,6 +651,132 @@ public sealed class PresenceObserver
             }
         }
     }
+
+    /// <summary>
+    /// Somebody was reported leaving, so no client that stopped watching still has them to answer
+    /// for. The first report of it also covers the other clients standing there: one that froze
+    /// before logging it must not count them as left over.
+    /// </summary>
+    private void AccountForLeave(ClientLog log, string subject, (string World, string Instance) place, bool repeated)
+    {
+        if (!repeated)
+        {
+            foreach (var other in _clients.Where(c => c != log && IsIn(c, place)))
+                other.Told.Remove(subject);
+        }
+
+        foreach (var gone in _unwatched.Where(u => u.Place == place))
+            gone.Told.Remove(subject);
+    }
+
+    /// <summary>
+    /// A full "already here" list is going out, which replaces everything the PC said about this
+    /// instance before: whoever the clients that stopped watching had told of is covered by it.
+    /// </summary>
+    private void ReplacedLists((string World, string Instance) place)
+    {
+        foreach (var log in _clients.Where(c => !IsLive(c) && IsIn(c, place)))
+            log.Told.Clear();
+
+        _unwatched.RemoveAll(u => u.Place == place);
+    }
+
+    private void StoppedWatching(ClientLog log, (string World, string Instance) place, bool walkedOut)
+    {
+        if (log.Told.Count == 0 || log.LastLineWritten is not { } lastWritten)
+            return;
+
+        _unwatched.Add(new Unwatched(
+            log, place, new HashSet<string>(log.Told, StringComparer.Ordinal), lastWritten, walkedOut));
+    }
+
+    /// <summary>
+    /// The one full "already here" list that makes good on the marked ones, sent when a client stops
+    /// watching beside another and had told of somebody the ones that stay no longer have.
+    /// </summary>
+    /// <remarks>
+    /// <para>The server only adds from a marked list, because the other client was watching and would
+    /// report whoever left. A client that froze, was set aside by a relaunch or lost its connection
+    /// breaks that: somebody may have left unseen, before the others arrived. The full list removes
+    /// them. Nobody who is still there can be on the wrong side of it, because it is every roster the
+    /// clients that stay have, and a client that was there when somebody left reports the leave.</para>
+    /// <para><strong>Only when somebody is left over.</strong> A repeated list raises the server's
+    /// alerts about flagged people again.</para>
+    /// <para><strong>Only once the clients that stay have caught up.</strong> Each settled one must
+    /// have written more than <see cref="SameHappeningWithin"/> past the last line of every client
+    /// being checked, or its log may not yet hold the newest arrival. Until then, and while none of
+    /// them is settled, the check is left for a later read.</para>
+    /// </remarks>
+    private void ReportLeftOvers(List<ObservedPresence> observations)
+    {
+        foreach (var gone in _unwatched.GroupBy(u => u.Place).ToList())
+        {
+            var place = gone.Key;
+            var staying = _clients.Where(c => IsLiveIn(c, place)).ToList();
+
+            if (staying.Count == 0)
+            {
+                _unwatched.RemoveAll(u => u.Place == place);
+                continue;
+            }
+
+            var settled = staying
+                .Where(c => c.SawLiveLine
+                    && c.LastLineWritten is { } written
+                    && c.Tracker.SeenAgain(written).Count > 0)
+                .OrderByDescending(c => c.LastLineWritten)
+                .ToList();
+
+            var caughtUp = gone.Max(u => u.LastWritten) + SameHappeningWithin;
+
+            if (settled.Count == 0 || settled.Any(c => c.LastLineWritten <= caughtUp))
+                continue;
+
+            var latest = settled[0].LastLineWritten!.Value;
+            var here = new Dictionary<string, (ObservedPresence Person, ClientLog SeenBy)>(StringComparer.Ordinal);
+
+            foreach (var log in settled)
+            {
+                foreach (var person in log.Tracker.SeenAgain(latest))
+                {
+                    if (!LeftAndNotYetReadIn(log, place, person.SubjectId))
+                        here.TryAdd(person.SubjectId, (person, log));
+                }
+            }
+
+            var leftOver = gone.Any(u => u.Told.Any(subject => !here.ContainsKey(subject)));
+            _unwatched.RemoveAll(u => u.Place == place);
+
+            if (!leftOver || here.Count == 0)
+                continue;
+
+            ReplacedLists(place);
+            _stoppedInstances.Remove(place);
+
+            var speaker = settled[0];
+
+            foreach (var (subject, (person, seenBy)) in here)
+            {
+                seenBy.Told.Add(subject);
+                observations.Add(person with { SignedInAs = speaker.Tracker.LocalUserId, Quiet = true });
+            }
+
+            if (speaker.Tracker.LocalUserId is { } account && here.Values.First().Person.Instance is { IsGroupInstance: true } instance)
+                _openWatches[(account, place)] = (instance, speaker.Tracker.LocalDisplayName);
+        }
+    }
+
+    /// <summary>
+    /// Whether another log has reported this person leaving and this one has not got to that line yet,
+    /// so its roster still holds them.
+    /// </summary>
+    private bool LeftAndNotYetReadIn(ClientLog log, (string World, string Instance) place, string subject) =>
+        _happenings.TryGetValue(place, out var past)
+        && past.Any(h => h.Kind is PresenceKind.Left
+            && string.Equals(h.SubjectId, subject, StringComparison.Ordinal)
+            && !h.ReadIn.Contains(log.File)
+            && (log.EnteredAt is not { } entered || h.WrittenAt >= entered - BeforeJoiningSlack)
+            && log.LastLineWritten <= h.WrittenAt + SameHappeningWithin);
 
     /// <summary>
     /// Whether "this person is here" adds nothing: another running client in the same instance has
@@ -714,8 +887,12 @@ public sealed class PresenceObserver
             if (_clients.Any(other => other != log && IsLiveIn(other, place)))
             {
                 log.StopSettled = true;
+                StoppedWatching(log, place, walkedOut: false);
                 continue;
             }
+
+            // The stop ends everything this PC said about the instance.
+            _unwatched.RemoveAll(u => u.Place == place);
 
             // This log, and every other silent one still standing in the instance.
             foreach (var silent in _clients.Where(c => CanHaveStopped(c) && IsIn(c, place)))
@@ -820,6 +997,7 @@ public sealed class PresenceObserver
             }
 
             _stoppedInstances.Add(place);
+            _unwatched.RemoveAll(u => u.Place == place);
             observations.Add(new ObservedPresence(
                 PresenceKind.LogStopped, at, key.Account, watch.DisplayName, watch.Instance,
                 SignedInAs: key.Account, Quiet: true));

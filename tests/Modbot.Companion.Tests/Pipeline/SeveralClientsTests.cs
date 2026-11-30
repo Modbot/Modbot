@@ -838,4 +838,267 @@ public sealed class SeveralClientsTests : IDisposable
         Assert.Equal([Report(PresenceKind.Left, "zed", "zed", "222")], Exactly(observer.Poll()));
         AssertNothingMoreIsOwed(observer);
     }
+
+    // "Already here" lists sent beside another client, and the one full list that makes good on them.
+
+    private static (string Subject, bool Marked)[] AlreadyHere(IEnumerable<ObservedPresence> observations) =>
+        [.. observations
+            .Where(o => o.Kind is PresenceKind.PresenceObserved)
+            .Select(o => (o.SubjectId, o.OtherClientHere))
+            .OrderBy(o => o.SubjectId, StringComparer.Ordinal)];
+
+    /// <summary>A full list holds exactly these people, none of them marked, said quietly by this account.</summary>
+    private static void AssertOneFullList(IEnumerable<ObservedPresence> observations, string signedInAs, params string[] people)
+    {
+        var told = observations.ToArray();
+
+        Assert.Equal(
+            people.Select(p => $"usr_{p}").Order(StringComparer.Ordinal),
+            told.Select(o => o.SubjectId).Order(StringComparer.Ordinal));
+        Assert.All(told, o =>
+        {
+            Assert.Equal(PresenceKind.PresenceObserved, o.Kind);
+            Assert.False(o.OtherClientHere);
+            Assert.True(o.Quiet);
+            Assert.Equal($"usr_{signedInAs}", o.SignedInAs);
+        });
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void OnlyTheListsSentBesideAnotherClientAreMarked_AsSomebodyWalksIn(int clients)
+    {
+        var told = new List<ObservedPresence>();
+        var observer = AllInOneInstance(clients - 1, told);
+
+        // The first client's list is the whole room. A later one has nothing new to say.
+        Assert.Equal([("usr_ada", false)], AlreadyHere(told));
+
+        // Zed walks in as the last client arrives, and its log is the first to be read about it.
+        var last = clients - 1;
+        string[] others = ["ada", .. Accounts.Take(last), "yan"];
+        for (var earlier = 0; earlier < last; earlier++)
+            Write(LogOf(earlier), Joined("21:11:00", Accounts[last]));
+        Write(LogOf(last), Arrival("21:11:00", First, Accounts[last], others));
+        var arrived = observer.Poll();
+
+        Assert.Equal([("usr_yan", true)], AlreadyHere(arrived));
+        Assert.All(arrived.Where(o => o.Kind is not PresenceKind.PresenceObserved), o => Assert.False(o.OtherClientHere));
+
+        // The others' own line is the walk-in itself, told once, and nobody is left over later.
+        for (var earlier = 0; earlier < last; earlier++)
+            Write(LogOf(earlier), Joined("21:11:00", "yan"));
+        Assert.Equal([(PresenceKind.Joined, "usr_yan")], Told(Seen(observer.Poll())));
+        Assert.Empty(KeepWriting(observer, 1, [.. Enumerable.Range(0, clients).Select(LogOf)]));
+    }
+
+    /// <summary>The earlier-started client walks in, and one read holds both logs' lines about a newcomer.</summary>
+    [Fact]
+    public void AnEarlierLogArrivingInOneRead_SendsAMarkedList()
+    {
+        var observer = Observer();
+        Assert.Empty(observer.Poll());
+
+        Write(LogB, Arrival("21:00:00", First, "alt", "ada"));
+        Assert.All(AlreadyHere(observer.Poll()), o => Assert.False(o.Marked));
+
+        Write(LogB, Joined("21:11:00", "zed"), Joined("21:11:00", "mod"));
+        Write(LogA, Arrival("21:11:00", First, "mod", "ada", "alt", "zed"));
+        var read = observer.Poll();
+
+        Assert.Equal([("usr_zed", true)], AlreadyHere(read));
+    }
+
+    [Fact]
+    public void ListsSentAfterEveryClientStopped_AreNotMarked()
+    {
+        var observer = BothInOneInstance();
+        _clock.Advance(PresenceObserver.InstanceStaleAfter + TimeSpan.FromSeconds(1));
+        Assert.Equal(PresenceKind.LogStopped, Assert.Single(observer.Poll()).Kind);
+
+        Write(LogA, Frame("21:30:00"));
+        var first = AlreadyHere(observer.Poll());
+        Assert.Equal([("usr_ada", false), ("usr_alt", false), ("usr_mod", false)], first);
+    }
+
+    /// <summary>
+    /// The first client watches Ada and Bo. It freezes, Bo leaves, and a second client arrives within
+    /// the two minutes with a marked list. Once the first has timed out, one full list goes without Bo.
+    /// </summary>
+    private PresenceObserver ASecondClientArrivesBesideAFrozenOne(Func<string, bool>? heldByWriter = null)
+    {
+        var observer = new PresenceObserver(
+            new VRChatLogTail(_directory, heldByWriter: heldByWriter ?? (_ => true)), _clock);
+        Assert.Empty(observer.Poll());
+
+        Write(LogA, FirstArrival);
+        Write(LogA, Joined("21:00:20", "bo"));
+        Assert.Equal(3, observer.Poll().Count);
+
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        Write(LogB, Arrival("21:01:00", First, "alt", "ada", "mod", "zed"));
+        Assert.Equal([("usr_zed", true)], AlreadyHere(observer.Poll()));
+
+        return observer;
+    }
+
+    [Fact]
+    public void AFrozenWatcherLeavingSomebodyOver_GivesOneFullListAfterTheTimeout()
+    {
+        var observer = ASecondClientArrivesBesideAFrozenOne();
+
+        // Still within the two minutes: the frozen one is still believed.
+        Assert.Empty(Seen(KeepWriting(observer, 1, LogB)));
+
+        var told = Seen(KeepWriting(observer, 3, LogB));
+
+        AssertOneFullList(told, "alt", "ada", "alt", "mod", "zed");
+        Assert.All(told, o => Assert.Equal(At(21, 20, 0), o.OccurredAtLocal));
+        Assert.Empty(KeepWriting(observer, 3, LogB));
+
+        // Leaving later is told as ever, and nothing more is owed.
+        Write(LogB, Left("21:30:00", "ada"));
+        Assert.Equal([(PresenceKind.Left, "usr_ada")], Told(observer.Poll()));
+    }
+
+    /// <summary>VRChat is started again: the closed client is set aside at once, not after two minutes.</summary>
+    [Fact]
+    public void AWatcherSetAsideByARelaunch_LeavingSomebodyOver_GivesOneFullList()
+    {
+        var closed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var observer = ASecondClientArrivesBesideAFrozenOne(file => !closed.Contains(Path.GetFileName(file)));
+
+        closed.Add(Path.GetFileName(LogA));
+        Write(LogB, Frame("21:20:00"));
+        Write(LogC, Frame("21:20:00"));
+
+        AssertOneFullList(Seen(observer.Poll()), "alt", "ada", "alt", "mod", "zed");
+        Assert.Empty(Seen(KeepWriting(observer, 3, LogB, LogC)));
+    }
+
+    /// <summary>
+    /// The check waits until the client that stays has written past the gone one's last line, since
+    /// its log may not hold the newest arrival yet.
+    /// </summary>
+    [Fact]
+    public void TheCheckWaitsForTheRemainingClientToCatchUp()
+    {
+        var closed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var observer = ASecondClientArrivesBesideAFrozenOne(file => !closed.Contains(Path.GetFileName(file)));
+        Write(LogA, Joined("21:01:10", "cy"));
+        Assert.Equal([(PresenceKind.Joined, "usr_cy")], Told(Seen(observer.Poll())));
+
+        closed.Add(Path.GetFileName(LogA));
+        Write(LogB, Frame("21:01:12"));
+        Write(LogC, Frame("21:01:12"));
+        Assert.Empty(Seen(observer.Poll()));
+
+        Write(LogB, Joined("21:01:11", "cy"), Frame("21:01:40"));
+        AssertOneFullList(Seen(observer.Poll()), "alt", "ada", "alt", "cy", "mod", "zed");
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void AWatcherStoppingWithNobodyLeftOver_SendsNothing(int clients)
+    {
+        var observer = AllInOneInstance(clients, []);
+
+        Assert.Empty(Seen(KeepWriting(observer, 5, [.. Enumerable.Range(1, clients - 1).Select(LogOf)])));
+    }
+
+    /// <summary>The client that stayed logged the leave the frozen one missed, so nobody is left over.</summary>
+    [Fact]
+    public void SomebodyWhoseLeaveAnotherClientReported_IsNotLeftOver()
+    {
+        var observer = ASecondClientArrivesBesideAFrozenOne();
+        Write(LogB, Joined("21:01:01", "bo"), Left("21:01:30", "bo"));
+        Assert.Contains((PresenceKind.Left, "usr_bo"), Told(observer.Poll()));
+
+        Assert.Empty(Seen(KeepWriting(observer, 5, LogB)));
+    }
+
+    /// <summary>
+    /// The client that stayed was still walking in when the other timed out. Its own list is then the
+    /// full one, and it is not said twice.
+    /// </summary>
+    [Fact]
+    public void AClientStillArrivingWhenTheWatcherTimesOut_SendsOneFullListOfItsOwn()
+    {
+        var observer = Observer();
+        Assert.Empty(observer.Poll());
+        Write(LogA, FirstArrival);
+        Write(LogA, Joined("21:00:20", "bo"));
+        observer.Poll();
+
+        Write(LogB, Joining("21:01:00", First), Joined("21:01:00", "ada"), Joined("21:01:00", "mod"));
+        Assert.Empty(Seen(observer.Poll()));
+        Assert.Empty(Seen(KeepWriting(observer, 3, LogB)));
+
+        Write(LogB, Joined("21:20:30", "alt"), IsLocal("21:20:30", "alt"));
+        var arrived = observer.Poll();
+
+        Assert.Equal([("usr_ada", false), ("usr_mod", false)], AlreadyHere(arrived));
+        Assert.Empty(Seen(KeepWriting(observer, 3, LogB)));
+    }
+
+    /// <summary>
+    /// The frozen watcher comes round only to lose its connection, so it walks out without ever having
+    /// logged Bo leaving.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AWatcherLeavingWithoutHavingLoggedALeave_GivesOneFullList(bool toAnotherInstance)
+    {
+        var observer = ASecondClientArrivesBesideAFrozenOne();
+
+        Write(LogA, WalkingOut("21:02:00", "ada", "mod"));
+        if (toAnotherInstance)
+            Write(LogA, Arrival("21:02:05", Second, "mod", "cy"));
+        Write(LogB, Left("21:02:00", "mod"));
+        observer.Poll();
+
+        var told = Seen(KeepWriting(observer, 1, LogA, LogB));
+
+        AssertOneFullList(told, "alt", "ada", "alt", "zed");
+        Assert.Empty(Seen(KeepWriting(observer, 3, LogA, LogB)));
+    }
+
+    /// <summary>An ordinary walk-out has logged every leave before it, so nothing more is said.</summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void AnOrdinaryWalkOutFromASharedInstance_SendsNoList(int clients)
+    {
+        var observer = AllInOneInstance(clients, []);
+        for (var client = 0; client < clients; client++)
+            Write(LogOf(client), Joined("21:08:00", "bo"));
+        observer.Poll();
+        for (var client = 0; client < clients; client++)
+            Write(LogOf(client), Left("21:09:00", "bo"));
+        observer.Poll();
+
+        Write(LogOf(0), WalkingOut("21:10:00", ["ada", .. Accounts.Take(clients)]));
+        for (var client = 1; client < clients; client++)
+            Write(LogOf(client), Left("21:10:00", "mod"));
+        Assert.Equal([(PresenceKind.Left, "usr_mod")], Told(Seen(observer.Poll())));
+
+        Assert.Empty(Seen(KeepWriting(observer, 3, [.. Enumerable.Range(0, clients).Select(LogOf)])));
+    }
+
+    /// <summary>A third client in an instance of its own has no part in the first one's list.</summary>
+    [Fact]
+    public void AMixOfInstances_LeavesTheOtherInstanceAlone()
+    {
+        var observer = ASecondClientArrivesBesideAFrozenOne();
+        Write(LogC, Arrival("21:01:00", Second, "dee", "cy"));
+        observer.Poll();
+
+        var told = Seen(KeepWriting(observer, 4, LogB, LogC));
+
+        AssertOneFullList(told, "alt", "ada", "alt", "mod", "zed");
+        Assert.All(told, o => Assert.Equal("111", o.Instance.InstanceId));
+    }
 }
