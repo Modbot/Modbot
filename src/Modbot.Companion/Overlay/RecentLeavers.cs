@@ -16,8 +16,9 @@ public sealed record RecentLeaver(RosterMember Member, DateTimeOffset LeftAt)
 }
 
 /// <summary>
-/// The people who left the moderator's instance in the last minute, so their rows can stay on the
-/// Instance list, greyed, for a little while.
+/// The people who left one instance in the last minute, so their rows can stay on its Instance
+/// list, greyed, for a little while. There is one of these for each instance a running VRChat
+/// client is in.
 /// </summary>
 /// <remarks>
 /// <para><strong>Why it exists.</strong> A roster row that vanishes the moment somebody leaves
@@ -31,10 +32,9 @@ public sealed record RecentLeaver(RosterMember Member, DateTimeOffset LeftAt)
 /// <para><strong>Time.</strong> Only <see cref="IModbotClock"/>, so a test can move it and a PC with
 /// a wrong clock is no different from one with a right one.</para>
 /// <para><strong>Nothing here is sent or asked for.</strong> It is a copy of rows the server
-/// already told this client, held in memory only, and it goes when the moderator walks into
-/// another instance or a pairing is removed.</para>
-/// <para>Safe to use from more than one thread: a roster read finishes off the UI thread and the
-/// panel is drawn on it.</para>
+/// already told this client, held in memory only, and it goes once no running client is in its
+/// instance, or a pairing is removed.</para>
+/// <para>Safe to use from more than one thread.</para>
 /// </remarks>
 public sealed class RecentLeavers
 {

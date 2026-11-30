@@ -348,6 +348,36 @@ public sealed class SeveralClientsTests : IDisposable
         Assert.Empty(observer.Poll());
     }
 
+    /// <summary>
+    /// No program holds the old log, which is what Windows says of a client that has closed, so the
+    /// new log is that client started again.
+    /// </summary>
+    [Fact]
+    public void ARelaunchSetsTheClosedClientsLogAside_AndOneThatReturnsIsNotReadFromTheStart()
+    {
+        var observer = new PresenceObserver(new VRChatLogTail(_directory, heldByWriter: _ => false), _clock);
+        Assert.Empty(observer.Poll());
+
+        Write(LogA, FirstArrival);
+        Assert.Equal(2, observer.Poll().Count);
+
+        Write(LogB, Frame("21:05:00"));
+        Assert.Empty(observer.Poll());
+        Assert.Null(observer.CurrentInstance);
+        Assert.Equal([LogB], observer.Clients.Select(c => c.LogFile));
+
+        // The old file goes out of the folder for a pass and comes back, then is written again.
+        var away = LogA + ".away";
+        File.Move(LogA, away);
+        Assert.Empty(observer.Poll());
+        File.Move(away, LogA);
+        Assert.Empty(observer.Poll());
+
+        Write(LogA, Joined("21:06:00", "bo"));
+        Assert.Equal([(PresenceKind.Joined, "usr_bo")], Told(observer.Poll()));
+        Assert.Equal(["usr_ada", "usr_bo", "usr_mod"], RosterOf(observer, "111"));
+    }
+
     [Fact]
     public void WithoutADesktopOnlyClient_TheOneStartedFirstIsMain_WhicheverWroteLast()
     {

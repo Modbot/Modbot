@@ -3,8 +3,9 @@ using Modbot.Core.Time;
 namespace Modbot.Companion.Overlay;
 
 /// <summary>
-/// The trust rank and 18+ mark the server last said for each person in the moderator's instance,
-/// kept for a few minutes after they were last seen.
+/// The trust rank and 18+ mark the server last said for each person in one instance, kept for a
+/// few minutes after they were last seen. There is one of these for each instance a running VRChat
+/// client is in.
 /// </summary>
 /// <remarks>
 /// <para><strong>Why it exists.</strong> A "Left" card is made the moment VRChat's log says
@@ -13,11 +14,12 @@ namespace Modbot.Companion.Overlay;
 /// did.</para>
 /// <para><strong>How long.</strong> Each roster read and live event notes everyone it names again,
 /// so a person who is still here never runs out. Somebody who left is kept for
-/// <see cref="Keep"/> after they were last seen, and nobody past <see cref="MostKept"/>. Walking
-/// into another instance forgets everyone.</para>
+/// <see cref="Keep"/> after they were last seen, and nobody past <see cref="MostKept"/>. It goes
+/// once no running client is in its instance, which for one client is as soon as the moderator
+/// walks into another.</para>
 /// <para><strong>Nothing here is sent or asked for.</strong> It is a copy of what the server
 /// already told this client, held in memory only.</para>
-/// <para>Safe to use from more than one thread: a roster read finishes off the UI thread.</para>
+/// <para>Safe to use from more than one thread.</para>
 /// </remarks>
 public sealed class KnownPeople
 {

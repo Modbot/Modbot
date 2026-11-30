@@ -317,7 +317,9 @@ public sealed class PresenceObserver
     /// <para>Unlike <see cref="CurrentInstance"/>, this does not go blank two minutes after the log
     /// stops — that is the point of it. It is read by <strong>Copy crash details</strong>, and the
     /// moment a moderator wants the instance they were crashed out of is the moment VRChat stopped
-    /// writing. It goes blank when VRChat opens a new log, which is a new session.</para>
+    /// writing. With several clients running it is the main one's: the live log picked as main, or
+    /// the most recently written one when none is live. So with one client it goes blank when VRChat
+    /// opens a new log, which is a new session.</para>
     /// <para>Nothing is sent from it. The moderator copies it, and pastes it where they choose.</para>
     /// </remarks>
     public CrashScene LastLoggedScene => Main is { } main

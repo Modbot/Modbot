@@ -124,6 +124,29 @@ public class VoiceAnnouncerTests
     }
 
     [Fact]
+    public async Task NeverAnyAccountTheRunningClientsAreSignedInAs()
+    {
+        var voice = new VoiceAnnouncer(
+            new AnnouncementQueue(_clock),
+            new PlainSpokenName(),
+            () => _settings,
+            () => Moderator,
+            () => _synthesizer,
+            _player,
+            new FakeDevices(Speakers),
+            ownIds: () => [Moderator, "usr_alt"]);
+
+        voice.Offer([Joined("usr_alt", "Alt"), Left("usr_alt", "Alt"), Joined(Moderator, "Me")]);
+
+        Assert.False(await voice.SpeakNextAsync(Ct));
+
+        voice.Offer([Joined("usr_rin", "Rin")]);
+
+        Assert.True(await voice.SpeakNextAsync(Ct));
+        Assert.Equal(["Rin joined your world"], _synthesizer.Spoken);
+    }
+
+    [Fact]
     public async Task NeverTheModeratorThemselves()
     {
         // The moderator's own arrival is what the tracker marks as an exact join; they know.
