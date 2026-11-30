@@ -609,8 +609,11 @@ public sealed class SentJournal
             }
             else
             {
+                // A row that stays sent keeps the name of the server that took it.
+                if (entry.Kind is JournalEntryKind.Sent || _serverState is not JournalEntryKind.Sent)
+                    _serverId = entry.ServerId;
+
                 _serverState = After(_serverState, entry.Kind);
-                _serverId = entry.ServerId;
             }
 
             // A withheld line carries a reason rather than a description, so it names the event
@@ -624,12 +627,12 @@ public sealed class SentJournal
         }
 
         /// <summary>
-        /// A destination's state once a later line about the event is read. Queueing the same event
-        /// again takes nothing back: a destination that took it still has it, so a sent row never
-        /// returns to waiting.
+        /// A destination's state once a later line about the event is read. Nothing takes a sent row
+        /// back: a destination that took the event still has it, whether the same event is then
+        /// queued again, refused or held back.
         /// </summary>
         private static JournalEntryKind After(JournalEntryKind? before, JournalEntryKind line) =>
-            before is JournalEntryKind.Sent && line is JournalEntryKind.Waiting ? JournalEntryKind.Sent : line;
+            before is JournalEntryKind.Sent ? JournalEntryKind.Sent : line;
 
         public JournalRow ToRow() => new(at, _summary, _serverId, _serverState, _cloudState, _seen);
     }

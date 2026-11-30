@@ -81,6 +81,29 @@ public class SentJournalTests : IDisposable
         Assert.Equal(JournalEntryKind.Sent, Assert.Single(new SentJournal(Path_, _clock).Events()).ServerState);
     }
 
+    [Fact]
+    public void ALaterRefusalOrHoldingBackLeavesASentRowSent()
+    {
+        var journal = new SentJournal(Path_, _clock);
+        var key = SentJournal.KeyFor(Observation());
+        var first = Event();
+        var again = Event();
+
+        journal.RecordQueued("cats", JournalDestination.Server, key, first);
+        journal.RecordSent("cats", [first]);
+        journal.RecordQueued("cats", JournalDestination.Server, key, again);
+        journal.RecordFailed("cats", [again]);
+        journal.RecordWithheld("dogs", "Not sent — reporting is paused.", eventKey: key);
+
+        // Both as written and once the file is read back.
+        foreach (var read in new[] { journal, new SentJournal(Path_, _clock) })
+        {
+            var row = Assert.Single(read.Events());
+            Assert.Equal(JournalEntryKind.Sent, row.ServerState);
+            Assert.Equal("cats", row.ServerId);
+        }
+    }
+
     /// <summary>
     /// An observation in a group no paired server manages is a row of its own, with the sentence
     /// and no destination -- and if Modbot Cloud took the same event, one row, not two.
