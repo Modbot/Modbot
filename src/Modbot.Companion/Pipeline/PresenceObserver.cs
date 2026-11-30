@@ -65,8 +65,9 @@ public sealed record RunningClient(
 /// it. With no live client it is the one that wrote last.</para>
 /// <para><strong>Two clients in one instance see the same things.</strong> Each arrival, departure
 /// and avatar change is reported once, whichever logs it is written in. One of them stopping while
-/// another stays is not reported at all; see <c>ReportStops</c>. One of them leaving while another
-/// stays has the one that stays say again who is there; see <c>HandOverWatches</c>.</para>
+/// another stays is not reported at all; see <c>ReportStops</c>. While more than one client is
+/// running, each one in a group instance also says once per visit that it is there itself, whatever
+/// the others have already said; see <c>ReportClientsHere</c>.</para>
 /// </remarks>
 public sealed class PresenceObserver
 {
@@ -169,6 +170,24 @@ public sealed class PresenceObserver
         /// it first. Not the roster, which also holds people only history has mentioned.
         /// </summary>
         public HashSet<string> Told { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Whether this client has said, for its present stay, that it is here itself.</summary>
+        public bool Announced;
+
+        /// <summary>
+        /// VRChat's timestamp on the first new line read while this client was settled in the
+        /// instance it is in: the earliest moment it is known to have been watching it.
+        /// </summary>
+        public DateTime? StayLiveFrom;
+
+        /// <summary>
+        /// The stay is over, or the servers were told its watch is: what comes next is a new one.
+        /// </summary>
+        public void ForgetStay()
+        {
+            Announced = false;
+            StayLiveFrom = null;
+        }
     }
 
     /// <summary>An arrival, departure or avatar change that has been reported, and the logs it was read in.</summary>
@@ -199,9 +218,6 @@ public sealed class PresenceObserver
     /// watches the server may still hold open for this PC.
     /// </summary>
     private readonly Dictionary<(string Account, (string World, string Instance) Place), (InstanceLocation Instance, string? DisplayName)> _openWatches = [];
-
-    /// <summary>The clients that said in this pass that they left a group instance themselves.</summary>
-    private readonly List<((string World, string Instance) Place, string Account, DateTime At)> _ownLeaves = [];
 
     /// <summary>The latest time any log wrote, live, while standing in each instance.</summary>
     private readonly Dictionary<(string World, string Instance), DateTime> _lastThere = [];
@@ -370,7 +386,6 @@ public sealed class PresenceObserver
             _happenings.Clear();
             _stoppedInstances.Clear();
             _openWatches.Clear();
-            _ownLeaves.Clear();
             _lastThere.Clear();
         }
 
@@ -388,9 +403,8 @@ public sealed class PresenceObserver
         // Only once every log has been read: whether a stop is worth reporting depends on whether
         // another client is still in that instance.
         ReportStops(observations);
-        HandOverWatches(observations);
+        ReportClientsHere(observations);
         ReportOwedStops(observations);
-        _ownLeaves.Clear();
 
         return observations;
     }
@@ -494,6 +508,11 @@ public sealed class PresenceObserver
             if (log.StopSaid)
                 Report(log, log.Tracker.SeenAgain(parsed.Timestamp), observations);
 
+            // It was away long enough to count as stopped, so it has only been watching again
+            // since this line.
+            if (log.StopSettled)
+                log.ForgetStay();
+
             log.StopSettled = false;
             log.StopSaid = false;
         }
@@ -506,6 +525,16 @@ public sealed class PresenceObserver
                 _lastThere[there] = parsed.Timestamp;
         }
 
+        Apply(log, line, parsed, observations);
+
+        // After the line is applied, so that the line that settles a client in an instance counts.
+        if (!line.IsReplay && log.StayLiveFrom is null && log.Tracker.SeenAgain(parsed.Timestamp).Count > 0)
+            log.StayLiveFrom = parsed.Timestamp;
+    }
+
+    /// <summary>What one line says happened, put into its log's state and, when new, reported.</summary>
+    private void Apply(ClientLog log, TailedLine line, VRChatLogLine parsed, List<ObservedPresence> observations)
+    {
         if (parsed.Tag is null && parsed.Message.Trim() == DesktopOnlyArgument)
             log.DesktopOnly = true;
 
@@ -531,7 +560,10 @@ public sealed class PresenceObserver
             Report(log, completed, observations);
 
         if (logEvent is JoiningInstanceEvent or LocalPlayerLeftRoomEvent)
+        {
             log.Told.Clear();
+            log.ForgetStay();
+        }
 
         if (logEvent is JoiningInstanceEvent)
             log.EnteredAt = parsed.Timestamp;
@@ -556,15 +588,6 @@ public sealed class PresenceObserver
             // Even when another log already reported the leave: the server ends the watch whoever says it.
             if (observation.Kind is PresenceKind.Left)
                 _openWatches.Remove((observation.SubjectId, place));
-
-            // Repeated or not, for the same reason. See HandOverWatches.
-            if (observation.Kind is PresenceKind.Left
-                && observation.Instance.IsGroupInstance
-                && log.Tracker.LocalUserId is { } leaver
-                && string.Equals(observation.SubjectId, leaver, StringComparison.Ordinal))
-            {
-                _ownLeaves.Add((place, leaver, observation.OccurredAtLocal));
-            }
 
             if (repeated)
                 continue;
@@ -709,46 +732,53 @@ public sealed class PresenceObserver
                     PresenceKind.LogStopped, at, moderator, log.Tracker.LocalDisplayName, instance,
                     SignedInAs: moderator));
                 ForgetWatches(place);
+                ForgetStays(place);
             }
         }
     }
 
     /// <summary>
-    /// Keeps an instance watched when one client leaves it and another stays: one that stays says
-    /// again who is there.
+    /// While more than one client is running, has each one in a group instance say once per visit
+    /// that it is there itself.
     /// </summary>
     /// <remarks>
-    /// <para>The server holds a watch for each account, started only by a report naming it. What two
-    /// clients both see is reported once, so the one that stays may never have reported under its own
-    /// account, and the leave would end the only watch this PC has there.</para>
-    /// <para>Dated at the leave: the server joins a watch that starts no later than another ends, so
-    /// the people list carries on unbroken.</para>
+    /// <para>The server holds a watch for each account, started only by a report naming it. What
+    /// several clients all see is reported once, so one of them may never have reported under its own
+    /// account, and when the others went the PC would have no watch there although this one stayed.</para>
+    /// <para>Not passed through <c>Report</c>: it is about the client that says it, so no other log
+    /// can have said it first, and it says nothing about anybody's arrival or stay. Dated at the first
+    /// new line that client wrote while settled in the instance, so that its watch starts when it
+    /// really began, which is no later than any other client's leave that follows.</para>
+    /// <para>A log that only replayed history, or was set aside, does not count as running, so a PC
+    /// with one client never says this.</para>
     /// </remarks>
-    private void HandOverWatches(List<ObservedPresence> observations)
+    private void ReportClientsHere(List<ObservedPresence> observations)
     {
-        foreach (var (place, leaver, leftAt) in _ownLeaves)
-        {
-            var stayer = Array.Find(_clients, c => WroteRecently(c)
-                && IsIn(c, place)
-                && c.Tracker.LocalUserId is { } other
-                && !string.Equals(other, leaver, StringComparison.Ordinal));
+        var running = _clients.Where(c => c.SawLiveLine && IsLive(c)).ToArray();
+        if (running.Length < 2)
+            return;
 
-            if (stayer?.Tracker.LocalUserId is not { } account)
+        foreach (var log in running)
+        {
+            if (log.Announced
+                || log.StayLiveFrom is not { } since
+                || log.Tracker.LocalUserId is not { } account)
+            {
+                continue;
+            }
+
+            // Nothing unless the client is settled in the instance, not merely joining it.
+            var itself = log.Tracker.SeenAgain(since)
+                .FirstOrDefault(p => string.Equals(p.SubjectId, account, StringComparison.Ordinal));
+
+            if (itself is null || !itself.Instance.IsGroupInstance)
                 continue;
 
-            // Added as they are, not through Report: with two clients staying, each would count what
-            // the other had said as already known, and nothing would be left to send.
-            foreach (var here in stayer.Tracker.SeenAgain(leftAt))
-            {
-                // Its log may not have read the leave yet.
-                if (string.Equals(here.SubjectId, leaver, StringComparison.Ordinal))
-                    continue;
-
-                stayer.Told.Add(here.SubjectId);
-                _stoppedInstances.Remove(place);
-                _openWatches[(account, place)] = (here.Instance, stayer.Tracker.LocalDisplayName);
-                observations.Add(here with { SignedInAs = account, Quiet = true });
-            }
+            var place = Place(itself.Instance);
+            log.Announced = true;
+            _stoppedInstances.Remove(place);
+            _openWatches[(account, place)] = (itself.Instance, log.Tracker.LocalDisplayName);
+            observations.Add(itself with { Kind = PresenceKind.ClientHere, SignedInAs = account, Quiet = true });
         }
     }
 
@@ -794,6 +824,7 @@ public sealed class PresenceObserver
                 PresenceKind.LogStopped, at, key.Account, watch.DisplayName, watch.Instance,
                 SignedInAs: key.Account, Quiet: true));
             ForgetWatches(place);
+            ForgetStays(place);
         }
     }
 
@@ -801,6 +832,16 @@ public sealed class PresenceObserver
     {
         foreach (var key in _openWatches.Keys.Where(k => k.Place == place).ToList())
             _openWatches.Remove(key);
+    }
+
+    /// <summary>
+    /// A stop ends every watch this PC has in an instance, so any client still standing there has to
+    /// say it is there again.
+    /// </summary>
+    private void ForgetStays((string World, string Instance) place)
+    {
+        foreach (var log in _clients.Where(c => IsIn(c, place)))
+            log.ForgetStay();
     }
 
     /// <summary>Whether it grew while this client was watching, has gone silent since, and was not set aside.</summary>

@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Modbot.Companion.Ingest;
 
-/// <summary>The five things a client ever reports. Protocol section 4.2.</summary>
+/// <summary>The things a client ever reports. Protocol section 4.2.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<CompanionEventType>))]
 public enum CompanionEventType
 {
@@ -47,6 +47,17 @@ public enum CompanionEventType
     /// rest of the batch, the same as <see cref="LogStopped"/>.
     /// </remarks>
     ClipSaved,
+
+    /// <summary>
+    /// This VRChat client is in the instance. The subject is the account it is signed in as and the
+    /// time is the first new line it wrote while there. Sent once per visit, and only by a PC running
+    /// more than one VRChat. Only the who-is-watching rule on the server reads it.
+    /// </summary>
+    /// <remarks>
+    /// An older server rejects this one event as malformed and accepts the rest of the batch, the
+    /// same as <see cref="LogStopped"/>.
+    /// </remarks>
+    ClientHere,
 }
 
 /// <summary>

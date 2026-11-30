@@ -36,6 +36,13 @@ public enum PresenceKind
     /// seeing, and would show everyone they last saw as still being there.
     /// </remarks>
     LogStopped,
+
+    /// <summary>
+    /// This VRChat client is in the instance. The subject is the account it is signed in as. Said
+    /// once per visit and only while the PC runs more than one client; says nothing about when
+    /// anybody arrived or how long they stayed.
+    /// </summary>
+    ClientHere,
 }
 
 /// <summary>
@@ -57,9 +64,9 @@ public enum PresenceKind
 /// </param>
 /// <param name="Quiet">
 /// Said to keep the servers right, not because something new happened: a stop report owed for a client
-/// closed earlier, sent when the PC leaves the instance, or the list of who is here, said again by a
-/// client that stays when another one leaves. True, but not news to the user, so it goes to the servers
-/// and the journal and not to the backup, voice or notices.
+/// closed earlier, sent when the PC leaves the instance, or a client saying it is here while the PC
+/// runs more than one. True, but not news to the user, so it goes to the servers and the journal and
+/// not to the backup, voice or notices.
 /// </param>
 public sealed record ObservedPresence(
     PresenceKind Kind,

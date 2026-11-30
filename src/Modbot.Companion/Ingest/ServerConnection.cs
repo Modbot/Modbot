@@ -273,7 +273,8 @@ public sealed class ServerConnection : IIngestTarget
         CompanionEventType.InstanceJoined
         or CompanionEventType.InstancePresenceObserved
         or CompanionEventType.InstanceLeft
-        or CompanionEventType.LogStopped;
+        or CompanionEventType.LogStopped
+        or CompanionEventType.ClientHere;
 
     /// <summary>
     /// Whether there is something to send and the client is allowed to send it yet.
