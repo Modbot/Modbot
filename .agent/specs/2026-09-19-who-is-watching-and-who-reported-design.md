@@ -80,14 +80,26 @@ as cover; the analytics one was right.
 
 A **stretch** belongs to a client, not to a moderator.
 
+*(Updated 2026-11-29: one PC can run several VRChat clients. A report names the account its client
+is signed in as (`signedInAs`), and each paired device and named account together is one client
+here. While two or more run, each says once per visit that it is there (`ClientHere`, client
+protocol §4.2).)*
+
 - **Starts** at the first fact that client reports in the instance, whatever it is about.
 - **Ends** at whichever comes first:
-  - that client reporting its own moderator's leave,
-  - that client reporting a stopped log,
+  - the client's account leaving, whoever reports it,
+  - the device reporting a stopped log in the instance, whichever account it names (the app says it
+    only when none of its running clients is left there); a client that named its account ignores a
+    stopped log from a different instance,
   - that client reporting from a different instance,
-  - the moderator's own presence turning up in a different instance (which may be reported by
-    anybody's client),
+  - its account's presence turning up in a different instance (which may be reported by anybody's
+    client),
   - the instance closing.
+- **Reports that name no account** (an older app, or before the app knew the account) make one
+  unnamed watch for the device, with the device owner's account. Only that device's reports of the
+  owner leaving end it, any report from the device in a different instance ends it, and so does a
+  report from the device that a client's own account left this one. A report that names no account,
+  from a different instance, can end any of that device's watches.
 - Overlapping stretches are one unbroken watch, as before.
 - The watcher list groups stretches by moderator: one moderator running two PCs in one instance is
   one line, dated at the earlier of them. A reader wants to know who is there, not how many

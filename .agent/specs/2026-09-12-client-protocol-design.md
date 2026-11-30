@@ -322,8 +322,8 @@ the server applies both.
 ### 4.4 Batching and backoff
 
 - Send when the buffer reaches ~50 events, **or** 30 seconds have passed, **or** 2 seconds have
-  passed since the oldest unsent arrival, departure, "already here" or `LogStopped` was buffered —
-  whichever comes first. Instance entry produces a burst and goes at once; people coming and going
+  passed since the oldest unsent arrival, departure, "already here", `LogStopped` or `ClientHere`
+  was buffered — whichever comes first. Instance entry produces a burst and goes at once; people coming and going
   go within seconds, grouped with anything that lands in the same two seconds; an idle instance
   sends nothing extra, because nothing is waiting. Avatar changes do not start the two-second wait.
   *(The two-second rule was added 2026-09-14 for the Live page, which a thirty-second wait made half
