@@ -75,7 +75,9 @@ public enum CompanionEventType
 /// moderator searching for a name somebody used six months ago find them. It is never used as
 /// identity, because names are mutable and collide.</para>
 /// <para>An event sent to a paired server also carries <c>signedInAs</c>: the moderator's own VRChat
-/// id, as signed in on the VRChat client the event came from. The Modbot Cloud backup does not.</para>
+/// id, as signed in on the VRChat client the event came from. An "already here" event for a paired
+/// server also carries <c>otherClientHere</c> when another client on the same PC is reporting from
+/// that instance. The Modbot Cloud backup carries neither.</para>
 /// <para>One event is about the moderator rather than about anybody they saw: a saved clip, sent
 /// only when they ticked the box for it. Its <c>Data</c> is <c>clipHash</c> (the SHA-256 of the
 /// file) and <c>clipBytes</c> (its size), plus their own display name. The clip itself, its file
@@ -145,6 +147,17 @@ public sealed record CompanionEvent
     [JsonPropertyName("signedInAs")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SignedInAs { get; init; }
+
+    /// <summary>
+    /// Only on <see cref="CompanionEventType.InstancePresenceObserved"/>: another VRChat client on
+    /// this PC is reporting from the same instance, so this client leaves out whoever has been told
+    /// of already, and the list may be short. The server then only adds the person, and removes
+    /// nobody for not being on the list. Left out when false, and always left out of the Modbot Cloud
+    /// backup.
+    /// </summary>
+    [JsonPropertyName("otherClientHere")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OtherClientHere { get; init; }
 
     /// <summary>Type-specific, small, and enumerated in the remarks on this type.</summary>
     [JsonPropertyName("data")]

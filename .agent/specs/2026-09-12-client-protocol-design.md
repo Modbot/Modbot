@@ -226,6 +226,35 @@ and one owed for a client closed earlier may be sent late, when the PC leaves th
 means *this person was here when I arrived*, arrival time unknown and earlier. It carries no
 `occurredBefore` upper bound because there isn't one — the lower bound is unknown, not the upper.
 
+`otherClientHere` (added 2026-11-30) is an optional top-level boolean on
+`InstancePresenceObserved`, left out when false. Like `signedInAs`, it goes to paired servers only,
+never to the Modbot Cloud backup. The server stores it in the fact's data under the same name.
+
+- **Why.** The app sends each person once for the whole PC. A server reads a run of "already here"
+  reports from one PC as the whole instance, and drops whoever is not in it. When a second client
+  arrives where another is already reporting, its list holds only the names not sent yet, so the
+  server dropped everybody else and cut their stays short, some to nothing.
+- **When the app sets it.** On every "already here" report it still sends from a client while
+  another client on the PC is live in the same instance and has told of people there. A PC with
+  one client never sends it, and neither does the first client to report from an instance.
+- **What the server does.** A marked report only adds that person. It never starts a new list, so
+  it removes nobody, and it does not split a list it sorts inside. A full (unmarked) list of the
+  same moment does not remove a marked person, whichever of the two sorts first. A server from
+  before it ignores the field and behaves as before.
+- **One full list when a watching client stops.** A marked list is safe because the other client
+  was watching and reports whoever leaves. That fails when a client goes silent past
+  `PresenceObserver.InstanceStaleAfter` (a freeze or a crash), is set aside because VRChat was
+  started again, or walks out, while another client stays. Somebody it had told of may have left
+  unseen. If it had told of anyone that no client staying there still has, and whose leave nobody
+  reported, the app sends the instance once more as one **unmarked** list: everybody the staying
+  clients have, all dated at the newest line among them, naming that client in `signedInAs`. The
+  server removes the others by its ordinary rule, dated at the PC's last report before the list.
+  The app waits until each settled client that stays has written more than a few seconds past the
+  stopped client's last line. It sends nothing when nobody is left over, because a repeated list
+  raises the alerts about flagged people again. It sends nothing for this either when no client on
+  the PC is left in the instance; `LogStopped` covers that, as before. The extra list goes to
+  servers and the app's own record of what was sent, not to voice, notices or the Cloud backup.
+
 `LogStopped` (added 2026-09-14) means *VRChat's log stopped growing while I was in this instance*.
 The subject, also sent as `signedInAs`, is the account that client was signed in as: the moderator,
 or another account they run on that PC. `occurredAt` is VRChat's timestamp on the last line the log
@@ -239,7 +268,8 @@ account is still ended by any report from the PC elsewhere.
 - **Sent once per stop.** The client notices after `PresenceObserver.InstanceStaleAfter` (two
   minutes, about twelve of the frame-rate lines VRChat writes every ten seconds — research note
   §1.0) and says so once. It says nothing more while the log stays stopped. It says nothing while
-  another running client on the PC is still in that instance.
+  another running client on the PC is still in that instance (it may owe the full "already here"
+  list described above instead).
 - **Sometimes owed and sent late.** A client closed while another stayed, or restarted into another
   account, can leave an account that reported from the instance with no stop said and no leave of
   its own seen. Once no client on the PC that is still writing stands in that instance, the app sends

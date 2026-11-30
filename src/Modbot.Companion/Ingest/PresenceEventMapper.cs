@@ -32,14 +32,18 @@ public sealed class RandomClientEventIdSource : ICompanionEventIdSource
 /// group id, a corrected timestamp, the display name, and for an avatar change the avatar's display
 /// name. An event for a group's server also carries <c>signedInAs</c>, when it is known: the VRChat
 /// user id of the account signed in to the client whose log the event was read from, on events about
-/// other people too. The Modbot Cloud backup does not carry it. A saved clip
+/// other people too. An "already here" event for a group's server may also carry
+/// <c>otherClientHere</c>: true when another VRChat client on this PC is reporting from that same
+/// instance, so the list it is part of may be short (<see cref="ObservedPresence.OtherClientHere"/>).
+/// The Modbot Cloud backup carries neither. A saved clip
 /// (<see cref="MapClipSaved"/>) adds the file's SHA-256 and size, and nothing else about it.</para>
 /// <para><strong>What is dropped here, on purpose.</strong> The raw log line, which was never kept
 /// this far anyway. The instance's raw location string, which for non-group instances carries the
 /// instance secret. Anything about instances belonging to no group. And avatar ids, which VRChat
 /// does not put in the log at all.</para>
 /// <para><see cref="MapAnyInstance"/> skips the group check, for the Modbot Cloud backup only. It adds
-/// nothing: the same fields except <c>signedInAs</c>, with no group id for an instance that has none.
+/// nothing: the same fields except <c>signedInAs</c> and <c>otherClientHere</c>, with no group id for an
+/// instance that has none.
 /// The instance secret is still gone, because it is discarded when the location is parsed.</para>
 /// <para>The mapping runs once per destination server, because each server has its own measured
 /// clock offset and its own idempotency scope.</para>
@@ -69,8 +73,12 @@ public sealed class PresenceEventMapper
         if (observation.Instance.GroupId is not { } groupId)
             return null;
 
-        // Added here rather than in Build, so the Modbot Cloud backup does not carry it.
-        return Build(observation, groupId) with { SignedInAs = observation.SignedInAs };
+        // Both added here rather than in Build, so the Modbot Cloud backup does not carry them.
+        return Build(observation, groupId) with
+        {
+            SignedInAs = observation.SignedInAs,
+            OtherClientHere = observation.OtherClientHere,
+        };
     }
 
     /// <summary>

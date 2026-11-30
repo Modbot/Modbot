@@ -302,7 +302,9 @@ clock), the person's VRChat user id and display name, the world id, the instance
 that owns the instance. When the client knows it, an event also carries the VRChat user id of the
 account that VRChat is signed in as, including on events about other people. It goes to your group's
 Modbot only: the Modbot Cloud backup leaves it out. The instance id never includes the secret part
-of an instance's address that would let someone join it.
+of an instance's address that would let someone join it. While another VRChat on this PC is already
+reporting from the same instance, an **Already there** event also carries a yes mark saying so, which
+tells your group's Modbot that the list may be short. That too is left out of the Modbot Cloud backup.
 
 A server only ever gets events for **its own group's instances**. The group is written inside
 VRChat's instance address, so the client decides this on your PC with no lookup. Public,

@@ -164,6 +164,33 @@ public class PresenceEventMapperTests
     }
 
     [Fact]
+    public void AMarkedListSaysSoToAServer()
+    {
+        var mapped = Mapper().Map(Observation(PresenceKind.PresenceObserved) with { OtherClientHere = true })!;
+
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(mapped));
+
+        Assert.True(document.RootElement.GetProperty("otherClientHere").GetBoolean());
+        Assert.DoesNotContain("otherClientHere", document.RootElement.GetProperty("data").GetRawText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnUnmarkedEventLeavesTheMarkOut()
+    {
+        var mapped = Mapper().Map(Observation(PresenceKind.PresenceObserved))!;
+
+        Assert.DoesNotContain("otherClientHere", JsonSerializer.Serialize(mapped), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheCloudBackupDoesNotCarryTheMark()
+    {
+        var mapped = Mapper().MapAnyInstance(Observation(PresenceKind.PresenceObserved) with { OtherClientHere = true });
+
+        Assert.DoesNotContain("otherClientHere", JsonSerializer.Serialize(mapped), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheSerialisedEventNeverCarriesTheInstanceSecret()
     {
         var mapped = Mapper().Map(Observation(

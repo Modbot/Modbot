@@ -74,6 +74,29 @@ public sealed class FileEventBufferTests : IDisposable
     }
 
     [Fact]
+    public void AMarkedListIsStillMarkedAfterARestart()
+    {
+        // A list held back by a dropped connection must reach the server still marked, or the server
+        // takes it for the whole instance and drops everybody who is not on it.
+        Assert.True(Companion.Instances.InstanceLocation.TryParse("wrld_w:85019~group(grp_cats)", out var instance));
+        var mapper = new PresenceEventMapper(
+            new Companion.Time.LogTimestampConverter(TimeZoneInfo.Utc), new Companion.Time.ServerClock(_clock));
+        var marked = mapper.Map(new Companion.Instances.ObservedPresence(
+            Companion.Instances.PresenceKind.PresenceObserved,
+            new DateTime(2026, 9, 12, 20, 14, 7),
+            "usr_subject",
+            "Somebody",
+            instance,
+            OtherClientHere: true))!;
+
+        Buffer().Add(marked);
+
+        var sent = System.Text.Json.JsonSerializer.Serialize(Assert.Single(Buffer().Peek(10)));
+
+        Assert.Contains("\"otherClientHere\":true", sent, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SurvivesARestartAfterARemoval()
     {
         var first = Buffer();

@@ -1,6 +1,9 @@
+using System.Text.Json;
+using Modbot.Companion.Ingest;
 using Modbot.Companion.Instances;
 using Modbot.Companion.LogReading;
 using Modbot.Companion.Pipeline;
+using Modbot.Companion.Time;
 using Modbot.TestSupport;
 
 namespace Modbot.Companion.Tests.Pipeline;
@@ -862,6 +865,10 @@ public sealed class SeveralClientsTests : IDisposable
             Assert.True(o.Quiet);
             Assert.Equal($"usr_{signedInAs}", o.SignedInAs);
         });
+
+        // One time for the whole list, so no other report can sort into the middle of it on the
+        // server and cut it into two lists.
+        Assert.Single(told.Select(o => o.OccurredAtLocal).Distinct());
     }
 
     [Theory]
@@ -891,6 +898,43 @@ public sealed class SeveralClientsTests : IDisposable
             Write(LogOf(earlier), Joined("21:11:00", "yan"));
         Assert.Equal([(PresenceKind.Joined, "usr_yan")], Told(Seen(observer.Poll())));
         Assert.Empty(KeepWriting(observer, 1, [.. Enumerable.Range(0, clients).Select(LogOf)]));
+    }
+
+    /// <summary>
+    /// From the observer to the bytes a paired server gets, through the buffer on disk: the mark is
+    /// worth nothing unless it arrives.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void TheMarkReachesTheUploadAServerGets(int clients)
+    {
+        var told = new List<ObservedPresence>();
+        var observer = AllInOneInstance(clients - 1, told);
+        var clock = new FakeClock(new DateTimeOffset(2026, 9, 3, 21, 30, 0, TimeSpan.Zero));
+        var mapper = new PresenceEventMapper(new LogTimestampConverter(TimeZoneInfo.Utc), new ServerClock(clock));
+
+        var last = clients - 1;
+        for (var earlier = 0; earlier < last; earlier++)
+            Write(LogOf(earlier), Joined("21:11:00", Accounts[last]));
+        Write(LogOf(last), Arrival("21:11:00", First, Accounts[last], ["ada", .. Accounts.Take(last), "yan"]));
+        told.AddRange(observer.Poll());
+
+        var pending = Path.Combine(_directory, "pending.jsonl");
+        var buffer = new FileEventBuffer(pending, clock);
+        foreach (var observation in told)
+            buffer.Add(mapper.Map(observation)!);
+
+        var batch = EventBatch.Create("batch", "1.0", new ServerClock(clock), new FileEventBuffer(pending, clock).Peek(1000));
+        using var upload = JsonDocument.Parse(
+            JsonSerializer.Serialize(batch, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+
+        var marks = upload.RootElement.GetProperty("events").EnumerateArray()
+            .Where(e => e.TryGetProperty("otherClientHere", out var mark) && mark.GetBoolean())
+            .Select(e => (e.GetProperty("subjectId").GetString(), e.GetProperty("type").ToString()))
+            .ToArray();
+
+        Assert.Equal("usr_yan", Assert.Single(marks).Item1);
     }
 
     /// <summary>The earlier-started client walks in, and one read holds both logs' lines about a newcomer.</summary>

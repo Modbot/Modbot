@@ -64,8 +64,11 @@ public sealed record RunningClient(
 /// log started first. Neither fact changes while a client runs, so taking turns to write never moves
 /// it. With no live client it is the one that wrote last.</para>
 /// <para><strong>Two clients in one instance see the same things.</strong> Each arrival, departure
-/// and avatar change is reported once, whichever logs it is written in. One of them stopping while
-/// another stays is not reported at all; see <c>ReportStops</c>. While more than one client is
+/// and avatar change is reported once, whichever logs it is written in. So the "already here" list of
+/// a client arriving beside another may be short, and is marked as such for the server
+/// (<see cref="ObservedPresence.OtherClientHere"/>). One of them stopping while another stays is not
+/// reported as a stop; see <c>ReportStops</c>. If it had told of somebody the ones that stay no
+/// longer have, one full list follows; see <c>ReportLeftOvers</c>. While more than one client is
 /// running, each one in a group instance also says once per visit that it is there itself, whatever
 /// the others have already said; see <c>ReportClientsHere</c>.</para>
 /// </remarks>
@@ -861,8 +864,9 @@ public sealed class PresenceObserver
     /// otherwise there is no watch on the server for this to end, and no subject to name. A log set
     /// aside because VRChat was started again reports nothing.</para>
     /// <para><strong>Once per instance.</strong> A log that stops while another running client is
-    /// still in the instance owes no report, then or later: the instance is still being watched.
-    /// Should it write again it carries on, restating nothing. When several logs for one instance
+    /// still in the instance owes no stop report, then or later: the instance is still being watched
+    /// (<c>ReportLeftOvers</c> may owe a full list in its place). Should it write again it carries
+    /// on, restating nothing. When several logs for one instance
     /// have stopped, one report is made, from the one that wrote last, and it covers them all: the
     /// watch it ends is theirs too, so any of them that writes again restates who is there, one
     /// that had owed nothing included.</para>
