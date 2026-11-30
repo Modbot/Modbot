@@ -148,7 +148,7 @@ that you know what is in the file.
 ## It records only while VRChat is running
 
 The companion knows VRChat is running because lines are arriving in
-[VRChat's own log](/companion/install#what-it-reads) — the same file it already reads. It never goes
+[VRChat's own log](/companion/install#what-it-reads) — the same logs it already reads. It never goes
 looking for a running program; it cannot, and that ban has not moved.
 
 So: VRChat closes, recording stops and what was kept is deleted. VRChat opens, recording starts
@@ -279,6 +279,8 @@ matches when you remember it happening. Underscores between them, and `.mp4` at 
 - **Anything a file name cannot hold is taken out** of the finished name, so a world named with a
   slash or a colon in it still saves. Non-Latin world names are kept as they are; they are
   perfectly legal in a file name.
+- **With more than one VRChat running**, the world and number come from the
+  [main VRChat](/companion/overlay#one-tab-for-each-instance), whichever instance the panel shows.
 - **Two clips saved in the same second** in the same instance do not land on each other — the
   second gets ` (2)`.
 
@@ -331,6 +333,10 @@ its fingerprint*. Exactly these fields:
 | The world and the instance | The clip's file name, or where it is on your PC |
 | When you pressed **Save a clip** | Anything at all about a clip saved outside your group's instances |
 | The file's SHA-256 and its size | Anything to Modbot Cloud |
+
+With more than one VRChat running, only the
+[main VRChat](/companion/overlay#one-tab-for-each-instance) counts. The world and instance sent are
+its own, and if it is not in one of your group's instances, nothing is sent.
 
 Your group's Modbot takes it only from a companion paired to **your** Modbot account, about **your**
 VRChat account, so your Modbot account needs your VRChat account linked. It is shown as saved on

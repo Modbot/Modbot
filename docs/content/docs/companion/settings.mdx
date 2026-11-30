@@ -24,7 +24,7 @@ What it says is the **Voice** column of [Tell me about](#tell-me-about):
 | **Already there** | *Rin was already in your world when you arrived*, folded together the same way. | The same. |
 | **Left** | *Rin left your world*, folded together the same way. | The same. |
 | **Changed avatar** | *Rin switched to the avatar “Tall Cat”*. | The same. |
-| **Flagged join** | *Flagged user Rin joined*. | Your group's server, when it raises the same alert the [overlay](/companion/overlay) shows as a card. Only for the instance you are in. |
+| **Flagged join** | *Flagged user Rin joined*. | Your group's server, when it raises the same alert the [overlay](/companion/overlay) shows as a card. Only for the instance the overlay is showing. |
 | **Log stopped** | *VRChat's log stopped while you were in this world*. | The client, when VRChat stops writing and it can no longer see who is there. |
 | **Problem** | *Cat Lounge rejected this device. Modbot has stopped reporting to it.* | The client, when a paired server rejects its token and reporting has stopped. |
 
@@ -640,17 +640,19 @@ choice made once. Each has its own switch, so you can have either, both or neith
 
 | Kind | Pop-up | Sound | Voice | What it is |
 |---|---|---|---|---|
-| **Joined** | | | ✓ | Somebody joined the instance you are in. |
+| **Joined** | | | ✓ | Somebody joined an instance you are in. |
 | **Already there** | | | | Somebody was already in the instance when you arrived. |
-| **Left** | | | ✓ | Somebody left the instance you are in. |
+| **Left** | | | ✓ | Somebody left an instance you are in. |
 | **Changed avatar** | | | | Somebody in the instance changed avatar. |
-| **Flagged join** | ✓ | ✓ | ✓ | Your group's server raised a flagged-join alert for the instance you are in. |
+| **Flagged join** | ✓ | ✓ | ✓ | Your group's server raised a flagged-join alert for the instance the overlay is showing. |
 | **Log stopped** | | | | VRChat stopped writing to its log, so the client can no longer see who is there. |
 | **Problem** | ✓ | ✓ | ✓ | A paired server rejected this device, or cannot be reached. |
 
 The ticks above are what a fresh client does. The first five kinds come from the client's own
 reading of VRChat's log — the same events the **Audit Log** page lists, under the same names.
 **Flagged join** comes from your group's server, and **Problem** from the client itself.
+With more than one VRChat running, those first five kinds come from
+[every instance](/companion/overlay#one-tab-for-each-instance).
 
 Each way keeps its own switch and its own volume: turning a kind on here does nothing while the
 sound is off, the voice is off, or both notification overlays are off. Your own arrivals and
