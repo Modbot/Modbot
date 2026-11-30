@@ -1058,7 +1058,10 @@ public class OverlayReadTests
 
         var wanderer = await host.PairDeviceAsync(ct);
         await StandingInAsync(host, wanderer, Instance, ct);
-        await StandingInAsync(host, wanderer, "77777", ct);
+
+        // A roster read alone drops nothing, because the PC may run another client that is still
+        // there. A report from an app that names no account is what moves it: that app runs one.
+        await ReportJoinAsync(host, wanderer, "usr_ordinary", ct, instance: "77777");
 
         await WriteAsync(host, Fact(FactType.MemberBanned, "usr_flag", Noon.AddDays(-10), instance: null));
         await ReportJoinAsync(host, reporter, "usr_flag", ct);
