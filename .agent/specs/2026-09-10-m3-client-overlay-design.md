@@ -587,6 +587,7 @@ and a disabled overlay notifies nobody.
 | `InstancePresenceObserved` | `Client` | Present when the local user arrived. **Arrival time unknown and earlier** — see §7.1 |
 | `InstanceLeft` | `Client` | A genuine departure. Session duration derived from the pair. |
 | `AvatarChanged` | `Client` | Avatar **display name** only, from the log. Resolved to `avtr_…` server-side — see §7.2 |
+| `vrchat.instance.client_here` | `Client` | One of two or more VRChat clients on a PC saying it is in the room too. Subject is that client's account. Sent once per visit; only §7.4 acts on it |
 | `vrchat.instance.log-stopped` | `Client` | VRChat's log stopped while the moderator was in this instance. Subject is the moderator. Sent once per stop — see §7.4 |
 
 All carry `subject_platform = VRChat` (foundation §5.3), fall under the **Presence** retention class
@@ -784,7 +785,10 @@ because nothing says which subject is the moderator.
 
 One PC can run several VRChat clients, and a report names the account its client is signed in as
 (`signedInAs`). A watch is kept for each device and named account, and is started only by a report
-naming that account. "Their" below means that account. A watch for reports that name no account is
+naming that account. While two or more clients run, each one in a group instance says so once per
+visit (`ClientHere`, client protocol §4.2), so one whose own arrival was stored under another
+client's report still starts its watch. "Their" below means that account. A watch for reports that
+name no account is
 the linked account's, as above, and any report from the device in a different room ends it, as does
 a report in this room that a client's own account left.
 

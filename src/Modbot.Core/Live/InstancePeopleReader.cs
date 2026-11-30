@@ -31,6 +31,7 @@ public sealed class InstancePeopleReader
         FactType.InstancePresenceObserved,
         FactType.InstanceLeft,
         FactType.InstanceLogStopped,
+        FactType.InstanceClientHere,
     ];
 
     private readonly ModbotContext _db;

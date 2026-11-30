@@ -69,6 +69,7 @@ public static class FactLabels
         [FactType.AvatarChanged] = "Changed avatar",
         [FactType.InstancePresenceObserved] = "Seen in an instance",
         [FactType.InstanceLogStopped] = "Stopped watching an instance",
+        [FactType.InstanceClientHere] = "Also in the instance",
         [FactType.InstanceClipSaved] = "Saved a clip",
 
         [FactType.DiscordMemberJoined] = "Joined Discord",

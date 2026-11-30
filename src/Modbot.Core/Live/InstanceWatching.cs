@@ -94,6 +94,10 @@ public sealed record InstancePeople(
 /// device belongs to. A report that names no account could be from any client on its device: from
 /// another instance it can end the watch of any of them, as any report did before accounts were
 /// named, but it only starts the watch of the device's unnamed client.</para>
+/// <para><strong>"Client here".</strong> What several clients on one PC all see is stored once, so
+/// one of them may have no stored report naming its account. While two or more run, each says once
+/// per visit that it is there (<see cref="FactType.InstanceClientHere"/>). It starts that client's
+/// watch and counts as its account's presence, and nothing but this rule acts on it.</para>
 /// <para><strong>When it ends</strong>, whichever comes first: the client's account leaving, whoever
 /// reports it (two reports of one leave are stored once, so the stored one may be somebody else's);
 /// the device saying VRChat's log stopped here, which the app only says when none of its running
@@ -328,7 +332,7 @@ public static class InstanceWatching
 
             switch (mark.Type)
             {
-                case FactType.InstanceJoined or FactType.InstancePresenceObserved:
+                case FactType.InstanceJoined or FactType.InstancePresenceObserved or FactType.InstanceClientHere:
                     if (!here.ContainsKey(mark.SubjectId))
                         here[mark.SubjectId] = new PersonHere(mark.SubjectId, null, mark.At, mark.Type == FactType.InstanceJoined);
                     break;
@@ -361,7 +365,7 @@ public static class InstanceWatching
     }
 
     private static bool IsPresent(string type) =>
-        type is FactType.InstanceJoined or FactType.InstancePresenceObserved;
+        type is FactType.InstanceJoined or FactType.InstancePresenceObserved or FactType.InstanceClientHere;
 
     private static DateTimeOffset Later(DateTimeOffset a, DateTimeOffset b) => a >= b ? a : b;
 }

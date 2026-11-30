@@ -142,10 +142,13 @@ public sealed class LiveScope
 
         // A device: presence always; the audit log's moderation facts only when it carries them,
         // by the owner's permissions and the same narrowing a person gets (evidence, presence).
+        // Never "client here": only the who-is-watching rule acts on it, and in a companion's feed
+        // it would be a row about nothing that happened.
         if (IsDevice)
         {
             return LiveKinds.IsPresence(kind)
                 || (CarriesModeration
+                    && type != FactType.InstanceClientHere
                     && AuditVisibility.CategoryOf(type) == AuditCategory.Moderation
                     && EventVisibility.CanSee(Permissions, type));
         }

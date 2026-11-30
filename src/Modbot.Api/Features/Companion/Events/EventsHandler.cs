@@ -493,6 +493,7 @@ public static class EventsHandler
         "InstanceLeft" => FactType.InstanceLeft,
         "AvatarChanged" => FactType.AvatarChanged,
         "LogStopped" => FactType.InstanceLogStopped,
+        "ClientHere" => FactType.InstanceClientHere,
         "ClipSaved" => FactType.InstanceClipSaved,
         _ => null,
     };

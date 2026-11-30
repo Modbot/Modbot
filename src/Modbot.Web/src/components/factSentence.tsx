@@ -829,6 +829,12 @@ const SENTENCES: Record<string, Sentence> = {
     </>
   ),
 
+  'vrchat.instance.client_here': (p) => (
+    <>
+      {p.subject} was in {p.place ?? 'an instance'} on another VRChat.
+    </>
+  ),
+
   // Only the clip's fingerprint reached the server; the clip is on that moderator's PC until
   // somebody attaches it to a case file, where the matched file says where it was saved.
   'vrchat.instance.clip-saved': (p) => (

@@ -207,7 +207,7 @@ expected (M3 §5.1), not a failure to report.
 ```json
 {
   "companionEventId": "b7e2…",        // stable across retries; the idempotency key
-  "type": "InstanceJoined",        // | InstancePresenceObserved | InstanceLeft | AvatarChanged | LogStopped | ClipSaved
+  "type": "InstanceJoined",        // | InstancePresenceObserved | InstanceLeft | AvatarChanged | LogStopped | ClipSaved | ClientHere
   "occurredAt": "2026-09-12T20:14:07.412+00:00",
   "occurredBefore": null,          // non-null ⇒ it happened somewhere in (occurredAt, occurredBefore]
   "subjectId": "usr_…",            // opaque; never validated for shape (foundation §3.1.1)
@@ -235,9 +235,6 @@ and uses it to end every watch the PC has in that instance (M3 §7.4). When it i
 instance, it never ends a watch kept for a named account: a client that really moved reports from
 the new instance first, and a late report says nothing about where it is now. A watch with no named
 account is still ended by any report from the PC elsewhere.
-When one client leaves an instance and another running client on the PC stays, the app sends that
-other client's whole list again, without the account that left, as `InstancePresenceObserved` events
-dated at the leave and naming the account that stays, so its watch starts where the other one ends.
 
 - **Sent once per stop.** The client notices after `PresenceObserver.InstanceStaleAfter` (two
   minutes, about twelve of the frame-rate lines VRChat writes every ten seconds — research note
@@ -260,6 +257,16 @@ dated at the leave and naming the account that stays, so its watch starts where 
   its current roster once as `InstancePresenceObserved`, dated at the first new line, moderator
   included. The server ended the watch at the stop, and this is how it learns the watch started
   again. A new file is a new session and is not restated.
+
+`ClientHere` (added 2026-11-29) means *this VRChat client is in this instance too*. It is sent only
+while two or more VRChat clients are running on the PC, once per visit by each client that is settled
+in a group instance. The subject, also sent as `signedInAs`, is that client's own account, and
+`occurredAt` is the first new line the client wrote while settled there. It is needed because a
+watch for a named account is started only by a report naming it, and what several clients all see is
+stored once. A log that only replayed history does not count as running, so a PC with one client never
+sends it. The server stores it as `vrchat.instance.client_here`, and only the who-is-watching rule
+(M3 §7.4) acts on it: it is not an arrival, no count, daily total or alert reads it, and a
+companion's live feed is never sent it. A server from before it refuses only that event (§4.2.1).
 
 `ClipSaved` (added 2026-10-01) means *the moderator saved a clip while in this instance*. The
 subject is the moderator, `occurredAt` is when they pressed Save (the companion's clock, corrected to

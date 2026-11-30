@@ -200,6 +200,19 @@ public static class FactType
     public const string InstanceLogStopped = "vrchat.instance.log-stopped";
 
     /// <summary>
+    /// One of several VRChat clients on a moderator's PC said it is in this instance. The subject is
+    /// that client's own account; the time is when the app first saw it there.
+    /// </summary>
+    /// <remarks>
+    /// Sent only while two or more VRChat clients run on one PC, once per visit. Two reports of one
+    /// join are stored once, so a second client in the same instance could otherwise have no report
+    /// of its own, and its watch would not outlast the first client leaving. Only the who-is-watching
+    /// rule (<c>InstanceWatching</c>) acts on it: it is not an arrival, and no count, daily total or
+    /// alert reads it. Presence class, by prefix.
+    /// </remarks>
+    public const string InstanceClientHere = "vrchat.instance.client_here";
+
+    /// <summary>
     /// A moderator saved a clip on their own PC while they were in this instance. The subject is
     /// the moderator; the time is when they pressed Save. Payload: <c>clipHash</c> (the file's
     /// SHA-256), <c>clipBytes</c>, and their display name.
