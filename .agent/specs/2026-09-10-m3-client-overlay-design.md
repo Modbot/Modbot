@@ -782,6 +782,12 @@ Modbot account the reporting device was issued to. A moderator seen by somebody 
 the room but not watching it. A device whose owner has no VRChat link can never start a watch,
 because nothing says which subject is the moderator.
 
+One PC can run several VRChat clients, and a report names the account its client is signed in as
+(`signedInAs`). A watch is kept for each device and named account, and is started only by a report
+naming that account. "Their" below means that account. A watch for reports that name no account is
+the linked account's, as above, and any report from the device in a different room ends it, as does
+a report in this room that a client's own account left.
+
 Watching ends at the first of:
 
 | Ends when | Because |
@@ -789,7 +795,7 @@ Watching ends at the first of:
 | their own `InstanceLeft` arrives | they walked out |
 | the room closes (the group's list drops it) | there is no room |
 | their own presence turns up in a different room | they are somewhere else |
-| their client reports `LogStopped` | VRChat stopped and nothing more can be seen (research note §7) |
+| the device reports `LogStopped` in this room, whichever account it names | VRChat stopped and nothing more can be seen (research note §7). A named watch ignores a `LogStopped` from another room |
 
 `LogStopped` is sent **once** when the client notices the log has been silent for two minutes, and
 never repeated. There is no periodic "still here" report: that was rejected on `DeviceLocations`

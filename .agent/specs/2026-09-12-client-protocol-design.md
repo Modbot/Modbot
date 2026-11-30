@@ -235,6 +235,9 @@ and uses it to end every watch the PC has in that instance (M3 §7.4). When it i
 instance, it never ends a watch kept for a named account: a client that really moved reports from
 the new instance first, and a late report says nothing about where it is now. A watch with no named
 account is still ended by any report from the PC elsewhere.
+When one client leaves an instance and another running client on the PC stays, the app sends that
+other client's whole list again, without the account that left, as `InstancePresenceObserved` events
+dated at the leave and naming the account that stays, so its watch starts where the other one ends.
 
 - **Sent once per stop.** The client notices after `PresenceObserver.InstanceStaleAfter` (two
   minutes, about twelve of the frame-rate lines VRChat writes every ten seconds — research note

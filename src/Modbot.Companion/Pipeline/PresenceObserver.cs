@@ -65,7 +65,8 @@ public sealed record RunningClient(
 /// it. With no live client it is the one that wrote last.</para>
 /// <para><strong>Two clients in one instance see the same things.</strong> Each arrival, departure
 /// and avatar change is reported once, whichever logs it is written in. One of them stopping while
-/// another stays is not reported at all; see <c>ReportStops</c>.</para>
+/// another stays is not reported at all; see <c>ReportStops</c>. One of them leaving while another
+/// stays has the one that stays say again who is there; see <c>HandOverWatches</c>.</para>
 /// </remarks>
 public sealed class PresenceObserver
 {
@@ -198,6 +199,9 @@ public sealed class PresenceObserver
     /// watches the server may still hold open for this PC.
     /// </summary>
     private readonly Dictionary<(string Account, (string World, string Instance) Place), (InstanceLocation Instance, string? DisplayName)> _openWatches = [];
+
+    /// <summary>The clients that said in this pass that they left a group instance themselves.</summary>
+    private readonly List<((string World, string Instance) Place, string Account, DateTime At)> _ownLeaves = [];
 
     /// <summary>The latest time any log wrote, live, while standing in each instance.</summary>
     private readonly Dictionary<(string World, string Instance), DateTime> _lastThere = [];
@@ -366,6 +370,7 @@ public sealed class PresenceObserver
             _happenings.Clear();
             _stoppedInstances.Clear();
             _openWatches.Clear();
+            _ownLeaves.Clear();
             _lastThere.Clear();
         }
 
@@ -383,7 +388,9 @@ public sealed class PresenceObserver
         // Only once every log has been read: whether a stop is worth reporting depends on whether
         // another client is still in that instance.
         ReportStops(observations);
+        HandOverWatches(observations);
         ReportOwedStops(observations);
+        _ownLeaves.Clear();
 
         return observations;
     }
@@ -550,6 +557,15 @@ public sealed class PresenceObserver
             if (observation.Kind is PresenceKind.Left)
                 _openWatches.Remove((observation.SubjectId, place));
 
+            // Repeated or not, for the same reason. See HandOverWatches.
+            if (observation.Kind is PresenceKind.Left
+                && observation.Instance.IsGroupInstance
+                && log.Tracker.LocalUserId is { } leaver
+                && string.Equals(observation.SubjectId, leaver, StringComparison.Ordinal))
+            {
+                _ownLeaves.Add((place, leaver, observation.OccurredAtLocal));
+            }
+
             if (repeated)
                 continue;
 
@@ -693,6 +709,45 @@ public sealed class PresenceObserver
                     PresenceKind.LogStopped, at, moderator, log.Tracker.LocalDisplayName, instance,
                     SignedInAs: moderator));
                 ForgetWatches(place);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Keeps an instance watched when one client leaves it and another stays: one that stays says
+    /// again who is there.
+    /// </summary>
+    /// <remarks>
+    /// <para>The server holds a watch for each account, started only by a report naming it. What two
+    /// clients both see is reported once, so the one that stays may never have reported under its own
+    /// account, and the leave would end the only watch this PC has there.</para>
+    /// <para>Dated at the leave: the server joins a watch that starts no later than another ends, so
+    /// the people list carries on unbroken.</para>
+    /// </remarks>
+    private void HandOverWatches(List<ObservedPresence> observations)
+    {
+        foreach (var (place, leaver, leftAt) in _ownLeaves)
+        {
+            var stayer = Array.Find(_clients, c => WroteRecently(c)
+                && IsIn(c, place)
+                && c.Tracker.LocalUserId is { } other
+                && !string.Equals(other, leaver, StringComparison.Ordinal));
+
+            if (stayer?.Tracker.LocalUserId is not { } account)
+                continue;
+
+            // Added as they are, not through Report: with two clients staying, each would count what
+            // the other had said as already known, and nothing would be left to send.
+            foreach (var here in stayer.Tracker.SeenAgain(leftAt))
+            {
+                // Its log may not have read the leave yet.
+                if (string.Equals(here.SubjectId, leaver, StringComparison.Ordinal))
+                    continue;
+
+                stayer.Told.Add(here.SubjectId);
+                _stoppedInstances.Remove(place);
+                _openWatches[(account, place)] = (here.Instance, stayer.Tracker.LocalDisplayName);
+                observations.Add(here with { SignedInAs = account, Quiet = true });
             }
         }
     }

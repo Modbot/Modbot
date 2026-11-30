@@ -201,7 +201,10 @@ public sealed class SeveralClientsTests : IDisposable
         Write(LogB, Line("21:05:00", "[Behaviour] OnLeftRoom"), Left("21:05:00", "ada"), Left("21:05:00", "mod"), Left("21:05:00", "alt"));
         Write(LogA, Left("21:05:00", "alt"));
 
-        Assert.Equal([(PresenceKind.Left, "usr_alt")], Told(observer.Poll()));
+        // The leave, and then the client that stays saying who is there.
+        Assert.Equal(
+            [(PresenceKind.Left, "usr_alt"), (PresenceKind.PresenceObserved, "usr_ada"), (PresenceKind.PresenceObserved, "usr_mod")],
+            Told(observer.Poll()).OrderBy(t => t.Item1 != PresenceKind.Left).ThenBy(t => t.Item2, StringComparer.Ordinal));
         Assert.Equal(["usr_ada", "usr_mod"], RosterOf(observer, "111"));
     }
 

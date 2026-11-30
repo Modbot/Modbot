@@ -56,8 +56,10 @@ public enum PresenceKind
 /// can run several VRChat clients, and this is what says which of them saw it.
 /// </param>
 /// <param name="Quiet">
-/// A stop report owed for a client closed earlier, sent when the PC leaves the instance. True, but not
-/// news to the user, so it goes to the servers and the journal and not to the backup, voice or notices.
+/// Said to keep the servers right, not because something new happened: a stop report owed for a client
+/// closed earlier, sent when the PC leaves the instance, or the list of who is here, said again by a
+/// client that stays when another one leaves. True, but not news to the user, so it goes to the servers
+/// and the journal and not to the backup, voice or notices.
 /// </param>
 public sealed record ObservedPresence(
     PresenceKind Kind,
