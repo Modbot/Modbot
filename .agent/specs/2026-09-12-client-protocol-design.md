@@ -250,10 +250,12 @@ never to the Modbot Cloud backup. The server stores it in the fact's data under 
   clients have, all dated at the newest line among them, naming that client in `signedInAs`. The
   server removes the others by its ordinary rule, dated at the PC's last report before the list.
   The app waits until each settled client that stays has written more than a few seconds past the
-  stopped client's last line. It sends nothing when nobody is left over, because a repeated list
-  raises the alerts about flagged people again. It sends nothing for this either when no client on
-  the PC is left in the instance; `LogStopped` covers that, as before. The extra list goes to
-  servers and the app's own record of what was sent, not to voice, notices or the Cloud backup.
+  stopped client's last line, and until one of them is a client other than the stopped one: a
+  client that walked out and straight back is not answered by its own roster. It sends nothing when
+  nobody is left over, because a repeated list raises the alerts about flagged people again. It
+  sends nothing for this either when no client on the PC is left in the instance (`LogStopped`
+  covers that, as before), or when no group owns the instance. The extra list goes to servers and
+  the app's own record of what was sent, not to voice, notices or the Cloud backup.
 
 `LogStopped` (added 2026-09-14) means *VRChat's log stopped growing while I was in this instance*.
 The subject, also sent as `signedInAs`, is the account that client was signed in as: the moderator,

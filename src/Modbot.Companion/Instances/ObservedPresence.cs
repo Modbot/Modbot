@@ -83,7 +83,14 @@ public sealed record ObservedPresence(
     string? AvatarName = null,
     string? SignedInAs = null,
     bool Quiet = false,
-    bool OtherClientHere = false);
+    bool OtherClientHere = false)
+{
+    /// <summary>
+    /// A report from an arrival list about somebody this log had already shown leaving by the time
+    /// the list was made. It is still reported; the client just no longer has them to answer for.
+    /// </summary>
+    public bool LeftWhileArriving { get; init; }
+}
 
 /// <summary>One person in the moderator's instance, as the log last described them.</summary>
 /// <param name="UserId">Their VRChat id. Opaque; never validated for shape.</param>

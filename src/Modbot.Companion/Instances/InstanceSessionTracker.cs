@@ -381,7 +381,13 @@ public sealed class InstanceSessionTracker
             join.Timestamp,
             join.UserId,
             NullIfBlank(join.DisplayName),
-            instance));
+            instance)
+        {
+            LeftWhileArriving = !_userIdToDisplayName.ContainsKey(join.UserId),
+        })
+
+        // Made now: entering the next instance empties the roster straight after this returns.
+        .ToList();
     }
 
     private IEnumerable<ObservedPresence> Emit(

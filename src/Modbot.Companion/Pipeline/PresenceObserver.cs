@@ -68,7 +68,7 @@ public sealed record RunningClient(
 /// a client arriving beside another may be short, and is marked as such for the server
 /// (<see cref="ObservedPresence.OtherClientHere"/>). One of them stopping while another stays is not
 /// reported as a stop; see <c>ReportStops</c>. If it had told of somebody the ones that stay no
-/// longer have, one full list follows; see <c>ReportLeftOvers</c>. While more than one client is
+/// longer have, one full list follows in a group instance; see <c>ReportLeftOvers</c>. While more than one client is
 /// running, each one in a group instance also says once per visit that it is there itself, whatever
 /// the others have already said; see <c>ReportClientsHere</c>.</para>
 /// </remarks>
@@ -170,9 +170,11 @@ public sealed class PresenceObserver
 
         /// <summary>
         /// The people this log has said are here in new lines, whether or not another log had said
-        /// it first. Not the roster, which also holds people only history has mentioned.
+        /// it first, each with VRChat's timestamp on the latest time it said so. Not the roster,
+        /// which also holds people only history has mentioned, and never somebody this log has
+        /// already shown leaving.
         /// </summary>
-        public HashSet<string> Told { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, DateTime> Told { get; } = new(StringComparer.Ordinal);
 
         /// <summary>Whether this client has said, for its present stay, that it is here itself.</summary>
         public bool Announced;
@@ -219,7 +221,7 @@ public sealed class PresenceObserver
     private sealed record Unwatched(
         ClientLog Gone,
         (string World, string Instance) Place,
-        HashSet<string> Told,
+        Dictionary<string, DateTime> Told,
         DateTime LastWritten,
         bool WalkedOut);
 
@@ -616,15 +618,20 @@ public sealed class PresenceObserver
                 ? AlreadyKnownHere(log, observation)
                 : ReadInAnotherLog(log, observation);
 
-            if (observation.Kind is PresenceKind.Joined or PresenceKind.PresenceObserved)
-                log.Told.Add(observation.SubjectId);
+            if (observation.Kind is PresenceKind.Joined or PresenceKind.PresenceObserved
+                && !observation.LeftWhileArriving)
+            {
+                log.Told[observation.SubjectId] = observation.OccurredAtLocal;
+            }
             else if (observation.Kind is PresenceKind.Left)
+            {
                 log.Told.Remove(observation.SubjectId);
+            }
 
             var place = Place(observation.Instance);
 
             if (observation.Kind is PresenceKind.Left)
-                AccountForLeave(log, observation.SubjectId, place, repeated);
+                AccountForLeave(log, observation.SubjectId, place, observation.OccurredAtLocal, repeated);
 
             // Even when another log already reported the leave: the server ends the watch whoever says it.
             if (observation.Kind is PresenceKind.Left)
@@ -658,18 +665,19 @@ public sealed class PresenceObserver
     /// <summary>
     /// Somebody was reported leaving, so no client that stopped watching still has them to answer
     /// for. The first report of it also covers the other clients standing there: one that froze
-    /// before logging it must not count them as left over.
+    /// before logging it must not count them as left over. A leave from before a client said they
+    /// were here, as a log read late may hold, is an earlier visit and leaves that client's word be.
     /// </summary>
-    private void AccountForLeave(ClientLog log, string subject, (string World, string Instance) place, bool repeated)
+    private void AccountForLeave(
+        ClientLog log, string subject, (string World, string Instance) place, DateTime leftAt, bool repeated)
     {
-        if (!repeated)
-        {
-            foreach (var other in _clients.Where(c => c != log && IsIn(c, place)))
-                other.Told.Remove(subject);
-        }
+        var others = repeated ? [] : _clients.Where(c => c != log && IsIn(c, place)).Select(c => c.Told);
 
-        foreach (var gone in _unwatched.Where(u => u.Place == place))
-            gone.Told.Remove(subject);
+        foreach (var told in others.Concat(_unwatched.Where(u => u.Place == place).Select(u => u.Told)))
+        {
+            if (told.TryGetValue(subject, out var saidAt) && saidAt <= leftAt + SameHappeningWithin)
+                told.Remove(subject);
+        }
     }
 
     /// <summary>
@@ -690,7 +698,7 @@ public sealed class PresenceObserver
             return;
 
         _unwatched.Add(new Unwatched(
-            log, place, new HashSet<string>(log.Told, StringComparer.Ordinal), lastWritten, walkedOut));
+            log, place, new Dictionary<string, DateTime>(log.Told, StringComparer.Ordinal), lastWritten, walkedOut));
     }
 
     /// <summary>
@@ -704,7 +712,12 @@ public sealed class PresenceObserver
     /// them. Nobody who is still there can be on the wrong side of it, because it is every roster the
     /// clients that stay have, and a client that was there when somebody left reports the leave.</para>
     /// <para><strong>Only when somebody is left over.</strong> A repeated list raises the server's
-    /// alerts about flagged people again.</para>
+    /// alerts about flagged people again. And only in a group instance, the one kind a server hears
+    /// about.</para>
+    /// <para><strong>Never to answer for itself alone.</strong> A client that walked out and straight
+    /// back, read in one go, is not made good on by its own roster: until another client is settled
+    /// there the check waits, so a PC running one client does not send this list on that account.
+    /// </para>
     /// <para><strong>Only once the clients that stay have caught up.</strong> Each settled one must
     /// have written more than <see cref="SameHappeningWithin"/> past the last line of every client
     /// being checked, or its log may not yet hold the newest arrival. Until then, and while none of
@@ -735,6 +748,9 @@ public sealed class PresenceObserver
             if (settled.Count == 0 || settled.Any(c => c.LastLineWritten <= caughtUp))
                 continue;
 
+            if (gone.All(u => settled.All(c => c == u.Gone)))
+                continue;
+
             var latest = settled[0].LastLineWritten!.Value;
             var here = new Dictionary<string, (ObservedPresence Person, ClientLog SeenBy)>(StringComparer.Ordinal);
 
@@ -747,10 +763,14 @@ public sealed class PresenceObserver
                 }
             }
 
-            var leftOver = gone.Any(u => u.Told.Any(subject => !here.ContainsKey(subject)));
+            var leftOver = gone.Any(u => u.Told.Keys.Any(subject => !here.ContainsKey(subject)));
             _unwatched.RemoveAll(u => u.Place == place);
 
             if (!leftOver || here.Count == 0)
+                continue;
+
+            var instance = here.Values.First().Person.Instance;
+            if (!instance.IsGroupInstance)
                 continue;
 
             ReplacedLists(place);
@@ -760,11 +780,11 @@ public sealed class PresenceObserver
 
             foreach (var (subject, (person, seenBy)) in here)
             {
-                seenBy.Told.Add(subject);
+                seenBy.Told[subject] = latest;
                 observations.Add(person with { SignedInAs = speaker.Tracker.LocalUserId, Quiet = true });
             }
 
-            if (speaker.Tracker.LocalUserId is { } account && here.Values.First().Person.Instance is { IsGroupInstance: true } instance)
+            if (speaker.Tracker.LocalUserId is { } account)
                 _openWatches[(account, place)] = (instance, speaker.Tracker.LocalDisplayName);
         }
     }
@@ -791,7 +811,7 @@ public sealed class PresenceObserver
 
         if (_clients.Any(other => other != log
             && IsLiveIn(other, place)
-            && other.Told.Contains(observation.SubjectId)))
+            && other.Told.ContainsKey(observation.SubjectId)))
         {
             return true;
         }

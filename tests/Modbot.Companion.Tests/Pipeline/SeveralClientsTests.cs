@@ -1132,6 +1132,111 @@ public sealed class SeveralClientsTests : IDisposable
         Assert.Empty(Seen(KeepWriting(observer, 3, [.. Enumerable.Range(0, clients).Select(LogOf)])));
     }
 
+    /// <summary>
+    /// Bo leaves while the second client is still arriving, and the first one's log has already told
+    /// of it. The second never had Bo to answer for, however it stops watching.
+    /// </summary>
+    [Theory]
+    [InlineData("walks out")]
+    [InlineData("freezes")]
+    [InlineData("is relaunched")]
+    public void SomebodyWhoLeftWhileAClientWasArriving_IsNotLeftOverWhenItStops(string howItStops)
+    {
+        var closed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var observer = new PresenceObserver(
+            new VRChatLogTail(_directory, heldByWriter: file => !closed.Contains(Path.GetFileName(file))), _clock);
+        Assert.Empty(observer.Poll());
+        Write(LogA, FirstArrival);
+        Write(LogA, Joined("21:00:20", "bo"));
+        observer.Poll();
+
+        Write(LogA, Joined("21:01:00", "alt"), Left("21:01:03", "bo"));
+        Write(
+            LogB,
+            Joining("21:01:00", First),
+            Joined("21:01:00", "ada"),
+            Joined("21:01:00", "bo"),
+            Joined("21:01:00", "mod"),
+            Left("21:01:03", "bo"),
+            Joined("21:01:05", "alt"),
+            IsLocal("21:01:05", "alt"));
+        observer.Poll();
+
+        string[] stillWriting = [LogA];
+
+        if (howItStops == "walks out")
+        {
+            Write(LogB, WalkingOut("21:02:00", "ada", "mod", "alt"));
+            Write(LogA, Left("21:02:00", "alt"));
+            Assert.Equal([(PresenceKind.Left, "usr_alt")], Told(Seen(observer.Poll())));
+            stillWriting = [LogA, LogB];
+        }
+        else if (howItStops == "is relaunched")
+        {
+            closed.Add(Path.GetFileName(LogB));
+            Write(LogA, Frame("21:20:00"));
+            Write(LogC, Frame("21:20:00"));
+            Assert.Empty(Seen(observer.Poll()));
+            stillWriting = [LogA, LogC];
+        }
+
+        Assert.Empty(Seen(KeepWriting(observer, 5, stillWriting)));
+    }
+
+    /// <summary>
+    /// A PC with one client: it walks out and straight back into the same instance, now empty, before
+    /// the log is next read. It has nobody else's list to make good on.
+    /// </summary>
+    [Fact]
+    public void OneClientOutAndBackIntoAnEmptiedInstanceInOneRead_SendsNoList()
+    {
+        var observer = Observer();
+        Assert.Empty(observer.Poll());
+        Write(LogA, FirstArrival);
+        observer.Poll();
+
+        Write(LogA, WalkingOut("21:05:00", "ada", "mod"));
+        Write(LogA, Arrival("21:05:05", First, "mod"));
+        var read = observer.Poll();
+        Assert.Equal([(PresenceKind.Left, "usr_mod"), (PresenceKind.Joined, "usr_mod")], Told(read));
+
+        Assert.Empty(KeepWriting(observer, 3, LogA));
+    }
+
+    /// <summary>No group owns the instance, so there is no list to make good on.</summary>
+    [Fact]
+    public void AFrozenWatcherInAnInstanceNoGroupOwns_SendsNoFullList()
+    {
+        var observer = Observer();
+        Assert.Empty(observer.Poll());
+        Write(LogA, Arrival("21:00:00", NoGroup, "mod", "ada", "bo"));
+        observer.Poll();
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        Write(LogB, Arrival("21:01:00", NoGroup, "alt", "ada", "mod", "zed"));
+        observer.Poll();
+
+        Assert.Empty(Seen(KeepWriting(observer, 5, LogB)));
+    }
+
+    /// <summary>
+    /// A third log is read late and tells of Bo leaving before Bo came in again as the frozen watcher
+    /// saw. That old leave does not answer for the later arrival.
+    /// </summary>
+    [Fact]
+    public void AnEarlierLeaveReadLate_DoesNotAnswerForALaterArrival()
+    {
+        var observer = ASecondClientArrivesBesideAFrozenOne();
+
+        Write(LogC, Arrival("20:59:40", First, "dee", "bo"));
+        Write(LogC, Left("20:59:50", "bo"));
+        observer.Poll();
+
+        var told = Seen(KeepWriting(observer, 4, LogB, LogC));
+
+        Assert.DoesNotContain(told, o => o.SubjectId == "usr_bo");
+        Assert.Contains(told, o => o.SubjectId == "usr_zed" && !o.OtherClientHere);
+    }
+
     /// <summary>A third client in an instance of its own has no part in the first one's list.</summary>
     [Fact]
     public void AMixOfInstances_LeavesTheOtherInstanceAlone()
