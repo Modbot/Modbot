@@ -251,11 +251,11 @@ public readonly record struct PlacedTarget(OverlayTarget Target, Rect Bounds);
 /// </remarks>
 public static class OverlayTargets
 {
-    /// <summary>Every target in the tree, with its bounds in the root's coordinates, outermost first.</summary>
-    /// <remarks>
-    /// The root's own place in its parent is counted in. For a root drawn inside a window, such as a
-    /// desktop window's edit bar, a point given to <see cref="At"/> is measured from that parent.
-    /// </remarks>
+    /// <summary>
+    /// Every target in the tree, outermost first, with its bounds measured from the root's parent:
+    /// the root's own place in it is counted in. Only for a root at 0,0 there, or with no parent,
+    /// are they also the root's own coordinates.
+    /// </summary>
     public static IReadOnlyList<PlacedTarget> Find(Visual root)
     {
         ArgumentNullException.ThrowIfNull(root);
@@ -265,7 +265,12 @@ public static class OverlayTargets
         return found;
     }
 
-    /// <summary>The deepest target under a point in the root's coordinates, or null.</summary>
+    /// <summary>
+    /// The deepest target under a point, or null. The point is measured from the root's parent, as
+    /// <see cref="Find"/>'s bounds are. A point measured from the root itself misses by the root's
+    /// place in that parent, so it is right only for a root at 0,0 there, or with no parent. A
+    /// desktop window's edit bar is not at 0,0.
+    /// </summary>
     public static OverlayTarget? At(Visual root, Point point)
     {
         OverlayTarget? deepest = null;

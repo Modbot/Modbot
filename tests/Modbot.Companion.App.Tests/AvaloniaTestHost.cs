@@ -37,11 +37,16 @@ internal static class AvaloniaTestHost
     /// <remarks>
     /// One at a time because <c>RunJobs</c>, which the tests and the headless mouse and key presses
     /// call, runs whatever is waiting on the thread. Another test left waiting there would run whole
-    /// in the middle of this one, and keyboard focus is shared: it took it from this one. Not to be
-    /// called from inside <paramref name="work"/>, which would wait for its own turn to end.
+    /// in the middle of this one, and keyboard focus is shared: it took it from this one. A call
+    /// from inside <paramref name="work"/> throws, because it would wait for its own turn to end.
     /// </remarks>
     public static void Run(Action work)
     {
+        // Thrown before the wait: waiting here would hang this test and every one after it, with
+        // nothing to say why.
+        if (Ui.Value.CheckAccess())
+            throw new InvalidOperationException("AvaloniaTestHost.Run was called from inside another Run.");
+
         lock (Turn)
             Ui.Value.Invoke(work);
     }

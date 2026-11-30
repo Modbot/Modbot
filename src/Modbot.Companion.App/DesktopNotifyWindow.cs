@@ -769,6 +769,8 @@ internal sealed class DesktopNotifyWindow : Window
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
 
+        // At wants a point measured from the root's parent. One measured from the root is the same
+        // only because the cards sit at 0,0 in what holds them.
         if (Clicks.ButtonsAnswer
             && _cards.Content is Visual root
             && OverlayTargets.At(root, e.GetPosition(root)) is OverlayTarget.AnswerPopUp answer)
@@ -971,6 +973,8 @@ internal sealed class DesktopNotifyWindow : Window
             return;
 
         _mouse = e.GetPosition(_cards);
+
+        // From the root is right here only because the cards sit at 0,0 in what holds them.
         var under = OverlayTargets.At(root, e.GetPosition(root));
         Light(Lit.Lights(under, editMode: true) ? under : null);
     }

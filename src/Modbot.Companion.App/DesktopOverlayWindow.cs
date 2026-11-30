@@ -1520,6 +1520,8 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
             return;
 
         _mouse = e.GetPosition(_panel);
+
+        // From the root is right here only because the panel sits at 0,0 in what holds it.
         var under = OverlayTargets.At(root, e.GetPosition(root));
         Light(Lit.Lights(under, editMode: true) ? under : null);
     }
@@ -1565,7 +1567,8 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
             return;
 
         // The same lookup a controller's ray uses, on the same tagged controls, with a mouse
-        // position instead of a point on a texture.
+        // position instead of a point on a texture. From the root is right here only because the panel
+        // sits at 0,0 in what holds it: At wants a point measured from the root's parent.
         var target = OverlayTargets.At(root, e.GetPosition(root));
 
         // The list's own arrow is this window's business, as it is the headset panel's: the list glides
