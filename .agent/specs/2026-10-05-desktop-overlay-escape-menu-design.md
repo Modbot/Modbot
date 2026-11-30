@@ -124,8 +124,8 @@ Nine screenshots of VRChat's desktop UI were kept as reference (not committed). 
 ### 3.2 What it is
 
 One bubble, **the fifth slot of VRChat's row, directly after Y**, with the same icon size, label
-pill, label text height and top as the others. It shows Modbot's face, in the grey of VRChat's
-icons, and the current shortcut written the way VRChat writes its own labels (`F1`, or
+pill, label text height and top as the others. It shows an eye, light grey with a thin dark edge
+so it can be seen over a white world, and the current shortcut written the way VRChat writes its own labels (`F1`, or
 `Ctrl+Alt+M`). It turns Modbot purple (the icon white) while the desktop overlay is open. Clicking
 it opens and closes the overlay, the same as the key. It carries no sentence of text (`CLAUDE.md`:
 controls, not explanations). The idle label pill is VRChat's near-black, `#0A040C` (about
