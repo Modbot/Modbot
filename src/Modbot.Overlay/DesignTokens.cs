@@ -209,14 +209,17 @@ public sealed class DesignTokens
     public Density Density { get; }
 
     /// <summary>
-    /// "IBM Plex Sans", with the same fallback chain the web UI uses.
+    /// "IBM Plex Sans", and the embedded Inter where that isn't installed.
     /// </summary>
     /// <remarks>
-    /// An embedded face backs it up, so nothing depends on what fonts the machine happens to have
-    /// and nothing is ever fetched from a font CDN — a renderer reaching out to the network for a
-    /// typeface is a call this program has no business making.
+    /// <para>An embedded face backs it up, so nothing depends on what fonts the machine happens to
+    /// have and nothing is ever fetched from a font CDN — a renderer reaching out to the network
+    /// for a typeface is a call this program has no business making.</para>
+    /// <para>The embedded face has to be named here, by the address
+    /// <see cref="OverlayHost.ConfigureAvalonia{TApp}"/> registers it under: registering it alone
+    /// draws nothing in it. A mistyped address is skipped without a word and the next name wins.</para>
     /// </remarks>
-    public const string FontFamily = "IBM Plex Sans, Segoe UI, system-ui, sans-serif";
+    public const string FontFamily = "IBM Plex Sans, fonts:Inter#Inter, Segoe UI, system-ui, sans-serif";
 
     /// <summary>
     /// A monospaced face for ids and counts.
