@@ -62,6 +62,13 @@ public sealed class DeviceLocations
     /// </remarks>
     public static readonly TimeSpan RememberedFor = TimeSpan.FromMinutes(10);
 
+    /// <summary>
+    /// The most instances remembered for one device. Far more than one PC runs clients for, so it
+    /// only stops a client that keeps naming new instances from growing the set without end. The
+    /// one reported longest ago makes way.
+    /// </summary>
+    public const int MaxInstancesPerDevice = 32;
+
     private readonly Dictionary<Guid, List<Place>> _known = [];
     private readonly Lock _gate = new();
     private readonly AutomaticRoleSignal? _signal;
@@ -91,7 +98,8 @@ public sealed class DeviceLocations
         lock (_gate)
         {
             changed = Sweep(now);
-            Refresh(PlacesOf(deviceId), instanceId, Named(worldId), now, ref changed);
+            var places = PlacesOf(deviceId);
+            Trim(places, keep: Refresh(places, instanceId, Named(worldId), now, ref changed));
         }
 
         Tell(changed);
@@ -334,6 +342,15 @@ public sealed class DeviceLocations
         // the one before. Only an instance this account was in can be dropped here.
         if (places.RemoveAll(other => other != here && other.Accounts.Remove(account) && other.Accounts.Count == 0) > 0)
             changed = true;
+
+        Trim(places, keep: here);
+    }
+
+    // Only ever follows an addition, which has already marked the set as changed.
+    private static void Trim(List<Place> places, Place keep)
+    {
+        while (places.Count > MaxInstancesPerDevice)
+            places.Remove(places.Where(place => place != keep).MinBy(place => place.At)!);
     }
 
     private void ReplaceAll(Guid deviceId, string instanceId, string? worldId, DateTimeOffset now, ref bool changed)

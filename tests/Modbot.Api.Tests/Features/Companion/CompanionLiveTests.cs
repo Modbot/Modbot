@@ -256,7 +256,10 @@ public class CompanionLiveTests
 
         var locations = host.Services.GetRequiredService<DeviceLocations>();
         Assert.True(locations.IsIn(deviceId, Instance, host.Clock.UtcNow, OtherWorld));
-        Assert.False(locations.IsIn(deviceId, Instance, host.Clock.UtcNow, World));
+
+        // A subscribe names no account, so it cannot say that the PC has left the other one:
+        // another of its VRChat clients may still be there.
+        Assert.True(locations.IsIn(deviceId, Instance, host.Clock.UtcNow, World));
     }
 
     [Fact]

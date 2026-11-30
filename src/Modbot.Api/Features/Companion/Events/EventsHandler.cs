@@ -335,9 +335,10 @@ public static class EventsHandler
     /// ends with where they ended up; events of the same time keep the order of the list, which is
     /// the order the client observed them in. A stopped log means no client of this PC is left in
     /// that instance, so it is forgotten rather than offered more alerts for it; an app that names
-    /// no account runs one client, which can then see nowhere.
+    /// no account runs one client, which can then see nowhere. A saved clip can be sent long after
+    /// its client has moved on, so it moves no client: its instance is only added or refreshed.
     /// </remarks>
-    private static void NoteWhere(
+    public static void NoteWhere(
         DeviceLocations locations, Guid deviceId, IReadOnlyList<FactRecord> facts, DateTimeOffset now)
     {
         foreach (var fact in facts.OrderBy(f => f.OccurredAt))
@@ -353,6 +354,10 @@ public static class EventsHandler
                     locations.Forget(deviceId);
                 else
                     locations.Forget(deviceId, instance, fact.WorldId);
+            }
+            else if (fact.Type == FactType.InstanceClipSaved)
+            {
+                locations.Record(deviceId, instance, now, fact.WorldId);
             }
             else if (fact.Type == FactType.InstanceLeft)
             {

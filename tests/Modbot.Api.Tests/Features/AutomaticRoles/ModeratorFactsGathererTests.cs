@@ -76,13 +76,14 @@ public class ModeratorFactsGathererTests
         await db.SaveChangesAsync(ct);
     }
 
-    private async Task<ModeratorFacts> GatherAsync(FakeClock clock, Guid user, AutomaticRole rule, CancellationToken ct)
+    private async Task<ModeratorFacts> GatherAsync(
+        FakeClock clock, Guid user, AutomaticRole rule, CancellationToken ct, DeviceLocations? locations = null)
     {
         await using var db = _db.NewContext();
         var gatherer = new ModeratorFactsGatherer(
             db,
             clock,
-            new DeviceLocations(),
+            locations ?? new DeviceLocations(),
             new CompanionConnections(),
             new ClipSettingsReports(),
             new ClipRequestStore(db));
@@ -265,6 +266,55 @@ public class ModeratorFactsGathererTests
 
         Assert.False(facts.IsModerator);
         Assert.False(facts.CompanionRunning);
+    }
+
+    [Fact]
+    public async Task AnyOfTheInstancesAPcIsInCountsAsBeingInAGroupInstance()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (clock, moderator, _) = await StartAsync(ModbotPermissions.Ban, ct);
+
+        var group = $"grp_{Guid.NewGuid():N}";
+        var number = Guid.NewGuid().ToString("N");
+        var device = Guid.NewGuid();
+
+        await using (var db = _db.NewContext())
+        {
+            var settings = await db.GetSettingsAsync(ct);
+            settings.ManagedGroupId = group;
+            db.CompanionDevices.Add(new CompanionDeviceRecord
+            {
+                Id = device,
+                TokenHash = Guid.NewGuid().ToString("N"),
+                IssuedToUserId = moderator.Id,
+                IssuedAt = Noon.AddDays(-1),
+                LastSeenAt = Noon,
+            });
+            db.VRChatInstances.Add(new VRChatInstance
+            {
+                Id = Guid.NewGuid(),
+                Location = $"wrld_a:{number}",
+                WorldId = "wrld_a",
+                VRChatInstanceId = number,
+                GroupId = group,
+                Type = "group",
+                OpenedAt = Noon.AddHours(-1),
+                LastSeenAt = Noon,
+            });
+            await db.SaveChangesAsync(ct);
+        }
+
+        // Three VRChat clients on one PC. Only the third is in the group's instance.
+        var locations = new DeviceLocations();
+        locations.RecordReport(device, "11111", Noon, "wrld_a", "usr_one");
+        locations.RecordReport(device, "22222", Noon, "wrld_a", "usr_two");
+        locations.RecordReport(device, number, Noon, "wrld_a", "usr_three");
+
+        Assert.True((await GatherAsync(clock, moderator.Id, new AutomaticRole(), ct, locations)).InGroupInstance);
+
+        locations.RecordLeave(device, number, Noon, "wrld_a", "usr_three", "usr_three");
+
+        Assert.False((await GatherAsync(clock, moderator.Id, new AutomaticRole(), ct, locations)).InGroupInstance);
     }
 
     private async Task<ModbotUser> CreateColleagueAsync(CancellationToken ct)
