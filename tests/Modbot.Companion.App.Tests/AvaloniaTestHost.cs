@@ -31,8 +31,20 @@ internal static class AvaloniaTestHost
 
     private static readonly Lazy<Dispatcher> Ui = new(Start, LazyThreadSafetyMode.ExecutionAndPublication);
 
-    /// <summary>Runs <paramref name="work"/> on the Avalonia thread.</summary>
-    public static void Run(Action work) => Ui.Value.Invoke(work);
+    private static readonly Lock Turn = new();
+
+    /// <summary>Runs <paramref name="work"/> on the Avalonia thread, one caller at a time.</summary>
+    /// <remarks>
+    /// One at a time because <c>RunJobs</c>, which the tests and the headless mouse and key presses
+    /// call, runs whatever is waiting on the thread. Another test left waiting there would run whole
+    /// in the middle of this one, and keyboard focus is shared: it took it from this one. Not to be
+    /// called from inside <paramref name="work"/>, which would wait for its own turn to end.
+    /// </remarks>
+    public static void Run(Action work)
+    {
+        lock (Turn)
+            Ui.Value.Invoke(work);
+    }
 
     private static Dispatcher Start()
     {
