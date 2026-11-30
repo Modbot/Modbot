@@ -227,19 +227,32 @@ means *this person was here when I arrived*, arrival time unknown and earlier. I
 `occurredBefore` upper bound because there isn't one — the lower bound is unknown, not the upper.
 
 `LogStopped` (added 2026-09-14) means *VRChat's log stopped growing while I was in this instance*.
-The subject is the moderator themselves, `occurredAt` is VRChat's timestamp on the last line the
-log wrote, and `data` carries the moderator's display name when it is known. The server stores it
-as `vrchat.instance.log-stopped` and uses it to end that moderator's watch of the room (M3 §7.4).
+The subject, also sent as `signedInAs`, is the account that client was signed in as: the moderator,
+or another account they run on that PC. `occurredAt` is VRChat's timestamp on the last line the log
+wrote, or a later one when another client on the PC was still there after it, and `data` carries
+that account's display name when it is known. The server stores it as `vrchat.instance.log-stopped`
+and uses it to end every watch the PC has in that instance (M3 §7.4). When it is about another
+instance, it never ends a watch kept for a named account: a client that really moved reports from
+the new instance first, and a late report says nothing about where it is now. A watch with no named
+account is still ended by any report from the PC elsewhere.
 
 - **Sent once per stop.** The client notices after `PresenceObserver.InstanceStaleAfter` (two
   minutes, about twelve of the frame-rate lines VRChat writes every ten seconds — research note
-  §1.0) and says so once. It says nothing more while the log stays stopped.
+  §1.0) and says so once. It says nothing more while the log stays stopped. It says nothing while
+  another running client on the PC is still in that instance.
+- **Sometimes owed and sent late.** A client closed while another stayed, or restarted into another
+  account, can leave an account that reported from the instance with no stop said and no leave of
+  its own seen. Once no client on the PC that is still writing stands in that instance, the app sends
+  one `LogStopped` naming such an account, without waiting for a log of its own to go stale. So it
+  can name a second account, and can follow another client's normal leave. One per instance is
+  enough. It is not sent while a log that is still writing has not yet said which account it is.
 - **Not a heartbeat.** Nothing is sent while the log is growing. The rejected "still here" report
   stays rejected, for the reason recorded on the server's `DeviceLocations`: a moderator's
   whereabouts are a by-product of what they observe, never something reported on a timer.
-- **Only for a stop worth reporting.** The log must have grown while the client was running (a
-  file that was already dead at startup is last night's session), the moderator must be settled
-  in an instance, and their own id must be known.
+- **Only for a stop worth reporting.** For a stopped log: it must have grown while the client was
+  running (a file that was already dead at startup is last night's session), it must be settled
+  in an instance, and its own account id must be known. A late one is owed only for a group
+  instance an account reported from while the app was running.
 - **When the log starts again** in the same file — a slept laptop, a paused VM — the client sends
   its current roster once as `InstancePresenceObserved`, dated at the first new line, moderator
   included. The server ended the watch at the stop, and this is how it learns the watch started

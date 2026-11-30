@@ -282,13 +282,15 @@ From what it recognises, and from what you do in it, the client builds six kinds
 | Already there | Someone was in the instance when you arrived. |
 | Left | Someone left. |
 | Changed avatar | Someone switched avatar. Carries the avatar's name. |
-| Log stopped | VRChat's log stopped growing for about two minutes while you were in an instance. Names you, and is sent once per stop. It is not sent while another VRChat of yours is still in that instance. |
+| Log stopped | VRChat's log stopped growing for about two minutes while you were in an instance. Names the account that VRChat was signed in as, and is sent once per stop. It is not sent while another VRChat of yours is still in that instance. If a VRChat was closed, or restarted on another account, with no leave or log stop reported for its account, this can be sent later, when this PC leaves the instance. It can then name another of your accounts. |
 | Clip saved | You saved a [clip](/companion/clips) in the instance. Names you, and carries the file's SHA-256 and size — never the clip, its name or where it is on your PC. Only sent if you ticked **Tell the group's Modbot when I save a clip**, and never to Modbot Cloud. The server keeps it only if it names the VRChat account linked to your Modbot account. |
 
 Each event carries a random event id, its type, the time it happened (adjusted to the server's
 clock), the person's VRChat user id and display name, the world id, the instance id and the group
-that owns the instance. The instance id never includes the secret part of an instance's address
-that would let someone join it.
+that owns the instance. When the client knows it, an event also carries the VRChat user id of the
+account that VRChat is signed in as, including on events about other people. It goes to your group's
+Modbot only: the Modbot Cloud backup leaves it out. The instance id never includes the secret part
+of an instance's address that would let someone join it.
 
 A server only ever gets events for **its own group's instances**. The group is written inside
 VRChat's instance address, so the client decides this on your PC with no lookup. Public,

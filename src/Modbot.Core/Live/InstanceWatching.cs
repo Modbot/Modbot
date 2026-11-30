@@ -98,7 +98,10 @@ public sealed record InstancePeople(
 /// reports it (two reports of one leave are stored once, so the stored one may be somebody else's);
 /// the device saying VRChat's log stopped here, which the app only says when none of its running
 /// clients is left; that client reporting from a different instance; its account's presence turning
-/// up in a different instance; the instance closing.</para>
+/// up in a different instance; the instance closing. For a client that named its account, "log
+/// stopped" from a different instance never ends the watch. A client that really moved reports from
+/// the new instance first, which has already ended the old watch. And the app can send that report
+/// late, about a client closed earlier, so it says nothing about here, like a leave elsewhere.</para>
 /// <para><strong>A device's unnamed watch</strong> (reports naming no account) keeps the older
 /// rule: its account is the device's owner, only that device's reports of the owner leaving count,
 /// and any report from the device elsewhere ends it. It also ends when the device reports a client's
@@ -239,11 +242,13 @@ public static class InstanceWatching
                         continue;
                     }
                 }
-                else if (!mayBeThisClient && !(aboutTheAccount && IsPresent(mark.Type)))
+                else if ((signedInAs is not null && mark.Type == FactType.InstanceLogStopped)
+                    || (!mayBeThisClient && !(aboutTheAccount && IsPresent(mark.Type))))
                 {
                     // Elsewhere: this client reporting from another instance is it having moved,
                     // and so is its account's presence turning up in one. A leave somewhere else
-                    // says nothing about here.
+                    // says nothing about here, and for a named client nor does a log stopping
+                    // there, which the app can say late, after the client has moved here.
                     continue;
                 }
 
