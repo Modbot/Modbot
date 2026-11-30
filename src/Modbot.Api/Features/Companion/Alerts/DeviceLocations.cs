@@ -29,7 +29,8 @@ namespace Modbot.Api.Features.Companion.Alerts;
 /// other instance. A client's own leave takes it out of the instance it left, whichever of the PC's
 /// logs reported it. An instance that had accounts and has none left is dropped; one where another
 /// client of the PC is known to be stays. An app built before events named an account runs one
-/// client, so each of its reports replaces the whole set.</para>
+/// client, so each of its reports replaces the whole set. The exception is a saved clip: one with
+/// no account drops nothing, because it can be sent long after the client has moved on.</para>
 /// <para>A report that VRChat's log stopped (<c>LogStopped</c>) says that no running client of the
 /// PC is left in the instance it names. It may be a late one, dated when the PC left, so that one
 /// instance is forgotten and the others stay. From an app that names no account it forgets the whole
@@ -68,6 +69,13 @@ public sealed class DeviceLocations
     /// one reported longest ago makes way.
     /// </summary>
     public const int MaxInstancesPerDevice = 32;
+
+    /// <summary>
+    /// The most accounts remembered in one of a device's instances. Far more than one PC runs
+    /// clients for, so it only stops a device that keeps naming new accounts from growing the set
+    /// without end. An account past it still places the instance, but is not remembered there.
+    /// </summary>
+    public const int MaxAccountsPerInstance = 32;
 
     private readonly Dictionary<Guid, List<Place>> _known = [];
     private readonly Lock _gate = new();
@@ -336,7 +344,8 @@ public sealed class DeviceLocations
         List<Place> places, string instanceId, string? worldId, DateTimeOffset now, string account, ref bool changed)
     {
         var here = Refresh(places, instanceId, worldId, now, ref changed);
-        here.Accounts.Add(account);
+        if (here.Accounts.Count < MaxAccountsPerInstance)
+            here.Accounts.Add(account);
 
         // One client is in one instance, so a client that moved without a leave is taken out of
         // the one before. Only an instance this account was in can be dropped here.

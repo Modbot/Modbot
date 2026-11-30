@@ -225,6 +225,20 @@ public class DeviceLocationsTests
     }
 
     [Fact]
+    public void AnInstanceRemembersAtMostSoManyAccounts()
+    {
+        for (var i = 0; i <= DeviceLocations.MaxAccountsPerInstance; i++)
+            Report($"usr_{i}", X);
+
+        // The one past the cap was never remembered, so it does not hold the instance once
+        // all the others have left.
+        for (var i = 0; i < DeviceLocations.MaxAccountsPerInstance; i++)
+            Leave($"usr_{i}", X, reportedBy: $"usr_{i}");
+
+        AssertIn(0);
+    }
+
+    [Fact]
     public void TheCapHoldsForReportsThatNameAnAccountToo()
     {
         // A new account each time, so no report moves a client out of an earlier instance.
