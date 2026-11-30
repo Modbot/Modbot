@@ -29,8 +29,9 @@ public class InstanceWatchingTests
         Guid? device = null,
         string instance = "1001",
         string world = "wrld_a",
-        string? name = null)
-        => new(type, subject, T0.AddMinutes(minutes), world, instance, device, name);
+        string? name = null,
+        string? signedInAs = null)
+        => new(type, subject, T0.AddMinutes(minutes), world, instance, device, name, signedInAs);
 
     private static InstancePeople Work(DateTimeOffset? closedAt, params PresenceMark[] marks)
         => InstanceWatching.Work(Instance, marks, Owners, closedAt);
@@ -404,5 +405,279 @@ public class InstanceWatchingTests
         ]);
 
         Assert.DoesNotContain(people.Here, p => p.UserId == "usr_old");
+    }
+
+    // ---- One PC, several VRChat clients. Ada's PC runs three, signed in as usr_ada, usr_alt and
+    // usr_third; each device and account is watched on its own, and every watch is Ada's.
+
+    private const string ClientHere = FactType.InstanceClientHere;
+
+    private const string Owner = "usr_ada";
+    private const string Alt = "usr_alt";
+    private const string Third = "usr_third";
+
+    private static readonly InstanceKey Other = new("wrld_a", "2002");
+
+    /// <summary>A report from the client on Ada's PC that is signed in as <paramref name="account"/>.</summary>
+    private static PresenceMark From(string account, string type, string subject, double minutes, string instance = "1001")
+        => M(type, subject, minutes, AdaDevice, instance, signedInAs: account);
+
+    private static InstancePeople Ask(InstanceKey instance, params PresenceMark[] marks)
+        => InstanceWatching.Work(instance, marks, Owners, closedAt: null);
+
+    private static PresenceMark[] ThreeClientsIn1001() =>
+    [
+        From(Owner, Joined, Owner, 0),
+        From(Alt, ClientHere, Alt, 1),
+        From(Third, ClientHere, Third, 2),
+    ];
+
+    [Fact]
+    public void AClientHereReportAlone_StartsAWatch_CreditedToTheDevicesOwner()
+    {
+        var people = Work(null, From(Alt, ClientHere, Alt, 0));
+
+        var watcher = Assert.Single(people.Watching);
+        Assert.Equal(Owner, watcher.UserId);
+        Assert.Contains(people.Here, p => p.UserId == Alt && !p.SeenArriving);
+    }
+
+    [Fact]
+    public void ThreeClientsInOneInstance_AreOneModeratorWatching_FromTheEarliest()
+    {
+        var people = Work(null, ThreeClientsIn1001());
+
+        var watcher = Assert.Single(people.Watching);
+        Assert.Equal(Owner, watcher.UserId);
+        Assert.Equal(T0, watcher.Since);
+        Assert.Equal([Owner, Alt, Third], people.Here.Select(p => p.UserId));
+        Assert.Equal(
+            [Owner, Alt, Third],
+            InstanceWatching.PossibleWatchers(Instance, ThreeClientsIn1001(), Owners));
+    }
+
+    [Theory]
+    [InlineData(Owner, Alt, 2)]
+    [InlineData(Owner, Third, 1)]
+    [InlineData(Alt, Third, 0)]
+    public void ThreeClients_TwoLeave_TheThirdKeepsTheWatch(string first, string second, int remainingSince)
+    {
+        // The first leave is reported by its own client, the second by the client that stays.
+        var stays = new[] { Owner, Alt, Third }.Single(a => a != first && a != second);
+
+        var people = Work(null,
+        [
+            .. ThreeClientsIn1001(),
+            From(first, Left, first, 10),
+            From(stays, Left, second, 11),
+        ]);
+
+        var watcher = Assert.Single(people.Watching);
+        Assert.Equal(T0.AddMinutes(remainingSince), watcher.Since);
+        Assert.Equal([stays], people.Here.Select(p => p.UserId));
+    }
+
+    [Fact]
+    public void AllThreeClientsLeaving_EndsTheWatch_AtTheLastLeave()
+    {
+        var people = Work(null,
+        [
+            .. ThreeClientsIn1001(),
+            From(Owner, Left, Owner, 10),
+            From(Alt, Left, Alt, 20),
+            From(Third, Left, Third, 30),
+        ]);
+
+        Assert.False(people.IsWatched);
+        Assert.Equal(T0.AddMinutes(30), people.LastWatchedAt);
+    }
+
+    /// <summary>Nothing is ever reported from where it went: the leave is all there is.</summary>
+    [Fact]
+    public void OneOfThreeLeavingForAnUnreportedPlace_EndsOnlyItsOwnWatch()
+    {
+        PresenceMark[] marks = [.. ThreeClientsIn1001(), From(Alt, Left, Alt, 10)];
+
+        Assert.True(Ask(Instance, marks).IsWatched);
+        Assert.False(Ask(Other, marks).IsWatched);
+
+        // Only Alt had been in: its leave alone ends the watch.
+        Assert.False(Work(null, From(Alt, ClientHere, Alt, 0), From(Alt, Left, Alt, 10)).IsWatched);
+    }
+
+    [Fact]
+    public void TwoClientsInOneInstanceAndOneInAnother_BothAreWatched()
+    {
+        PresenceMark[] marks =
+        [
+            From(Owner, Joined, Owner, 0),
+            From(Alt, ClientHere, Alt, 1),
+            From(Third, Joined, Third, 2, "2002"),
+        ];
+
+        Assert.Equal(Owner, Assert.Single(Ask(Instance, marks).Watching).UserId);
+        Assert.Equal(Owner, Assert.Single(Ask(Other, marks).Watching).UserId);
+
+        // One of the two in the first leaves; both instances stay watched.
+        PresenceMark[] afterOne = [.. marks, From(Alt, Left, Alt, 10)];
+        Assert.True(Ask(Instance, afterOne).IsWatched);
+        Assert.True(Ask(Other, afterOne).IsWatched);
+
+        // The other leaves too. Only the instance with the third client is still watched.
+        PresenceMark[] afterBoth = [.. afterOne, From(Owner, Left, Owner, 11)];
+        Assert.False(Ask(Instance, afterBoth).IsWatched);
+        Assert.True(Ask(Other, afterBoth).IsWatched);
+    }
+
+    [Fact]
+    public void ThreeClientsInThreeInstances_AreThreeSeparateWatches()
+    {
+        PresenceMark[] marks =
+        [
+            From(Owner, Joined, Owner, 0),
+            From(Alt, Joined, Alt, 1, "2002"),
+            From(Third, Joined, Third, 2, "3003"),
+        ];
+
+        foreach (var number in new[] { "1001", "2002", "3003" })
+            Assert.True(Ask(new InstanceKey("wrld_a", number), marks).IsWatched, number);
+    }
+
+    [Fact]
+    public void ANamedWatch_EndsOnItsAccountLeaving_ReportedByAnotherDevice()
+    {
+        var people = Work(null,
+            From(Alt, ClientHere, Alt, 0),
+            M(Joined, "usr_ben", 1, BenDevice, signedInAs: "usr_ben"),
+            M(Left, Alt, 10, BenDevice, signedInAs: "usr_ben"));
+
+        Assert.Equal("usr_ben", Assert.Single(people.Watching).UserId);
+    }
+
+    [Fact]
+    public void ALogStopFromAnyClientOfTheDevice_EndsAllItsWatchesThere_AndNoOtherDevices()
+    {
+        var people = Work(null,
+        [
+            .. ThreeClientsIn1001(),
+            M(Joined, "usr_ben", 3, BenDevice, signedInAs: "usr_ben"),
+            From(Third, Stopped, Third, 10),
+        ]);
+
+        Assert.Equal("usr_ben", Assert.Single(people.Watching).UserId);
+    }
+
+    /// <summary>
+    /// A closed client's stop can arrive late, after the other clients have moved. It is about the
+    /// instance it names and no other, whichever client it names.
+    /// </summary>
+    [Theory]
+    [InlineData(Owner)]
+    [InlineData(Alt)]
+    [InlineData(Third)]
+    public void ANamedWatch_IgnoresALogStopAboutAnotherInstance(string stopFrom)
+    {
+        PresenceMark[] marks = [.. ThreeClientsIn1001(), From(stopFrom, Stopped, stopFrom, 10, "2002")];
+
+        var people = Ask(Instance, marks);
+
+        Assert.Equal(T0, Assert.Single(people.Watching).Since);
+        Assert.Equal(3, people.Here.Count);
+    }
+
+    [Fact]
+    public void ANamedWatch_EndsWhenItsClientReportsFromElsewhere()
+    {
+        var people = Work(null,
+            From(Alt, ClientHere, Alt, 0),
+            From(Alt, Here, "usr_zed", 10, "2002"));
+
+        Assert.False(people.IsWatched);
+    }
+
+    [Fact]
+    public void ANamedWatch_EndsOnAReportElsewhereFromItsDeviceThatNamesNoAccount()
+    {
+        var people = Work(null,
+        [
+            .. ThreeClientsIn1001(),
+            M(Here, "usr_zed", 10, AdaDevice, "2002"),
+        ]);
+
+        Assert.False(people.IsWatched);
+    }
+
+    [Fact]
+    public void ANamedWatch_EndsWhenItsAccountIsSeenPresentElsewhere()
+    {
+        var people = Work(null,
+            From(Alt, ClientHere, Alt, 0),
+            M(Here, Alt, 10, BenDevice, "2002", signedInAs: "usr_ben"));
+
+        Assert.False(people.IsWatched);
+        Assert.Equal(T0.AddMinutes(10), people.LastWatchedAt);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheOwnersAccountGoingElsewhere_DoesNotEndASecondAccountsWatch(bool seenByItsOwnClient)
+    {
+        var elsewhere = seenByItsOwnClient
+            ? From(Owner, Joined, Owner, 10, "2002")
+            : M(Here, Owner, 10, BenDevice, "2002", signedInAs: "usr_ben");
+
+        PresenceMark[] marks = [From(Alt, ClientHere, Alt, 0), elsewhere];
+
+        Assert.True(Ask(Instance, marks).IsWatched);
+    }
+
+    /// <summary>An old app names no account, so any report it makes elsewhere moves it.</summary>
+    [Fact]
+    public void AnUnnamedWatch_EndsOnAnyReportFromItsDeviceElsewhere_NamedOrNot()
+    {
+        Assert.False(Work(null,
+            M(Here, "usr_cid", 0, AdaDevice),
+            From(Alt, Joined, Alt, 10, "2002")).IsWatched);
+
+        Assert.False(Work(null,
+            M(Here, "usr_cid", 0, AdaDevice),
+            M(Stopped, Owner, 10, AdaDevice, "2002")).IsWatched);
+    }
+
+    /// <summary>
+    /// A client can name its account part way through a stay. Its own leave then ends the unnamed
+    /// watch as well as the named one, and leaves another named client's alone.
+    /// </summary>
+    [Fact]
+    public void AnUnnamedWatch_EndsWhenItsDeviceReportsAClientsOwnLeave()
+    {
+        PresenceMark[] mixed =
+        [
+            M(Here, "usr_cid", 0, AdaDevice),
+            From(Alt, ClientHere, Alt, 1),
+        ];
+
+        Assert.False(Work(null, [.. mixed, From(Alt, Left, Alt, 10)]).IsWatched);
+
+        var withThird = Work(null, [.. mixed, From(Third, ClientHere, Third, 2), From(Alt, Left, Alt, 10)]);
+        Assert.Equal(T0.AddMinutes(2), Assert.Single(withThird.Watching).Since);
+    }
+
+    [Fact]
+    public void MixedNamedAndUnnamed_ANamedMoveEndsOnlyItselfAndTheUnnamedWatch()
+    {
+        PresenceMark[] marks =
+        [
+            M(Here, "usr_cid", 0, AdaDevice),
+            From(Alt, ClientHere, Alt, 1),
+            From(Third, ClientHere, Third, 2),
+            From(Alt, Joined, Alt, 10, "2002"),
+        ];
+
+        var stayed = Ask(Instance, marks);
+
+        Assert.Equal(T0.AddMinutes(2), Assert.Single(stayed.Watching).Since);
+        Assert.True(Ask(Other, marks).IsWatched);
     }
 }
