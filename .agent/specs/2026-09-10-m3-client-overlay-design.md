@@ -802,7 +802,7 @@ Watching ends at the first of:
 | the room closes (the group's list drops it) | there is no room |
 | that client reports from a different instance | one client is in one instance at a time |
 | their own presence turns up in a different room | they are somewhere else |
-| the device reports `LogStopped` in this room, whichever account it names | VRChat stopped and nothing more can be seen (research note §7). A named watch ignores a `LogStopped` from another room |
+| the device reports `LogStopped` in this instance, whichever account it names | VRChat stopped and nothing more can be seen (research note §7). A named watch ignores a `LogStopped` from another instance |
 
 `LogStopped` is sent **once** when the client notices the log has been silent for two minutes, and
 never repeated. There is no periodic "still here" report: that was rejected on `DeviceLocations`
