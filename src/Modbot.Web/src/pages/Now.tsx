@@ -22,7 +22,7 @@ import { moderationApi, type ModerationFlag } from '@/lib/autoMod'
 import { writeChips } from '@/lib/filters'
 import { ago, dateTime, headCountText, plural } from '@/lib/format'
 import { instanceName } from '@/lib/instanceName'
-import { countText, historyNote, JOIN_REQUEST_PAGE_SIZE, mayAnswer, waitingFrom, type WaitingCount } from '@/lib/joinRequests'
+import { countText, historyNote, JOIN_REQUEST_PAGE_SIZE, mayAnswer, noGroupSentence, waitingFrom, type WaitingCount } from '@/lib/joinRequests'
 import { changesFlags } from '@/lib/liveRules'
 import { INSTANCE_KINDS, PRESENCE_KINDS, REVIEW_KINDS, type LiveEvent } from '@/lib/liveStream'
 import { mayOpen, type PageId } from '@/lib/nav'
@@ -144,6 +144,7 @@ export function Now({
               ? {
                   data: waitingRows && { rows: waitingRows, more: requests.data?.hasMore === true },
                   error: requests.error,
+                  noGroup: noGroupSentence(requests.cause),
                   reload: requests.reload,
                 }
               : null
@@ -259,8 +260,11 @@ function Decisions({
   onFollowedUp: (id: string) => void
   flags: Loaded<{ flags: ModerationFlag[]; open: number }> | null
   reviews: Loaded<{ reviews: ReviewView[]; openCount: number }> | null
-  /** The first page of the queue, less the rows answered here; `more` when it came back full. */
-  requests: Loaded<{ rows: JoinRequestRow[]; more: boolean }> | null
+  /**
+   * The first page of the queue, less the rows answered here; `more` when it came back full.
+   * `noGroup` is the server's sentence when there is no queue because no group is set up.
+   */
+  requests: (Loaded<{ rows: JoinRequestRow[]; more: boolean }> & { noGroup: string | null }) | null
   canAnswer: boolean
   onAnswered: (userId: string) => void
   now: string
@@ -283,11 +287,13 @@ function Decisions({
   const followUpRows = followUps?.data ?? []
 
   const loading = [followUps, flags, reviews, requests].some((part) => part !== null && !part.data && !part.error)
+  // No group set up is named in its own row rather than as a load that failed.
+  const noGroup = requests && !requests.data ? requests.noGroup : null
   const failed = [
     followUps?.error && !followUps.data ? 'follow-ups' : null,
     flags?.error && !flags.data ? 'flags' : null,
     reviews?.error && !reviews.data ? 'reviews' : null,
-    requests?.error && !requests.data ? 'join requests' : null,
+    requests?.error && !requests.data && !noGroup ? 'join requests' : null,
   ].filter((x): x is string => x !== null)
 
   return (
@@ -329,6 +335,12 @@ function Decisions({
           }
         >
           Could not load the {failed.join(' or the ')}.
+        </EmptyRow>
+      )}
+
+      {noGroup && (
+        <EmptyRow tone="danger" onTryAgain={requests?.reload ?? null}>
+          {noGroup}
         </EmptyRow>
       )}
 
@@ -403,7 +415,7 @@ function Decisions({
           })}
         </ul>
       ) : (
-        failed.length === 0 && <EmptyRow tone={loading ? 'loading' : undefined}>Nothing waiting</EmptyRow>
+        failed.length === 0 && !noGroup && <EmptyRow tone={loading ? 'loading' : undefined}>Nothing waiting</EmptyRow>
       )}
 
       <Dialog open={answering !== null} onOpenChange={(next) => !next && setAnswering(null)}>

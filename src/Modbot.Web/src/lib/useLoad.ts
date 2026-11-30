@@ -18,13 +18,17 @@ import { isFinal } from '@/lib/tryAgain'
  * read that failed once and then worked never leaves the failure on screen beside the answer.
  * After a refusal (403) or a "no record" (404) `reload` is null: reading again cannot change
  * either, so the row is left without the button.
+ *
+ * `cause` is what the failed read threw, beside `error`, for a caller that names one particular
+ * refusal in its own row. It is null whenever `error` is.
  */
 export function useLoad<T>(
   load: (() => Promise<T>) | null,
   version: number | string = 0,
-): { data: T | null; error: string | null; reload: (() => void) | null } {
+): { data: T | null; error: string | null; cause: unknown; reload: (() => void) | null } {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [cause, setCause] = useState<unknown>(null)
   const [final, setFinal] = useState(false)
   const [tries, setTries] = useState(0)
 
@@ -41,6 +45,7 @@ export function useLoad<T>(
       .catch((e: unknown) => {
         if (cancelled) return
         setFinal(isFinal(e))
+        setCause(e)
         setError(
           e instanceof ApiError && e.status === 403
             ? 'You do not have permission to see this.'
@@ -60,5 +65,5 @@ export function useLoad<T>(
     setTries((n) => n + 1)
   }, [])
 
-  return { data, error, reload: error && final ? null : reload }
+  return { data, error, cause: error ? cause : null, reload: error && final ? null : reload }
 }

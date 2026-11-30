@@ -5,6 +5,7 @@ import {
   countText,
   historyNote,
   mayAnswer,
+  noGroupSentence,
   resultText,
   rowIsAnswered,
   rowMarks,
@@ -51,6 +52,17 @@ test('kicking and banning do not carry answering a join request', () => {
 test('the confirmation names the person and which answer it is', () => {
   assert.match(confirmTitle('approve', 'Nova'), /Nova/)
   assert.notEqual(confirmTitle('approve', 'Nova'), confirmTitle('reject', 'Nova'))
+})
+
+test('no group set up is named in the server’s words, and no other failure is', () => {
+  const sentence = 'No VRChat group is set up yet.'
+
+  assert.equal(noGroupSentence({ status: 409, detail: { code: 'no-group', error: sentence } }), sentence)
+  assert.equal(noGroupSentence({ status: 409, detail: { code: 'conflict', error: 'Something else.' } }), null)
+  assert.equal(noGroupSentence({ status: 502, detail: { error: 'VRChat did not answer.' } }), null)
+  assert.equal(noGroupSentence({ status: 0, detail: null }), null)
+  assert.equal(noGroupSentence(new Error('offline')), null)
+  assert.equal(noGroupSentence(null), null)
 })
 
 test('a request that is gone is its own outcome, not a failure', () => {

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Modbot.Analytics.Facts;
 using Modbot.Api.Auth;
+using Modbot.Api.Conventions;
 using Modbot.Api.Features.Cases;
 using Modbot.Api.Features.Moderation;
 using Modbot.Core.Data;
@@ -79,9 +80,7 @@ public static class RequestEndpoints
 
                 if (settings?.ManagedGroupId is not { Length: > 0 } groupId)
                 {
-                    return Results.Problem(
-                        "No VRChat group is set up yet, so there is no queue to read.",
-                        statusCode: StatusCodes.Status409Conflict);
+                    return Problems.Of(StatusCodes.Status409Conflict, "No VRChat group is set up yet.", Problems.NoGroup);
                 }
 
                 var number = Math.Max(1, page ?? 1);

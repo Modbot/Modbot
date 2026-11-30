@@ -15,6 +15,15 @@ export function mayAnswer(me: CurrentUser | null): boolean {
   return can(me, 'AnswerJoinRequests')
 }
 
+/**
+ * The server's sentence when the queue cannot be read because no VRChat group is set up, or null
+ * for any other failure. That is a state to name, not a load that went wrong.
+ */
+export function noGroupSentence(failure: unknown): string | null {
+  const body = (failure as { detail?: { code?: unknown; error?: unknown } | null } | null)?.detail
+  return body?.code === 'no-group' && typeof body.error === 'string' ? body.error : null
+}
+
 /** The sentence that names what is about to happen, for the confirmation. */
 export function confirmTitle(answer: JoinRequestAnswer, name: string): string {
   return answer === 'approve' ? `Let ${name} into the group?` : `Turn down ${name}'s request?`

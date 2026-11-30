@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Modbot.Analytics.Facts;
+using Modbot.Api.Conventions;
 using Modbot.Api.Features.Moderation;
 using Modbot.Api.Features.Requests;
 using Modbot.Api.Tests.Fakes;
@@ -246,6 +247,11 @@ public class JoinRequestTests
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.DoesNotContain(gate.Calls, c => c.Endpoint.Class == VRChatEndpointClass.GroupsRequests);
+
+        // The code the Now page reads to name this state instead of calling it a failed load.
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        Assert.Equal(Problems.NoGroup, body.RootElement.GetProperty("code").GetString());
+        Assert.Equal("No VRChat group is set up yet.", body.RootElement.GetProperty("error").GetString());
     }
 
     // ── Permissions ────────────────────────────────────────────────────────────────────────
