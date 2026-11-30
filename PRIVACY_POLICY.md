@@ -587,7 +587,7 @@ backup off is below, and it is the only thing that stops it.
 | Modbot Cloud, for updates | See below | No |
 | GitHub, for the listening model | About 17 MB, once, when **Listening** is switched on | No |
 | GitHub, for the voice model | Once, when the spoken voice is used | No |
-| GitHub, for the Dictate model | About 251 MB, once, the first time **Dictate** is tapped | No |
+| GitHub, for the Dictate model | About 251 MB, once, the first time the **AI** button is tapped | No |
 | Picture addresses | Icons for the group and credits pictures, fetched straight from their own hosts, which see the PC's IP address | The credits pictures stop; the group's icon does not |
 
 **It does not send a recording of anyone's screen or anyone's voice on its own, ever.** Since 19
@@ -669,7 +669,7 @@ anywhere. With **Listening** off, no microphone is listed or opened. The client 
 which speakers and headphones the PC has, for its own notification sounds and spoken announcements;
 that list also stays on the PC.
 
-**Dictate sends the words you speak, never the sound.** On the button panel in the headset and on the desktop overlay, a
+**Dictate sends the words you speak, never the sound.** On the button panel in the headset and on the desktop overlay, an
 **AI** button (or a key the person records) shows only when AI Chat is on for the server that PC is paired with and the
 person using it is allowed to use AI Chat. Tapping it opens the microphone, shared the way a voice chat
 program shares it, until the second tap or 60 seconds, whichever comes first. The sound is turned into
