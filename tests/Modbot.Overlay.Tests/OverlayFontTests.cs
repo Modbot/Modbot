@@ -30,6 +30,7 @@ public class OverlayFontTests
     [InlineData(FontWeight.Normal)]
     [InlineData(FontWeight.SemiBold)]
     [InlineData(FontWeight.Bold)]
+    [InlineData(FontWeight.ExtraBold)]
     public void WithoutIbmPlexSansTheEmbeddedInterIsDrawn(FontWeight weight)
     {
         // The chain with its first name taken off: what a machine without IBM Plex Sans is left with,

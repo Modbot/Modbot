@@ -88,7 +88,7 @@ public static class NotificationView
         var lines = new StackPanel { Spacing = 0 };
 
         // The smallest size: a flag and where it happened have to fit on one line, and in Inter at
-        // the next size up they do not once there are three cards.
+        // the next size up "Flagged user joined" and a short instance name are cut even on one card.
         lines.Children.Add(Text(popUp.Heading, t.Density.TextTiny, t.TextDimBrush, FontWeight.SemiBold));
         lines.Children.Add(Text(popUp.Body, t.Density.TextBase * 1.3, t.TextBrush, FontWeight.SemiBold));
 
