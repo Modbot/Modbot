@@ -67,7 +67,8 @@ public sealed class PresenceEventMapper
         if (observation.Instance.GroupId is not { } groupId)
             return null;
 
-        return Build(observation, groupId);
+        // Added here rather than in Build, so the Modbot Cloud backup does not carry it.
+        return Build(observation, groupId) with { SignedInAs = observation.SignedInAs };
     }
 
     /// <summary>
@@ -113,6 +114,7 @@ public sealed class PresenceEventMapper
             WorldId = clip.WorldId,
             InstanceId = clip.InstanceId,
             GroupId = clip.GroupId,
+            SignedInAs = clip.ModeratorId,
             Data = data,
         };
     }

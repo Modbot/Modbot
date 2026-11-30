@@ -63,6 +63,8 @@ public enum CompanionEventType
 /// because the pairing of id to name at a point in time is useful history: it is what lets a
 /// moderator searching for a name somebody used six months ago find them. It is never used as
 /// identity, because names are mutable and collide.</para>
+/// <para>An event sent to a paired server also carries <c>signedInAs</c>: the moderator's own VRChat
+/// id, as signed in on the VRChat client the event came from. The Modbot Cloud backup does not.</para>
 /// <para>One event is about the moderator rather than about anybody they saw: a saved clip, sent
 /// only when they ticked the box for it. Its <c>Data</c> is <c>clipHash</c> (the SHA-256 of the
 /// file) and <c>clipBytes</c> (its size), plus their own display name. The clip itself, its file
@@ -123,6 +125,15 @@ public sealed record CompanionEvent
     /// </summary>
     [JsonPropertyName("groupId")]
     public required string? GroupId { get; init; }
+
+    /// <summary>
+    /// The VRChat id the VRChat client this came from is signed in as. One PC can run several
+    /// clients, each in its own instance, and the server needs this to tell them apart. Left out
+    /// while the log has not said, and always left out of the Modbot Cloud backup.
+    /// </summary>
+    [JsonPropertyName("signedInAs")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SignedInAs { get; init; }
 
     /// <summary>Type-specific, small, and enumerated in the remarks on this type.</summary>
     [JsonPropertyName("data")]

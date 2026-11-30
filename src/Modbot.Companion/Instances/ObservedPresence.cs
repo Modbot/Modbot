@@ -51,13 +51,18 @@ public enum PresenceKind
 /// moderator searching for a name somebody used six months ago find them. Never used as identity,
 /// because names are mutable and collide.
 /// </param>
+/// <param name="SignedInAs">
+/// The VRChat id the log this was read from is signed in as, or null until that log has said. One PC
+/// can run several VRChat clients, and this is what says which of them saw it.
+/// </param>
 public sealed record ObservedPresence(
     PresenceKind Kind,
     DateTime OccurredAtLocal,
     string SubjectId,
     string? DisplayName,
     InstanceLocation Instance,
-    string? AvatarName = null);
+    string? AvatarName = null,
+    string? SignedInAs = null);
 
 /// <summary>One person in the moderator's instance, as the log last described them.</summary>
 /// <param name="UserId">Their VRChat id. Opaque; never validated for shape.</param>

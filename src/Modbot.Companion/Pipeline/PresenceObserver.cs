@@ -528,7 +528,7 @@ public sealed class PresenceObserver
                 continue;
 
             _stoppedInstances.Remove(Place(observation.Instance));
-            observations.Add(observation);
+            observations.Add(observation with { SignedInAs = log.Tracker.LocalUserId });
         }
     }
 
@@ -655,7 +655,8 @@ public sealed class PresenceObserver
             if (_stoppedInstances.Add(place))
             {
                 observations.Add(new ObservedPresence(
-                    PresenceKind.LogStopped, lastWritten, moderator, log.Tracker.LocalDisplayName, instance));
+                    PresenceKind.LogStopped, lastWritten, moderator, log.Tracker.LocalDisplayName, instance,
+                    SignedInAs: moderator));
             }
         }
     }
