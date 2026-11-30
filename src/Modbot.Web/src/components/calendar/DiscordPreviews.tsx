@@ -52,7 +52,7 @@ type View = (typeof EVENT_VIEWS)[number] | (typeof POST_VIEWS)[number]
 // Kept while the page is open, so switching form tabs keeps the view.
 const lastViews: Record<Props['place'], View[]> = { discordEvent: ['Event page'], channelPost: ['In the channel'] }
 let lastScale = 1
-// Written from out here: a component may read what is kept, but not change it.
+// The views are written from out here: a component may read them, but not change them.
 const keepViews = (place: Props['place'], views: View[]) => {
   lastViews[place] = views
 }

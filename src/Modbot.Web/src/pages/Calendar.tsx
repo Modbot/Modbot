@@ -170,7 +170,9 @@ export function Calendar({ me }: { me: CurrentUser }) {
   // moving back and forth costs nothing; Refresh asks again.
   const [readProblem, setReadProblem] = useState<string | null>(null)
   // Reads still out. New dates join the list in the render that first shows them, so Refresh is
-  // already busy there; each leaves it when its own read is back.
+  // already busy there; each leaves it once every read started for it is back. The same dates can
+  // have two (React runs effects twice in development), so those are counted.
+  const readsOut = useRef(new Map<typeof range, number>())
   const [unread, setUnread] = useState({ latest: range, waiting: [range] })
   if (unread.latest !== range) setUnread(({ waiting }) => ({ latest: range, waiting: [...waiting, range] }))
   const [refreshing, setRefreshing] = useState(0)
@@ -189,9 +191,18 @@ export function Calendar({ me }: { me: CurrentUser }) {
   )
 
   useEffect(() => {
-    void readVRChat(false).finally(() =>
-      setUnread((last) => ({ latest: last.latest, waiting: last.waiting.filter((r) => r !== range) })),
-    )
+    const out = readsOut.current
+    out.set(range, (out.get(range) ?? 0) + 1)
+    void readVRChat(false).finally(() => {
+      const left = (out.get(range) ?? 1) - 1
+      if (left > 0) {
+        out.set(range, left)
+        return
+      }
+
+      out.delete(range)
+      setUnread((last) => ({ latest: last.latest, waiting: last.waiting.filter((r) => r !== range) }))
+    })
   }, [readVRChat, range])
 
   const refreshVRChat = () => {

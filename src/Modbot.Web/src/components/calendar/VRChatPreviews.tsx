@@ -91,7 +91,7 @@ type View = (typeof VIEWS)[number]
 // Kept while the page is open, so switching form tabs keeps the view.
 let lastViews: View[] = ['Website: event page']
 let lastScale = 1
-// Written from out here: a component may read what is kept, but not write it.
+// The views are written from out here: a component may read them, but not write them.
 const keepViews = (views: View[]) => {
   lastViews = views
 }
