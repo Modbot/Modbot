@@ -250,19 +250,32 @@ public class OverlayHostKeyboardTests
         }
     }
 
+    /// <summary>
+    /// The middle of the first control that matches. Not the first spot the sweep hits: that can be
+    /// on the control's very edge, where a made-up ray's rounding lands just outside it. Where the
+    /// edges are depends on the fonts the machine has.
+    /// </summary>
     private static (float Across, float Down) Find(OverlayHost host, Func<OverlayTarget, bool> match)
     {
         // Sweep the panel with the host's own hit testing.
+        OverlayTarget? found = null;
+        var (left, top, right, bottom) = (1f, 1f, 0f, 0f);
         for (var down = 0.01f; down < 1f; down += 0.01f)
         {
             for (var across = 0.01f; across < 1f; across += 0.01f)
             {
-                if (host.TargetAt(across, down) is { } target && match(target))
-                    return (across, down);
+                if (host.TargetAt(across, down) is not { } target || !(found is null ? match(target) : target == found))
+                    continue;
+
+                found = target;
+                (left, top) = (Math.Min(left, across), Math.Min(top, down));
+                (right, bottom) = (Math.Max(right, across), Math.Max(bottom, down));
             }
         }
 
-        throw new InvalidOperationException("Not on the panel.");
+        return found is null
+            ? throw new InvalidOperationException("Not on the panel.")
+            : ((left + right) / 2, (top + bottom) / 2);
     }
 
     private static void Tap(OverlayHost host, AttachedRuntime runtime, (float Across, float Down) at)
