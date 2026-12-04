@@ -69,6 +69,21 @@ They are in one folder, `before/` inside the output folder (`tools/ui-board/out/
 **Save as before** and `--save-before` do. When there is no `before/` yet and the output folder holds a
 `before-2026-12-04/` copy, the first draw copies that in and leaves it as it is.
 
+Saving builds the new set in `before.tmp/` and keeps the old one in `before.old/` until the new one is in
+place. A save that stopped between the two is put right by the next draw or save, which renames
+`before.old/` back to `before/`.
+
+A save is refused, and the before pictures stay as they are, when:
+
+- nothing has been drawn into the output folder yet;
+- the last draw stopped part-way (`drawing.unfinished` is still there): draw again;
+- a tile failed to draw or its picture is missing: fix it and draw again;
+- `before/`, `before.tmp/` or `before.old/` holds files but no `manifest.json`, so they are not the tool's own;
+- a file in `before/` is held open by another program.
+
+`--save-before` prints why and exits with 2; the page's button says it could not save, and the console where
+`--watch` runs says why.
+
 ## Real size
 
 Pictures are shown at their size relative to each other, not at their texture's pixels. The rule is

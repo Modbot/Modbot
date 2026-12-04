@@ -17,13 +17,18 @@ internal static class Board
 
     private sealed record Manifest(Dictionary<string, Drawn> Tiles);
 
+    /// <summary>A file in the board folder while a draw is under way: left behind, the pictures and the manifest may not match.</summary>
+    public const string Unfinished = "drawing.unfinished";
+
     /// <summary>The tiles a draw's <c>manifest.json</c> in <paramref name="folder"/> names.</summary>
     public static Dictionary<string, Drawn> ReadManifest(string folder)
-        => JsonSerializer.Deserialize<Manifest>(File.ReadAllText(Path.Combine(folder, "manifest.json")), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!.Tiles;
+        => JsonSerializer.Deserialize<Manifest>(File.ReadAllText(Path.Combine(folder, "manifest.json")), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })?.Tiles
+            ?? throw new JsonException("The manifest names no tiles.");
 
     /// <summary>
     /// Draws every tile. A tile that fails shows why on the board instead of a picture; the rest still draw. Returns how many failed.
-    /// With <paramref name="saveBefore"/> the pictures just drawn then become the before pictures.
+    /// With <paramref name="saveBefore"/> the pictures just drawn then become the before pictures; when they cannot, it says why
+    /// and returns at least 1.
     /// </summary>
     public static int Render(string folder, bool saveBefore)
     {
@@ -33,6 +38,9 @@ internal static class Board
         var draws = Surfaces.All();
         var drawn = new Dictionary<string, Drawn>();
         var failed = 0;
+        var unfinished = Path.Combine(folder, Unfinished);
+
+        File.WriteAllText(unfinished, "");
 
         foreach (var tile in Names.Tiles)
         {
@@ -61,16 +69,27 @@ internal static class Board
         }
 
         var version = WritePage(folder, drawn);
+        var notSaved = false;
+
+        File.Delete(unfinished);
 
         // The before pictures are a copy of what was just written, and the page then shows them: written again.
         if (saveBefore)
         {
-            Before.Save(folder);
-            version = WritePage(folder, drawn);
+            try
+            {
+                Before.Save(folder);
+                version = WritePage(folder, drawn);
+            }
+            catch (Exception ex)
+            {
+                notSaved = true;
+                Console.Error.WriteLine($"Could not save the before pictures: {ex.Message}");
+            }
         }
 
         Console.WriteLine($"Board {version}: {drawn.Count - failed} of {drawn.Count} pictures drawn into {folder}");
-        return failed;
+        return notSaved ? Math.Max(failed, 1) : failed;
     }
 
     /// <summary>Writes <c>board.html</c>, then <c>manifest.json</c>, and returns the version both carry.</summary>
@@ -103,7 +122,7 @@ internal static class Board
     {
         var body = new StringBuilder();
         var beforeFolder = Path.Combine(folder, Before.Folder);
-        var before = File.Exists(Path.Combine(beforeFolder, "manifest.json")) ? ReadManifest(beforeFolder) : [];
+        var before = ReadBefore(beforeFolder);
 
         body.Append("<header><h1>Modbot UI board</h1><span class=\"version\">Version <span id=\"version\">%VERSION%</span></span>\n<nav class=\"tabs\">");
 
@@ -137,7 +156,7 @@ internal static class Board
                     foreach (var tile in pair)
                     {
                         // A picture named in the before manifest but missing, or one that had failed to draw, counts as none.
-                        var old = before.TryGetValue(tile.Id, out var o) && o.Error is null && File.Exists(Path.Combine(beforeFolder, tile.Id + ".png")) ? o : null;
+                        var old = before.TryGetValue(tile.Id, out var o) && o is { Error: null } &&File.Exists(Path.Combine(beforeFolder, tile.Id + ".png")) ? o : null;
 
                         BeforeFigure(body, tile, tab.Panel, old, drawn[tile.Id]);
                         Figure(body, tile, tab.Panel, drawn[tile.Id]);
@@ -153,6 +172,23 @@ internal static class Board
         }
 
         return body.ToString();
+    }
+
+    /// <summary>The before pictures' tiles. None when there are none, or their manifest cannot be read: the draw carries on.</summary>
+    private static Dictionary<string, Drawn> ReadBefore(string folder)
+    {
+        if (!File.Exists(Path.Combine(folder, "manifest.json")))
+            return [];
+
+        try
+        {
+            return ReadManifest(folder);
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Could not read the before pictures: {ex.Message}");
+            return [];
+        }
     }
 
     private static void Figure(StringBuilder body, Tile tile, Panel panel, Drawn d)
