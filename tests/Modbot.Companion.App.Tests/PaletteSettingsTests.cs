@@ -42,7 +42,7 @@ public sealed class PaletteSettingsTests
             // The real page still builds after it was drawn out of sight.
             Press(window, "Settings");
             Assert.NotNull(Card(window, "Clips"));
-            Assert.NotNull(Card(window, "Restart"));
+            Assert.NotNull(Card(window, "Advanced"));
         });
     }
 
@@ -64,7 +64,7 @@ public sealed class PaletteSettingsTests
             Assert.Equal(
                 [
                     (Page.SteamVr, "Placement"),
-                    (Page.SteamVr, "Notification overlay"),
+                    (Page.SteamVr, "Headset pop-ups"),
                 ],
                 cards);
 
@@ -86,7 +86,7 @@ public sealed class PaletteSettingsTests
             Assert.Contains(new SettingEntry(Page.SteamVr, "SteamVR", "Push speed"), index);
             Assert.Contains(new SettingEntry(Page.SteamVr, "SteamVR", "Grip sensitivity"), index);
             Assert.Contains(new SettingEntry(Page.SteamVr, "Placement", "Curve"), index);
-            Assert.Contains(new SettingEntry(Page.SteamVr, "Notification overlay", "Across"), index);
+            Assert.Contains(new SettingEntry(Page.SteamVr, "Headset pop-ups", "Across"), index);
             Assert.Contains(new SettingEntry(Page.Settings, "Voice", "Volume"), index);
             Assert.Contains(new SettingEntry(Page.Settings, "Overlay", "Pop-up stays"), index);
         });
@@ -99,7 +99,7 @@ public sealed class PaletteSettingsTests
         {
             var index = Open().SettingsIndex();
 
-            // A label beside its box, with no field around them.
+            // A box of choices under its label.
             Assert.Contains(new SettingEntry(Page.Settings, "Listening", "Microphone"), index);
 
             // A table row: the name in the first column, tick boxes with no words beside it.

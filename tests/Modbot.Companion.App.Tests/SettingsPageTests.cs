@@ -33,15 +33,15 @@ public sealed class SettingsPageTests
         "Settings",
         "Overlay",
         "Desktop overlay",
-        "Notification overlay",
-        "Notifications",
         "Tell me about",
+        "Desktop pop-ups",
+        "Sound",
         "Voice",
         "Clips",
         "Listening",
+        "Talk in Discord or VRChat",
         "VRChat log folder",
         "Advanced",
-        "Restart",
     ];
 
     /// <summary>A window with saved settings no slider's minimum matches, and a record of every write.</summary>
@@ -161,6 +161,45 @@ public sealed class SettingsPageTests
 
         public IReadOnlyList<string> Headings()
             => [.. Window.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "")];
+    }
+
+    [Fact]
+    public void EverySliderStandsBetweenAMinusAndAPlus()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+
+            var sliders = Sliders(harness);
+
+            Assert.NotEmpty(sliders);
+            foreach (var slider in sliders)
+            {
+                var row = Assert.IsType<StackPanel>(slider.Parent);
+                Assert.Equal(
+                    ["−", "+"],
+                    row.Children.OfType<Button>().Select(b => ((TextBlock)b.Content!).Text!));
+            }
+        });
+    }
+
+    [Fact]
+    public void TheDesktopPopUpsAreSwitchedFromTheirCardsHeader()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+
+            var box = Switch(harness.Card("Desktop pop-ups"));
+
+            Assert.Equal("On", Assert.IsType<TextBlock>(box.Content).Text);
+            box.IsChecked = box.IsChecked != true;
+            Assert.Equal(["notification overlay"], harness.Writes);
+        });
     }
 
     [Fact]
@@ -355,7 +394,7 @@ public sealed class SettingsPageTests
 
             var pushSpeed = SliderLabelled(harness.Card("SteamVR"), "Push speed");
             var width = SliderLabelled(harness.Card("Placement"), "Width");
-            var across = SliderLabelled(harness.Card("Notification overlay"), "Across");
+            var across = SliderLabelled(harness.Card("Headset pop-ups"), "Across");
             var cards = SteamVrCards(harness);
 
             harness.ChangeElsewhere(n => n with
@@ -368,7 +407,7 @@ public sealed class SettingsPageTests
             AssertSame(cards, SteamVrCards(harness));
             Assert.Same(pushSpeed, SliderLabelled(harness.Card("SteamVR"), "Push speed"));
             Assert.Same(width, SliderLabelled(harness.Card("Placement"), "Width"));
-            Assert.Same(across, SliderLabelled(harness.Card("Notification overlay"), "Across"));
+            Assert.Same(across, SliderLabelled(harness.Card("Headset pop-ups"), "Across"));
             Assert.Equal(CompanionSettings.MaxPushSpeed, pushSpeed.Value);
             Assert.Equal(0.8, width.Value, 2);
             Assert.Equal(0.2, across.Value, 2);
@@ -415,7 +454,7 @@ public sealed class SettingsPageTests
                 NotifyOverlay = NotifyOverlayStatus.None with { Settings = NotifyOverlaySettings.Default with { On = false } },
             });
 
-            Assert.False(Switch(harness.Card("Notification overlay")).IsChecked);
+            Assert.False(Switch(harness.Card("Headset pop-ups")).IsChecked);
             Assert.Empty(harness.Writes);
         });
     }
@@ -514,7 +553,7 @@ public sealed class SettingsPageTests
     private static Control[] Sliders(Harness harness) => [.. harness.Window.GetLogicalDescendants().OfType<Slider>()];
 
     private static Control[] SteamVrCards(Harness harness)
-        => [harness.Card("Showing"), harness.Card("SteamVR"), harness.Card("Placement"), harness.Card("Notification overlay")];
+        => [harness.Card("Showing"), harness.Card("SteamVR"), harness.Card("Placement"), harness.Card("Headset pop-ups")];
 
     private static void AssertSame(Control[] before, Control[] after)
     {
@@ -524,7 +563,7 @@ public sealed class SettingsPageTests
             Assert.Same(before[index], after[index]);
     }
 
-    /// <summary>The card's first switch: Overlay on, or Notification overlay on.</summary>
+    /// <summary>The card's first box: the On switch in its header, where it has one.</summary>
     private static CheckBox Switch(Control card) => card.GetLogicalDescendants().OfType<CheckBox>().First();
 
     private static bool Chosen(Control card, string caption)
