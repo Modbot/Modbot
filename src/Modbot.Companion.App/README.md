@@ -17,7 +17,7 @@ address it was paired with. Nothing about the Cloud backup comes from a paired s
 | `checkForUpdates` | `true` | Whether an installed client looks for newer versions. |
 | `startWithWindows` | `true` | The start-with-Windows switch on the Settings page. |
 | `vrchatLogFolder` | blank | VRChat's log folder, when it is not in the usual place. |
-| `voice.on` | `false` | The Voice card's **Voice on** switch. Turning it on downloads the voice once (see `Voice/VoiceDownload.cs` in Modbot.Companion). |
+| `voice.on` | `false` | The Voice card's **On** switch. Turning it on downloads the voice once (see `Voice/VoiceDownload.cs` in Modbot.Companion). |
 | `voice.joins`, `voice.leaves`, `voice.flaggedJoins` | `true` | Which events the voice says. |
 | `voice.volume` | `80` | 0 to 100. |
 | `voice.outputDevice` | absent | The output device by the operating system's id; absent follows the system default. |

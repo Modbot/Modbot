@@ -235,7 +235,7 @@ the file:
 | `overlayButtonDirection` | `back` | Which way that stick is held: `back`, `forward`, `left` or `right`. Anything else is back. It is kept while the stick is `off`. |
 | `overlayButtonHold` | `5` | How many seconds the stick is held, the **Hold time** choice on the **SteamVR** page. The page offers 2, 3, 5 and 8; the file may say any whole number from 1 to 30, and anything outside is moved to the nearest. |
 | `overlayGripSensitivity` | `10` | How lightly a squeeze takes hold of the panel, the **Grip sensitivity** slider on the **SteamVR** page and on the [dashboard tab](/companion/overlay#the-modbot-tab-in-the-steamvr-dashboard): 1 to 14, the higher the lighter. Anything outside is moved to the nearest. |
-| `notifyOverlay.on` | `true` | Whether the notification overlay is drawn. See [Notification overlay](#notification-overlay). |
+| `notifyOverlay.on` | `true` | Whether the notification overlay is drawn. See [Headset pop-ups](#headset-pop-ups). |
 | `notifyOverlay.across` | `0` | Fine adjustment left or right, in metres, -1 to 1. |
 | `notifyOverlay.down` | `0` | Fine adjustment up or down, in metres, -1 to 1. |
 | `notifyOverlay.distance` | `1.0` | How far ahead of your head it sits, in metres, 0.3 to 3. |
@@ -254,7 +254,7 @@ the file:
 | `desktopOverlay.placed` | absent | Where you dragged the window. Absent means it sits beside VRChat's menu. |
 | `desktopBubble` | absent | Where you dragged the [bubble](/companion/overlay#the-desktop-overlay-and-its-bubble), and its lock and hand (`locked`, `clickThrough`, `placed`). |
 | `desktopChatSwitches` | absent | The lock and the hand of each [chat](/companion/dictate#chats) window on a monitor, by the chat's number. |
-| `desktopNotifyOverlay.on` | `true` on a new install, `false` if you already had a settings file | Whether notifications appear in a corner of your screen. See [Notification overlay on a monitor](#notification-overlay-on-a-monitor). |
+| `desktopNotifyOverlay.on` | `true` on a new install, `false` if you already had a settings file | Whether notifications appear in a corner of your screen. See [Desktop pop-ups](#desktop-pop-ups). |
 | `desktopNotifyOverlay.wide`, `desktopNotifyOverlay.tall` | `1` | How many times wider and taller than ordinary the pop-ups' window was made with its [resize corner](/companion/overlay#the-resize-corner), 1 to 2. |
 | `desktopNotifyOverlay.locked` | `false` | The lock on its bar. |
 | `desktopNotifyOverlay.clickThrough` | `false` | The hand on its bar. |
@@ -320,8 +320,7 @@ Set `pairingPage` to your own server's pairing page, for example
 through my.modbot.co.
 
 The address must be HTTPS. Plain HTTP is only accepted to your own PC (`localhost`, `127.0.0.1` or
-`::1`), for testing. Any other address is ignored and the default is used. The **Servers** page
-shows which address the button opens.
+`::1`), for testing. Any other address is ignored and the default is used.
 
 You never have to set this: you can always open your server's `/pair` page in the browser
 yourself.
@@ -339,10 +338,10 @@ update checks running, and this setting leaves the backup running.
 
 Blank means the usual folder: the Windows profile, or on Linux the Proton prefix inside whichever
 Steam layout the machine has ([which ones](/companion/install#what-it-reads)). The folder the
-companion is watching is shown under the box and on the **Log** page. Name a folder to watch that
-one instead -- a Steam library on another drive, say. It takes effect straight away; a log already
-in the new folder is treated as history and not reported, the same as at a fresh start. The field
-in the settings file is `vrchatLogFolder`.
+companion is watching is on the **Log** page, and under the box unless the box already says it.
+Name a folder to watch that one instead -- a Steam library on another drive, say. It takes effect
+straight away; a log already in the new folder is treated as history and not reported, the same as
+at a fresh start. The field in the settings file is `vrchatLogFolder`.
 
 ## Client log level
 
@@ -428,11 +427,11 @@ The [show and hide button](/companion/overlay#the-show-and-hide-button) is place
 **Show Modbot button** on the [Overlay card](#overlay-card) switches the button on or off.
 **Button place** chooses **Corner** (low and to the left
 of your view) or **Wrist** (your left wrist), the spot the button starts from. Moving the button
-yourself is saved per place in `overlayButtonSpots`. **Shortcut** and **Hold time** beside it choose the
-[stick shortcut](/companion/overlay#the-stick-shortcut): `overlayButtonStick`, `overlayButtonDirection`
-and `overlayButtonHold`.
+yourself is saved per place in `overlayButtonSpots`. **Shortcut**, **Direction** and **Hold time**
+beside it choose the [stick shortcut](/companion/overlay#the-stick-shortcut): `overlayButtonStick`,
+`overlayButtonDirection` and `overlayButtonHold`.
 
-## Notification overlay
+## Headset pop-ups
 
 A second headset panel, fixed in your view, where pop-ups appear: a flagged arrival, a Modbot
 fault. It has its own switch and its own placement, and it is drawn whether or not the main panel
@@ -521,7 +520,7 @@ button in the headset; the shortcut and the overlay keep working.
 VRChat in exclusive fullscreen will hide the window. Run VRChat in borderless windowed mode if you
 want the overlay over it.
 
-## Notification overlay on a monitor
+## Desktop pop-ups
 
 Notifications in a corner of your screen, on top of whatever is there: a flagged arrival, a Modbot
 fault, and anything else you have ticked in the **Pop-up** column of [Tell me about](#tell-me-about).
@@ -635,7 +634,7 @@ way of being told: a pop-up, the [notification sound](#notification-sound), and 
 [voice](#voice).
 
 **Pop-up** covers both notification overlays — the one in the headset and the
-[one in a corner of your screen](#notification-overlay-on-a-monitor) — because they are the same
+[one in a corner of your screen](#desktop-pop-ups) — because they are the same
 choice made once. Each has its own switch, so you can have either, both or neither.
 
 | Kind | Pop-up | Sound | Voice | What it is |

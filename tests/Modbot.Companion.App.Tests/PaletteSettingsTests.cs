@@ -206,6 +206,22 @@ public sealed class PaletteSettingsTests
         });
     }
 
+    [Fact]
+    public void PickingRestartPutsFocusOnItsButton()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var window = Open();
+            Press(window, "Log");
+
+            Pick(window, "restart");
+
+            // Not pressed: the button still reads what it did before.
+            var focused = Assert.IsType<Button>(window.FocusManager?.GetFocusedElement());
+            Assert.Equal("Restart", Assert.IsType<TextBlock>(focused.Content).Text);
+        });
+    }
+
     /// <summary>Opens the palette, types, and presses Enter.</summary>
     private static void Pick(MainWindow window, string typed)
     {

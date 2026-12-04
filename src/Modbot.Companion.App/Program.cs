@@ -715,7 +715,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             // How long a card is kept at all: the one time the headset and the desktop share.
             Dwell = PopUpDwell(),
 
-            // The Notifications card's Pop-up column, read at the moment of showing so a tick
+            // The Tell me about card's Pop-up column, read at the moment of showing so a tick
             // changed mid-session takes effect at once.
             Wanted = kind => _state!.Settings.NotificationFilters.PopUpShows(kind),
         };
@@ -981,7 +981,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             () => _state!.Settings.NotificationFilters);
     }
 
-    /// <summary>The Notifications card changed. Takes effect at once; the file is written now.</summary>
+    /// <summary>The Sound card changed. Takes effect at once; the file is written now.</summary>
     private void SetNotifications(NotificationSettings notifications)
     {
         if (_state is null || _state.Settings.Notifications == notifications)
@@ -996,13 +996,13 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The Notifications card's Test buttons: the one sound that was pressed, whether or not the
+    /// The Sound card's Test buttons: the one sound that was pressed, whether or not the
     /// sound is switched on.
     /// </summary>
     private void TestBleep(Tune tune) => _bleep?.Play(tune);
 
     /// <summary>
-    /// The Notifications card's filter list changed: which kinds of event raise a notification, by
+    /// The Tell me about card's filter list changed: which kinds of event raise a notification, by
     /// each of the three ways. Takes effect at once; the file is written now.
     /// </summary>
     /// <remarks>
@@ -3677,7 +3677,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The Settings page's notification overlay card: saved, then acted on at once.
+    /// The Settings page's Desktop pop-ups card: saved, then acted on at once.
     /// </summary>
     /// <remarks>
     /// The corner follows even while it is switched off — the settings are the truth, and the
@@ -3753,7 +3753,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The notification overlay card changed: saved as the whole <c>notifyOverlay</c> object, then
+    /// The Headset pop-ups card changed: saved as the whole <c>notifyOverlay</c> object, then
     /// acted on at once rather than at the next restart.
     /// </summary>
     /// <remarks>
@@ -4829,7 +4829,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _placementSave.Start();
     }
 
-    /// <summary>The Debug page's "Attach to SteamVR now", and the SteamVR page's.</summary>
+    /// <summary>The SteamVR page's "Look for SteamVR now".</summary>
     private void AttachSteamVr()
     {
         AttachOverlay();

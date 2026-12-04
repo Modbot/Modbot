@@ -70,7 +70,7 @@ internal sealed class VoiceHost : IDisposable
     /// <param name="companionFolder">Modbot's own folder under the user profile; the voice lives in <c>voices</c> below it.</param>
     /// <param name="moderatorId">The moderator's own VRChat id, as the log last said.</param>
     /// <param name="names">How names are spoken. The default strips decoration lightly; the real normaliser plugs in here.</param>
-    /// <param name="filters">The Notifications card's Voice column. Null leaves the voice's own three switches deciding.</param>
+    /// <param name="filters">The Tell me about card's Voice column. Null leaves the voice's own three switches deciding.</param>
     /// <param name="mayDownload">False in a test copy: the voice is never downloaded, and the settings page says so.</param>
     /// <param name="ownIds">Every id the running VRChat clients are signed in as, each the moderator's own.</param>
     public VoiceHost(

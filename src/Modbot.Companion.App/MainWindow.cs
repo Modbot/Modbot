@@ -320,7 +320,7 @@ public sealed partial class MainWindow : Window
         var chosen = _voiceName.SelectedIndex;
         var name = chosen >= 0 && chosen < _voiceNames.Count ? _voiceNames[chosen] : VoiceModel.DefaultName;
 
-        // Which kinds the voice says is the Notifications card's Voice column now; the three
+        // Which kinds the voice says is the Tell me about card's Voice column now; the three
         // fields it still keeps are carried through untouched so this card cannot undo them.
         _actions.SetVoice(_snapshot.VoiceOrNone.Settings with
         {
@@ -1525,8 +1525,8 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Where the companion looks for VRChat's log. Blank means the well-known places, and the box
-    /// line under it says which of them it found, so a person on Linux can see that the Proton
+    /// Where the companion looks for VRChat's log. Blank means the well-known places, and the line
+    /// under the box says which of them it found, so a person on Linux can see that the Proton
     /// prefix was recognised without typing anything.
     /// </summary>
     private Control LogFolderSettings()
@@ -1887,17 +1887,17 @@ public sealed record MainWindowActions(
     /// </summary>
     public Action<ScreenSpot> ChoosePopUpSpot { get; init; } = _ => { };
 
-    /// <summary>The SteamVR page's Shortcut and Hold time choices: the whole shortcut with the one thing that changed.</summary>
+    /// <summary>The SteamVR page's Shortcut, Direction and Hold time choices: the whole shortcut with the one thing that changed.</summary>
     public Action<ButtonShortcut> SetOverlayButtonShortcut { get; init; } = _ => { };
 
-    /// <summary>The Notifications card changed: the sound's own switch and its own volume.</summary>
+    /// <summary>The Sound card changed: the sound's own switch and its own volume.</summary>
     public Action<NotificationSettings> SetNotifications { get; init; } = _ => { };
 
     /// <summary>Plays one of the five sounds, whether or not the sound is switched on.</summary>
     public Action<Tune> TestBleep { get; init; } = _ => { };
 
     /// <summary>
-    /// The Notifications card's filter list changed: which kinds of event raise a notification, by
+    /// The Tell me about card's filter list changed: which kinds of event raise a notification, by
     /// each of the three ways.
     /// </summary>
     public Action<NotificationFilters> SetNotificationFilters { get; init; } = _ => { };
@@ -1939,11 +1939,11 @@ public sealed record MainWindowActions(
     /// </summary>
     public Action ShowDesktopOverlay { get; init; } = () => { };
 
-    /// <summary>The Notification overlay card changed: the whole settings record as it now reads.</summary>
+    /// <summary>The Headset pop-ups card changed: the whole settings record as it now reads.</summary>
     public Action<NotifyOverlaySettings> SetNotifyOverlay { get; init; } = _ => { };
 
     /// <summary>
-    /// The Settings page's notification overlay card changed: the switch, the corner and the
+    /// The Settings page's Desktop pop-ups card changed: the switch, the corner and the
     /// seconds as the controls now read. Added the same way.
     /// </summary>
     public Action<DesktopNotifySettings> SetDesktopNotifyOverlay { get; init; } = _ => { };

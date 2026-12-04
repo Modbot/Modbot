@@ -22,7 +22,7 @@ namespace Modbot.Companion.App;
 /// off. Ticked, saving a clip in a group's instance tells that group's paired server when and
 /// where, with the file's fingerprint, so the clip can be recognised when it is attached to a case
 /// in a browser. The clip itself still goes nowhere.</para>
-/// <para>Built once, like the Voice and Notifications cards: the window redraws on a timer and a
+/// <para>Built once, like the Voice and Sound cards: the window redraws on a timer and a
 /// slider being dragged or a folder being typed into dies under a rebuild. Everything that changes
 /// reaches the card through <see cref="RefreshClipControls"/>, and the recorder's state is one of
 /// the parts the Settings page ignores when it decides whether to build itself again.</para>

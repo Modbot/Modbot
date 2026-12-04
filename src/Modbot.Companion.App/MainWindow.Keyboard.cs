@@ -432,6 +432,9 @@ public sealed partial class MainWindow
                 yield return new PaletteItem(group, "Show overlay window", null, _actions.ShowOverlayWindow);
                 break;
         }
+
+        // At the foot of the sidebar, so on every page. Focused, never pressed: it asks twice itself.
+        yield return new PaletteItem(group, "Restart", null, () => _restart.Focus(NavigationMethod.Tab));
     }
 
     /// <summary>Redraws the palette's list from what was typed and where the cursor is.</summary>
