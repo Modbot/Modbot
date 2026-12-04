@@ -101,16 +101,15 @@ internal static class Names
         Card("Settings", "general", "Start with Windows and Close to tray"),
         Card("Overlay", "overlay"),
         Card("Desktop overlay", "desktop-overlay"),
-        Card("Notification overlay", "notification-overlay"),
-        Card("Notifications", "notifications"),
         Card("Tell me about", "tell-me-about"),
+        Card("Desktop pop-ups", "notification-overlay"),
+        Card("Sound", "notifications"),
         Card("Voice", "voice"),
         Card("Clips", "clips"),
         Card("Listening", "listening"),
         Card("Talk in Discord or VRChat", "talk"),
         Card("VRChat log folder", "log-folder"),
         Card("Advanced", "advanced"),
-        Card("Restart", "restart"),
     ];
 
     private static SettingsCard Card(string title, string id, string? name = null)

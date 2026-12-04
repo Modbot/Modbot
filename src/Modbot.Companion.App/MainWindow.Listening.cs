@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Modbot.Companion.Listening;
 
 namespace Modbot.Companion.App;
