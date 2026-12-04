@@ -24,6 +24,8 @@ namespace Modbot.Companion.App;
 /// </remarks>
 public sealed partial class MainWindow
 {
+    internal const string TalkCardTitle = "Talk in Discord or VRChat";
+
     // Built once, like the other settings controls: a switch rebuilt by the one-second render
     // loses the click on it.
     private readonly CheckBox _talkOn = new();
@@ -54,7 +56,7 @@ public sealed partial class MainWindow
 
         _talkWired = true;
 
-        _talkOn.Content = Ui.Text("On", Ui.T.Density.TextSmall, Ui.T.TextBrush);
+        Ui.CardSwitch(_talkOn, TalkCardTitle);
         _talkOn.IsCheckedChanged += (_, _) => TalkChanged(s => s with { On = _talkOn.IsChecked == true });
         Deactivated += (_, _) => CancelTalkCapture();
 
@@ -227,12 +229,12 @@ public sealed partial class MainWindow
         Children = { _talkKeys[slot].Record, _talkKeys[slot].Clear },
     });
 
-    /// <summary>The card: the switch, the two Discord keys, the three hotkeys, and what failed if anything did.</summary>
+    /// <summary>The card under its header switch: the two Discord keys, the three hotkeys, and what failed if anything did.</summary>
     private Control TalkCard()
     {
         WireTalk();
 
-        foreach (var control in new Control[] { _talkOn, _talkLine }.Concat(_talkKeys.Values.SelectMany(c => new Control[] { c.Record, c.Clear })))
+        foreach (var control in new Control[] { _talkLine }.Concat(_talkKeys.Values.SelectMany(c => new Control[] { c.Record, c.Clear })))
             DetachFromParent(control);
 
         return new StackPanel
@@ -240,12 +242,15 @@ public sealed partial class MainWindow
             Spacing = 12,
             Children =
             {
-                _talkOn,
-                TalkKeyRow("Discord Toggle Mute", TalkKeySlot.DiscordMute),
-                TalkKeyRow("Discord Toggle Deafen", TalkKeySlot.DiscordDeafen),
-                TalkKeyRow("Talk in Discord or VRChat hotkey", TalkKeySlot.SwapHotkey),
-                TalkKeyRow("Discord Mute hotkey", TalkKeySlot.MuteHotkey),
-                TalkKeyRow("Discord Deafen hotkey", TalkKeySlot.DeafenHotkey),
+                // The keys Modbot presses are named as Discord names them; the rest are the
+                // person's own, named for what a press does.
+                Ui.Label("Keys Modbot presses in Discord"),
+                TalkKeyRow("Toggle mute", TalkKeySlot.DiscordMute),
+                TalkKeyRow("Toggle deafen", TalkKeySlot.DiscordDeafen),
+                Ui.Label("Your shortcuts"),
+                TalkKeyRow("Switch between Discord and VRChat", TalkKeySlot.SwapHotkey),
+                TalkKeyRow("Mute Discord", TalkKeySlot.MuteHotkey),
+                TalkKeyRow("Deafen Discord", TalkKeySlot.DeafenHotkey),
                 _talkLine,
             },
         };

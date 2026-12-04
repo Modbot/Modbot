@@ -56,7 +56,7 @@ public sealed partial class MainWindow
 
         _desktopOverlayWired = true;
 
-        _desktopOverlayOn.Content = Ui.Text("Desktop overlay", Ui.T.Density.TextSmall, Ui.T.TextBrush);
+        Ui.CardSwitch(_desktopOverlayOn, "Desktop overlay");
         _desktopOverlayShortcut.Content = _desktopOverlayShortcutText;
         _desktopOverlayShortcut.MinWidth = 140;
 
@@ -201,14 +201,13 @@ public sealed partial class MainWindow
         _desktopOverlayOpen.IsEnabled = desktop.Settings is { On: true } && !desktop.Showing;
     }
 
-    /// <summary>The card: the switch, the two shortcuts, Open, and what failed if anything did.</summary>
+    /// <summary>The card under its header switch: the two shortcuts, Open, and what failed if anything did.</summary>
     private Control DesktopOverlayCard()
     {
         WireDesktopOverlay();
 
         foreach (var control in new Control[]
                  {
-                     _desktopOverlayOn,
                      _desktopOverlayShortcut,
                      _dictateShortcut,
                      _dictateShortcutClear,
@@ -224,7 +223,6 @@ public sealed partial class MainWindow
             Spacing = 12,
             Children =
             {
-                _desktopOverlayOn,
                 Ui.Field("Shortcut", _desktopOverlayShortcut),
                 Ui.Field("Dictate", new StackPanel
                 {
@@ -242,8 +240,10 @@ public sealed partial class MainWindow
         };
     }
 
-    // The notification overlay on a monitor: its own switch. Built once and kept, like everything
-    // else on this page.
+    // The pop-ups on a monitor: their own switch. Built once and kept, like everything else on this
+    // page.
+    internal const string DesktopPopUpsCardTitle = "Desktop pop-ups";
+
     private readonly CheckBox _desktopNotifyOn = new();
 
     private bool _desktopNotifyWired;
@@ -257,8 +257,7 @@ public sealed partial class MainWindow
 
         _desktopNotifyWired = true;
 
-        _desktopNotifyOn.Content = Ui.Text("Notification overlay on", Ui.T.Density.TextSmall, Ui.T.TextBrush);
-        _desktopNotifyOn.VerticalAlignment = VerticalAlignment.Center;
+        Ui.CardSwitch(_desktopNotifyOn, DesktopPopUpsCardTitle);
 
         _desktopNotifyOn.IsCheckedChanged += (_, _) =>
         {
@@ -273,15 +272,5 @@ public sealed partial class MainWindow
         WireDesktopNotify();
 
         _desktopNotifyOn.IsChecked = DesktopNotifySettingsNow.On;
-    }
-
-    /// <summary>The card: the switch.</summary>
-    private Control DesktopNotifyCard()
-    {
-        WireDesktopNotify();
-
-        DetachFromParent(_desktopNotifyOn);
-
-        return new StackPanel { Spacing = 12, Children = { _desktopNotifyOn } };
     }
 }

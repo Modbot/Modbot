@@ -7,7 +7,7 @@ using Modbot.Companion.Sounds;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The Settings page's Notifications card and its Restart card.
+/// The Settings page's Sound card and its Restart card.
 /// </summary>
 /// <remarks>
 /// <para>The bleep has its own switch and its own volume, kept apart from the voice's: a moderator
@@ -26,6 +26,8 @@ public sealed partial class MainWindow
 {
     // Built once, like the Voice card's: a slider being dragged dies under a rebuild, and so does
     // a button in the middle of being pressed twice.
+    internal const string SoundCardTitle = "Sound";
+
     private readonly CheckBox _bleepOn = new();
     private readonly SliderRow _bleepVolume = new(0, NotificationSettings.MaxVolume, 1, v => $"{(int)v}");
     /// <summary>
@@ -47,10 +49,10 @@ public sealed partial class MainWindow
 
     private bool _restartArmed;
 
-    /// <summary>Wires the Notifications and Restart cards. Called once, from the constructor.</summary>
+    /// <summary>Wires the Sound and Restart cards. Called once, from the constructor.</summary>
     private void SetUpNotifications()
     {
-        _bleepOn.Content = Ui.Text("Sound on", Ui.T.Density.TextSmall, Ui.T.TextBrush);
+        Ui.CardSwitch(_bleepOn, SoundCardTitle);
         _bleepOn.IsCheckedChanged += (_, _) => NotificationsChanged();
 
         _bleepVolume.Slider.ValueChanged += (_, _) => NotificationsChanged();
@@ -71,7 +73,7 @@ public sealed partial class MainWindow
         _restartDisarm.Tick += (_, _) => DisarmRestart();
     }
 
-    /// <summary>What the Notifications card's controls say right now, as one settings record.</summary>
+    /// <summary>What the Sound card's controls say right now, as one settings record.</summary>
     private void NotificationsChanged()
     {
         if (Quiet)
@@ -103,12 +105,11 @@ public sealed partial class MainWindow
         _bleepFileProblem.IsVisible = _bleepFileProblem.Text.Length > 0;
     }
 
-    /// <summary>The Notifications card: the sound, how loud, a Test button and a sound of your own.</summary>
+    /// <summary>The Sound card: the sound, how loud, a Test button and a sound of your own.</summary>
     private Control NotificationsCard()
     {
         foreach (var control in new Control[]
         {
-            _bleepOn,
             _bleepFileBox, _bleepFileSave, _bleepFileReset, _bleepFileProblem,
         })
         {
@@ -127,7 +128,6 @@ public sealed partial class MainWindow
             Spacing = 12,
             Children =
             {
-                _bleepOn,
                 _bleepVolume.Build("Volume"),
                 Ui.Field("Sound file", new StackPanel
                 {

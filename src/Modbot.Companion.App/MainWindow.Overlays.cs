@@ -23,6 +23,8 @@ public sealed partial class MainWindow
 {
     // Built once and re-attached on every render, like the other switches and sliders: the window
     // redraws on a timer, and a control rebuilt every second loses the click or the drag on it.
+    internal const string HeadsetPopUpsCardTitle = "Headset pop-ups";
+
     private readonly CheckBox _notifyOnBox = new();
     private SliderRow _notifyAcross = null!;
     private SliderRow _notifyDown = null!;
@@ -36,7 +38,7 @@ public sealed partial class MainWindow
 
     private NotifyOverlaySettings NotifySettings => _snapshot.NotifyOverlayOrNone.SettingsOrDefault;
 
-    /// <summary>The notification overlay's card, added to the page under the main overlay's.</summary>
+    /// <summary>The Headset pop-ups card, added to the page under the main overlay's.</summary>
     private void RenderNotificationOverlay()
     {
         var settings = NotifySettings;
@@ -49,12 +51,10 @@ public sealed partial class MainWindow
             FollowNotifySliders();
         });
 
-        DetachFromParent(_notifyOnBox);
-
         _notifyPill = new Border();
         _notifyStatus = new StackPanel { Spacing = 12 };
 
-        var lines = new StackPanel { Spacing = 12, Children = { _notifyOnBox, _notifyStatus } };
+        var lines = new StackPanel { Spacing = 12, Children = { _notifyStatus } };
 
         lines.Children.Add(_notifyAcross.Build("Across"));
         lines.Children.Add(_notifyDown.Build("Down"));
@@ -73,7 +73,16 @@ public sealed partial class MainWindow
         });
         lines.Children.Add(reset);
 
-        _body.Children.Add(Ui.Card(lines, "Notification overlay", _notifyPill));
+        // The pill and then the switch, both in the card's header.
+        _notifyPill.VerticalAlignment = VerticalAlignment.Center;
+        var head = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12,
+            Children = { _notifyPill, HeaderSwitch(_notifyOnBox) },
+        };
+
+        _body.Children.Add(Ui.Card(lines, HeadsetPopUpsCardTitle, head));
 
         // Filled now as well as on each refresh: until it is, the pill and the status are empty.
         FillNotifyStatus();
@@ -130,8 +139,7 @@ public sealed partial class MainWindow
         _notifyDistance = NotifySlider(NotifyOverlaySettings.MinDistance, NotifyOverlaySettings.MaxDistance, 0.05, (s, v) => s with { Distance = (float)v });
         _notifyWidth = NotifySlider(NotifyOverlaySettings.MinWidth, NotifyOverlaySettings.MaxWidth, 0.05, (s, v) => s with { Width = (float)v });
 
-        _notifyOnBox.Content = Ui.Text("Notification overlay on", Ui.T.Density.TextSmall, Ui.T.TextBrush);
-        _notifyOnBox.VerticalAlignment = VerticalAlignment.Center;
+        Ui.CardSwitch(_notifyOnBox, HeadsetPopUpsCardTitle);
         _notifyOnBox.IsCheckedChanged += (_, _) =>
         {
             if (!Quiet)

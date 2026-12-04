@@ -15,6 +15,9 @@ internal sealed record FieldMark(TextBlock Label, Control Input);
 /// <summary>An uppercase label's text as it was written. See <see cref="Ui.Label"/>.</summary>
 internal sealed record LabelMark(string Text);
 
+/// <summary>A card header's on/off switch and what the palette calls it. See <see cref="Ui.CardSwitch"/>.</summary>
+internal sealed record SwitchMark(string Named);
+
 /// <summary>One thing on a settings page the palette can jump to. No label means the card itself.</summary>
 internal sealed record SettingEntry(Page Page, string Card, string? Label);
 
@@ -130,6 +133,11 @@ public sealed partial class MainWindow
             case { Tag: FieldMark field }:
                 yield return (field.Label.Text ?? "", field.Input);
                 break;
+
+            // The header switches all say "On", so each goes by its card's name instead.
+            case CheckBox { Tag: SwitchMark switched } header:
+                yield return ($"{switched.Named} on", header);
+                yield break;
 
             case CheckBox box:
                 if ((box.Content as string ?? (box.Content as TextBlock)?.Text) is { } text)

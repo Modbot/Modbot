@@ -219,8 +219,7 @@ public sealed partial class MainWindow : Window
                 _actions.SetDebugPage(_debugPageBox.IsChecked == true);
         };
 
-        _overlayOnBox = new CheckBox { Content = Ui.Text("Overlay on", Ui.T.Density.TextSmall, Ui.T.TextBrush) };
-        _overlayOnBox.VerticalAlignment = VerticalAlignment.Center;
+        _overlayOnBox = Ui.CardSwitch(new CheckBox(), "Overlay");
         _overlayOnBox.IsCheckedChanged += (_, _) =>
         {
             if (!Quiet)
@@ -244,7 +243,8 @@ public sealed partial class MainWindow : Window
 
         _widthSlider = PlacementSlider(OverlayPlacement.MinWidth, OverlayPlacement.MaxWidth, 0.05, v => $"{v:0.00} m", (p, v) => p with { Width = (float)v });
         _curveSlider = PlacementSlider(0, 1, 0.05, v => $"{v:0%}", (p, v) => p with { Curve = (float)v });
-        _voiceOn = Switch("Voice on");
+        _voiceOn = Ui.CardSwitch(new CheckBox(), "Voice");
+        _voiceOn.IsCheckedChanged += (_, _) => VoiceChanged();
         _voiceVolume.Slider.ValueChanged += (_, _) => VoiceChanged();
         _voiceDevice = VoiceDropDown();
         _voiceName = VoiceDropDown();
@@ -308,14 +308,6 @@ public sealed partial class MainWindow : Window
         };
         list.SelectionChanged += (_, _) => VoiceChanged();
         return list;
-    }
-
-    /// <summary>A check box on the Voice card. Every change goes through <see cref="VoiceChanged"/>.</summary>
-    private CheckBox Switch(string caption)
-    {
-        var box = new CheckBox { Content = Ui.Text(caption, Ui.T.Density.TextSmall, Ui.T.TextBrush) };
-        box.IsCheckedChanged += (_, _) => VoiceChanged();
-        return box;
     }
 
     /// <summary>What the Voice card's controls say right now, handed to the application as one settings record.</summary>
@@ -1419,18 +1411,20 @@ public sealed partial class MainWindow : Window
             "Settings"));
 
         _body.Children.Add(SharedOverlayCard(Page.Settings));
-        _body.Children.Add(Ui.Card(DesktopOverlayCard(), "Desktop overlay"));
-        _body.Children.Add(Ui.Card(DesktopNotifyCard(), "Notification overlay"));
-        _body.Children.Add(Ui.Card(NotificationsCard(), "Notifications"));
-        _body.Children.Add(Ui.Card(NotificationFiltersCard(), "Tell me about"));
+        _body.Children.Add(Ui.Card(DesktopOverlayCard(), "Desktop overlay", HeaderSwitch(_desktopOverlayOn)));
 
-        _body.Children.Add(Ui.Card(VoiceSettingsCard(), "Voice"));
+        // The alerts: which kinds, then the three ways of being told, in that card's column order.
+        _body.Children.Add(Ui.Card(NotificationFiltersCard(), "Tell me about"));
+        WireDesktopNotify();
+        _body.Children.Add(Ui.Card(null, DesktopPopUpsCardTitle, HeaderSwitch(_desktopNotifyOn)));
+        _body.Children.Add(Ui.Card(NotificationsCard(), SoundCardTitle, HeaderSwitch(_bleepOn)));
+        _body.Children.Add(Ui.Card(VoiceSettingsCard(), "Voice", HeaderSwitch(_voiceOn)));
 
         _body.Children.Add(Ui.Card(ClipsCard(), "Clips"));
 
         _body.Children.Add(Ui.Card(ListeningCard(), "Listening"));
 
-        _body.Children.Add(Ui.Card(TalkCard(), "Talk in Discord or VRChat"));
+        _body.Children.Add(Ui.Card(TalkCard(), TalkCardTitle, HeaderSwitch(_talkOn)));
 
         _body.Children.Add(Ui.Card(LogFolderSettings(), "VRChat log folder"));
 
@@ -1554,7 +1548,7 @@ public sealed partial class MainWindow : Window
     private Control VoiceSettingsCard()
     {
         foreach (var control in new Control[]
-                 { _voiceOn, _voiceDevice, _voiceName, _voiceLine, _voiceTest })
+                 { _voiceDevice, _voiceName, _voiceLine, _voiceTest })
         {
             DetachFromParent(control);
         }
@@ -1564,7 +1558,6 @@ public sealed partial class MainWindow : Window
             Spacing = 12,
             Children =
             {
-                _voiceOn,
                 _voiceVolume.Build("Volume"),
                 Ui.Field("Voice", _voiceName),
                 Ui.Field("Output device", _voiceDevice),
@@ -1642,8 +1635,6 @@ public sealed partial class MainWindow : Window
             _gripSensitivity.Follow(_snapshot.OverlayGripSensitivity);
         });
 
-        DetachFromParent(_overlayOnBox);
-
         RenderSteamVrStatus(overlay.On);
 
         _body.Children.Add(SharedOverlayCard(Page.SteamVr));
@@ -1654,10 +1645,10 @@ public sealed partial class MainWindow : Window
         var controls = new StackPanel
         {
             Spacing = 12,
-            Children = { _overlayOnBox, Ui.Field("Button place", ButtonPlaceChoices(_snapshot.OverlayButtonPlace)), Ui.Field("Shortcut", ShortcutChoices(_snapshot.OverlayButtonShortcut)), Ui.Field("Hold time", HoldChoices(_snapshot.OverlayButtonShortcut)), _pushSpeed.Build("Push speed"), _gripSensitivity.Build("Grip sensitivity") },
+            Children = { Ui.Field("Button place", ButtonPlaceChoices(_snapshot.OverlayButtonPlace)), Ui.Field("Shortcut", ShortcutChoices(_snapshot.OverlayButtonShortcut)), Ui.Field("Hold time", HoldChoices(_snapshot.OverlayButtonShortcut)), _pushSpeed.Build("Push speed"), _gripSensitivity.Build("Grip sensitivity") },
         };
 
-        _body.Children.Add(Ui.Card(controls, "SteamVR"));
+        _body.Children.Add(Ui.Card(controls, "SteamVR", HeaderSwitch(_overlayOnBox)));
 
         _body.Children.Add(Ui.Card(PlacementControls(overlay.PlacementOrDefault, overlay.Holding), "Placement"));
 
@@ -1846,6 +1837,13 @@ public sealed partial class MainWindow : Window
             Spacing = 8,
             Children = { caption, Ui.Text(value, Ui.T.Density.TextSmall, Ui.T.TextBrush) },
         };
+    }
+
+    /// <summary>A kept switch, taken out of the last build of its card's header for the next one.</summary>
+    private static CheckBox HeaderSwitch(CheckBox box)
+    {
+        DetachFromParent(box);
+        return box;
     }
 
     private static void DetachFromParent(Control control)

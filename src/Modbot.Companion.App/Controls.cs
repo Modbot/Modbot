@@ -61,7 +61,8 @@ internal static class Ui
         Tag = new LabelMark(text),
     };
 
-    internal static Border Card(Control child, string? title = null, Control? action = null, Control? picture = null)
+    /// <param name="child">What is under the header; null for a card that is only its header.</param>
+    internal static Border Card(Control? child, string? title = null, Control? action = null, Control? picture = null)
     {
         var body = new StackPanel { Spacing = 0 };
 
@@ -91,12 +92,13 @@ internal static class Ui
             {
                 Padding = new Thickness(16, 12),
                 BorderBrush = T.BorderBrush,
-                BorderThickness = new Thickness(0, 0, 0, T.Density.Hairline),
+                BorderThickness = new Thickness(0, 0, 0, child is null ? 0 : T.Density.Hairline),
                 Child = head,
             });
         }
 
-        body.Children.Add(new Border { Padding = new Thickness(16, 14), Child = child });
+        if (child is not null)
+            body.Children.Add(new Border { Padding = new Thickness(16, 14), Child = child });
 
         return new Border
         {
@@ -237,6 +239,24 @@ internal static class Ui
         CornerRadius = new CornerRadius(T.Density.Radius),
         VerticalContentAlignment = VerticalAlignment.Center,
     };
+
+    /// <summary>
+    /// A card's own on/off switch, for the card header's action slot: always the one word
+    /// <strong>On</strong>, since the card's title says what is on.
+    /// </summary>
+    /// <param name="named">What the Ctrl K palette calls it: <paramref name="named"/> then "on".</param>
+    internal static CheckBox CardSwitch(CheckBox box, string named)
+    {
+        box.Content = Text("On", T.Density.TextSmall, T.TextBrush, wrap: false);
+        box.Tag = new SwitchMark(named);
+        box.MinWidth = 0;
+        box.MinHeight = 0;
+        box.VerticalAlignment = VerticalAlignment.Center;
+
+        // A box is taller than the title beside it; this keeps every card's header one height.
+        box.Margin = new Thickness(0, -6);
+        return box;
+    }
 
     internal static Control Field(string label, Control input)
     {
