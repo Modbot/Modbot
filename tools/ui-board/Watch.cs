@@ -5,7 +5,7 @@ namespace Modbot.UiBoard;
 
 /// <summary>
 /// <c>--watch</c>: serves the board folder on a local port and draws it again whenever a source file
-/// under the overlay, the companion or this tool is saved.
+/// under the overlay, the companion or this tool is saved. It also takes the page's Save as before.
 /// </summary>
 /// <remarks>
 /// The drawing is done by a second copy of this tool, built into a folder of its own and run as a
@@ -27,6 +27,10 @@ internal static class Watch
     private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(800);
 
     private static readonly object Gate = new();
+
+    /// <summary>Held while the pictures are being drawn or copied, so the before pictures are never a half-drawn board.</summary>
+    private static readonly object Pictures = new();
+
     private static DateTime _lastChange = DateTime.MinValue;
     private static bool _dirty;
 
@@ -59,7 +63,10 @@ internal static class Watch
             watchers.Add(watcher);
         }
 
-        _ = Task.Run(() => Serve(server, folder));
+        // How a browser names this server, both as the address asked for and as the page asking.
+        var own = new Uri($"http://localhost:{port}/").Authority;
+
+        _ = Task.Run(() => Serve(server, folder, own));
 
         Console.WriteLine($"Board: http://localhost:{port}/  (watching {string.Join(", ", Watched)})");
 
@@ -90,6 +97,11 @@ internal static class Watch
         if (parts.Any(p => p is "bin" or "obj" or "out" or ".vs") || path.EndsWith('~') || path.EndsWith(".tmp", StringComparison.Ordinal))
             return;
 
+        DrawSoon();
+    }
+
+    private static void DrawSoon()
+    {
         lock (Gate)
         {
             _dirty = true;
@@ -99,6 +111,12 @@ internal static class Watch
 
     /// <summary>Builds the tool into a folder of its own, then runs that copy to draw into <paramref name="folder"/>.</summary>
     private static void Draw(string repo, string folder, string why)
+    {
+        lock (Pictures)
+            BuildAndDraw(repo, folder, why);
+    }
+
+    private static void BuildAndDraw(string repo, string folder, string why)
     {
         var started = Stopwatch.StartNew();
         var built = Path.Combine(Path.GetTempPath(), "modbot-ui-board-render");
@@ -154,7 +172,7 @@ internal static class Watch
     private static string Tail(string text, int lines)
         => string.Join(Environment.NewLine, text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).TakeLast(lines));
 
-    private static void Serve(HttpListener server, string folder)
+    private static void Serve(HttpListener server, string folder, string own)
     {
         while (true)
         {
@@ -171,13 +189,52 @@ internal static class Watch
 
             try
             {
-                Answer(context, folder);
+                if (context.Request.HttpMethod == "POST" && context.Request.Url?.AbsolutePath == "/save-before")
+                    SaveBefore(context, folder, own);
+                else
+                    Answer(context, folder);
             }
             catch
             {
                 // A browser that went away mid-answer is not worth a message.
             }
         }
+    }
+
+    /// <summary>
+    /// Replaces the before pictures, only for the board's own page on this PC. The listener also hears
+    /// other machines that name it "localhost", and any web page open in a browser here can send a POST
+    /// to this port, so both the caller's address and the page it comes from are checked.
+    /// </summary>
+    private static void SaveBefore(HttpListenerContext context, string folder, string own)
+    {
+        var request = context.Request;
+
+        if (!request.IsLocal || request.UserHostName != own || request.Headers["Origin"] != "http://" + own)
+        {
+            context.Response.StatusCode = 403;
+            context.Response.Close();
+            return;
+        }
+
+        try
+        {
+            lock (Pictures)
+                Before.Save(folder);
+
+            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] Before pictures replaced.");
+            context.Response.StatusCode = 204;
+
+            // The page's before pictures are written into it by a draw.
+            DrawSoon();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Could not save the before pictures: {ex.Message}");
+            context.Response.StatusCode = 500;
+        }
+
+        context.Response.Close();
     }
 
     private static void Answer(HttpListenerContext context, string folder)

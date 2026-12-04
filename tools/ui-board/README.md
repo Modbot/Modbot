@@ -24,6 +24,12 @@ It writes a picture per tile, `manifest.json` and `board.html` into `tools/ui-bo
 `--out <folder>` writes somewhere else). Agents can open the board with the `ui-board` entry in
 `.claude/launch.json`.
 
+One draw whose pictures then become the before pictures:
+
+```
+dotnet run --project tools/ui-board -c Release -- --save-before
+```
+
 ## What it shows
 
 One tab per area, across the top:
@@ -44,11 +50,24 @@ photographed, so their own top strip and frame are there. The companion tiles ar
 
 - **Tabs** pick the area. One area shows at a time.
 - **Colours**: Modbot colours, VRChat colours (the start) or Both. In Both a surface's row holds both colour sets.
+- **Before / Now / Both**: Now (the start) is today's pictures, Before is the saved before pictures in the same
+  spots, and Both puts each before picture beside today's, labelled. A tile with no before picture shows **New**;
+  a before picture whose tile is gone is not shown.
+- **Save as before** replaces the before pictures with the current ones, after asking. The page shows them once
+  the tool has drawn again, a few seconds later. It needs `--watch` running, and works only from the board's own
+  page on this PC.
 - **Size** scales the whole tab. Each tab starts at the share that fits it on one screen (`DefaultPercent`
   in `Names.cs`) and remembers where it was left.
 - A surface's headset picture and desktop picture are side by side in one row, under the surface's name.
 - Click a picture to see it at its own size; Escape or a click closes it.
-- The tab, the colours choice and each tab's size are kept in the browser and stay through the live refresh.
+- The tab, the colours choice, the before choice and each tab's size are kept in the browser and stay through the live refresh.
+
+## Before pictures
+
+They are in one folder, `before/` inside the output folder (`tools/ui-board/out/before/`, gitignored), with the
+`manifest.json` of the draw they came from, so pictures match tiles by name. A draw never writes into it: only
+**Save as before** and `--save-before` do. When there is no `before/` yet and the output folder holds a
+`before-2026-12-04/` copy, the first draw copies that in and leaves it as it is.
 
 ## Real size
 

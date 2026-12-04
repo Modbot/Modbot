@@ -13,12 +13,22 @@ namespace Modbot.UiBoard;
 /// </summary>
 internal static class Board
 {
-    private sealed record Drawn(int Width, int Height, string Hash, string? Error);
+    internal sealed record Drawn(int Width, int Height, string Hash, string? Error);
 
-    /// <summary>Draws every tile. A tile that fails shows why on the board instead of a picture; the rest still draw. Returns how many failed.</summary>
-    public static int Render(string folder)
+    private sealed record Manifest(Dictionary<string, Drawn> Tiles);
+
+    /// <summary>The tiles a draw's <c>manifest.json</c> in <paramref name="folder"/> names.</summary>
+    public static Dictionary<string, Drawn> ReadManifest(string folder)
+        => JsonSerializer.Deserialize<Manifest>(File.ReadAllText(Path.Combine(folder, "manifest.json")), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!.Tiles;
+
+    /// <summary>
+    /// Draws every tile. A tile that fails shows why on the board instead of a picture; the rest still draw. Returns how many failed.
+    /// With <paramref name="saveBefore"/> the pictures just drawn then become the before pictures.
+    /// </summary>
+    public static int Render(string folder, bool saveBefore)
     {
         Directory.CreateDirectory(folder);
+        Before.Seed(folder);
 
         var draws = Surfaces.All();
         var drawn = new Dictionary<string, Drawn>();
@@ -50,8 +60,24 @@ internal static class Board
             }
         }
 
+        var version = WritePage(folder, drawn);
+
+        // The before pictures are a copy of what was just written, and the page then shows them: written again.
+        if (saveBefore)
+        {
+            Before.Save(folder);
+            version = WritePage(folder, drawn);
+        }
+
+        Console.WriteLine($"Board {version}: {drawn.Count - failed} of {drawn.Count} pictures drawn into {folder}");
+        return failed;
+    }
+
+    /// <summary>Writes <c>board.html</c>, then <c>manifest.json</c>, and returns the version both carry.</summary>
+    private static string WritePage(string folder, Dictionary<string, Drawn> drawn)
+    {
         // The page is part of the version, so a change to a tab, a size or the page's own script shows too.
-        var body = Body(drawn);
+        var body = Body(folder, drawn);
         var version = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             string.Join('|', Names.Tiles.Select(t => $"{t.Id}={drawn[t.Id].Hash}")) + body + Template)))[..12];
 
@@ -62,8 +88,7 @@ internal static class Board
             tiles = drawn.ToDictionary(p => p.Key, p => new { p.Value.Width, p.Value.Height, p.Value.Hash, p.Value.Error }),
         }));
 
-        Console.WriteLine($"Board {version}: {drawn.Count - failed} of {drawn.Count} pictures drawn into {folder}");
-        return failed;
+        return version;
     }
 
     private static void WriteAtomic(string path, string text)
@@ -73,10 +98,12 @@ internal static class Board
         File.Move(temp, path, overwrite: true);
     }
 
-    /// <summary>The page inside <c>#board</c>: the header (tabs, colours switch, size slider) and one page per tab. The live refresh swaps all of it.</summary>
-    private static string Body(Dictionary<string, Drawn> drawn)
+    /// <summary>The page inside <c>#board</c>: the header (tabs, colours switch, before switch, size slider) and one page per tab. The live refresh swaps all of it.</summary>
+    private static string Body(string folder, Dictionary<string, Drawn> drawn)
     {
         var body = new StringBuilder();
+        var beforeFolder = Path.Combine(folder, Before.Folder);
+        var before = File.Exists(Path.Combine(beforeFolder, "manifest.json")) ? ReadManifest(beforeFolder) : [];
 
         body.Append("<header><h1>Modbot UI board</h1><span class=\"version\">Version <span id=\"version\">%VERSION%</span></span>\n<nav class=\"tabs\">");
 
@@ -87,6 +114,11 @@ internal static class Board
             .Append("<button type=\"button\" data-look=\"modbot\">").Append(Html(Names.ModbotColours)).Append("</button>")
             .Append("<button type=\"button\" data-look=\"vrchat\">").Append(Html(Names.VRChatColours)).Append("</button>")
             .Append("<button type=\"button\" data-look=\"both\">Both</button></nav>\n")
+            .Append("<nav class=\"when\">")
+            .Append("<button type=\"button\" data-when=\"before\">Before</button>")
+            .Append("<button type=\"button\" data-when=\"now\">Now</button>")
+            .Append("<button type=\"button\" data-when=\"both\">Both</button></nav>\n")
+            .Append("<button type=\"button\" id=\"save-before\">Save as before</button>\n")
             .Append("<label class=\"size\">Size <input id=\"size\" type=\"range\" min=\"20\" max=\"200\" step=\"5\"> <output id=\"percent\"></output></label></header>\n");
 
         foreach (var tab in Names.Tabs)
@@ -103,7 +135,13 @@ internal static class Board
                     body.Append("<div class=\"pair\" data-look=\"").Append(ColoursKey(pair.Key)).Append("\">");
 
                     foreach (var tile in pair)
+                    {
+                        // A picture named in the before manifest but missing, or one that had failed to draw, counts as none.
+                        var old = before.TryGetValue(tile.Id, out var o) && o.Error is null && File.Exists(Path.Combine(beforeFolder, tile.Id + ".png")) ? o : null;
+
+                        BeforeFigure(body, tile, tab.Panel, old, drawn[tile.Id]);
                         Figure(body, tile, tab.Panel, drawn[tile.Id]);
+                    }
 
                     body.Append("</div>\n");
                 }
@@ -119,24 +157,54 @@ internal static class Board
 
     private static void Figure(StringBuilder body, Tile tile, Panel panel, Drawn d)
     {
-        var side = tile.Side switch { Side.Vr => "VR", Side.Desktop => "Desktop", _ => "Companion app" };
         var size = d.Width > 0 ? $"{d.Width}x{d.Height}" : "not drawn";
-        var caption = string.Join(" · ", new[] { side, tile.Colours, size }.Where(s => s.Length > 0));
-        var src = $"{tile.Id}.png?h={d.Hash}";
-        var shown = Sizes.Shown(tile, panel, d.Width).ToString("0.#", CultureInfo.InvariantCulture);
 
-        body.Append("<figure class=\"tile ").Append(tile.Side.ToString().ToLowerInvariant()).Append("\" data-id=\"").Append(Html(tile.Id))
-            .Append("\" data-hash=\"").Append(d.Hash).Append("\" style=\"--w:").Append(shown).Append("\">")
-            .Append("<figcaption>").Append(Html(caption)).Append("</figcaption>");
+        OpenFigure(body, tile, "now", tile.Id, d.Hash, "--w:" + Shown(tile, panel, d.Width), "Now", size);
 
         if (d.Error is { } error)
             body.Append("<p class=\"error\">").Append(Html(error)).Append("</p>");
 
         if (d.Error is null)
-            body.Append("<img src=\"").Append(src).Append("\" alt=\"").Append(Html(tile.Name)).Append("\">");
+            Picture(body, tile, $"{tile.Id}.png?h={d.Hash}");
 
         body.Append("</figure>\n");
     }
+
+    /// <summary>The tile's before picture, or a "New" box as big as the picture it has now when there is none.</summary>
+    private static void BeforeFigure(StringBuilder body, Tile tile, Panel panel, Drawn? old, Drawn now)
+    {
+        var id = $"{Before.Folder}/{tile.Id}";
+
+        if (old is null)
+        {
+            var style = "--w:" + Shown(tile, panel, now.Width) + (now.Height > 0 ? $";--ratio:{now.Width}/{now.Height}" : "");
+
+            OpenFigure(body, tile, "before", id, "new", style, "Before", "");
+            body.Append("<p class=\"new\">New</p></figure>\n");
+            return;
+        }
+
+        OpenFigure(body, tile, "before", id, old.Hash, "--w:" + Shown(tile, panel, old.Width), "Before", $"{old.Width}x{old.Height}");
+        Picture(body, tile, $"{id}.png?h={old.Hash}");
+        body.Append("</figure>\n");
+    }
+
+    /// <summary>A figure's start and caption. <paramref name="label"/> (Before or Now) shows only when both are up.</summary>
+    private static void OpenFigure(StringBuilder body, Tile tile, string when, string id, string hash, string style, string label, string size)
+    {
+        var side = tile.Side switch { Side.Vr => "VR", Side.Desktop => "Desktop", _ => "Companion app" };
+        var caption = string.Join(" · ", new[] { side, tile.Colours, size }.Where(s => s.Length > 0));
+
+        body.Append("<figure class=\"tile ").Append(tile.Side.ToString().ToLowerInvariant()).Append(' ').Append(when).Append("\" data-id=\"").Append(Html(id))
+            .Append("\" data-hash=\"").Append(hash).Append("\" style=\"").Append(style).Append("\">")
+            .Append("<figcaption><span class=\"label\">").Append(label).Append(" · </span>").Append(Html(caption)).Append("</figcaption>");
+    }
+
+    private static void Picture(StringBuilder body, Tile tile, string src)
+        => body.Append("<img src=\"").Append(src).Append("\" alt=\"").Append(Html(tile.Name)).Append("\">");
+
+    private static string Shown(Tile tile, Panel panel, int pixels)
+        => Sizes.Shown(tile, panel, pixels).ToString("0.#", CultureInfo.InvariantCulture);
 
     /// <summary>The tab's name as the page's script knows it.</summary>
     private static string Slug(string name) => name.ToLowerInvariant().Replace(' ', '-');
@@ -178,6 +246,10 @@ internal static class Board
         .tile.desktop figcaption { color: #9fd68f; }
         .tile.companion figcaption { color: #e0b080; }
         .tile img { display: block; box-sizing: border-box; width: calc(var(--w) * var(--scale) * 1px); height: auto; border: 1px solid #2c2c2c; cursor: zoom-in; }
+        .new { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: calc(var(--w) * var(--scale) * 1px); aspect-ratio: var(--ratio); min-width: 60px; min-height: 40px; margin: 0; border: 1px solid #444; color: #888; }
+        body[data-when="now"] .tile.before, body[data-when="before"] .tile.now { display: none; }
+        figcaption .label { display: none; }
+        body[data-when="both"] figcaption .label { display: inline; }
         .error { color: #ff7a7a; max-width: 480px; margin: 4px 0; }
         #full { position: fixed; inset: 0; z-index: 10; display: flex; overflow: auto; background: rgba(0, 0, 0, 0.88); cursor: zoom-out; }
         #full[hidden] { display: none; }
@@ -191,15 +263,17 @@ internal static class Board
         <script>
         let version = document.body.dataset.version;
 
-        // The tab, the colours choice and each tab's size are kept in the browser; the live refresh swaps #board only, and show() puts them back on it.
+        // The tab, the colours choice, the before choice and each tab's size are kept in the browser; the live refresh swaps #board only, and show() puts them back on it.
         const KEY = 'modbot-ui-board';
         const LOOKS = ['modbot', 'vrchat', 'both'];
-        const state = { tab: '', look: 'vrchat', sizes: {} };
+        const WHENS = ['before', 'now', 'both'];
+        const state = { tab: '', look: 'vrchat', when: 'now', sizes: {} };
 
         try {
           const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
           if (typeof saved.tab === 'string') state.tab = saved.tab;
           if (LOOKS.includes(saved.look)) state.look = saved.look;
+          if (WHENS.includes(saved.when)) state.when = saved.when;
           if (saved.sizes && typeof saved.sizes === 'object') state.sizes = saved.sizes;
         } catch (e) { /* no storage, or something else is in it: start from the defaults */ }
 
@@ -218,6 +292,8 @@ internal static class Board
           for (const b of document.querySelectorAll('.tabs button')) b.classList.toggle('on', b.dataset.tab === state.tab);
           for (const b of document.querySelectorAll('.looks button')) b.classList.toggle('on', b.dataset.look === state.look);
           document.body.dataset.look = state.look;
+          for (const b of document.querySelectorAll('.when button')) b.classList.toggle('on', b.dataset.when === state.when);
+          document.body.dataset.when = state.when;
           document.body.style.setProperty('--scale', percent / 100);
           document.getElementById('size').value = percent;
           document.getElementById('percent').textContent = percent + '%';
@@ -227,12 +303,16 @@ internal static class Board
           const from = e.target instanceof Element ? e.target : null;
           const tab = from?.closest('.tabs button');
           const look = from?.closest('.looks button');
+          const when = from?.closest('.when button');
+          const keepBefore = from?.closest('#save-before');
           const picture = from?.closest('.tile img');
           const full = document.getElementById('full');
 
           if (!full.hidden) full.hidden = true;
           else if (tab) { state.tab = tab.dataset.tab; save(); show(); window.scrollTo(0, 0); }
           else if (look) { state.look = look.dataset.look; save(); show(); }
+          else if (when) { state.when = when.dataset.when; save(); show(); }
+          else if (keepBefore) saveBefore();
           else if (picture) { full.querySelector('img').src = picture.getAttribute('src'); full.hidden = false; }
         });
 
@@ -244,6 +324,14 @@ internal static class Board
         });
 
         document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('full').hidden = true; });
+
+        // The tool copies the pictures, then draws again, and the live refresh brings the new before pictures in.
+        async function saveBefore() {
+          if (!confirm('Replace the before pictures?')) return;
+          try {
+            if (!(await fetch('save-before', { method: 'POST' })).ok) throw new Error();
+          } catch (e) { alert('Could not save the before pictures.'); }
+        }
 
         async function refresh() {
           const html = await (await fetch('board.html?t=' + Date.now(), { cache: 'no-store' })).text();

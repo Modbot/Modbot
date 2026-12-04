@@ -29,13 +29,14 @@ internal sealed class BoardApp : Application
 internal static class Program
 {
     private const string Usage = """
-        ui-board [--out <folder>] [--watch [--port <number>]]
+        ui-board [--out <folder>] [--save-before | --watch [--port <number>]]
 
         Draws every Modbot client surface from made-up data into <folder> (default
         tools/ui-board/out): one picture per tile, manifest.json and board.html.
 
-        --watch  keeps running: serves the folder on http://localhost:<port>/ (default 5190) and
-                 draws it again when a source file under the overlay or the companion is saved.
+        --save-before  after drawing, replaces the before pictures (<folder>/before) with these.
+        --watch        keeps running: serves the folder on http://localhost:<port>/ (default 5190) and
+                       draws it again when a source file under the overlay or the companion is saved.
         """;
 
     [STAThread]
@@ -43,6 +44,7 @@ internal static class Program
     {
         string? outArg = null;
         var watch = false;
+        var saveBefore = false;
         var port = 5190;
 
         for (var i = 0; i < args.Length; i++)
@@ -55,6 +57,9 @@ internal static class Program
                 case "--watch":
                     watch = true;
                     break;
+                case "--save-before":
+                    saveBefore = true;
+                    break;
                 case "--port" when i + 1 < args.Length && int.TryParse(args[i + 1], out port):
                     i++;
                     break;
@@ -62,6 +67,13 @@ internal static class Program
                     Console.Error.WriteLine(Usage);
                     return 1;
             }
+        }
+
+        // The watcher never stops after a draw; its page has a button for this.
+        if (watch && saveBefore)
+        {
+            Console.Error.WriteLine(Usage);
+            return 1;
         }
 
         var folder = Path.GetFullPath(outArg ?? DefaultFolder());
@@ -74,7 +86,7 @@ internal static class Program
         // font, no window. This thread becomes Avalonia's UI thread.
         OverlayHost.ConfigureOffscreen<BoardApp>().ConfigureFonts(Brand.RegisterFonts).SetupWithoutStarting();
 
-        return Board.Render(folder) == 0 ? 0 : 2;
+        return Board.Render(folder, saveBefore) == 0 ? 0 : 2;
     }
 
     /// <summary>tools/ui-board/out in the checkout this was built from, or out in the current folder.</summary>
