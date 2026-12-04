@@ -11,7 +11,7 @@ Nothing on this page is sent to any server. These settings decide what the clien
 
 ## Voice
 
-**Off by default.** With **Voice on**, the client says out loud what it sees, so a moderator in a
+**Off by default.** With **Voice** switched on, the client says out loud what it sees, so a moderator in a
 headset hears it rather than having to look at the overlay. The speech is made on your PC by a
 small open-source text-to-speech engine that runs inside the client; nothing you hear, and nothing
 about who joined, is sent anywhere to make it.
@@ -223,7 +223,7 @@ the file:
 | `closeToTray` | `true` | The [**Close to tray**](#close-to-tray) box. `false` makes the X button quit. |
 | `vrchatLogFolder` | blank | The [VRChat log folder](#vrchat-log-folder). |
 | `debugPage` | `false` | The **Debug page** box in the **Advanced** card. See [Debug mode](#debug-mode). |
-| `overlayOn` | `true` | The **Overlay on** switch on the **SteamVR** page. `false` stops the main headset panel entirely. See [Turning it off](/companion/overlay#turning-it-off). |
+| `overlayOn` | `true` | The **On** switch at the top of the **SteamVR** card on the **SteamVR** page. `false` stops the main headset panel entirely. See [Turning it off](/companion/overlay#turning-it-off). |
 | `overlayButtonPlace` | `corner` | Where the [show and hide button](/companion/overlay#the-show-and-hide-button) sits, the **Button place** choice on the **SteamVR** page: `corner` or `wrist`. Anything else is the corner. Whether the panel is hidden is not saved. |
 | `showModbotButton` | `true` | **Show Modbot button** on the [Overlay card](#overlay-card) and on the [dashboard tab](/companion/overlay#the-modbot-tab-in-the-steamvr-dashboard). `false` hides the [show and hide button](/companion/overlay#the-show-and-hide-button) in the headset and the [bubble](/companion/overlay#the-desktop-overlay-and-its-bubble) on a monitor. The stick shortcut and the desktop overlay's keys still work. |
 | `popUpSeconds` | `6` | **Pop-up stays** on the [Overlay card](#overlay-card): how long one pop-up stays, in the headset and on a monitor, 2 to 30 seconds. |
@@ -266,7 +266,7 @@ the file:
 | `notificationFilters.popUp` | `["flagged join", "problem"]` | Which kinds raise a notification, in the headset and on a monitor alike. See [Tell me about](#tell-me-about). |
 | `notificationFilters.sound` | `["flagged join", "problem"]` | Which kinds play the sound. |
 | `notificationFilters.voice` | `["joined", "left", "flagged join", "problem"]` | Which kinds the voice says. |
-| `voice.on` | `false` | The **Voice on** switch. See [Voice](#voice). |
+| `voice.on` | `false` | The **On** switch on the **Voice** card. See [Voice](#voice). |
 | `voice.joins` | `true` | Kept in step with `notificationFilters.voice`, which is what the voice reads. Clients before 2026-09-19 used this. |
 | `voice.leaves` | `true` | The same, for `left`. |
 | `voice.flaggedJoins` | `true` | The same, for `flagged join`. |
@@ -389,10 +389,10 @@ it on.
 The [Modbot tab in the SteamVR dashboard](/companion/overlay#the-modbot-tab-in-the-steamvr-dashboard)
 saves to the same fields as the window.
 
-On the **SteamVR** page, **Overlay on** is on the **SteamVR** card, with **Button place**,
-**Shortcut**, **Hold time**, **Push speed** and **Grip sensitivity**. The **Placement** card has
+On the **SteamVR** page, the overlay's **On** switch is at the top of the **SteamVR** card, with
+**Button place**, **Shortcut**, **Direction**, **Hold time**, **Push speed** and **Grip sensitivity**. The **Placement** card has
 **Fixed to**, **Width**, **Curve** and
-[**Put it back in front of me**](/companion/overlay#put-it-back-in-front-of-me). The page's status
+[**Put it back**](/companion/overlay#put-it-back-in-front-of-me). The page's status
 is in a card at the top.
 
 Where the main headset panel sits, set on the **SteamVR** page or by [holding it](/companion/overlay#holding-it)
@@ -440,7 +440,7 @@ is. Besides the [bar under it](/companion/overlay#the-bar-under-the-panel), only
 can be tapped, and only while the hand on that bar is plain. While the hand is struck through, a
 click goes through the pop-up, its buttons included. The bar answers either way.
 
-The **Notification overlay** card on the **SteamVR** page has its on switch, its status, **Across**,
+The **Headset pop-ups** card on the **SteamVR** page has its **On** switch, its status, **Across**,
 **Down**, **Distance** (how far ahead of you it floats), **Width** and **Put it back**. **Put it
 back** undoes where you moved the pop-ups with these and with a controller. Which spot they sit on,
 how long each one stays and how solid they are come from the [Overlay card](#overlay-card). In the
@@ -525,7 +525,7 @@ want the overlay over it.
 
 Notifications in a corner of your screen, on top of whatever is there: a flagged arrival, a Modbot
 fault, and anything else you have ticked in the **Pop-up** column of [Tell me about](#tell-me-about).
-It has its own switch, **Notification overlay on**, on the **Notification overlay** card of the
+It has its own **On** switch, on the **Desktop pop-ups** card of the
 **Settings** page, and it is separate from the window above — the shortcut does not open it and
 closing that window does not take it away.
 
@@ -609,11 +609,11 @@ The sounds changed on 19 September 2026. Before that there was one, and before t
 sine tones, 880 then 1245 hertz, each switched on and off in six milliseconds — a smoke alarm rather
 than a notification, and a moderator hearing it forty times an evening said so.
 
-**Settings** → **Notifications** → **Test** has a button for each of the five.
+**Settings** → **Sound** → **Test** has a button for each of the five.
 
 ### Using a sound of your own
 
-**Settings** → **Notifications** → **Sound file**. Point it at a `.wav` file on your PC and that
+**Settings** → **Sound** → **Sound file**. Point it at a `.wav` file on your PC and that
 plays instead — for all five, not one of them, so you lose the difference between them. Leave it
 empty, or press **Use Modbot's sound**, to go back.
 
@@ -623,7 +623,7 @@ empty, or press **Use Modbot's sound**, to go back.
   is refused rather than played as noise.
 - **At most 10 seconds** is played, and files over 16 MB are refused.
 - **A file that has gone missing, or that cannot be read, plays Modbot's own sound** and says why on
-  the **Notifications** card. Press one of the **Test** buttons to see it.
+  the **Sound** card. Press one of the **Test** buttons to see it.
 
 The file is read once and then held, so forty sounds in an evening is one read. It is never copied
 anywhere and no server is told it exists.
@@ -691,7 +691,6 @@ The page has:
 
 - **Show overlay window** opens a window showing the overlay's last drawn frame: the same
   picture SteamVR is handed, so you can see the panel without a headset.
-- **Look for SteamVR now** attaches to a running SteamVR at once.
 - **Sample screens** pin a made-up screen into the overlay: **idle**, **roster**, **flagged
   join** or **problem**. **Live** lets the real screen back. Samples are built from constants in
   the client; nothing is fetched or sent for them.

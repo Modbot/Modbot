@@ -117,10 +117,14 @@ reporting** in the tray menu really does stop it: the log stops being read at on
 **Quit** button at the foot of the window. If you would rather the X button quit, untick
 [**Close to tray**](/companion/settings#close-to-tray) on the **Settings** page.
 
+**Restart**, beside **Quit**, closes Modbot and starts it again. It asks twice: the first press turns
+it into **Restart now** for five seconds.
+
 Only one copy runs per Windows account. Opening Modbot again while it is already running just
 brings up the window.
 
-The window has six pages:
+The sidebar lists five pages. A sixth, **Credits**, opens from the link beside the version at the foot
+of the sidebar:
 
 | Page | What it shows |
 |---|---|
@@ -251,10 +255,16 @@ with you are sent once, as **already there**, as soon as VRChat writes its next 
 those people are still in there and nothing later in the log would ever name them. If VRChat is
 not running, nothing is sent at all.
 
-It does not read chat, your friends list, your screenshots folder, the clipboard, the keyboard or
-which other programs are running. (It writes to the clipboard once, when you press
-[**Copy crash details**](#crash-details), and never reads it.) It does not read Steam's settings. It has no way to attach files
-to a case on its own: you do that in the web app, by choosing a file. The one file it can send is
+### What it does not read
+
+The client reads VRChat's log folder and nothing else on this PC. It does not read chat, your friends
+list, your screenshots folder, the clipboard, the keyboard or which other programs are running. (It
+writes to the clipboard once, when you press [**Copy crash details**](#crash-details), and never reads
+it.) It does not read Steam's settings.
+
+Nothing it records leaves this PC, apart from the one clip described below that you have to switch on.
+It has no way to attach files to a case on its own: attaching a clip or any other evidence to a case
+is something you do in Modbot's web app, in a browser, by choosing a file. The one file it can send is
 the answer to a clip request your group's Modbot made, described next.
 
 One thing it **can** do, and only if you switch it on: [**Clips**](/companion/clips) keeps the last

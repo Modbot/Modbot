@@ -57,7 +57,7 @@ the name of the runtime it found).
 
 ## Turning it off
 
-The **SteamVR** page has an **Overlay on** switch on its **SteamVR** card. Turn it off and the main panel
+The **SteamVR** page has the overlay's **On** switch at the top of its **SteamVR** card. Turn it off and the main panel
 stops: nothing is drawn, your controllers are not read, and SteamVR is let go. The sidebar reads
 **off** beside it.
 
@@ -413,8 +413,8 @@ panel shows the [instance tabs](#one-tab-for-each-instance) with no list of peop
 **Clip** and Talk buttons if they are on. The **idle**
 sample on the [Debug page](/companion/settings#debug-mode) draws a card reading **Not in a group
 instance** in the panel's place, so you can see where it sits. The panel draws the same card by
-itself for 5 seconds after you press
-[**Put it back in front of me**](#put-it-back-in-front-of-me), and then goes blank again.
+itself for 5 seconds after you
+[put it back](#put-it-back-in-front-of-me), and then goes blank again.
 
 **Clip** is still shown there, when Clips is on, because the companion records
 wherever VRChat is running and a moment worth keeping can happen in a public instance too. So is
@@ -459,14 +459,13 @@ The **Grip sensitivity** slider on the **SteamVR** page, and on the dashboard ta
 On SteamVR these controls can be changed in SteamVR's controller bindings, under Modbot.
 
 Where you leave the panel, its size and its curve are saved and used next time. The
-**SteamVR** page's **Placement** card has **Fixed to**, **Width**, **Curve** and **Put it back in
-front of me**. **Opacity** is on the [**Overlay** card](/companion/settings#overlay-card): it makes
+**SteamVR** page's **Placement** card has **Fixed to**, **Width**, **Curve** and **Put it back**. **Opacity** is on the [**Overlay** card](/companion/settings#overlay-card): it makes
 the backgrounds of the panels and pop-ups see-through and leaves the words solid.
 
 ### Put it back in front of me
 
-For when you cannot find the panel. It is on the window's **SteamVR** page, in the command
-palette, and on the **Overlay** card of the [Modbot tab](#the-modbot-tab-in-the-steamvr-dashboard)
+For when you cannot find the panel. It is **Put it back** on the window's **SteamVR** page and in
+the command palette, and **Put it back in front of me** on the **Overlay** card of the [Modbot tab](#the-modbot-tab-in-the-steamvr-dashboard)
 in the SteamVR dashboard, so you can reach it from inside the headset. Pressing it:
 
 - switches the main panel on if it was off, and shows it again if you had said "hide overlay" or hid it with the
@@ -554,7 +553,7 @@ button taps and the menu button holds, and there is no scrolling.
 
 ## The show and hide button
 
-A small button of its own, in your headset while **Overlay on** and **Show Modbot button** are on.
+A small button of its own, in your headset while the overlay and **Show Modbot button** are on.
 It reads **HUD/UI**. Its eye is struck through while the panel is up, and open while the panel is
 down. Point at it and pull the trigger, and the panel goes away or comes back.
 
@@ -590,8 +589,8 @@ or hides the panel too, so it works while the hand is on. Where you leave it is 
 place, so switching between **Corner** and **Wrist** starts from the spot you left it at in that
 place.
 
-It goes when the main panel goes: turn **Overlay on** off and it is taken down with the panel. If
-it cannot start, the client carries on without it and logs a warning; switching **Overlay on** off
+It goes when the main panel goes: turn the overlay off and it is taken down with the panel. If
+it cannot start, the client carries on without it and logs a warning; switching the overlay off
 and on again tries it again.
 
 ### The stick shortcut
@@ -610,11 +609,12 @@ scrolling a list you are pointing at (with the right stick), never counts. The s
 the way it is set: a stick pushed off to the side, or only part of the way, does not start the
 count.
 
-The **SteamVR** page has two choices for it, beside **Button place**:
+The **SteamVR** page has three choices for it, beside **Button place**:
 
 | Choice | Options |
 |---|---|
-| **Shortcut** | Which stick: **Off**, **Right stick** or **Left stick**; and which way: **Back**, **Forward**, **Left** or **Right**. Right stick and Back by default. The way is kept while the stick is off. |
+| **Shortcut** | Which stick: **Off**, **Right stick** or **Left stick**. Right stick by default. |
+| **Direction** | Which way the stick is held: **Back**, **Forward**, **Left** or **Right**. Back by default. It is kept while the stick is off. |
 | **Hold time** | **2 s**, **3 s**, **5 s** or **8 s**. 5 s by default. |
 
 With **Off** the button says nothing under its label, and the click is the only way to show and hide the panel.
