@@ -177,7 +177,7 @@ public sealed record NotifyOverlayStatus(
 /// Every event this client processed, newest first — one row each, whatever became of it at each
 /// destination.
 /// </param>
-/// <param name="PairingPage">Where "Pair with a server" sends the browser. Shown so nobody has to guess.</param>
+/// <param name="PairingPage">Where "Pair with a server" sends the browser.</param>
 /// <param name="LogFolder">The folder being watched for VRChat's log.</param>
 /// <param name="LogFolderConfigured">
 /// The folder named in settings, or null when the companion is looking in the well-known places.

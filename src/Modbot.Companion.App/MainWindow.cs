@@ -124,7 +124,6 @@ public sealed partial class MainWindow : Window
     // into it before the button could be pressed.
     private readonly Border _pairingCard;
     private readonly TextBox _pasteBox;
-    private readonly TextBlock _pairingWhere;
     private readonly TextBlock _pairingMessage;
 
     // Built once for the same reason: a switch rebuilt every second can lose the click on it.
@@ -193,7 +192,6 @@ public sealed partial class MainWindow : Window
 
         _pasteBox = Ui.Input("Paste the pairing token here");
         _pasteBox.FontFamily = Ui.Mono;
-        _pairingWhere = Ui.Faint("");
         _pairingMessage = Ui.Dim("");
         _pairingMessage.IsVisible = false;
         _pairingCard = PairingCard();
@@ -1075,7 +1073,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The pairing card's changing parts: where the button goes, and what the last attempt said.
+    /// The pairing card's changing part: what the last attempt said.
     /// </summary>
     /// <remarks>
     /// Read from the snapshot rather than kept in the window, so a link that Windows handed to
@@ -1084,8 +1082,6 @@ public sealed partial class MainWindow : Window
     /// </remarks>
     private void RenderPairingNotice()
     {
-        _pairingWhere.Text = $"Opens {_snapshot.PairingPage} in your browser.";
-
         if (_snapshot.LastPairing is not { } notice)
         {
             _pairingMessage.IsVisible = false;
@@ -1218,18 +1214,7 @@ public sealed partial class MainWindow : Window
             Spacing = 12,
             Children =
             {
-                Ui.Dim(
-                    "Pairing happens in your browser. Sign in to your group's Modbot, press "
-                    + "\"Open in Modbot\", and this window will show the server. Nothing has to "
-                    + "be typed, and the link only works once, for a few minutes."),
-                new StackPanel
-                {
-                    Spacing = 4,
-                    Children = { open, _pairingWhere },
-                },
-                Ui.Dim(
-                    "If the browser button did nothing, copy the pairing token from that page and "
-                    + "paste it here instead. It is the same thing."),
+                open,
                 Ui.Field("Pairing token", _pasteBox),
                 new StackPanel
                 {
@@ -1358,34 +1343,11 @@ public sealed partial class MainWindow : Window
                     Ui.Text(_snapshot.LogDetail, Ui.T.Density.TextSmall, Ui.T.TextBrush),
                     Ui.Faint(_snapshot.LogFolder),
                     stats,
-
-                    // The ratio is a claim a suspicious moderator can check against the file
-                    // itself, which is the whole reason to state it rather than say "working".
-                    Ui.Dim(
-                        "Modbot reads one tag out of the dozen VRChat writes, and acts on a "
-                        + "handful of line shapes within it. Open the same file in Notepad and "
-                        + "the counts above are checkable."),
                 },
             },
             "VRChat's log"));
 
         _body.Children.Add(Ui.Card(CrashDetailsCard(), "Crash details"));
-
-        _body.Children.Add(Ui.Card(
-            Ui.Dim(
-                "Modbot reads VRChat's log directory and nothing else on this machine. It does "
-                + "not read your screenshots folder, the clipboard or the keyboard, and it does "
-                + "not look at what other programs are running. It records VRChat's window, "
-                + "whatever is drawn over it, and VRChat's own sound — which is the voices of the "
-                + "people you are with — only while Clips is switched on in Settings and only "
-                + "while VRChat is running. Discord's sound goes in as well only if you tick that "
-                + "box; nothing else this PC plays is ever recorded, and no microphone is opened "
-                + "for a clip. Nothing it records leaves this PC: attaching a "
-                + "clip or any other evidence to a case is something you do in Modbot's web "
-                + "interface, in a browser, by choosing a file. If you tick the box for it, the "
-                + "group's Modbot is told when you save a clip there, with the file's "
-                + "fingerprint, and never the clip."),
-            "What it does not read"));
     }
 
     /// <summary>
@@ -1801,17 +1763,7 @@ public sealed partial class MainWindow : Window
         live.Click += (_, _) => _actions.PinOverlaySample(null);
         samples.Children.Add(live);
 
-        _body.Children.Add(Ui.Card(
-            new StackPanel
-            {
-                Spacing = 12,
-                Children =
-                {
-                    samples,
-                    Ui.Faint(overlay.PinnedSample is { } pinned ? $"Pinned: {pinned}" : "Showing the live screen"),
-                },
-            },
-            "Sample screens"));
+        _body.Children.Add(Ui.Card(samples, "Sample screens"));
 
         _body.Children.Add(Ui.Card(TestEventsCard(), "Test events"));
     }
