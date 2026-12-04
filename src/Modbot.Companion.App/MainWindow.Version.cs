@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Modbot.Companion.Presentation;
@@ -8,14 +10,15 @@ using Modbot.Core;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The sidebar's foot: which version this is, and a newer one when the updater has found it.
+/// The sidebar's foot: which version this is, a newer one when the updater has found it, the
+/// Credits link, Restart and Quit.
 /// </summary>
 /// <remarks>
 /// <para>The version is always there, on every page, because it is the first thing anybody
 /// helping a moderator asks. A newer version shows while it downloads, and once it has
 /// downloaded a button installs it by restarting. Until somebody presses that, it installs the
 /// next time Modbot starts, as it always has (update checking design, §4).</para>
-/// <para>The button asks twice, like the Restart card: the first press turns it into
+/// <para>The button asks twice, like Restart: the first press turns it into
 /// <b>Restart now</b> for five seconds. A restart stops reporting for a moment, and a stray click
 /// on the edge of the window should not be what does that.</para>
 /// <para>Built once and filled in on every tick that changes anything, like the nav rows.</para>
@@ -66,7 +69,6 @@ public sealed partial class MainWindow
         _issues.Click += async (_, _) => await CrashGuard.RunAsync(
             "opening bugs and feedback", async () => await Launcher.LaunchUriAsync(Issues.Page));
 
-        _quit.Margin = new Thickness(0, 4, 0, 0);
         _quit.Click += async (_, _) => await CrashGuard.RunAsync("quitting Modbot", QuitPressedAsync);
     }
 
@@ -149,13 +151,48 @@ public sealed partial class MainWindow
         _updateLine.IsVisible = line.Length > 0;
     }
 
-    /// <summary>The foot under the brand row: version, update line, and the button.</summary>
+    /// <summary>The foot under the brand row: version and Credits, the update line, and the buttons.</summary>
     private Control VersionFoot() => new StackPanel
     {
         Spacing = 2,
         Margin = new Thickness(0, 6, 0, 0),
-        Children = { _versionLine, _updateLine, _updateRestart, _checkUpdates, _checkLine, _issues, _quit },
+        Children =
+        {
+            Ui.WithStatus(_versionLine, CreditsLink()),
+            _updateLine,
+            _updateRestart,
+            _checkUpdates,
+            _checkLine,
+            _issues,
+            new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                Margin = new Thickness(0, 4, 0, 0),
+                Children = { _restart, _quit },
+            },
+            _restartLine,
+        },
     };
+
+    /// <summary>Credits is a link by the version, not a row of the nav: nobody works in that page.</summary>
+    private Button CreditsLink()
+    {
+        var caption = Ui.Text("Credits", Ui.T.Density.TextSmall, Ui.T.TextDimBrush, wrap: false);
+        caption.TextDecorations = TextDecorations.Underline;
+
+        var link = new Button
+        {
+            Content = caption,
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(0),
+            MinHeight = 0,
+            Cursor = new Cursor(StandardCursorType.Hand),
+        };
+        link.Click += (_, _) => GoTo(Page.Credits);
+        return link;
+    }
 
     private async Task UpdateRestartPressedAsync()
     {

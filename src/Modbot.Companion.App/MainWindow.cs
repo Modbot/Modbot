@@ -605,12 +605,9 @@ public sealed partial class MainWindow : Window
         NavItem(Page.Settings, "Settings", null);
 
         // Always built, in its place, and shown or hidden: a row first added when the switch is
-        // turned on would land under Credits.
+        // turned on would be added to the end rather than to its place.
         NavItem(Page.Debug, "Debug", null);
         _navRows[Page.Debug].Button.IsVisible = _snapshot.DebugPage;
-
-        // Last, whatever else is shown: the thank-yous are not a page anybody works in.
-        NavItem(Page.Credits, "Credits", null);
 
         RegisterWindowKeys();
     }
@@ -1431,7 +1428,6 @@ public sealed partial class MainWindow : Window
         DetachFromParent(_debugPageBox);
         _body.Children.Add(Ui.Card(new StackPanel { Children = { _debugPageBox } }, "Advanced"));
 
-        _body.Children.Add(Ui.Card(RestartCard(), "Restart"));
     }
 
     /// <summary>
@@ -1568,7 +1564,7 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Where the companion looks for VRChat's log. Blank means the well-known places, and the box
-    /// shows which of them it found as its watermark, so a person on Linux can see that the Proton
+    /// line under it says which of them it found, so a person on Linux can see that the Proton
     /// prefix was recognised without typing anything.
     /// </summary>
     private Control LogFolderSettings()
@@ -1576,7 +1572,7 @@ public sealed partial class MainWindow : Window
         DetachFromParent(_logFolderBox);
         DetachFromParent(_logFolderWatching);
 
-        var save = Ui.Button("Save", primary: true);
+        var save = Ui.Button("Save");
         save.Click += (_, _) => _actions.SetLogFolder(_logFolderBox.Text);
 
         var reset = Ui.Button("Use the usual folder");
@@ -1610,12 +1606,11 @@ public sealed partial class MainWindow : Window
     private void RefreshLogFolderControls()
     {
         if (!_logFolderBox.IsFocused)
-        {
             _logFolderBox.Text = _snapshot.LogFolderConfigured ?? "";
-            _logFolderBox.Watermark = _snapshot.LogFolder;
-        }
 
+        // The path is on screen once: the line is only for when the box does not already say it.
         _logFolderWatching.Text = $"Watching {_snapshot.LogFolder}";
+        _logFolderWatching.IsVisible = _logFolderBox.Text != _snapshot.LogFolder;
     }
 
     /// <summary>The headset panel: whether it is up, what it shows, and where it sits.</summary>
@@ -1640,7 +1635,7 @@ public sealed partial class MainWindow : Window
         var controls = new StackPanel
         {
             Spacing = 12,
-            Children = { Ui.Field("Button place", ButtonPlaceChoices(_snapshot.OverlayButtonPlace)), Ui.Field("Shortcut", ShortcutChoices(_snapshot.OverlayButtonShortcut)), Ui.Field("Hold time", HoldChoices(_snapshot.OverlayButtonShortcut)), _pushSpeed.Build("Push speed"), _gripSensitivity.Build("Grip sensitivity") },
+            Children = { Ui.Field("Button place", ButtonPlaceChoices(_snapshot.OverlayButtonPlace)), Ui.Field("Shortcut", ShortcutChoices(_snapshot.OverlayButtonShortcut)), Ui.Field("Direction", DirectionChoices(_snapshot.OverlayButtonShortcut)), Ui.Field("Hold time", HoldChoices(_snapshot.OverlayButtonShortcut)), _pushSpeed.Build("Push speed"), _gripSensitivity.Build("Grip sensitivity") },
         };
 
         _body.Children.Add(Ui.Card(controls, "SteamVR", HeaderSwitch(_overlayOnBox)));
@@ -1666,10 +1661,7 @@ public sealed partial class MainWindow : Window
         return row;
     }
 
-    /// <summary>
-    /// The button's stick shortcut: which stick, then which way it is held. The way is kept when the
-    /// stick is turned off, so turning it back on finds it as it was.
-    /// </summary>
+    /// <summary>The button's stick shortcut: which stick, or off.</summary>
     private Control ShortcutChoices(ButtonShortcut shortcut)
     {
         var sticks = Ui.ChoiceRow();
@@ -1682,6 +1674,15 @@ public sealed partial class MainWindow : Window
             sticks.Children.Add(button);
         }
 
+        return sticks;
+    }
+
+    /// <summary>
+    /// Which way the shortcut's stick is held. The way is kept when the stick is turned off, so
+    /// turning it back on finds it as it was.
+    /// </summary>
+    private Control DirectionChoices(ButtonShortcut shortcut)
+    {
         var ways = Ui.ChoiceRow();
 
         foreach (var choice in new[] { StickDirection.Back, StickDirection.Forward, StickDirection.Left, StickDirection.Right })
@@ -1692,7 +1693,7 @@ public sealed partial class MainWindow : Window
             ways.Children.Add(button);
         }
 
-        return new StackPanel { Spacing = 8, Children = { sticks, ways } };
+        return ways;
     }
 
     /// <summary>How long the shortcut stick is held, in seconds.</summary>
@@ -1738,12 +1739,12 @@ public sealed partial class MainWindow : Window
             anchors.Children.Add(button);
         }
 
-        var reset = Ui.Button("Put it back in front of me");
+        var reset = Ui.Button("Put it back");
         reset.Click += (_, _) => _actions.PutOverlayBack();
 
         var lines = new StackPanel
         {
-            Spacing = 10,
+            Spacing = 12,
             Children =
             {
                 Ui.Field("Fixed to", anchors),
@@ -1781,14 +1782,11 @@ public sealed partial class MainWindow : Window
         var show = Ui.Button("Show overlay window", primary: true);
         show.Click += (_, _) => _actions.ShowOverlayWindow();
 
-        var attach = Ui.Button("Look for SteamVR now");
-        attach.Click += (_, _) => _actions.AttachSteamVr();
-
         var bubble = Ui.Button("Show escape bubble");
         bubble.Click += (_, _) => _actions.ShowEscapeBubble();
 
         _body.Children.Add(Ui.Card(
-            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { show, attach, bubble } },
+            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { show, bubble } },
             "Overlay"));
 
         var samples = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -1903,7 +1901,7 @@ public sealed record MainWindowActions(
     public Action<bool> SetOverlayOn { get; init; } = _ => { };
 
     /// <summary>
-    /// The SteamVR page's <strong>Put it back in front of me</strong>: the panel switched on, shown,
+    /// The SteamVR page's <strong>Put it back</strong>: the panel switched on, shown,
     /// and put straight ahead with nothing that could hide it.
     /// </summary>
     public Action PutOverlayBack { get; init; } = () => { };
@@ -1968,7 +1966,7 @@ public sealed record MainWindowActions(
     public Action Quit { get; init; } = () => { };
 
     /// <summary>
-    /// The Settings page's Restart button. True once a fresh copy has been started and this one is
+    /// The sidebar foot's Restart button. True once a fresh copy has been started and this one is
     /// going; false when no copy could be started, in which case nothing has been stopped.
     /// </summary>
     public Func<Task<bool>> RestartAsync { get; init; } = () => Task.FromResult(false);

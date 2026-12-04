@@ -147,7 +147,7 @@ public sealed partial class MainWindow
         if (_snapshot.DebugPage)
             keys.Add(new("g d", "Debug", ShortcutGroup.GoTo, () => GoTo(Page.Debug)));
 
-        // Last, as in the sidebar.
+        // Last: Credits is a link at the sidebar's foot, under everything in the nav.
         keys.Add(new("g c", "Credits", ShortcutGroup.GoTo, () => GoTo(Page.Credits)));
 
         _registry.Set("window", keys);
@@ -421,7 +421,7 @@ public sealed partial class MainWindow
 
             case Page.SteamVr:
                 yield return new PaletteItem(group, "Look for SteamVR now", null, _actions.AttachSteamVr);
-                yield return new PaletteItem(group, "Put it back in front of me", null, _actions.PutOverlayBack);
+                yield return new PaletteItem(group, "Put it back", null, _actions.PutOverlayBack);
                 break;
 
             case Page.Settings:
@@ -430,7 +430,6 @@ public sealed partial class MainWindow
 
             case Page.Debug when _snapshot.DebugPage:
                 yield return new PaletteItem(group, "Show overlay window", null, _actions.ShowOverlayWindow);
-                yield return new PaletteItem(group, "Look for SteamVR now", null, _actions.AttachSteamVr);
                 break;
         }
     }

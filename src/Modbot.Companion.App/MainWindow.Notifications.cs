@@ -7,7 +7,7 @@ using Modbot.Companion.Sounds;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The Settings page's Sound card and its Restart card.
+/// The Settings page's Sound card, and Restart in the sidebar's foot.
 /// </summary>
 /// <remarks>
 /// <para>The bleep has its own switch and its own volume, kept apart from the voice's: a moderator
@@ -28,6 +28,8 @@ public sealed partial class MainWindow
     // a button in the middle of being pressed twice.
     internal const string SoundCardTitle = "Sound";
 
+    private const string RestartCaption = "Restart";
+
     private readonly CheckBox _bleepOn = new();
     private readonly SliderRow _bleepVolume = new(0, NotificationSettings.MaxVolume, 1, v => $"{(int)v}", buttonStep: 5);
     /// <summary>
@@ -41,7 +43,7 @@ public sealed partial class MainWindow
     private readonly Button _bleepFileSave = Ui.Button("Save");
     private readonly Button _bleepFileReset = Ui.Button("Use Modbot's sound");
     private readonly TextBlock _bleepFileProblem = Ui.Faint("");
-    private readonly Button _restart = Ui.Button("Restart Modbot Companion");
+    private readonly Button _restart = Ui.Button(RestartCaption);
     private readonly TextBlock _restartLine = Ui.Faint("");
 
     /// <summary>How long the Restart button stays armed before it goes back to asking again.</summary>
@@ -49,7 +51,7 @@ public sealed partial class MainWindow
 
     private bool _restartArmed;
 
-    /// <summary>Wires the Sound and Restart cards. Called once, from the constructor.</summary>
+    /// <summary>Wires the Sound card and Restart. Called once, from the constructor.</summary>
     private void SetUpNotifications()
     {
         Ui.CardSwitch(_bleepOn, SoundCardTitle);
@@ -71,6 +73,9 @@ public sealed partial class MainWindow
 
         _restart.Click += async (_, _) => await CrashGuard.RunAsync("restarting Modbot", RestartPressedAsync);
         _restartDisarm.Tick += (_, _) => DisarmRestart();
+
+        // Under the foot's buttons, and there only while it has something to say.
+        _restartLine.IsVisible = false;
     }
 
     /// <summary>What the Sound card's controls say right now, as one settings record.</summary>
@@ -149,20 +154,6 @@ public sealed partial class MainWindow
         };
     }
 
-    /// <summary>The Restart card: one button that asks twice.</summary>
-    private Control RestartCard()
-    {
-        DetachFromParent(_restart);
-        DetachFromParent(_restartLine);
-
-        return new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 12,
-            Children = { _restart, _restartLine },
-        };
-    }
-
     private async Task RestartPressedAsync()
     {
         if (!_restartArmed)
@@ -175,6 +166,7 @@ public sealed partial class MainWindow
         _restart.IsEnabled = false;
         _restartLine.Text = "Restarting…";
         _restartLine.Foreground = Ui.T.TextFaintBrush;
+        _restartLine.IsVisible = true;
 
         // The fresh copy is started first and waits for this one to go; if it could not be started
         // at all, nothing here has been stopped and the client carries on reporting.
@@ -191,7 +183,7 @@ public sealed partial class MainWindow
     {
         _restartArmed = true;
         _restart.Content = Ui.Text("Restart now", Ui.T.Density.TextSmall, Ui.T.TextBrush, FontWeight.Medium, wrap: false);
-        _restartLine.Text = "";
+        _restartLine.IsVisible = false;
         _restartDisarm.Stop();
         _restartDisarm.Start();
     }
@@ -200,6 +192,6 @@ public sealed partial class MainWindow
     {
         _restartArmed = false;
         _restartDisarm.Stop();
-        _restart.Content = Ui.Text("Restart Modbot Companion", Ui.T.Density.TextSmall, Ui.T.TextBrush, FontWeight.Medium, wrap: false);
+        _restart.Content = Ui.Text(RestartCaption, Ui.T.Density.TextSmall, Ui.T.TextBrush, FontWeight.Medium, wrap: false);
     }
 }

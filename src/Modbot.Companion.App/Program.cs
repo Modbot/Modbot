@@ -4278,7 +4278,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// </summary>
     /// <remarks>
     /// Quitting really does stop reporting: the log stops being read at these lines, not when the
-    /// process eventually exits. The Settings page's Restart uses the same stop, in the same order,
+    /// process eventually exits. Restart uses the same stop, in the same order,
     /// so a restart and a quit leave the machine in the same state — the difference is only that a
     /// fresh copy is already waiting to take over.
     /// </remarks>
@@ -4341,7 +4341,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The Settings page's <strong>Restart Modbot Companion</strong>.
+    /// The sidebar foot's <strong>Restart</strong>.
     /// </summary>
     /// <remarks>
     /// <para>The fresh copy is started first, because once this one has stopped there is nothing
@@ -5162,7 +5162,7 @@ internal static class Program
         var link = args.FirstOrDefault(PairingToken.LooksLikeLink);
 
         // One of those links is not a pairing link: it is this program asking Windows to start a
-        // fresh copy of itself for the Settings page's Restart button. That copy waits for the one
+        // fresh copy of itself for the Restart button. That copy waits for the one
         // that is quitting instead of handing it anything (CompanionRestart).
         var restarting = CompanionRestart.IsRestartLink(link);
         if (restarting)

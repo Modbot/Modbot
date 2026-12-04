@@ -3,7 +3,7 @@ using Modbot.Companion.Pairing;
 namespace Modbot.Companion.Startup;
 
 /// <summary>
-/// "Restart Modbot Companion": how a fresh copy is started, and how it waits for the copy it is
+/// Restarting Modbot Companion: how a fresh copy is started, and how it waits for the copy it is
 /// replacing to go.
 /// </summary>
 /// <remarks>
@@ -27,7 +27,7 @@ namespace Modbot.Companion.Startup;
 public static class CompanionRestart
 {
     /// <summary>
-    /// What the Settings page's Restart button asks Windows to open. Not a pairing link: it carries
+    /// What the Restart button asks Windows to open. Not a pairing link: it carries
     /// no token and means only "start a copy, and wait for me to go".
     /// </summary>
     public const string Link = PairingToken.Scheme + "://restart";
