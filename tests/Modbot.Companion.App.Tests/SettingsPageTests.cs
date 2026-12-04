@@ -181,6 +181,7 @@ public sealed class SettingsPageTests
                 Assert.Equal(
                     ["−", "+"],
                     row.Children.OfType<Button>().Select(b => ((TextBlock)b.Content!).Text!));
+                Assert.All(row.Children.OfType<Button>(), b => Assert.Equal(slider.IsEnabled, b.IsEnabled));
             }
         });
     }

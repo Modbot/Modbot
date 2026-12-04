@@ -34,6 +34,11 @@ public sealed partial class MainWindow
         /// <summary>The pointer that last pressed the slider, to ask whether it still holds it.</summary>
         private IPointer? _pointer;
 
+        /// <summary>The minus and plus now around the slider. They are off whenever it is.</summary>
+        private Button? _minus;
+
+        private Button? _plus;
+
         /// <param name="tick">What the thumb snaps to.</param>
         /// <param name="text">The number beside the slider, unit and all.</param>
         /// <param name="buttonStep">How far minus and plus move the value.</param>
@@ -67,6 +72,12 @@ public sealed partial class MainWindow
 
             // Added before anything a caller adds, so the number is right by the time it saves.
             Slider.ValueChanged += (_, e) => _number.Text = _text(e.NewValue);
+
+            Slider.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == InputElement.IsEnabledProperty)
+                    EnableButtons();
+            };
         }
 
         public Slider Slider { get; }
@@ -79,9 +90,13 @@ public sealed partial class MainWindow
 
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
 
-            row.Children.Add(StepButton("−", () => Slider.Value = Math.Max(Slider.Minimum, Slider.Value - _buttonStep)));
+            _minus = StepButton("−", () => Slider.Value = Math.Max(Slider.Minimum, Slider.Value - _buttonStep));
+            _plus = StepButton("+", () => Slider.Value = Math.Min(Slider.Maximum, Slider.Value + _buttonStep));
+            EnableButtons();
+
+            row.Children.Add(_minus);
             row.Children.Add(Slider);
-            row.Children.Add(StepButton("+", () => Slider.Value = Math.Min(Slider.Maximum, Slider.Value + _buttonStep)));
+            row.Children.Add(_plus);
             row.Children.Add(_number);
 
             return Ui.Field(label, row);
@@ -112,6 +127,15 @@ public sealed partial class MainWindow
             }
 
             _number.Text = _text(Slider.Value);
+        }
+
+        private void EnableButtons()
+        {
+            if (_minus is not null)
+                _minus.IsEnabled = Slider.IsEnabled;
+
+            if (_plus is not null)
+                _plus.IsEnabled = Slider.IsEnabled;
         }
 
         /// <summary>Large enough for a hand in a headset that cannot land a thumb.</summary>
