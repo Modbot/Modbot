@@ -10,8 +10,8 @@ namespace Modbot.Companion.App;
 public sealed partial class MainWindow
 {
     /// <summary>
-    /// The one slider of the app: a label, then the slider and its number. A slider that can be
-    /// reached in the headset stands between a minus and a plus.
+    /// The one slider of the app: a label, then the slider between a minus and a plus, and its
+    /// number. Every slider has the two buttons, for a hand in a headset that cannot land a thumb.
     /// </summary>
     /// <remarks>
     /// The slider and its number are built once and kept, so a drag is not cut short by the
@@ -21,7 +21,7 @@ public sealed partial class MainWindow
     {
         /// <summary>
         /// One width for every slider, and one for every number, so a slider does not move as the
-        /// digits change. A row with minus and plus still fits the window at its narrowest.
+        /// digits change. The row, minus and plus and all, still fits the window at its narrowest.
         /// </summary>
         private const double SliderWidth = 220;
 
@@ -29,15 +29,15 @@ public sealed partial class MainWindow
 
         private readonly TextBlock _number = Ui.Text("", Ui.T.Density.TextSmall, Ui.T.TextDimBrush, wrap: false, mono: true);
         private readonly Func<double, string> _text;
-        private readonly double? _buttonStep;
+        private readonly double _buttonStep;
 
         /// <summary>The pointer that last pressed the slider, to ask whether it still holds it.</summary>
         private IPointer? _pointer;
 
         /// <param name="tick">What the thumb snaps to.</param>
         /// <param name="text">The number beside the slider, unit and all.</param>
-        /// <param name="buttonStep">How far minus and plus move the value; null for a slider without them.</param>
-        public SliderRow(double minimum, double maximum, double tick, Func<double, string> text, double? buttonStep = null)
+        /// <param name="buttonStep">How far minus and plus move the value.</param>
+        public SliderRow(double minimum, double maximum, double tick, Func<double, string> text, double buttonStep)
         {
             _text = text;
             _buttonStep = buttonStep;
@@ -79,14 +79,10 @@ public sealed partial class MainWindow
 
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
 
-            if (_buttonStep is { } down)
-                row.Children.Add(StepButton("−", () => Slider.Value = Math.Max(Slider.Minimum, Slider.Value - down)));
-
+            row.Children.Add(StepButton("−", () => Slider.Value = Math.Max(Slider.Minimum, Slider.Value - _buttonStep)));
             row.Children.Add(Slider);
+            row.Children.Add(StepButton("+", () => Slider.Value = Math.Min(Slider.Maximum, Slider.Value + _buttonStep)));
             row.Children.Add(_number);
-
-            if (_buttonStep is { } up)
-                row.Children.Add(StepButton("+", () => Slider.Value = Math.Min(Slider.Maximum, Slider.Value + up)));
 
             return Ui.Field(label, row);
         }
@@ -124,7 +120,8 @@ public sealed partial class MainWindow
             var button = Ui.Button(caption);
             button.Width = 48;
             button.Height = 40;
-            button.FontSize = Ui.T.Density.TextBase * 1.3;
+            // The caption is a text block with its own size, so the size goes on it.
+            ((TextBlock)button.Content!).FontSize = Ui.T.Density.TextBase * 1.3;
             button.HorizontalContentAlignment = HorizontalAlignment.Center;
             button.VerticalAlignment = VerticalAlignment.Center;
             button.Click += (_, _) => press();

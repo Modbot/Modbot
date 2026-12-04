@@ -33,7 +33,8 @@ public sealed partial class MainWindow
     private readonly CheckBox _clipsDiscordSound = new();
     private readonly CheckBox _clipsTellServer = new();
     private readonly CheckBox _clipsSendForActions = new();
-    private readonly SliderRow _clipsMinutes = new(ClipSettings.MinMinutes, ClipSettings.MaxMinutes, 1, v => $"{(int)v}");
+    private readonly SliderRow _clipsMinutes = new(
+        ClipSettings.MinMinutes, ClipSettings.MaxMinutes, 1, v => $"{(int)v}", buttonStep: 1);
     private readonly TextBox _clipsFolderBox = Ui.Input();
     private readonly Button _clipsFolderSave = Ui.Button("Save");
     private readonly Button _clipsFolderReset = Ui.Button("Use the usual folder");

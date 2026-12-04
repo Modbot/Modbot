@@ -29,7 +29,7 @@ public sealed partial class MainWindow
     internal const string SoundCardTitle = "Sound";
 
     private readonly CheckBox _bleepOn = new();
-    private readonly SliderRow _bleepVolume = new(0, NotificationSettings.MaxVolume, 1, v => $"{(int)v}");
+    private readonly SliderRow _bleepVolume = new(0, NotificationSettings.MaxVolume, 1, v => $"{(int)v}", buttonStep: 5);
     /// <summary>
     /// One button per sound rather than one button that cycles. A button that plays a different
     /// thing each press cannot say which one it played without a sentence explaining itself, and

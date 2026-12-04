@@ -157,7 +157,7 @@ public sealed partial class MainWindow : Window
     // The Voice card, built once too: a slider being dragged and a list being opened both die
     // under a rebuild.
     private readonly CheckBox _voiceOn;
-    private readonly SliderRow _voiceVolume = new(0, VoiceSettings.MaxVolume, 1, v => $"{(int)v}");
+    private readonly SliderRow _voiceVolume = new(0, VoiceSettings.MaxVolume, 1, v => $"{(int)v}", buttonStep: 5);
     private readonly ComboBox _voiceDevice;
     private readonly ComboBox _voiceName;
     private readonly TextBlock _voiceLine;
