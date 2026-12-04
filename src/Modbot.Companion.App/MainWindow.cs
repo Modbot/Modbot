@@ -1561,12 +1561,7 @@ public sealed partial class MainWindow : Window
                 _voiceVolume.Build("Volume"),
                 Ui.Field("Voice", _voiceName),
                 Ui.Field("Output device", _voiceDevice),
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 12,
-                    Children = { _voiceTest, _voiceLine },
-                },
+                Ui.WithStatus(_voiceTest, _voiceLine),
             },
         };
     }

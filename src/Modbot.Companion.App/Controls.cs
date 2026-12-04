@@ -193,6 +193,23 @@ internal static class Ui
     /// <summary>On a primary button, which in a <see cref="ChoiceRow"/> is the current choice. No style uses it.</summary>
     internal const string ChosenClass = "chosen";
 
+    /// <summary>
+    /// A control with what goes beside it, a status line or a second button, each centred on the
+    /// others' height. It wraps rather than clips when the window is narrow.
+    /// </summary>
+    internal static WrapPanel WithStatus(Control control, params Control[] status)
+    {
+        var row = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 12, LineSpacing = 8 };
+
+        foreach (var child in status.Prepend(control))
+        {
+            child.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(child);
+        }
+
+        return row;
+    }
+
     /// <summary>On a <see cref="ChoiceRow"/>. No style uses it.</summary>
     internal const string ChoiceRowClass = "choices";
 

@@ -161,7 +161,7 @@ public sealed partial class MainWindow
         _clipsProblem.IsVisible = _clipsProblem.Text.Length > 0;
     }
 
-    /// <summary>The Clips card: the switch, how many minutes, where clips go, and Save a clip.</summary>
+    /// <summary>The Clips card: the switch with Clip beside it, how many minutes, and where clips go.</summary>
     private Control ClipsCard()
     {
         foreach (var control in new Control[]
@@ -180,7 +180,7 @@ public sealed partial class MainWindow
             Spacing = 12,
             Children =
             {
-                _clipsOn,
+                Ui.WithStatus(_clipsOn, _clipsSave, _clipsLine),
                 _clipsDiscordSound,
                 _clipsTellServer,
                 _clipsSendForActions,
@@ -199,12 +199,6 @@ public sealed partial class MainWindow
                         },
                     },
                 }),
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 12,
-                    Children = { _clipsSave, _clipsLine },
-                },
                 _clipsProblem,
             },
         };

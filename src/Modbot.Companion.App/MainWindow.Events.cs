@@ -318,27 +318,26 @@ public sealed partial class MainWindow
                 Ui.Kbd("f"),
             },
         };
-        add.Margin = new Thickness(0, 0, 8, 6);
         add.Click += (_, _) => BeginPick(null);
-        bar.Children.Add(add);
+
+        var beside = new List<Control>();
 
         if (!_filters.IsEmpty)
         {
             var clear = Ui.Button("Clear");
             clear.Background = Brushes.Transparent;
             clear.BorderThickness = new Thickness(0);
-            clear.Margin = new Thickness(0, 0, 8, 6);
             clear.Click += (_, _) => SetFilters(EventFilterSet.Empty);
-            bar.Children.Add(clear);
+            beside.Add(clear);
         }
 
-        var count = Ui.Faint(_filters.IsEmpty
+        beside.Add(Ui.Faint(_filters.IsEmpty
             ? $"{_snapshot.Events.Count:N0}"
-            : $"{_shownRows.Count:N0} of {_snapshot.Events.Count:N0}");
-        count.VerticalAlignment = VerticalAlignment.Center;
-        count.Margin = new Thickness(0, 0, 0, 6);
-        count.Height = Ui.T.Density.ControlHeight;
-        bar.Children.Add(count);
+            : $"{_shownRows.Count:N0} of {_snapshot.Events.Count:N0}"));
+
+        var row = Ui.WithStatus(add, [.. beside]);
+        row.Margin = new Thickness(0, 0, 8, 6);
+        bar.Children.Add(row);
 
         return bar;
     }

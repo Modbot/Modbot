@@ -142,19 +142,8 @@ public sealed partial class MainWindow
             Spacing = 12,
             Children =
             {
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 12,
-                    Children = { _listeningOn, _listeningLine },
-                },
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 12,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Children = { Ui.Label("Microphone"), _listeningMicrophone },
-                },
+                Ui.WithStatus(_listeningOn, _listeningLine),
+                Ui.Field("Microphone", _listeningMicrophone),
                 _listeningProblem,
             },
         };
