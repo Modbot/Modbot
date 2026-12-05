@@ -9,10 +9,10 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The desktop overlay's controls: whether the overlay runs and its shortcut, on the Overlay page;
-/// whether its pop-ups run, on the Settings page's Pop-ups card; and Dictate's shortcut on a card
-/// of its own on the Settings page. What the overlay shares with the headset is on the Shared card,
-/// but for the pop-ups' time and spot, which are on the Pop-ups card.
+/// The desktop overlay's controls: whether the overlay runs, its shortcut and Dictate's shortcut,
+/// on the Overlay page; and whether its pop-ups run, on the Settings page's Pop-ups card. What the
+/// overlay shares with the headset is on the Shared card, but for the pop-ups' time and spot,
+/// which are on the Pop-ups card.
 /// </summary>
 /// <remarks>
 /// <para>The shortcut is recorded by pressing it. Storing it spelled the way the window's own keys
@@ -42,15 +42,13 @@ public sealed partial class MainWindow
     /// <summary>True while the next key press is the new shortcut rather than a shortcut.</summary>
     private bool _capturingShortcut;
 
-    internal const string DictateCardTitle = "Dictate";
-
     /// <summary>The Dictate shortcut's button, its Clear and its caption, built once like the rest.</summary>
     private readonly Button _dictateShortcut = Ui.Button("");
     private readonly Button _dictateShortcutClear = Ui.Button("Clear");
     private readonly TextBlock _dictateShortcutText = Ui.Text(
         "", Ui.T.Density.TextSmall, Ui.T.TextBrush, FontWeight.Medium, wrap: false);
 
-    /// <summary>What went wrong with the Dictate shortcut, on its own card.</summary>
+    /// <summary>What went wrong with the Dictate shortcut.</summary>
     private readonly TextBlock _dictateLine = Ui.Text("", Ui.T.Density.TextTiny, Ui.T.DangerBrush);
 
     /// <summary>True while the next key press is the new Dictate shortcut.</summary>
@@ -179,9 +177,9 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// What the Desktop and Dictate cards say right now, put into their controls. Called from the
-    /// Overlay and Settings pages' refreshes, which have already stopped the controls answering
-    /// back, so this one does not.
+    /// What the Desktop card says right now, put into its controls. Called from the Overlay
+    /// page's refresh, which has already stopped the controls answering back, so this one does
+    /// not.
     /// </summary>
     private void RefreshDesktopOverlayControls()
     {
@@ -202,7 +200,7 @@ public sealed partial class MainWindow
         _dictateShortcut.IsEnabled = desktop.Settings.On;
         _dictateShortcutClear.IsEnabled = desktop.Settings.On;
 
-        // Each card says what is wrong with its own shortcut.
+        // Each shortcut has its own line for what is wrong with it.
         var overlayProblem = (desktop with { DictateShortcut = ShortcutState.Off }).Problem;
         _desktopOverlayLine.Text = overlayProblem ?? "";
         _desktopOverlayLine.IsVisible = overlayProblem is not null;
@@ -215,31 +213,10 @@ public sealed partial class MainWindow
         _desktopOverlayOpen.IsEnabled = desktop.Settings is { On: true } && !desktop.Showing;
     }
 
-    /// <summary>The Dictate card: its shortcut, which works while the desktop overlay is on.</summary>
-    private Control DictateCard()
-    {
-        WireDesktopOverlay();
-
-        foreach (var control in new Control[] { _dictateShortcut, _dictateShortcutClear, _dictateLine })
-            DetachFromParent(control);
-
-        return new StackPanel
-        {
-            Spacing = 12,
-            Children =
-            {
-                Ui.Field("Shortcut", new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 8,
-                    Children = { _dictateShortcut, _dictateShortcutClear },
-                }),
-                _dictateLine,
-            },
-        };
-    }
-
-    /// <summary>The card under its header switch: its shortcut, Open, and what failed if anything did.</summary>
+    /// <summary>
+    /// The card under its header switch: the two shortcuts side by side, Open, and what failed if
+    /// anything did. Dictate's shortcut works only while the desktop overlay is on.
+    /// </summary>
     private Control DesktopOverlayCard()
     {
         WireDesktopOverlay();
@@ -249,6 +226,9 @@ public sealed partial class MainWindow
                      _desktopOverlayShortcut,
                      _desktopOverlayLine,
                      _desktopOverlayOpen,
+                     _dictateShortcut,
+                     _dictateShortcutClear,
+                     _dictateLine,
                  })
         {
             DetachFromParent(control);
@@ -259,7 +239,23 @@ public sealed partial class MainWindow
             Spacing = 12,
             Children =
             {
-                Ui.Field("Shortcut", _desktopOverlayShortcut),
+                new WrapPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    ItemSpacing = 12,
+                    LineSpacing = 8,
+                    Children =
+                    {
+                        Ui.Field("Shortcut", _desktopOverlayShortcut),
+                        Ui.Field("Dictate shortcut", new StackPanel
+                        {
+                            Orientation = Orientation.Horizontal,
+                            Spacing = 8,
+                            Children = { _dictateShortcut, _dictateShortcutClear },
+                        }),
+                    },
+                },
+                _dictateLine,
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,

@@ -1444,7 +1444,6 @@ public sealed partial class MainWindow : Window
 
         _body.Children.Add(SectionHeading("Microphone"));
         _body.Children.Add(Ui.Card(ListeningCard(), "Listening", PillAndSwitch(_listeningPill, _listeningOn)));
-        _body.Children.Add(Ui.Card(DictateCard(), DictateCardTitle));
         _body.Children.Add(Ui.Card(TalkCard(), TalkCardTitle, HeaderSwitch(_talkOn)));
     }
 
@@ -1469,8 +1468,6 @@ public sealed partial class MainWindow : Window
         _debugPageBox.IsChecked = _snapshot.DebugPage;
         _debugPageBox.IsEnabled = !_snapshot.DebugMode;
 
-        // For the Dictate card.
-        RefreshDesktopOverlayControls();
         RefreshVoiceControls(_snapshot.VoiceOrNone);
         RefreshNotificationControls(_snapshot.NotificationsOrDefault);
         RefreshNotificationFilterControls(_snapshot.NotificationFiltersOrDefault);

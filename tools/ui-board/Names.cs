@@ -113,7 +113,6 @@ internal static class Names
         Card("Voice", "voice"),
         Card("Clips", "clips"),
         Card("Listening", "listening"),
-        Card("Dictate", "dictate"),
         Card("Talk in Discord or VRChat", "talk"),
     ];
 

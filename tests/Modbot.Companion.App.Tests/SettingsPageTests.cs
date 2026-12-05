@@ -39,7 +39,6 @@ public sealed class SettingsPageTests
         "Voice",
         "Clips",
         "Listening",
-        "Dictate",
         "Talk in Discord or VRChat",
     ];
 

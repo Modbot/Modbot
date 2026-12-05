@@ -324,11 +324,12 @@ public sealed class PaletteSettingsTests
         {
             var window = Open(Snapshot with { DesktopOverlay = DesktopOverlayStatus.None });
 
-            // The Dictate shortcut is off while the desktop overlay is, so its card takes focus.
-            Pick(window, "dictate");
+            // The Dictate shortcut is off while the desktop overlay is, so focus lands on what is
+            // on in its card: the switch that turns the desktop overlay on.
+            Pick(window, "dictate shortcut");
 
             var focused = Assert.IsAssignableFrom<Control>(window.FocusManager?.GetFocusedElement());
-            Assert.Same(Card(window, "Dictate"), focused);
+            Assert.Equal(new SwitchMark("Desktop overlay"), Assert.IsType<CheckBox>(focused).Tag);
         });
     }
 
