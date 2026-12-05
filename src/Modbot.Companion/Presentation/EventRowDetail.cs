@@ -56,7 +56,10 @@ public static class EventRowDetail
             Json);
     }
 
-    private static string State(JournalRow row) => row.State is { } state ? state.ToString().ToLowerInvariant() : "—";
+    private static string State(JournalRow row)
+        => row.State is { } state
+            ? EventFilters.WordsFor(EventFilters.State, state.ToString().ToLowerInvariant())
+            : "—";
 
     /// <summary>The row as the page has it, which is what the JSON box shows.</summary>
     private sealed record Shown(

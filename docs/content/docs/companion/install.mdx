@@ -129,18 +129,18 @@ of the sidebar:
 | Page | What it shows |
 |---|---|
 | **Servers** | The pairing card, and under it each paired server and whether it is reporting. See [Pairing](/companion/pairing). |
-| **Audit Log** | Every event the client has handled, newest first — one line each, with the group it was for and whether it was **sent**, **waiting**, **withheld** or **failed**. Events held back, for example while paused, are listed too, along with notes such as "Paused" or "Resumed reporting". An event the server took the batch for but would not keep is **failed**, with a note saying why. An event that was for no paired server has the time and the sentence and nothing else. It shows the latest 200 events and keeps 1,500 lines on disk. |
+| **Audit Log** | Every event the client has handled, newest first — one line each, with the group it was for and whether it was **sent**, **waiting**, **not sent** or **failed**. Events held back, for example while paused, are listed too, along with notes such as "Paused" or "Resumed reporting". An event the server took the batch for but would not keep is **failed**, with a note saying why. An event that was for no paired server has the time and the sentence and nothing else. It shows the latest 200 events and keeps 1,500 lines on disk. |
 | **Overlay** | The settings of the headset and desktop overlays. See [Client settings](/companion/settings#overlay-page). |
 | **SteamVR** | Whether the [overlay](/companion/overlay) and the [headset pop-ups](/companion/settings#headset-pop-ups) are attached to SteamVR, and what the overlay is showing. **Look for SteamVR now** attaches without waiting for the next ten-second look; it is there while the panel is not attached. |
 | **Settings** | The client's switches, alerts, clips and microphone. See [Client settings](/companion/settings). |
-| **VRChat log** | What the client makes of VRChat's logs: **lines seen**, **lines Modbot looks at** and **recognised**, added up over every log it follows, and the [log folder](/companion/settings#vrchat-log-folder). You can open the same files in Notepad and check what they hold. |
+| **VRChat log** | What the client makes of VRChat's logs: **lines seen**, **lines Modbot looks at** and **understood**, added up over every log it follows, and the [log folder](/companion/settings#vrchat-log-folder). You can open the same files in Notepad and check what they hold. |
 | **Credits** | Sponsors, early adopters and contributors, read from Modbot Cloud. See [Credits in the client](/companion/credits). |
 
 **Copy crash details** is at the foot of the sidebar, under **Bugs and feedback**: see
 [below](#crash-details).
 
 The line at the bottom of the sidebar says **reading VRChat's log**, **VRChat not running**, or
-**log not recognised**. It says **reading VRChat's log** while you are alone in a world too: the
+**log not understood**. It says **reading VRChat's log** while you are alone in a world too: the
 **VRChat log** page adds "Nothing has happened in a while", and that is not a problem. Nobody joining or
 leaving is nothing to report, not a fault.
 
@@ -190,7 +190,7 @@ Press `?` in the window for the list. Letters only work when you are not typing 
 ### Filters on Audit Log
 
 **Filter** on the Audit Log page adds a chip: **Kind** (joined, already there, left, changed avatar,
-log stopped, seen, note), **State** (sent, waiting, withheld, failed), **Group**, or **Text**.
+log stopped, seen, note), **State** (sent, waiting, not sent, failed), **Group**, or **Text**.
 Values inside a chip are "any of"; chips combine. Each value shows how many rows it would leave.
 The chips are kept in `settings.json` under `eventsFilters`, so the page opens the way you left it.
 
@@ -200,7 +200,7 @@ Warnings show at the top of every page.
 
 | Warning starts with | What it means | What to do |
 |---|---|---|
-| *VRChat is writing the lines Modbot reads and it has recognised none of them recently.* | For 10 minutes VRChat has been writing the kind of line the client reads — joins, leaves, world changes — and none of them matched anything it understands. The client names two causes: VRChat was started without its verbose logging options, or VRChat changed its log format. **Being alone in a world does not cause this**; no joins or leaves at all is counted as nothing happening, not as a fault. | Check how VRChat is started. If that is not it, update the client. Nothing is recorded until this is fixed. |
+| *VRChat is writing the lines Modbot reads and it has understood none of them recently.* | For 10 minutes VRChat has been writing the kind of line the client reads — joins, leaves, world changes — and none of them matched anything it understands. The client names two causes: VRChat was started without its verbose logging options, or VRChat changed its log format. **Being alone in a world does not cause this**; no joins or leaves at all is counted as nothing happening, not as a fault. | Check how VRChat is started. If that is not it, update the client. Nothing is recorded until this is fixed. |
 | *Reading VRChat's log failed: …* | The client hit an error while reading. After five failures in a row the reader stops until you restart the client. | Send the client's log file (see [where things are](#where-the-client-keeps-its-files)) to whoever looks after your Modbot. |
 | *The saved credential for "…" cannot be decrypted on this Windows account.* | The pairings file was copied from another Windows account or PC. Saved tokens only work for the account that saved them. | Pair that server again. |
 | *"…" rejected this device.* | That server refused the client's token, usually because an operator revoked it. | See [When a token is revoked](/companion/pairing#when-a-token-is-revoked). |

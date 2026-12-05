@@ -179,6 +179,10 @@ public class EventFiltersTests
         Assert.Equal(1, options.Single(o => o.Value == "waiting").Count);
         Assert.Equal(1, options.Single(o => o.Value == "withheld").Count);
         Assert.Equal(0, options.Single(o => o.Value == "failed").Count);
+
+        // The saved value stays; the words on screen are plain ones.
+        Assert.Equal("not sent", options.Single(o => o.Value == "withheld").Label);
+        Assert.Equal("sent", options.Single(o => o.Value == "sent").Label);
     }
 
     [Fact]

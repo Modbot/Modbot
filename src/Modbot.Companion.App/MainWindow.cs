@@ -600,7 +600,7 @@ public sealed partial class MainWindow : Window
             // Quiet reads the same as healthy on purpose: VRChat is running, the log is being read,
             // and nobody has joined or left. That is most evenings, and it is not a state to report.
             LogHealthStatus.Healthy or LogHealthStatus.Quiet => (Ui.T.Palette.Ok, "reading VRChat's log"),
-            LogHealthStatus.NotUnderstood => (Ui.T.Palette.Danger, "log not recognised"),
+            LogHealthStatus.NotUnderstood => (Ui.T.Palette.Danger, "log not understood"),
             _ => (Ui.T.Palette.TextFaint, "VRChat not running"),
         };
 
@@ -1326,7 +1326,7 @@ public sealed partial class MainWindow : Window
     {
         var (colour, background, word) = state switch
         {
-            JournalEntryKind.Withheld => (Ui.T.Palette.TextFaint, Ui.T.Palette.Surface2, "withheld"),
+            JournalEntryKind.Withheld => (Ui.T.Palette.TextFaint, Ui.T.Palette.Surface2, "not sent"),
             JournalEntryKind.Waiting => (Ui.T.Palette.Info, Ui.T.Palette.InfoDim, "waiting"),
             JournalEntryKind.Failed => (Ui.T.Palette.Danger, Ui.T.Palette.DangerDim, "failed"),
             JournalEntryKind.Note => (Ui.T.Palette.Warn, Ui.T.Palette.WarnDim, "note"),
@@ -1385,7 +1385,7 @@ public sealed partial class MainWindow : Window
         [
             Ui.Stat("lines seen", $"{_snapshot.LinesRead:N0}"),
             Ui.Stat("lines Modbot looks at", $"{_snapshot.BehaviourLines:N0}", wrapLabel: true),
-            Ui.Stat("recognised", $"{_snapshot.RecognisedEvents:N0}"),
+            Ui.Stat("understood", $"{_snapshot.RecognisedEvents:N0}"),
         ];
 
         // Figures only, with nothing to press, so they are put up fresh.
@@ -1758,7 +1758,7 @@ public sealed partial class MainWindow : Window
         var show = Ui.Button("Show overlay window", primary: true);
         show.Click += (_, _) => _actions.ShowOverlayWindow();
 
-        var bubble = Ui.Button("Show escape bubble");
+        var bubble = Ui.Button("Show desktop button");
         bubble.Click += (_, _) => _actions.ShowEscapeBubble();
 
         _body.Children.Add(Ui.Card(
@@ -1798,7 +1798,7 @@ public sealed partial class MainWindow : Window
 
         lines.Children.Add(Line("Frames drawn", $"{overlay.FramesDrawn:N0}"));
         lines.Children.Add(Line("Last drawn", Clock(overlay.LastDrawnAt)));
-        lines.Children.Add(Line("Roster", overlay.RosterAge));
+        lines.Children.Add(Line("List updated", overlay.RosterAge));
         lines.Children.Add(Line("Reading from", overlay.FollowingServer ?? "no server"));
 
         if (overlay.PinnedSample is { } pinned)

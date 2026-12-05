@@ -1129,7 +1129,7 @@ public sealed class SettingsPageTests
 
             foreach (var expected in new[]
                      {
-                         "PICTURE", "FRAMES DRAWN", $"{4312:N0}", "LAST DRAWN", "ROSTER", "2 s ago",
+                         "PICTURE", "FRAMES DRAWN", $"{4312:N0}", "LAST DRAWN", "LIST UPDATED", "2 s ago",
                          "READING FROM", "srv_sample_1", "PINNED SAMPLE", "Somebody to watch",
                      })
             {
@@ -1203,7 +1203,7 @@ public sealed class SettingsPageTests
             harness.ChangeElsewhere(n => n with { DebugPage = false });
 
             Assert.False(harness.SidebarRow("Debug").IsVisible);
-            Assert.DoesNotContain("Show escape bubble", harness.Headings());
+            Assert.DoesNotContain("Show desktop button", harness.Headings());
             Assert.Empty(harness.Writes);
         });
     }

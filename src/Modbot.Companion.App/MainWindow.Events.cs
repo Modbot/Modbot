@@ -377,7 +377,7 @@ public sealed partial class MainWindow
             parts.Children.Add(Edged(fixedWords));
         }
 
-        var labels = chip.Values;
+        var labels = chip.Values.Select(v => EventFilters.WordsFor(chip.Property, v)).ToList();
         var shown = labels.Count > 3
             ? $"{string.Join(", ", labels.Take(3))} +{labels.Count - 3}"
             : labels.Count == 0 ? "…" : string.Join(", ", labels);

@@ -641,7 +641,7 @@ public sealed class CompanionAppState
             // stops accruing, and the history lost while nobody noticed cannot be recovered.
             yield return new CompanionWarning(
                 WarningSeverity.Critical,
-                "VRChat is writing the lines Modbot reads and it has recognised none of them "
+                "VRChat is writing the lines Modbot reads and it has understood none of them "
                 + "recently. Either VRChat was started without its verbose logging flags, or "
                 + "its log format has changed and this client needs updating. Nothing is being "
                 + "recorded until this is fixed.");
@@ -707,12 +707,12 @@ public sealed class CompanionAppState
         LogHealthStatus.Healthy =>
             $"Reading VRChat's log: {LogHealth.LinesRead:N0} lines seen, "
             + $"{LogHealth.BehaviourLines:N0} of them the kind Modbot looks at, "
-            + $"{LogHealth.RecognisedEvents:N0} recognised.",
+            + $"{LogHealth.RecognisedEvents:N0} understood.",
         LogHealthStatus.Quiet =>
             $"Reading VRChat's log. Nothing has happened in a while: {LogHealth.LinesRead:N0} lines seen, "
             + $"{LogHealth.BehaviourLines:N0} of them the kind Modbot looks at, "
-            + $"{LogHealth.RecognisedEvents:N0} recognised.",
-        _ => "VRChat is writing the lines Modbot reads and it no longer recognises any of them.",
+            + $"{LogHealth.RecognisedEvents:N0} understood.",
+        _ => "VRChat is writing the lines Modbot reads and it no longer understands any of them.",
     };
 
     private ServerRow Describe(ServerConnection connection) => new(

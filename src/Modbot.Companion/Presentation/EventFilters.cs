@@ -387,8 +387,12 @@ public static class EventFilters
             _ => [],
         };
 
-        return [.. order.Select(v => new EventFilterOption(v, v, counts.GetValueOrDefault(v)))];
+        return [.. order.Select(v => new EventFilterOption(v, WordsFor(property, v), counts.GetValueOrDefault(v)))];
     }
+
+    /// <summary>The words shown for a value. The value itself is what a saved filter keeps.</summary>
+    public static string WordsFor(string property, string value)
+        => property == State && value == "withheld" ? "not sent" : value;
 
     private static IReadOnlyList<string> ValuesOf(JournalRow row, string property, IReadOnlyDictionary<string, string> groups)
         => property switch
