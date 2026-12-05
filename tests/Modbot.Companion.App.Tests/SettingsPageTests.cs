@@ -51,6 +51,9 @@ public sealed class SettingsPageTests
 
         public List<string> Writes { get; } = [];
 
+        /// <summary>Every log folder handed on, null for the usual one.</summary>
+        public List<string?> Folders { get; } = [];
+
         public CompanionAppSnapshot Snapshot { get; private set; } = CompanionAppSnapshot.Empty with
         {
             Clips = ClipsStatus.None with { Settings = new ClipSettings(On: true, Minutes: 4) },
@@ -77,7 +80,11 @@ public sealed class SettingsPageTests
                 SetNotificationFilters = s => Wrote("notification filters", n => n with { NotificationFilters = s }),
                 SetVoice = s => Wrote("voice", n => n with { Voice = n.VoiceOrNone with { Settings = s } }),
                 SetStartWithWindows = _ => Wrote("start with Windows", n => n),
-                SetLogFolder = _ => Wrote("log folder", n => n),
+                SetLogFolder = folder =>
+                {
+                    Folders.Add(folder);
+                    Wrote("log folder", n => n with { LogFolderConfigured = folder, LogFolder = folder ?? "C:\\VRChat" });
+                },
                 SetOverlayOn = _ => Wrote("overlay on", n => n),
                 SetNotifyOverlay = _ => Wrote("notify overlay", n => n),
                 PlaceOverlay = _ => Wrote("overlay placement", n => n),
@@ -283,6 +290,154 @@ public sealed class SettingsPageTests
                 harness.Card("VRChat's log").GetLogicalDescendants().OfType<TextBlock>(),
                 line => line.Text == "Reading.");
             Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void TheUsualFolderIsGreyTextInAnEmptyBoxWithNoSaveButtonOrWatchingLine()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("VRChat log");
+
+            var box = FolderBox(harness);
+            var card = harness.Card("VRChat's log");
+
+            Assert.True(string.IsNullOrEmpty(box.Text));
+            Assert.Equal("C:\\VRChat", box.Watermark);
+            // A button's caption is a text block too, so this covers the Save button.
+            Assert.DoesNotContain(
+                card.GetLogicalDescendants().OfType<TextBlock>(),
+                t => t.Text == "Save" || (t.Text ?? "").StartsWith("Watching ", StringComparison.Ordinal));
+
+            harness.ChangeElsewhere(n => n with { LogFolderConfigured = "D:\\Logs", LogFolder = "D:\\Logs" });
+
+            Assert.Equal("D:\\Logs", box.Text);
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void EnterSavesTheTypedFolderOnce()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("VRChat log");
+
+            var box = FolderBox(harness);
+            box.Focus();
+            box.Text = "  D:\\Logs  ";
+            PressEnter(box);
+            LeaveFolderBox(harness);
+
+            Assert.Equal(["D:\\Logs"], harness.Folders);
+        });
+    }
+
+    [Fact]
+    public void LeavingTheFolderBoxSavesWhatWasTyped()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("VRChat log");
+
+            var box = FolderBox(harness);
+            box.Focus();
+            box.Text = "D:\\Logs";
+            LeaveFolderBox(harness);
+
+            Assert.Equal(["D:\\Logs"], harness.Folders);
+        });
+    }
+
+    [Fact]
+    public void LeavingTheFolderBoxUnchangedSavesNothing()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("VRChat log");
+
+            FolderBox(harness).Focus();
+            LeaveFolderBox(harness);
+
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void ABlankFolderBoxMeansTheUsualFolder()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("VRChat log");
+            harness.ChangeElsewhere(n => n with { LogFolderConfigured = "D:\\Logs", LogFolder = "D:\\Logs" });
+
+            var box = FolderBox(harness);
+            box.Focus();
+            box.Text = "   ";
+            LeaveFolderBox(harness);
+
+            Assert.Equal([null], harness.Folders);
+        });
+    }
+
+    [Fact]
+    public void APageRebuiltOrReadAgainWhileTypingKeepsTheTextAndSavesNothing()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("VRChat log");
+
+            var box = FolderBox(harness);
+            box.Focus();
+            box.Text = "D:\\Lo";
+
+            harness.ChangeElsewhere(n => n with { LogFolder = "E:\\Elsewhere", LinesRead = n.LinesRead + 100 });
+
+            var card = harness.Card("VRChat's log");
+            harness.ChangeElsewhere(n => n with { UpdateFound = "9999.1.0" });
+
+            Assert.NotSame(card, harness.Card("VRChat's log"));
+            Assert.Same(box, FolderBox(harness));
+            Assert.Equal("D:\\Lo", box.Text);
+            Assert.True(box.IsFocused);
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void UseTheUsualFolderEndsOnTheUsualFolder()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("VRChat log");
+
+            var box = FolderBox(harness);
+            box.Focus();
+            box.Text = "D:\\Logs";
+
+            // A mouse press takes focus from the box before it clicks.
+            LeaveFolderBox(harness);
+            UsualFolderButton(harness).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(["D:\\Logs", null], harness.Folders);
+            Assert.True(string.IsNullOrEmpty(box.Text));
+            Assert.Equal("C:\\VRChat", box.Watermark);
         });
     }
 
@@ -715,6 +870,27 @@ public sealed class SettingsPageTests
 
             Assert.Empty(harness.Writes);
         });
+    }
+
+    private static TextBox FolderBox(Harness harness)
+        => Assert.Single(harness.Card("VRChat's log").GetLogicalDescendants().OfType<TextBox>());
+
+    private static Button UsualFolderButton(Harness harness) => harness.Card("VRChat's log")
+        .GetLogicalDescendants()
+        .OfType<Button>()
+        .First(b => (b.Content as TextBlock)?.Text == "Use the usual folder");
+
+    /// <summary>Takes focus from the folder box, as a press on the button under it does.</summary>
+    private static void LeaveFolderBox(Harness harness)
+    {
+        UsualFolderButton(harness).Focus();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void PressEnter(TextBox box)
+    {
+        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static Slider Slider(Control card) => card.GetLogicalDescendants().OfType<Slider>().First();
