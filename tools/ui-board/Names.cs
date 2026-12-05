@@ -103,14 +103,19 @@ internal static class Names
         OverlayCard("Desktop", "desktop"),
     ];
 
+    /// <summary>The Alerts page's cards, top to bottom.</summary>
+    public static IReadOnlyList<PageCard> AlertCards { get; } =
+    [
+        AlertCard("Tell me about", "tell-me-about"),
+        AlertCard("Pop-ups", "pop-ups"),
+        AlertCard("Sound", "sound"),
+        AlertCard("Voice", "voice"),
+    ];
+
     /// <summary>The Settings page's cards, top to bottom.</summary>
     public static IReadOnlyList<PageCard> SettingsCards { get; } =
     [
         Card("General", "general"),
-        Card("Tell me about", "tell-me-about"),
-        Card("Pop-ups", "pop-ups"),
-        Card("Sound", "notifications"),
-        Card("Voice", "voice"),
         Card("Clips", "clips"),
         Card("Listening", "listening"),
         Card("Talk in Discord or VRChat", "talk"),
@@ -118,6 +123,9 @@ internal static class Names
 
     private static PageCard OverlayCard(string title, string id)
         => new(title, "companion-overlay-" + id, "Overlay: " + title);
+
+    private static PageCard AlertCard(string title, string id)
+        => new(title, "companion-alerts-" + id, "Alerts: " + title);
 
     private static PageCard Card(string title, string id, string? name = null)
         => new(title, "companion-settings-" + id, "Settings: " + (name ?? title));
@@ -176,12 +184,15 @@ internal static class Names
             Both("chat-error", ChatPopUp + ": answer failed"),
         ]),
 
-        // The companion app's own window: its pages as it opens, then each Overlay and Settings card on its own.
+        // The companion app's own window: its pages as it opens, then each Alerts, Overlay and Settings card on its own.
         new Tab(CompanionApp, Panel.Window, 40,
         [
             One("companion-servers", "Servers"),
             One("companion-servers-empty", "Servers: none paired"),
             One("companion-audit-log", "Audit Log"),
+            One("companion-sidebar-sections", "Sidebar: the open page's sections"),
+            One("companion-alerts", "Alerts: whole page"),
+            .. AlertCards.Select(card => One(card.Id, card.Name)),
             One("companion-overlay", "Overlay: whole page"),
             .. OverlayCards.Select(card => One(card.Id, card.Name)),
             One("companion-settings", "Settings: whole page"),

@@ -40,7 +40,7 @@ One tab per area, across the top:
 | Button panel | The Hide and Show panel (headset), the desktop's show and hide button, and the Dictate button's states | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Notifications | The pop-ups | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Chat | The chat pop-up | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
-| Companion app | The main window's pages and every Overlay and Settings card | `Surfaces.Companion.cs` |
+| Companion app | The main window's pages, the sidebar's section list and every Alerts, Overlay and Settings card | `Surfaces.Companion.cs` |
 
 The desktop tiles are the real windows (`DesktopOverlayWindow` and the others), shown offscreen and
 photographed, so their own top strip and frame are there. The companion tiles are the real
@@ -120,5 +120,5 @@ A tile that throws shows its error on the board and the others still draw.
 - The desktop Dictate tiles are the overlay window's title strip, cut where the strip ends.
 - The companion's pop-ups, tray menu and command palette are not on the board.
 - The headset's size on the page is a choice (1000 pixels per metre); only the sizes relative to each other are true.
-- Overlay and Settings cards are cut out of one tall window, so a card taller than the window (2100 pixels on Overlay, 4000 on Settings) would be cut off.
+- Alerts, Overlay and Settings cards are cut out of one tall window, so a card taller than the window (1420 pixels on Overlay, 4000 on Alerts and Settings) would be cut off.
 - Text times in the companion tiles use this PC's time zone.

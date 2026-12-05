@@ -18,11 +18,14 @@ namespace Modbot.UiBoard;
 
 internal static partial class Surfaces
 {
-    /// <summary>How tall the main window is made for a Settings card, so the whole page is laid out and every card can be cut out.</summary>
+    /// <summary>How tall the main window is made for an Alerts or Settings card, so the whole page is laid out and every card can be cut out.</summary>
     private const double SettingsWindowHeight = 4000;
 
+    /// <summary>How tall the main window is made for the whole Alerts tile: the page, with little left under it.</summary>
+    private const double AlertsPageHeight = 1700;
+
     /// <summary>How tall the main window is made for the whole Settings tile: the page, with little left under it.</summary>
-    private const double SettingsPageHeight = 3130;
+    private const double SettingsPageHeight = 1600;
 
     /// <summary>How tall the main window is made for the Overlay page, which scrolls at the usual height.</summary>
     private const double OverlayWindowHeight = 1420;
@@ -30,13 +33,17 @@ internal static partial class Surfaces
     /// <summary>
     /// Adds what draws the companion app's tiles of <see cref="Names"/>: the real main window, shown
     /// offscreen on a made-up snapshot with every action doing nothing, and photographed. A page is
-    /// the window as it opens (900 by 660); an Overlay or Settings card is cut out of its whole page.
+    /// the window as it opens (900 by 660); an Alerts, Overlay or Settings card is cut out of its whole page.
     /// </summary>
     private static void AddCompanion(Dictionary<string, Func<RenderTargetBitmap>> draws)
     {
         draws["companion-servers"] = () => Drawing.OfWindow(MainWindowOn(null));
         draws["companion-servers-empty"] = () => Drawing.OfWindow(MainWindowOn(null, snapshot: MadeUpSnapshot() with { Servers = [] }));
         draws["companion-audit-log"] = () => Drawing.OfWindow(MainWindowOn("Audit Log"));
+        // The window as it opens, on a page that lists its sections in the sidebar.
+        draws["companion-sidebar-sections"] = () => Drawing.OfWindow(MainWindowOn("Alerts"));
+        // The whole Alerts page in one piece.
+        draws["companion-alerts"] = () => Drawing.OfWindow(MainWindowOn("Alerts", height: AlertsPageHeight));
         // The Overlay page scrolls, so its window is made tall enough to show the whole page.
         draws["companion-overlay"] = () => Drawing.OfWindow(MainWindowOn("Overlay", height: OverlayWindowHeight));
         draws["companion-steamvr"] = () => Drawing.OfWindow(MainWindowOn("SteamVR"));
@@ -52,6 +59,12 @@ internal static partial class Surfaces
         {
             var title = card.Title;
             draws[card.Id] = () => Drawing.OfWindowPart(MainWindowOn("Overlay", height: OverlayWindowHeight), window => CardArea(window, title));
+        }
+
+        foreach (var card in Names.AlertCards)
+        {
+            var title = card.Title;
+            draws[card.Id] = () => Drawing.OfWindowPart(MainWindowOn("Alerts", height: SettingsWindowHeight), window => CardArea(window, title));
         }
 
         foreach (var card in Names.SettingsCards)
