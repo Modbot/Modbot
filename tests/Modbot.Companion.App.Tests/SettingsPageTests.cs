@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -33,6 +34,7 @@ public sealed class SettingsPageTests
     [
         "General",
         "Tell me about",
+        "Pop-ups",
         "Sound",
         "Voice",
         "Clips",
@@ -42,7 +44,7 @@ public sealed class SettingsPageTests
     ];
 
     /// <summary>The Overlay page's cards, in the order they are drawn.</summary>
-    private static readonly string[] OverlayCardTitles = ["Shared", "Headset", "Desktop", "Pop-ups"];
+    private static readonly string[] OverlayCardTitles = ["Shared", "Headset", "Desktop"];
 
     /// <summary>A window with saved settings no slider's minimum matches, and a record of every write.</summary>
     private sealed class Harness
@@ -206,7 +208,7 @@ public sealed class SettingsPageTests
         AvaloniaTestHost.Run(() =>
         {
             var harness = new Harness();
-            harness.OpenWithPanels("Overlay");
+            harness.OpenWithPanels("Settings");
 
             var card = harness.Card("Pop-ups");
             var headset = SwitchNamed(card, "Headset pop-ups");
@@ -441,6 +443,88 @@ public sealed class SettingsPageTests
         });
     }
 
+    [Theory]
+    [InlineData("VRChat log", "VRChat's log")]
+    [InlineData("Settings", "Clips")]
+    public void BothFolderFieldsHaveAFolderButtonAndNoFolderLabelOrSaveButton(string page, string title)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press(page);
+
+            var card = harness.Card(title);
+
+            Assert.Single(
+                card.GetLogicalDescendants().OfType<Button>(),
+                button => AutomationProperties.GetName(button) == "Choose folder");
+            Assert.DoesNotContain(
+                card.GetLogicalDescendants().OfType<TextBlock>(),
+                text => text.Text is "Folder" or "Save");
+        });
+    }
+
+    [Fact]
+    public void EnterThenLeavingTheClipsFolderBoxSavesTheTypedFolderOnce()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+
+            var box = ClipsFolderBox(harness);
+            box.Focus();
+            box.Text = "D:\\Clips";
+            PressEnter(box);
+            LeaveClipsFolderBox(harness);
+
+            Assert.Equal(["clips"], harness.Writes);
+            Assert.Equal("D:\\Clips", harness.Snapshot.ClipsOrNone.Settings.Folder);
+        });
+    }
+
+    [Fact]
+    public void LeavingTheClipsFolderBoxUnchangedSavesNothing()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+
+            ClipsFolderBox(harness).Focus();
+            LeaveClipsFolderBox(harness);
+
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void ASettingsPageRebuiltWhileTypingTheClipsFolderKeepsTheTextAndSavesNothing()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+
+            var box = ClipsFolderBox(harness);
+            box.Focus();
+            box.Text = "D:\\Cl";
+
+            var card = harness.Card("Clips");
+            harness.ChangeElsewhere(n => n with { UpdateFound = "9999.1.0" });
+
+            Assert.NotSame(card, harness.Card("Clips"));
+            Assert.Same(box, ClipsFolderBox(harness));
+            Assert.Equal("D:\\Cl", box.Text);
+            Assert.True(box.IsFocused);
+            Assert.Empty(harness.Writes);
+        });
+    }
+
     [Fact]
     public void OpeningSettingsTheFirstTimeShowsWhatIsSaved()
     {
@@ -452,6 +536,7 @@ public sealed class SettingsPageTests
             harness.Press("Settings");
 
             Assert.Equal(4, Slider(harness.Card("Clips")).Value);
+            Assert.Equal(9, PopUpStays(harness).Value);
             Assert.True(harness.Card("Clips").GetLogicalDescendants().OfType<CheckBox>().First().IsChecked);
         });
     }
@@ -466,7 +551,7 @@ public sealed class SettingsPageTests
 
             harness.Press("Overlay");
 
-            Assert.Equal([9, 80], SharedValues(harness));
+            Assert.Equal([80], SharedValues(harness));
             Assert.True(Switch(harness.Card("Desktop")).IsChecked);
             Assert.Empty(harness.Writes);
         });
@@ -491,7 +576,7 @@ public sealed class SettingsPageTests
     }
 
     [Fact]
-    public void TheSharedCardShowsASharedChangeMadeWhileItIsOpenOrNot()
+    public void TheSharedCardAndThePopUpsCardShowAChangeMadeWhileTheyAreOpenOrNot()
     {
         AvaloniaTestHost.Run(() =>
         {
@@ -500,13 +585,16 @@ public sealed class SettingsPageTests
             harness.Press("Overlay");
 
             harness.ChangeElsewhere(n => n with { SharedOverlay = n.SharedOverlay with { PopUpSeconds = 12, Opacity = 55 } });
-            Assert.Equal([12, 55], SharedValues(harness));
+            Assert.Equal([55], SharedValues(harness));
 
             harness.Press("Settings");
-            harness.ChangeElsewhere(n => n with { SharedOverlay = n.SharedOverlay with { PopUpSeconds = 7, Opacity = 70 } });
-            harness.Press("Overlay");
+            Assert.Equal(12, PopUpStays(harness).Value);
 
-            Assert.Equal([7, 70], SharedValues(harness));
+            harness.ChangeElsewhere(n => n with { SharedOverlay = n.SharedOverlay with { PopUpSeconds = 7, Opacity = 70 } });
+            Assert.Equal(7, PopUpStays(harness).Value);
+
+            harness.Press("Overlay");
+            Assert.Equal([70], SharedValues(harness));
             Assert.Empty(harness.Writes);
         });
     }
@@ -518,9 +606,9 @@ public sealed class SettingsPageTests
         {
             var harness = new Harness();
             harness.Open();
-            harness.Press("Overlay");
+            harness.Press("Settings");
 
-            var seconds = Slider(harness.Card("Shared"));
+            var seconds = PopUpStays(harness);
             seconds.Focus();
             harness.ChangeElsewhere(n => n with { SharedOverlay = n.SharedOverlay with { PopUpSeconds = 12 } });
 
@@ -543,9 +631,9 @@ public sealed class SettingsPageTests
         {
             var harness = new Harness();
             harness.Open();
-            harness.Press("Overlay");
+            harness.Press("Settings");
 
-            var seconds = Slider(harness.Card("Shared"));
+            var seconds = PopUpStays(harness);
             seconds.BringIntoView();
             harness.Window.UpdateLayout();
             var middle = Assert.NotNull(seconds.TranslatePoint(
@@ -568,7 +656,7 @@ public sealed class SettingsPageTests
     }
 
     [Fact]
-    public void AStatsChangeOnTheOverlayPageKeepsTheSameCardsAndSlidersAndShowsThePopUpNumbers()
+    public void AStatsChangeOnTheOverlayPageKeepsTheSameCardsAndSliders()
     {
         AvaloniaTestHost.Run(() =>
         {
@@ -585,6 +673,28 @@ public sealed class SettingsPageTests
             });
 
             AssertSame(cards, OverlayCards(harness));
+            AssertSame(sliders, Sliders(harness));
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void AStatsChangeOnSettingsKeepsTheSamePopUpsCardAndShowsThePopUpNumbers()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.OpenWithPanels("Settings");
+
+            var card = harness.Card("Pop-ups");
+            var sliders = Sliders(harness);
+
+            harness.ChangeElsewhere(n => n with
+            {
+                NotifyOverlay = n.NotifyOverlayOrNone with { Attached = true, State = "attached", FramesDrawn = 1286 },
+            });
+
+            Assert.Same(card, harness.Card("Pop-ups"));
             AssertSame(sliders, Sliders(harness));
             Assert.Contains($"{1286:N0}", harness.Headings());
             Assert.Empty(harness.Writes);
@@ -627,7 +737,7 @@ public sealed class SettingsPageTests
     }
 
     [Fact]
-    public void PushSpeedWidthAndAcrossFollowAChangeMadeElsewhere()
+    public void PushSpeedAndWidthFollowAChangeMadeElsewhere()
     {
         AvaloniaTestHost.Run(() =>
         {
@@ -636,24 +746,43 @@ public sealed class SettingsPageTests
 
             var pushSpeed = SliderLabelled(harness.Card("Headset"), "Push speed");
             var width = SliderLabelled(harness.Card("Headset"), "Width");
-            var across = SliderLabelled(harness.Card("Pop-ups"), "Across");
             var cards = OverlayCards(harness);
 
             harness.ChangeElsewhere(n => n with
             {
                 OverlayPushSpeed = CompanionSettings.MaxPushSpeed,
                 Overlay = OverlayStatus.None with { Placement = OverlayPlacement.MainPanelDefault with { Width = 0.8f } },
-                NotifyOverlay = NotifyOverlayStatus.None with { Settings = NotifyOverlaySettings.Default with { Across = 0.2f } },
             });
 
             AssertSame(cards, OverlayCards(harness));
             Assert.Same(pushSpeed, SliderLabelled(harness.Card("Headset"), "Push speed"));
             Assert.Same(width, SliderLabelled(harness.Card("Headset"), "Width"));
-            Assert.Same(across, SliderLabelled(harness.Card("Pop-ups"), "Across"));
             Assert.Equal(CompanionSettings.MaxPushSpeed, pushSpeed.Value);
             Assert.Equal(0.8, width.Value, 2);
-            Assert.Equal(0.2, across.Value, 2);
             Assert.Contains($"{0.8:0.00} m", harness.Headings());
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void AcrossFollowsAChangeMadeElsewhere()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.OpenWithPanels("Settings");
+
+            var card = harness.Card("Pop-ups");
+            var across = SliderLabelled(card, "Across");
+
+            harness.ChangeElsewhere(n => n with
+            {
+                NotifyOverlay = NotifyOverlayStatus.None with { Settings = NotifyOverlaySettings.Default with { Across = 0.2f } },
+            });
+
+            Assert.Same(card, harness.Card("Pop-ups"));
+            Assert.Same(across, SliderLabelled(card, "Across"));
+            Assert.Equal(0.2, across.Value, 2);
             Assert.Contains($"{0.2:0.00} m", harness.Headings());
             Assert.Empty(harness.Writes);
         });
@@ -685,6 +814,7 @@ public sealed class SettingsPageTests
             harness.ChangeElsewhere(n => n with { Overlay = OverlayStatus.None });
             Assert.True(Switch(harness.Card("Headset")).IsChecked);
 
+            harness.Press("Settings");
             harness.ChangeElsewhere(n => n with
             {
                 NotifyOverlay = NotifyOverlayStatus.None with { Settings = NotifyOverlaySettings.Default with { On = false } },
@@ -887,6 +1017,20 @@ public sealed class SettingsPageTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    private static TextBox ClipsFolderBox(Harness harness)
+        => Assert.Single(harness.Card("Clips").GetLogicalDescendants().OfType<TextBox>());
+
+    /// <summary>Takes focus from the Clips folder box, as a press on the button under it does.</summary>
+    private static void LeaveClipsFolderBox(Harness harness)
+    {
+        harness.Card("Clips")
+            .GetLogicalDescendants()
+            .OfType<Button>()
+            .First(b => (b.Content as TextBlock)?.Text == "Use the usual folder")
+            .Focus();
+        Dispatcher.UIThread.RunJobs();
+    }
+
     private static void PressEnter(TextBox box)
     {
         box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
@@ -937,7 +1081,10 @@ public sealed class SettingsPageTests
             .Single(button => button.Content is TextBlock text && text.Text == caption)
             .Classes.Contains(Ui.ChosenClass);
 
-    /// <summary>The Shared card's two sliders: Pop-up stays, then Opacity.</summary>
+    /// <summary>The Pop-up stays slider, on the Settings page's Pop-ups card.</summary>
+    private static Slider PopUpStays(Harness harness) => SliderLabelled(harness.Card("Pop-ups"), "Pop-up stays");
+
+    /// <summary>The Shared card's one slider: Opacity.</summary>
     private static IEnumerable<double> SharedValues(Harness harness)
         => [.. harness.Card("Shared").GetLogicalDescendants().OfType<Slider>().Select(s => s.Value)];
 }

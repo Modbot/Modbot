@@ -59,8 +59,7 @@ public sealed class PaletteSettingsTests
             {
                 ["Shared"] =
                 [
-                    "Edit mode", "Colours", "Show Modbot button", "Pop-up stays", "Opacity",
-                    "Where pop-ups appear",
+                    "Edit mode", "Colours", "Show Modbot button", "Opacity",
                 ],
                 ["Headset"] =
                 [
@@ -68,11 +67,6 @@ public sealed class PaletteSettingsTests
                     "Push speed", "Grip sensitivity", "Fixed to", "Width", "Curve",
                 ],
                 ["Desktop"] = ["Desktop overlay on", "Shortcut"],
-                ["Pop-ups"] =
-                [
-                    "Headset pop-ups on", "Across", "Down", "Distance", "Width",
-                    "Desktop pop-ups on",
-                ],
             };
 
             foreach (var (card, labels) in cards)
@@ -86,6 +80,37 @@ public sealed class PaletteSettingsTests
             // The SteamVR page has only SteamVR's own status, and Settings has none of the overlay.
             Assert.DoesNotContain(index, e => e.Page == Page.SteamVr && e.Label is not null);
             Assert.DoesNotContain(index, e => e.Page == Page.Settings && cards.ContainsKey(e.Card));
+        });
+    }
+
+    [Fact]
+    public void EveryPopUpSettingIsListedOnTheSettingsPage()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var index = Open().SettingsIndex();
+
+            Assert.Contains(new SettingEntry(Page.Settings, "Pop-ups", null), index);
+
+            foreach (var label in new[]
+                     {
+                         "Pop-up stays", "Where pop-ups appear", "Headset pop-ups on",
+                         "Across", "Down", "Distance", "Width", "Desktop pop-ups on",
+                     })
+            {
+                Assert.Contains(new SettingEntry(Page.Settings, "Pop-ups", label), index);
+            }
+
+            Assert.DoesNotContain(index, e => e.Page == Page.Overlay && e.Card == "Pop-ups");
+        });
+    }
+
+    [Fact]
+    public void TheClipsFolderIsListedOnTheClipsCard()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            Assert.Contains(new SettingEntry(Page.Settings, "Clips", "Folder"), Open().SettingsIndex());
         });
     }
 
@@ -137,8 +162,8 @@ public sealed class PaletteSettingsTests
             // Both are drawn whether or not an overlay is on or a headset is there.
             Assert.Equal(
                 [
+                    (Page.Settings, "Pop-ups"),
                     (Page.Overlay, "Headset"),
-                    (Page.Overlay, "Pop-ups"),
                 ],
                 cards);
 
@@ -160,9 +185,9 @@ public sealed class PaletteSettingsTests
             Assert.Contains(new SettingEntry(Page.Overlay, "Headset", "Push speed"), index);
             Assert.Contains(new SettingEntry(Page.Overlay, "Headset", "Grip sensitivity"), index);
             Assert.Contains(new SettingEntry(Page.Overlay, "Headset", "Curve"), index);
-            Assert.Contains(new SettingEntry(Page.Overlay, "Pop-ups", "Across"), index);
+            Assert.Contains(new SettingEntry(Page.Settings, "Pop-ups", "Across"), index);
             Assert.Contains(new SettingEntry(Page.Settings, "Voice", "Volume"), index);
-            Assert.Contains(new SettingEntry(Page.Overlay, "Shared", "Pop-up stays"), index);
+            Assert.Contains(new SettingEntry(Page.Settings, "Pop-ups", "Pop-up stays"), index);
         });
     }
 
