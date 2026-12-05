@@ -25,7 +25,7 @@ internal static partial class Surfaces
     private const double SettingsPageHeight = 3320;
 
     /// <summary>How tall the main window is made for the Overlay page, which scrolls at the usual height.</summary>
-    private const double OverlayWindowHeight = 2100;
+    private const double OverlayWindowHeight = 1360;
 
     /// <summary>
     /// Adds what draws the companion app's tiles of <see cref="Names"/>: the real main window, shown
