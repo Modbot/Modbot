@@ -99,7 +99,10 @@ public sealed partial class MainWindow
             if (overlay.Problem is { } problem)
                 lines.Add(("Problem", problem));
 
-            _steamVrStatus.Children.Add(Ui.Text(overlay.Detail, Ui.T.Density.TextSmall, Ui.T.TextBrush));
+            // The pill already says attached. The sentence is for when it is not; the Debug page keeps it.
+            if (!overlay.Attached)
+                _steamVrStatus.Children.Add(Ui.Text(overlay.Detail, Ui.T.Density.TextSmall, Ui.T.TextBrush));
+
             _steamVrStatus.Children.Add(ShortLines(lines));
         }
 

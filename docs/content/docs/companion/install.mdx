@@ -131,7 +131,7 @@ of the sidebar:
 | **Servers** | The pairing card, and under it each paired server and whether it is reporting. See [Pairing](/companion/pairing). |
 | **Audit Log** | Every event the client has handled, newest first — one line each, with the group it was for and whether it was **sent**, **waiting**, **not sent** or **failed**. Events held back, for example while paused, are listed too, along with notes such as "Paused" or "Resumed reporting". An event the server took the batch for but would not keep is **failed**, with a note saying why. An event that was for no paired server has the time and the sentence and nothing else. It shows the latest 200 events and keeps 1,500 lines on disk. |
 | **Overlay** | The settings of the headset and desktop overlays. See [Client settings](/companion/settings#overlay-page). |
-| **SteamVR** | Whether the [overlay](/companion/overlay) and the [headset pop-ups](/companion/settings#headset-pop-ups) are attached to SteamVR, and what the overlay is showing. **Look for SteamVR now** attaches without waiting for the next ten-second look; it is there while the panel is not attached. |
+| **SteamVR** | Whether the [overlay](/companion/overlay) and the [headset pop-ups](/companion/settings#headset-pop-ups) are attached to SteamVR, and what the overlay is showing. **Look for SteamVR now** attaches without waiting for the next ten-second look; it is there while the overlay is switched on and not attached. |
 | **Settings** | The client's switches, alerts, clips and microphone. See [Client settings](/companion/settings). |
 | **VRChat log** | What the client makes of VRChat's logs: **lines seen**, **lines Modbot looks at** and **understood**, added up over every log it follows, and the [log folder](/companion/settings#vrchat-log-folder). You can open the same files in Notepad and check what they hold. |
 | **Credits** | Sponsors, early adopters and contributors, read from Modbot Cloud. See [Credits in the client](/companion/credits). |
@@ -140,9 +140,10 @@ of the sidebar:
 [below](#crash-details).
 
 The line at the bottom of the sidebar says **reading VRChat's log**, **VRChat not running**, or
-**log not understood**. It says **reading VRChat's log** while you are alone in a world too: the
-**VRChat log** page adds "Nothing has happened in a while", and that is not a problem. Nobody joining or
-leaving is nothing to report, not a fault.
+**log not understood**. It says **reading VRChat's log** while you are alone in a world too, and that
+is not a problem. Nobody joining or leaving is nothing to report, not a fault. While the log is being
+read, the **VRChat log** page shows its counts without a sentence above them; the sentence is there
+when it is not being read or not being understood.
 
 ### Crash details
 

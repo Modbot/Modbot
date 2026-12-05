@@ -1148,21 +1148,19 @@ public sealed partial class MainWindow : Window
         var unpair = Ui.Button("Unpair", danger: true);
         unpair.Click += (_, _) => _actions.Unpair(server.ServerId);
 
-        var body = new StackPanel
+        var body = new StackPanel { Spacing = 10 };
+
+        // The pill says Reporting. A sentence is only for what it cannot say, a queue included.
+        if (server is not { State: ConnectionState.Healthy, Pending: 0 })
+            body.Children.Add(Ui.Text(server.Detail, Ui.T.Density.TextSmall, DetailBrush(server.State)));
+
+        body.Children.Add(Ui.Faint($"{server.Address}  ·  {server.ManagedGroupId}"));
+        body.Children.Add(new StackPanel
         {
-            Spacing = 10,
-            Children =
-            {
-                Ui.Text(server.Detail, Ui.T.Density.TextSmall, DetailBrush(server.State)),
-                Ui.Faint($"{server.Address}  ·  {server.ManagedGroupId}"),
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 8,
-                    Children = { pause, unpair },
-                },
-            },
-        };
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Children = { pause, unpair },
+        });
 
         var picture = Pictures?.For(server.GroupIconUrl);
         var card = Ui.Card(body, server.GroupName, StatePill(server), picture is null ? null : Ui.Picture(picture, 28));
@@ -1380,6 +1378,9 @@ public sealed partial class MainWindow : Window
     private void RefreshLog()
     {
         _logDetail.Text = _snapshot.LogDetail;
+
+        // The sidebar already says the log is being read; the sentence is for when it is not.
+        _logDetail.IsVisible = _snapshot.LogStatus is not (LogHealthStatus.Healthy or LogHealthStatus.Quiet);
 
         Control[] tiles =
         [
@@ -1795,6 +1796,10 @@ public sealed partial class MainWindow : Window
 
         if (!overlay.On)
             return lines;
+
+        // The SteamVR page leaves this sentence out while the panel is attached.
+        if (overlay.Attached && overlay.Detail.Length > 0)
+            lines.Children.Add(Line("Status", overlay.Detail));
 
         lines.Children.Add(Line("Frames drawn", $"{overlay.FramesDrawn:N0}"));
         lines.Children.Add(Line("Last drawn", Clock(overlay.LastDrawnAt)));

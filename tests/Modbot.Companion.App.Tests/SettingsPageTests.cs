@@ -919,7 +919,8 @@ public sealed class SettingsPageTests
             AssertSame(cards, SteamVrCards(harness));
 
             var panel = Words(harness.Card("Panel"));
-            Assert.Contains("The panel is up in SteamVR.", panel);
+            // Attached is what the pill says, so the sentence is not said again under it.
+            Assert.DoesNotContain("The panel is up in SteamVR.", panel);
             Assert.Contains($"{37:N0}", panel);
 
             // Frames drawn and the roster's age are the Debug page's.
@@ -1117,6 +1118,8 @@ public sealed class SettingsPageTests
                 DebugPage = true,
                 Overlay = OverlayStatus.None with
                 {
+                    Attached = true,
+                    Detail = "Attached to SteamVR.",
                     FramesDrawn = 4312,
                     RosterAge = "2 s ago",
                     FollowingServer = "srv_sample_1",
@@ -1129,7 +1132,7 @@ public sealed class SettingsPageTests
 
             foreach (var expected in new[]
                      {
-                         "PICTURE", "FRAMES DRAWN", $"{4312:N0}", "LAST DRAWN", "LIST UPDATED", "2 s ago",
+                         "PICTURE", "STATUS", "Attached to SteamVR.", "FRAMES DRAWN", $"{4312:N0}", "LAST DRAWN", "LIST UPDATED", "2 s ago",
                          "READING FROM", "srv_sample_1", "PINNED SAMPLE", "Somebody to watch",
                      })
             {
