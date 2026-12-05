@@ -140,8 +140,8 @@ public sealed partial class MainWindow
             // The page was called Events until 2026-09-26; the old keys still go there, unlisted.
             new("g e", "Audit Log", ShortcutGroup.GoTo, () => GoTo(Page.Events), Hidden: true),
             new("g o", "Overlay", ShortcutGroup.GoTo, () => GoTo(Page.Overlay)),
-            new("g v", "SteamVR", ShortcutGroup.GoTo, () => GoTo(Page.SteamVr)),
             new("g t", "Settings", ShortcutGroup.GoTo, () => GoTo(Page.Settings)),
+            new("g v", "SteamVR", ShortcutGroup.GoTo, () => GoTo(Page.SteamVr)),
             new("g l", "VRChat log", ShortcutGroup.GoTo, () => GoTo(Page.Log)),
         };
 
@@ -362,8 +362,8 @@ public sealed partial class MainWindow
             (Page.Servers, "Servers"),
             (Page.Events, "Audit Log"),
             (Page.Overlay, "Overlay"),
-            (Page.SteamVr, "SteamVR"),
             (Page.Settings, "Settings"),
+            (Page.SteamVr, "SteamVR"),
             (Page.Log, "VRChat log"),
             (Page.Debug, "Debug"),
             (Page.Credits, "Credits"),

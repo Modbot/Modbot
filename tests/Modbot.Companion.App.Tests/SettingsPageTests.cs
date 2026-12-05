@@ -1328,7 +1328,7 @@ public sealed class SettingsPageTests
             harness.Open();
             harness.ChangeElsewhere(n => n with { DebugPage = true });
 
-            var rows = new[] { "Servers", "Audit Log", "Overlay", "SteamVR", "Settings", "VRChat log", "Debug" }
+            var rows = new[] { "Servers", "Audit Log", "Overlay", "Settings", "SteamVR", "VRChat log", "Debug" }
                 .Select(harness.SidebarRow)
                 .ToList();
             var nav = Assert.IsAssignableFrom<Panel>(rows[0].Parent);

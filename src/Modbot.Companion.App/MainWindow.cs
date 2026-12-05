@@ -618,13 +618,13 @@ public sealed partial class MainWindow : Window
         NavItem(Page.Events, "Audit Log", _snapshot.Events.Count == 0 ? null : $"{_snapshot.Events.Count}");
 
         NavItem(Page.Overlay, "Overlay", null);
+        NavItem(Page.Settings, "Settings", null);
 
         // "on" is the panel actually up in a headset; "off" is the switch. Between them sits the
         // ordinary case -- switched on, SteamVR not running -- which says nothing, because it is
         // what most of the day looks like and a badge for it would mean nothing.
         var overlay = _snapshot.OverlayOrNone;
         NavItem(Page.SteamVr, "SteamVR", !overlay.On ? "off" : overlay.Attached ? "on" : null);
-        NavItem(Page.Settings, "Settings", null);
         NavItem(Page.Log, "VRChat log", null);
 
         // Always built, in its place, and shown or hidden: a row first added when the switch is
