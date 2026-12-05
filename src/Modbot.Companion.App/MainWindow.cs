@@ -63,7 +63,7 @@ internal enum Page
 /// A third box on the card, off until ticked, tells the group's own server that a clip was saved in
 /// its instance, with the file's fingerprint, so the browser upload can be recognised as this PC's
 /// clip.</para>
-/// <para><strong>The clipboard is written once, and only when asked.</strong> The Log page's
+/// <para><strong>The clipboard is written once, and only when asked.</strong> The sidebar's
 /// <strong>Copy crash details</strong> puts one block of text on it — the instance, who was in it
 /// and what they wore, and VRChat's own <c>[Behaviour]</c> lines from the last ten minutes — for a
 /// report to VRChat the moderator writes themselves. Nothing is read from the clipboard, ever, and
@@ -599,7 +599,7 @@ public sealed partial class MainWindow : Window
         // what most of the day looks like and a badge for it would mean nothing.
         var overlay = _snapshot.OverlayOrNone;
         NavItem(Page.SteamVr, "SteamVR", !overlay.On ? "off" : overlay.Attached ? "on" : null);
-        NavItem(Page.Log, "Log", null);
+        NavItem(Page.Log, "VRChat log", null);
         NavItem(Page.Settings, "Settings", null);
 
         // Always built, in its place, and shown or hidden: a row first added when the switch is
@@ -719,7 +719,7 @@ public sealed partial class MainWindow : Window
         {
             Page.Events => Parts.Log | Parts.Overlays | Parts.Settings | Parts.Shared,
             Page.SteamVr => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared | Parts.PanelStatus,
-            Page.Log => Parts.Events | Parts.Overlays | Parts.Servers | Parts.Shared,
+            Page.Log => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
             Page.Settings => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
             Page.Credits => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
             Page.Debug => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared,
@@ -735,7 +735,7 @@ public sealed partial class MainWindow : Window
     {
         None = 0,
 
-        /// <summary>The log counters and the sentence made out of them. The Log page shows them.</summary>
+        /// <summary>The log counters and the sentence made out of them. The Log page puts them into its kept controls.</summary>
         Log = 1,
 
         /// <summary>The events. The Events page shows them; every other page shows only how many, in the sidebar.</summary>
@@ -744,7 +744,10 @@ public sealed partial class MainWindow : Window
         /// <summary>The three panels. The SteamVR page shows two and the Settings page refreshes the third.</summary>
         Overlays = 4,
 
-        /// <summary>Everything the Settings page keeps controls for, and puts into them on every tick.</summary>
+        /// <summary>
+        /// Everything the Settings page keeps controls for, and puts into them on every tick, and
+        /// the log folder, which the Log page does the same with.
+        /// </summary>
         Settings = 8,
 
         /// <summary>The paired servers and the last pairing attempt. The Servers page shows them.</summary>
@@ -878,7 +881,10 @@ public sealed partial class MainWindow : Window
                 SharedOverlayOn(Page.SteamVr).Refresh();
                 RefreshSteamVr();
                 break;
-            case Page.Events or Page.Log or Page.Credits or Page.Debug:
+            case Page.Log:
+                RefreshLog();
+                break;
+            case Page.Events or Page.Credits or Page.Debug:
                 break;
             default:
                 RenderPairingNotice();
@@ -1313,13 +1319,35 @@ public sealed partial class MainWindow : Window
         return place;
     }
 
+    // The Log page's two live parts. Kept between renders and filled by RefreshLog, so the page can
+    // stand while the log is read: a path being typed keeps its focus and a button its click.
+    private readonly TextBlock _logDetail = Ui.Text("", Ui.T.Density.TextSmall, Ui.T.TextBrush);
+
+    private readonly Grid _logStats = new()
+    {
+        ColumnDefinitions = new ColumnDefinitions("*,*,*"),
+        ColumnSpacing = 10,
+    };
+
+    /// <summary>The VRChat log page: what the reader is doing, where it looks, and its counts.</summary>
     private void RenderLog()
     {
-        var stats = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,*,*"),
-            ColumnSpacing = 10,
-        };
+        DetachFromParent(_logDetail);
+        DetachFromParent(_logStats);
+
+        _body.Children.Add(Ui.Card(
+            new StackPanel
+            {
+                Spacing = 12,
+                Children = { _logDetail, LogFolderSettings(), _logStats },
+            },
+            "VRChat's log"));
+    }
+
+    /// <summary>What the VRChat log page says right now, put into the controls it keeps.</summary>
+    private void RefreshLog()
+    {
+        _logDetail.Text = _snapshot.LogDetail;
 
         Control[] tiles =
         [
@@ -1328,26 +1356,16 @@ public sealed partial class MainWindow : Window
             Ui.Stat("recognised", $"{_snapshot.RecognisedEvents:N0}"),
         ];
 
+        // Figures only, with nothing to press, so they are put up fresh.
+        _logStats.Children.Clear();
+
         for (var index = 0; index < tiles.Length; index++)
         {
             Grid.SetColumn(tiles[index], index);
-            stats.Children.Add(tiles[index]);
+            _logStats.Children.Add(tiles[index]);
         }
 
-        _body.Children.Add(Ui.Card(
-            new StackPanel
-            {
-                Spacing = 12,
-                Children =
-                {
-                    Ui.Text(_snapshot.LogDetail, Ui.T.Density.TextSmall, Ui.T.TextBrush),
-                    Ui.Faint(_snapshot.LogFolder),
-                    stats,
-                },
-            },
-            "VRChat's log"));
-
-        _body.Children.Add(Ui.Card(CrashDetailsCard(), "Crash details"));
+        RefreshLogFolderControls();
     }
 
     /// <summary>The name over a group of cards on the Settings page.</summary>
@@ -1396,8 +1414,6 @@ public sealed partial class MainWindow : Window
         _body.Children.Add(Ui.Card(DictateCard(), DictateCardTitle));
         _body.Children.Add(Ui.Card(TalkCard(), TalkCardTitle, HeaderSwitch(_talkOn)));
 
-        _body.Children.Add(Ui.Card(LogFolderSettings(), "VRChat log folder"));
-
         _body.Children.Add(SectionHeading("Overlay"));
         _body.Children.Add(SharedOverlayCard(Page.Settings));
         _body.Children.Add(Ui.Card(DesktopOverlayCard(), "Desktop overlay", HeaderSwitch(_desktopOverlayOn)));
@@ -1432,7 +1448,6 @@ public sealed partial class MainWindow : Window
         RefreshClipControls(_snapshot.ClipsOrNone);
         RefreshListeningControls(_snapshot.ListeningOrNone);
         RefreshTalkControls();
-        RefreshLogFolderControls();
     });
 
     /// <summary>

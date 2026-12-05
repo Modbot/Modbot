@@ -33,7 +33,7 @@ public sealed partial class MainWindow
     // The setting last jumped to, while its card is highlighted; null at any other time.
     private Jump? _jump;
 
-    /// <summary>Every titled card on the Settings and SteamVR pages, and the settings on each.</summary>
+    /// <summary>Every titled card on the Settings, SteamVR and VRChat log pages, and the settings on each.</summary>
     internal IReadOnlyList<SettingEntry> SettingsIndex()
     {
         var entries = new List<SettingEntry>();
@@ -42,7 +42,7 @@ public sealed partial class MainWindow
         // open, so a jump stays there, and on the Settings page otherwise.
         var sharedHome = _page is Page.SteamVr ? Page.SteamVr : Page.Settings;
 
-        foreach (var page in new[] { Page.Settings, Page.SteamVr })
+        foreach (var page in new[] { Page.Settings, Page.SteamVr, Page.Log })
         {
             ReadPage(page, drawn =>
             {
@@ -88,6 +88,11 @@ public sealed partial class MainWindow
 
                     // Some labels, and which controls show at all, are only set by the refresh.
                     RefreshSettings();
+                }
+                else if (page is Page.Log)
+                {
+                    RenderLog();
+                    RefreshLog();
                 }
                 else
                 {
@@ -185,7 +190,15 @@ public sealed partial class MainWindow
         entry.Label ?? entry.Card,
         null,
         () => JumpTo(entry),
-        $"{(entry.Page is Page.SteamVr ? "SteamVR" : "Settings")} › {entry.Card}"));
+        $"{PageName(entry.Page)} › {entry.Card}"));
+
+    /// <summary>A page that has settings, as the sidebar calls it.</summary>
+    private static string PageName(Page page) => page switch
+    {
+        Page.SteamVr => "SteamVR",
+        Page.Log => "VRChat log",
+        _ => "Settings",
+    };
 
     /// <summary>
     /// Among the settings only, moves those whose name starts with what was typed to the front, so

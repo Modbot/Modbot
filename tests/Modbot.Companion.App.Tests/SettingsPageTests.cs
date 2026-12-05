@@ -39,7 +39,6 @@ public sealed class SettingsPageTests
         "Listening",
         "Dictate",
         "Talk in Discord or VRChat",
-        "VRChat log folder",
         "Overlay",
         "Desktop overlay",
     ];
@@ -231,9 +230,27 @@ public sealed class SettingsPageTests
             var headings = harness.Headings();
             foreach (var card in SettingsCards)
                 Assert.Contains(card, headings);
+        });
+    }
 
-            // The box the half-built page was missing, in the card that holds it.
-            Assert.Single(harness.Card("VRChat log folder").GetLogicalDescendants().OfType<TextBox>());
+    [Fact]
+    public void TheVRChatLogPageHoldsTheFolderBoxAndKeepsItWhileTheLogIsRead()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("VRChat log");
+
+            var box = Assert.Single(harness.Card("VRChat's log").GetLogicalDescendants().OfType<TextBox>());
+
+            harness.ChangeElsewhere(n => n with { LinesRead = n.LinesRead + 100, LogDetail = "Reading." });
+
+            Assert.Same(box, Assert.Single(harness.Card("VRChat's log").GetLogicalDescendants().OfType<TextBox>()));
+            Assert.Contains(
+                harness.Card("VRChat's log").GetLogicalDescendants().OfType<TextBlock>(),
+                line => line.Text == "Reading.");
+            Assert.Empty(harness.Writes);
         });
     }
 
@@ -493,7 +510,7 @@ public sealed class SettingsPageTests
             harness.Press("Debug");
 
             Assert.NotNull(harness.Card("Overlay"));
-            Assert.DoesNotContain("VRChat log folder", harness.Headings());
+            Assert.DoesNotContain("VRChat's log", harness.Headings());
 
             harness.ChangeElsewhere(n => n with { DebugPage = false });
 
@@ -527,7 +544,7 @@ public sealed class SettingsPageTests
     [InlineData("Servers")]
     [InlineData("Audit Log")]
     [InlineData("SteamVR")]
-    [InlineData("Log")]
+    [InlineData("VRChat log")]
     [InlineData("Settings")]
     [InlineData("Credits")]
     public void EveryPageOpensTheFirstTimeWithoutWritingAnything(string page)

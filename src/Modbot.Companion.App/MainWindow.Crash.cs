@@ -1,11 +1,11 @@
+using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
 
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The Log page's Crash details card: one button that copies what a report to VRChat about a
-/// crasher needs.
+/// The sidebar's crash details button, under Bugs and feedback: it copies what a report to
+/// VRChat about a crasher needs.
 /// </summary>
 /// <remarks>
 /// <para><strong>The one file that touches the clipboard, and it only writes.</strong> Pressing
@@ -17,32 +17,27 @@ namespace Modbot.Companion.App;
 /// <para><strong>Nothing is sent.</strong> The text is made on this PC from VRChat's log and the
 /// companion's own memory of the instance, and goes onto this PC's clipboard. Where it goes after
 /// that is wherever the moderator pastes it — a report to VRChat is what it is for.</para>
-/// <para>Kept between renders, like the Clips card's controls, so "Copied" survives the window's
-/// once-a-second redraw.</para>
+/// <para>Built once with the sidebar, so "Copied" survives the window's once-a-second
+/// redraw.</para>
 /// </remarks>
 public sealed partial class MainWindow
 {
     private readonly Button _crashCopy = Ui.Button("Copy crash details");
     private readonly TextBlock _crashLine = Ui.Faint("");
-    private bool _crashWired;
 
-    /// <summary>The card's body: the button, and what the last press did.</summary>
-    private Control CrashDetailsCard()
+    /// <summary>
+    /// The button, and under it what the last press did: the sidebar is too narrow for the two side
+    /// by side. Built once.
+    /// </summary>
+    private Control CrashDetailsFoot()
     {
-        if (!_crashWired)
-        {
-            _crashWired = true;
-            _crashCopy.Click += async (_, _) => await CrashGuard.RunAsync("copying crash details", CopyCrashDetailsAsync);
-        }
-
-        DetachFromParent(_crashCopy);
-        DetachFromParent(_crashLine);
-        _crashLine.VerticalAlignment = VerticalAlignment.Center;
+        _crashCopy.Click += async (_, _) => await CrashGuard.RunAsync("copying crash details", CopyCrashDetailsAsync);
+        _crashLine.IsVisible = false;
 
         return new StackPanel
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 12,
+            Spacing = 2,
+            Margin = new Thickness(0, 2, 0, 0),
             Children = { _crashCopy, _crashLine },
         };
     }
@@ -52,17 +47,23 @@ public sealed partial class MainWindow
         var text = _actions.CrashDetails();
         if (text is null)
         {
-            _crashLine.Text = "Nothing to copy yet";
+            SayAboutCrashDetails("Nothing to copy yet");
             return;
         }
 
         if (GetTopLevel(this)?.Clipboard is not { } clipboard)
         {
-            _crashLine.Text = "Could not reach the clipboard";
+            SayAboutCrashDetails("Could not reach the clipboard");
             return;
         }
 
         await clipboard.SetTextAsync(text);
-        _crashLine.Text = "Copied";
+        SayAboutCrashDetails("Copied");
+    }
+
+    private void SayAboutCrashDetails(string words)
+    {
+        _crashLine.Text = words;
+        _crashLine.IsVisible = true;
     }
 }

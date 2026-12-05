@@ -47,6 +47,22 @@ public sealed class PaletteSettingsTests
     }
 
     [Fact]
+    public void TheLogFolderIsListedOnTheVRChatLogPage()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var window = Open();
+
+            Assert.Contains(new SettingEntry(Page.Log, "VRChat's log", "Folder"), window.SettingsIndex());
+
+            Pick(window, "VRChat's log");
+
+            Assert.IsType<TextBox>(window.FocusManager?.GetFocusedElement());
+            Assert.NotNull(Card(window, "VRChat's log"));
+        });
+    }
+
+    [Fact]
     public void ALabelOnTwoCardsIsListedForEach()
     {
         AvaloniaTestHost.Run(() =>
@@ -212,7 +228,7 @@ public sealed class PaletteSettingsTests
         AvaloniaTestHost.Run(() =>
         {
             var window = Open();
-            Press(window, "Log");
+            Press(window, "VRChat log");
 
             Pick(window, "restart");
 

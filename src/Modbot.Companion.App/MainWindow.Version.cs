@@ -164,6 +164,7 @@ public sealed partial class MainWindow
             _checkUpdates,
             _checkLine,
             _issues,
+            CrashDetailsFoot(),
             new StackPanel
             {
                 Orientation = Orientation.Horizontal,
