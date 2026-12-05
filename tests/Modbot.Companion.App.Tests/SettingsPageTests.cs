@@ -55,6 +55,9 @@ public sealed class SettingsPageTests
         /// <summary>Every log folder handed on, null for the usual one.</summary>
         public List<string?> Folders { get; } = [];
 
+        /// <summary>Every time the application was told the Dictate shortcut started or stopped waiting.</summary>
+        public List<bool> DictateRecording { get; } = [];
+
         public CompanionAppSnapshot Snapshot { get; private set; } = CompanionAppSnapshot.Empty with
         {
             Clips = ClipsStatus.None with { Settings = new ClipSettings(On: true, Minutes: 4) },
@@ -95,6 +98,7 @@ public sealed class SettingsPageTests
                 SetOverlayButtonOn = on => Wrote("Modbot button", n => n with { OverlayButtonOn = on }),
                 SetVRChatColours = on => Wrote("colours", n => n with { VRChatColours = on }),
                 SetDebugPage = on => Wrote("debug page", n => n with { DebugPage = on }),
+                SetDictateRecording = DictateRecording.Add,
             };
         }
 
@@ -1382,6 +1386,73 @@ public sealed class SettingsPageTests
             Assert.Empty(harness.Writes);
         });
     }
+
+    [Theory]
+    [InlineData("Shortcut", "Dictate shortcut")]
+    [InlineData("Dictate shortcut", "Shortcut")]
+    public void StartingOneShortcutRecordingGivesUpTheOther(string first, string second)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Overlay");
+            var before = harness.Snapshot.DesktopOverlayOrNone.Settings;
+
+            PressShortcutButton(harness, first);
+            PressShortcutButton(harness, second);
+
+            Assert.NotEqual("Press the keys", Caption(ShortcutButton(harness, first)));
+            Assert.Equal("Press the keys", Caption(ShortcutButton(harness, second)));
+
+            // The application hears of Dictate waiting, and of it being given up.
+            bool[] told = second == "Dictate shortcut" ? [true] : [true, false];
+            Assert.Equal(told, harness.DictateRecording);
+
+            harness.Window.KeyPressQwerty(PhysicalKey.K, RawInputModifiers.Control | RawInputModifiers.Alt);
+            Dispatcher.UIThread.RunJobs();
+
+            // The press is the second one's, and nothing is left waiting.
+            var after = harness.Snapshot.DesktopOverlayOrNone.Settings;
+            if (second == "Shortcut")
+            {
+                Assert.Equal("mod+alt+k", after.Shortcut);
+                Assert.Equal(before.DictateShortcut, after.DictateShortcut);
+            }
+            else
+            {
+                Assert.Equal("mod+alt+k", after.DictateShortcut);
+                Assert.Equal(before.Shortcut, after.Shortcut);
+            }
+
+            Assert.NotEqual("Press the keys", Caption(ShortcutButton(harness, first)));
+            Assert.NotEqual("Press the keys", Caption(ShortcutButton(harness, second)));
+            Assert.Equal([true, false], harness.DictateRecording);
+        });
+    }
+
+    /// <summary>The button that records the shortcut in the Desktop card's field of that name.</summary>
+    private static Button ShortcutButton(Harness harness, string label)
+    {
+        var input = harness.Card("Desktop")
+            .GetLogicalDescendants()
+            .OfType<Control>()
+            .Select(c => c.Tag)
+            .OfType<FieldMark>()
+            .Single(f => f.Label.Text == label)
+            .Input;
+
+        // Dictate's field also has a Clear button, after the one that records.
+        return input as Button ?? input.GetLogicalDescendants().OfType<Button>().First();
+    }
+
+    private static void PressShortcutButton(Harness harness, string label)
+    {
+        ShortcutButton(harness, label).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static string? Caption(Button button) => (button.Content as TextBlock)?.Text;
 
     private static TextBox FolderBox(Harness harness)
         => Assert.Single(harness.Card("VRChat's log").GetLogicalDescendants().OfType<TextBox>());

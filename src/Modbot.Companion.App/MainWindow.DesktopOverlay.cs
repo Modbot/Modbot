@@ -70,8 +70,11 @@ public sealed partial class MainWindow
 
         _desktopOverlayOpen.Click += (_, _) => _actions.ShowDesktopOverlay();
 
+        // Only one shortcut waits at a time: starting either one gives the other up, so the next
+        // press cannot land in the shortcut the moderator has just moved away from.
         _desktopOverlayShortcut.Click += (_, _) =>
         {
+            SetCapturingDictateShortcut(false);
             _capturingShortcut = !_capturingShortcut;
             RenderPage();
         };
@@ -80,6 +83,7 @@ public sealed partial class MainWindow
         _dictateShortcut.MinWidth = 140;
         _dictateShortcut.Click += (_, _) =>
         {
+            _capturingShortcut = false;
             SetCapturingDictateShortcut(!_capturingDictateShortcut);
             RenderPage();
         };
