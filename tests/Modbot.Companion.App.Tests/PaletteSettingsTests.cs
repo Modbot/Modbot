@@ -373,6 +373,30 @@ public sealed class PaletteSettingsTests
         });
     }
 
+    [Fact]
+    public void LookingForSteamVrIsOnlyOfferedWhileThePanelIsNotAttached()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var looks = 0;
+            var actions = MainWindowActions.None with { AttachSteamVr = () => looks++ };
+            var window = Open();
+            window.Render(Snapshot, actions);
+            Press(window, "SteamVR");
+
+            Pick(window, "Look for SteamVR now");
+            Assert.Equal(1, looks);
+
+            window.Render(
+                Snapshot with { Overlay = OverlayStatus.None with { Attached = true, State = "attached" } },
+                actions);
+            Dispatcher.UIThread.RunJobs();
+
+            Pick(window, "Look for SteamVR now");
+            Assert.Equal(1, looks);
+        });
+    }
+
     /// <summary>Opens the palette, types, and presses Enter.</summary>
     private static void Pick(MainWindow window, string typed)
     {

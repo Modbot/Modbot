@@ -88,9 +88,9 @@ public sealed class TalkController
 {
     public const string Off = "Talk in Discord or VRChat is off.";
 
-    public const string NoMuteKey = "Record Discord's Toggle Mute key in Settings.";
+    public const string NoMuteKey = "Set Discord's Toggle Mute key in Settings.";
 
-    public const string NoDeafenKey = "Record Discord's Toggle Deafen key in Settings.";
+    public const string NoDeafenKey = "Set Discord's Toggle Deafen key in Settings.";
 
     public const string KeyNotSent = "Windows would not send the key.";
 
