@@ -1,11 +1,15 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
 using Modbot.Companion.Presentation;
 using Modbot.Overlay;
 
@@ -190,7 +194,33 @@ internal static class Ui
         };
 
         button.Classes.Set(ChosenClass, primary);
+        DimWhenDisabled(button);
         return button;
+    }
+
+    /// <summary>How strongly a button that cannot be pressed is drawn.</summary>
+    internal const double DisabledOpacity = 0.4;
+
+    /// <summary>
+    /// A button that cannot be pressed keeps its own colours and is drawn faint. The theme's own
+    /// disabled button is a pale slab, brighter than the live buttons beside it.
+    /// </summary>
+    private static void DimWhenDisabled(Button button)
+    {
+        button.Styles.Add(new Style(x => x.OfType<Button>().Class(":disabled"))
+        {
+            Setters = { new Setter(Visual.OpacityProperty, DisabledOpacity) },
+        });
+
+        button.Styles.Add(new Style(x => x.OfType<Button>().Class(":disabled")
+            .Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"))
+        {
+            Setters =
+            {
+                new Setter(ContentPresenter.BackgroundProperty, new TemplateBinding(TemplatedControl.BackgroundProperty)),
+                new Setter(ContentPresenter.BorderBrushProperty, new TemplateBinding(TemplatedControl.BorderBrushProperty)),
+            },
+        });
     }
 
     /// <summary>On a primary button, which in a <see cref="ChoiceRow"/> is the current choice. No style uses it.</summary>
@@ -493,8 +523,6 @@ internal sealed class FolderField
         {
             Box.IsEnabled = value;
             Choose.IsEnabled = value;
-            // The icon has its own colour, which the button's disabled look does not reach.
-            ((Control)Choose.Content!).Opacity = value ? 1 : 0.4;
         }
     }
 
