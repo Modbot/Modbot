@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace Modbot.Companion.Voice;
 
 /// <summary>One of the voices the downloaded file holds: what it is called, and which one it is.</summary>
-/// <param name="Name">What the Settings screen calls it, and what <c>settings.json</c> remembers.</param>
+/// <param name="Name">What the Alerts page calls it, and what <c>settings.json</c> remembers.</param>
 /// <param name="Number">Which of the file's voices it is, counting from zero.</param>
 public sealed record NamedVoice(string Name, int Number);
 
@@ -39,7 +39,7 @@ public sealed record NamedVoice(string Name, int Number);
 /// <param name="TokensFile">The token list beside it.</param>
 /// <param name="DataFolder">The espeak-ng data folder beside it.</param>
 /// <param name="SampleRate">How many samples a second the voice produces.</param>
-/// <param name="Voices">Every voice in the file the Settings screen offers, in the order it shows them.</param>
+/// <param name="Voices">Every voice in the file the Alerts page offers, in the order it shows them.</param>
 public sealed record VoiceModel(
     string Name,
     Uri Url,
@@ -163,7 +163,7 @@ public sealed record VoiceModel(
 
     /// <summary>
     /// Whether some other voice is sitting in the folder — an older one this client no longer
-    /// speaks with. The Settings screen uses it to say it is replacing a voice rather than
+    /// speaks with. The Alerts page uses it to say it is replacing a voice rather than
     /// fetching a first one.
     /// </summary>
     public bool AnotherIsPresent(string voicesFolder)

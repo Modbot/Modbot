@@ -98,7 +98,7 @@ public sealed record DesktopNotifySettings(
     /// <summary>How long one notification stays.</summary>
     public TimeSpan Dwell => TimeSpan.FromSeconds(Clamped().Seconds);
 
-    /// <summary>The spot in plain words, for the settings page.</summary>
+    /// <summary>The spot in plain words, for the Alerts page.</summary>
     public static string Name(ScreenSpot spot) => NotifyOverlaySettings.Name(spot);
 
     /// <summary>

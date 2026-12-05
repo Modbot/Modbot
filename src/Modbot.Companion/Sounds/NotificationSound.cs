@@ -32,7 +32,7 @@ namespace Modbot.Companion.Sounds;
 /// Notifications card names one (<see cref="SoundFile"/>). One file is read, by the exact path they
 /// typed, and only the first time it is needed — after that the samples are held. A file that has
 /// gone missing, or that this account may not read, plays the built-in sound and leaves one
-/// sentence in <see cref="LastProblem"/> for the settings screen.</para>
+/// sentence in <see cref="LastProblem"/> for the Alerts page.</para>
 /// <para><strong>Their file replaces all five, not one of them.</strong> There is one path in
 /// settings because five paths would be five boxes and five Save buttons on a card that has to
 /// stay readable, and because somebody who brings their own sound has said they do not want

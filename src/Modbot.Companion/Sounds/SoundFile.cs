@@ -5,7 +5,7 @@ namespace Modbot.Companion.Sounds;
 
 /// <summary>A sound read from the moderator's own file, or the sentence saying why it was not.</summary>
 /// <param name="Clip">The sound, or null when the file could not be used.</param>
-/// <param name="Problem">One sentence for the settings screen, or null when it was read.</param>
+/// <param name="Problem">One sentence for the Alerts page, or null when it was read.</param>
 public sealed record SoundFileResult(VoiceClip? Clip, string? Problem);
 
 /// <summary>

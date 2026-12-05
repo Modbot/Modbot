@@ -21,7 +21,7 @@ public interface IVoiceSynthesizer : IDisposable
 {
     /// <param name="text">The sentence to say.</param>
     /// <param name="voiceName">
-    /// Which of the downloaded voices says it, by the name the Settings screen shows
+    /// Which of the downloaded voices says it, by the name the Alerts page shows
     /// (<see cref="VoiceModel.Voices"/>). A name the voice does not have falls back to the default
     /// one rather than failing.
     /// </param>
@@ -30,7 +30,7 @@ public interface IVoiceSynthesizer : IDisposable
 
 /// <summary>One place sound can come out of: a pair of speakers, a headset.</summary>
 /// <param name="Id">The operating system's own id for it, which is what settings remember.</param>
-/// <param name="Name">What the operating system calls it, which is what the settings page shows.</param>
+/// <param name="Name">What the operating system calls it, which is what the Alerts page shows.</param>
 public sealed record OutputDevice(string Id, string Name);
 
 /// <summary>The output devices the machine has right now, and which one is the system default.</summary>

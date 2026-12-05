@@ -24,7 +24,7 @@ namespace Modbot.Companion.Sounds;
 /// the client makes. Nobody's taste in notification sounds is everybody's, and a sound somebody
 /// cannot change is a sound they end up switching off; this is the way out (<see cref="SoundFile"/>).
 /// A file that has gone missing or cannot be read plays the built-in sound and says so on the
-/// settings screen.
+/// Alerts page.
 /// </param>
 public sealed record NotificationSettings(
     bool Bleep = true,

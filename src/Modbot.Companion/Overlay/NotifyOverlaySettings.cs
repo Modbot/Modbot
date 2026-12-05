@@ -227,7 +227,7 @@ public sealed record NotifyOverlaySettings(
             : this;
     }
 
-    /// <summary>The spot in plain words, for the settings page.</summary>
+    /// <summary>The spot in plain words, for the Alerts page.</summary>
     public static string Name(ScreenSpot spot) => spot switch
     {
         ScreenSpot.TopLeft => "Top left",

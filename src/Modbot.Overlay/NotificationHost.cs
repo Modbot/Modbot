@@ -213,7 +213,7 @@ public sealed class NotificationHost : IDisposable
 
     public int Height { get; }
 
-    /// <summary>Where the panel is, as a controller or the settings page last decided.</summary>
+    /// <summary>Where the panel is, as a controller or the Alerts page last decided.</summary>
     public OverlayPlacement Placement => _interaction.Placement;
 
     /// <summary>What the panel shows right now.</summary>

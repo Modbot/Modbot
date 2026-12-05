@@ -339,7 +339,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     /// </summary>
     /// <remarks>
     /// Its switch lives inside the object, unlike the main overlay's, because nothing but the
-    /// settings page ever writes this one — a controller cannot move it, so there is no write it
+    /// Alerts page ever writes this one — a controller cannot move it, so there is no write it
     /// could be lost in (two overlay modes design §5).
     /// </remarks>
     public NotifyOverlaySettings NotifyOverlay { get; init; } = SharedOverlaySettings.Default.Feed(NotifyOverlaySettings.Default);
