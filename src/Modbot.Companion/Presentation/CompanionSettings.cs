@@ -159,7 +159,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
 
     /// <summary>
     /// Whether the headset panel is drawn at all. On unless <c>"overlayOn": false</c> is in the
-    /// file, which is what the SteamVR page's <strong>Overlay on</strong> switch writes.
+    /// file, which is what the Headset card's <strong>On</strong> switch writes.
     /// </summary>
     /// <remarks>
     /// Its own field rather than a member of the <c>overlay</c> object below, because that object
@@ -170,7 +170,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
 
     /// <summary>
     /// Whether the headset panels, the desktop overlay window, the desktop pop-ups and the desktop
-    /// bubble show the lock and the hand, which is what the Overlay card's <strong>Edit
+    /// bubble show the lock and the hand, which is what the Shared card's <strong>Edit
     /// mode</strong> switch writes as <c>"overlayEditMode"</c>. Off unless it says otherwise: once a panel is where its moderator
     /// wants it, the bar is only in the way.
     /// </summary>
@@ -178,7 +178,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
 
     /// <summary>
     /// Whether the overlay, in the headset and on the desktop, is drawn in the colours of the palette
-    /// selected in VRChat rather than Modbot's own, which is what the Overlay card's
+    /// selected in VRChat rather than Modbot's own, which is what the Shared card's
     /// <strong>Colours</strong> choice writes as <c>"vrchatColours"</c>. When VRChat's palette cannot
     /// be read the overlay is in Modbot's colours whichever way this is set.
     /// <para>A new install has it off. An install that was there before the choice defaulted to
@@ -187,7 +187,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     public bool VRChatColours { get; init; }
 
     /// <summary>
-    /// Where the button that shows and hides the headset panel sits, which is what the SteamVR page's
+    /// Where the button that shows and hides the headset panel sits, which is what the Headset card's
     /// <strong>Button place</strong> choice writes as <c>"overlayButtonPlace"</c>. The corner of the
     /// view unless the file says <c>"wrist"</c>.
     /// </summary>
@@ -273,7 +273,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         => this with { DesktopChatSwitches = DesktopChatSwitches.With(number, switches) };
 
     /// <summary>
-    /// The stick shortcut for the show and hide button, from the SteamVR page's <strong>Shortcut</strong>
+    /// The stick shortcut for the show and hide button, from the Headset card's <strong>Shortcut</strong>
     /// and <strong>Hold time</strong> choices, written as <c>"overlayButtonStick"</c> (<c>"right"</c>,
     /// <c>"left"</c> or <c>"off"</c>), <c>"overlayButtonDirection"</c> (<c>"back"</c>, <c>"forward"</c>,
     /// <c>"left"</c> or <c>"right"</c>) and <c>"overlayButtonHold"</c> (seconds). The right stick,
@@ -282,7 +282,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     public ButtonShortcut OverlayButtonShortcut { get; init; } = ButtonShortcut.Default;
 
     /// <summary>
-    /// How fast a carried panel's thumbstick pushes and pulls it, 1 to 10, from the SteamVR page's
+    /// How fast a carried panel's thumbstick pushes and pulls it, 1 to 10, from the Headset card's
     /// <strong>Push speed</strong> slider as <c>"overlayPushSpeed"</c>. Each step is 1.15 centimetres
     /// per poll at full push (see <see cref="PushStep"/>).
     /// </summary>
@@ -304,7 +304,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     public static float PushStep(int speed) => ClampPushSpeed(speed) * 0.0115f;
 
     /// <summary>
-    /// How lightly a squeeze takes hold of a panel, 1 to 14, from the SteamVR page's
+    /// How lightly a squeeze takes hold of a panel, 1 to 14, from the Headset card's
     /// <strong>Grip sensitivity</strong> slider as <c>"overlayGripSensitivity"</c>. A higher number
     /// is a lighter squeeze; each step is a twentieth of the grip's travel, from 0.75 at 1 down to
     /// 0.1 at 14 (<see cref="GripTake"/>). The default of 10 is 0.3, the same as XSOverlay.

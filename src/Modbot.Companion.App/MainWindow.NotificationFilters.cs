@@ -11,8 +11,8 @@ namespace Modbot.Companion.App;
 /// per way of being told.
 /// </summary>
 /// <remarks>
-/// <para>The three ways keep their own on switches and volumes elsewhere — the Desktop pop-ups card
-/// below and the SteamVR page's Headset pop-ups card for the pop-ups, the Sound card for the sound,
+/// <para>The three ways keep their own on switches and volumes elsewhere — the Overlay page's
+/// Pop-ups card for the pop-ups, the Sound card for the sound,
 /// the Voice card for the voice. This card only says which kinds each one is allowed to raise, and a way that is off
 /// tells nobody anything whatever its column says (notification filters design 2026-09-19).</para>
 /// <para>Built once, like the cards either side of it: a box rebuilt every second under the

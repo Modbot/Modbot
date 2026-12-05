@@ -98,7 +98,7 @@ internal sealed class DesktopOverlayShortcut : IDisposable
         _what = what;
     }
 
-    /// <summary>What the last <see cref="Ask"/> was told, for the Settings page.</summary>
+    /// <summary>What the last <see cref="Ask"/> was told, for the Overlay page.</summary>
     public ShortcutState State { get; private set; } = ShortcutState.Off;
 
     /// <summary>The combination that is registered right now, or null.</summary>
@@ -121,7 +121,7 @@ internal sealed class DesktopOverlayShortcut : IDisposable
         if (_read(shortcut) is not { } keys)
             return State = ShortcutState.NotUnderstood;
 
-        // The thread's own answer, waited for here so the Settings page can say what happened
+        // The thread's own answer, waited for here so the Overlay page can say what happened
         // rather than "asking…".
         var answered = new ManualResetEventSlim(false);
 

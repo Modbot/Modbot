@@ -216,7 +216,7 @@ public enum ShortcutState
 }
 
 /// <summary>
-/// The desktop overlay as the Settings page shows it: what it is set to, whether the shortcut was
+/// The desktop overlay as the Overlay page shows it: what it is set to, whether the shortcut was
 /// granted, and whether the window is up right now.
 /// </summary>
 /// <remarks>

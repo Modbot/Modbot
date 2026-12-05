@@ -94,7 +94,7 @@ public sealed record PairingNotice(PairingNoticeKind Kind, string Message);
 /// <param name="FollowingServer">The server the overlay reads from, or null when not in a group instance.</param>
 /// <param name="PinnedSample">The sample screen the debug page has pinned over the live one, or null.</param>
 /// <param name="On">
-/// Whether the overlay is switched on. Off is the moderator's own choice on the SteamVR page:
+/// Whether the overlay is switched on. Off is the moderator's own choice on the Overlay page:
 /// nothing is drawn and no VR runtime is connected to, which is a different thing from being on
 /// with no SteamVR running.
 /// </param>
@@ -133,13 +133,13 @@ public sealed record OverlayStatus(
     /// <summary>The <see cref="State"/> of a panel whose start threw.</summary>
     public const string CouldNotStartState = "could not start";
 
-    /// <summary>The overlay switched off on the SteamVR page: nothing is running to report on.</summary>
+    /// <summary>The overlay switched off on the Overlay page: nothing is running to report on.</summary>
     public static OverlayStatus Off { get; } = new(
         false, "off", "", null, 0, null,
         "Not in a group instance", 0, "not loaded", null, null, null, On: false);
 }
 
-/// <summary>The notification overlay, for the SteamVR page.</summary>
+/// <summary>The notification overlay, for the Overlay page.</summary>
 /// <param name="Attached">Whether it is showing in a headset right now.</param>
 /// <param name="State">The runtime's answer in one word.</param>
 /// <param name="Detail">The runtime's answer in a sentence.</param>
@@ -253,22 +253,22 @@ public sealed record CompanionAppSnapshot(
     /// </summary>
     public bool DebugPage { get; init; }
 
-    /// <summary>Whether the lock and the hand show on the panels, for the Overlay card's Edit mode switch.</summary>
+    /// <summary>Whether the lock and the hand show on the panels, for the Shared card's Edit mode switch.</summary>
     public bool OverlayEditMode { get; init; }
 
-    /// <summary>Whether the overlay takes its colours from VRChat's palette, for the Overlay card's Colours choice.</summary>
+    /// <summary>Whether the overlay takes its colours from VRChat's palette, for the Shared card's Colours choice.</summary>
     public bool VRChatColours { get; init; }
 
-    /// <summary>Where the show and hide button sits, for the SteamVR page's Button place choice.</summary>
+    /// <summary>Where the show and hide button sits, for the Headset card's Button place choice.</summary>
     public ButtonPlace OverlayButtonPlace { get; init; }
 
-    /// <summary>Whether Modbot's button is shown, for the Overlay card's Show Modbot button switch.</summary>
+    /// <summary>Whether Modbot's button is shown, for the Shared card's Show Modbot button switch.</summary>
     public bool OverlayButtonOn { get; init; } = true;
 
-    /// <summary>What the headset and the desktop share, for the Overlay card.</summary>
+    /// <summary>What the headset and the desktop share, for the Shared card.</summary>
     public SharedOverlaySettings SharedOverlay { get; init; } = SharedOverlaySettings.Default;
 
-    /// <summary>The button's stick shortcut, for the SteamVR page's Shortcut and Hold time choices.</summary>
+    /// <summary>The button's stick shortcut, for the Headset card's Shortcut and Hold time choices.</summary>
     public ButtonShortcut OverlayButtonShortcut { get; init; } = ButtonShortcut.Default;
 
     /// <summary>The Push speed slider's value, 1 to 10.</summary>

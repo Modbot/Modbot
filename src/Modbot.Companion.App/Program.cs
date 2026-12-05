@@ -2403,7 +2403,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// Takes the main headset panel down, for the SteamVR page's <strong>Overlay on</strong> switch.
+    /// Takes the main headset panel down, for the Headset card's <strong>On</strong> switch.
     /// </summary>
     /// <remarks>
     /// The controller loop stops and disposing the host detaches the panel from the VR runtime and
@@ -2493,7 +2493,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The notification panel threw on its way up: logged, put away, shown on the SteamVR page as
+    /// The notification panel threw on its way up: logged, put away, shown on the Pop-ups card as
     /// <c>Could not start</c>, and tried again in a minute while tries are left.
     /// </summary>
     private void NotifyFailed(Exception ex)
@@ -2735,7 +2735,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The SteamVR page's <strong>Push speed</strong> slider: how fast the thumbstick pushes and
+    /// The Headset card's <strong>Push speed</strong> slider: how fast the thumbstick pushes and
     /// pulls a carried panel. Saved, then acted on at once.
     /// </summary>
     private void SetOverlayPushSpeed(int speed)
@@ -2764,7 +2764,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The <strong>Grip sensitivity</strong> slider, on the SteamVR page and on the dashboard tab:
+    /// The <strong>Grip sensitivity</strong> slider, on the Headset card and on the dashboard tab:
     /// how lightly a squeeze takes hold of a panel. Saved, then acted on at once.
     /// </summary>
     private void SetOverlayGripSensitivity(int level)
@@ -2788,7 +2788,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         => CompanionSettings.PushStep(speed ?? CompanionSettings.DefaultPushSpeed);
 
     /// <summary>
-    /// The Overlay card's <strong>Colours</strong> choice: VRChat's colours or Modbot's own on the
+    /// The Shared card's <strong>Colours</strong> choice: VRChat's colours or Modbot's own on the
     /// overlay, in the headset and on the desktop. Saved, then acted on at once.
     /// </summary>
     private void SetVRChatColours(bool on)
@@ -2811,7 +2811,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The SteamVR page's <strong>Button place</strong> choice: the corner of the view or the left
+    /// The Headset card's <strong>Button place</strong> choice: the corner of the view or the left
     /// wrist. Saved, then acted on at once.
     /// </summary>
     private void SetOverlayButtonPlace(ButtonPlace place)
@@ -2829,7 +2829,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The <strong>Show Modbot button</strong> switch, on the Overlay card and on the dashboard tab.
+    /// The <strong>Show Modbot button</strong> switch, on the Shared card and on the dashboard tab.
     /// Saved, then acted on at once: off takes the button down, on brings it back at its saved spot.
     /// The button is kept running either way, only shown or not, because the stick shortcut is read
     /// through it and has to go on showing and hiding the panel.
@@ -2855,7 +2855,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// <strong>Where pop-ups appear</strong>, from the Overlay card or the SteamVR dashboard
+    /// <strong>Where pop-ups appear</strong>, from the Shared card or the SteamVR dashboard
     /// tab: both surfaces' pop-ups go to the spot, also from a place a hand had put them.
     /// </summary>
     private void ChoosePopUpSpot(ScreenSpot spot)
@@ -3156,7 +3156,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 && placement.Anchor != OverlayAnchor.RightHand);
 
     /// <summary>
-    /// The SteamVR page's <strong>Shortcut</strong> and <strong>Hold time</strong> choices: which
+    /// The Headset card's <strong>Shortcut</strong> and <strong>Hold time</strong> choices: which
     /// stick, which way, and how many seconds. Saved, then acted on at once. Only what changed is
     /// written to the settings file.
     /// </summary>
@@ -3363,7 +3363,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The Overlay card's <strong>Edit mode</strong> switch: whether the lock and the hand show
+    /// The Shared card's <strong>Edit mode</strong> switch: whether the lock and the hand show
     /// under the headset panels, on the desktop overlay window, on the desktop pop-ups and on the
     /// desktop bubble. Saved, then acted on at once.
     /// </summary>
@@ -3401,7 +3401,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The SteamVR page's <strong>Overlay on</strong> switch: saved, then acted on at once rather
+    /// The Headset card's <strong>On</strong> switch: saved, then acted on at once rather
     /// than at the next restart.
     /// </summary>
     private void SetOverlayOn(bool on)
@@ -3420,7 +3420,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The Settings page's Desktop overlay card: saved, then acted on at once.
+    /// The Overlay page's Desktop card: saved, then acted on at once.
     /// </summary>
     /// <remarks>
     /// Turning it on or off is its own switch, which builds or takes down the window and the
@@ -3677,7 +3677,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The Settings page's Desktop pop-ups card: saved, then acted on at once.
+    /// The Pop-ups card's Desktop switch: saved, then acted on at once.
     /// </summary>
     /// <remarks>
     /// The corner follows even while it is switched off — the settings are the truth, and the
@@ -3753,7 +3753,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The Headset pop-ups card changed: saved as the whole <c>notifyOverlay</c> object, then
+    /// The Pop-ups card's headset settings changed: saved as the whole <c>notifyOverlay</c> object, then
     /// acted on at once rather than at the next restart.
     /// </summary>
     /// <remarks>

@@ -1879,45 +1879,45 @@ public sealed record MainWindowActions(
     /// <summary>The Debug page's Show escape bubble: Modbot's bubble on screen to look at. Debug page only.</summary>
     public Action ShowEscapeBubble { get; init; } = () => { };
 
-    /// <summary>The SteamVR page's <strong>Overlay on</strong> switch. Added the same way.</summary>
+    /// <summary>The Headset card's <strong>On</strong> switch. Added the same way.</summary>
     public Action<bool> SetOverlayOn { get; init; } = _ => { };
 
     /// <summary>
-    /// The SteamVR page's <strong>Bring to me</strong>: the panel switched on, shown,
+    /// The Headset card's <strong>Bring to me</strong>: the panel switched on, shown,
     /// and put straight ahead with nothing that could hide it.
     /// </summary>
     public Action PutOverlayBack { get; init; } = () => { };
 
-    /// <summary>The Overlay card's Edit mode switch: whether the lock and the hand show on the panels.</summary>
+    /// <summary>The Shared card's Edit mode switch: whether the lock and the hand show on the panels.</summary>
     public Action<bool> SetOverlayEditMode { get; init; } = _ => { };
 
-    /// <summary>The SteamVR page's Push speed slider, 1 to 10.</summary>
+    /// <summary>The Headset card's Push speed slider, 1 to 10.</summary>
     public Action<int> SetOverlayPushSpeed { get; init; } = _ => { };
 
-    /// <summary>The SteamVR page's Grip sensitivity slider, 1 to 14.</summary>
+    /// <summary>The Headset card's Grip sensitivity slider, 1 to 14.</summary>
     public Action<int> SetOverlayGripSensitivity { get; init; } = _ => { };
 
-    /// <summary>The Overlay card's Colours choice: true for VRChat's colours, false for Modbot's own.</summary>
+    /// <summary>The Shared card's Colours choice: true for VRChat's colours, false for Modbot's own.</summary>
     public Action<bool> SetVRChatColours { get; init; } = _ => { };
 
     public Action<ButtonPlace> SetOverlayButtonPlace { get; init; } = _ => { };
 
-    /// <summary>The Overlay card's Show Modbot button switch: Modbot's button, in the headset and on the desktop.</summary>
+    /// <summary>The Shared card's Show Modbot button switch: Modbot's button, in the headset and on the desktop.</summary>
     public Action<bool> SetOverlayButtonOn { get; init; } = _ => { };
 
     /// <summary>
-    /// The Overlay card's Pop-up stays and Opacity sliders: everything the headset and the desktop
+    /// The Shared card's Pop-up stays and Opacity sliders: everything the headset and the desktop
     /// share, with the one value that changed.
     /// </summary>
     public Action<SharedOverlaySettings> SetSharedOverlay { get; init; } = _ => { };
 
     /// <summary>
-    /// The Overlay card's <strong>Where pop-ups appear</strong>: both surfaces' pop-ups go to the
+    /// The Shared card's <strong>Where pop-ups appear</strong>: both surfaces' pop-ups go to the
     /// spot, also from a place a hand had put them.
     /// </summary>
     public Action<ScreenSpot> ChoosePopUpSpot { get; init; } = _ => { };
 
-    /// <summary>The SteamVR page's Shortcut, Direction and Hold time choices: the whole shortcut with the one thing that changed.</summary>
+    /// <summary>The Headset card's Shortcut, Direction and Hold time choices: the whole shortcut with the one thing that changed.</summary>
     public Action<ButtonShortcut> SetOverlayButtonShortcut { get; init; } = _ => { };
 
     /// <summary>The Sound card changed: the sound's own switch and its own volume.</summary>
@@ -1958,7 +1958,7 @@ public sealed record MainWindowActions(
         () => Task.FromResult(UpdateCheckOutcome.CannotCheck);
 
     /// <summary>
-    /// The Settings page's Desktop overlay card changed: the whole record as the controls now
+    /// The Overlay page's Desktop card changed: the whole record as the controls now
     /// read. Added the same way.
     /// </summary>
     public Action<DesktopOverlaySettings> SetDesktopOverlay { get; init; } = _ => { };
@@ -1969,11 +1969,11 @@ public sealed record MainWindowActions(
     /// </summary>
     public Action ShowDesktopOverlay { get; init; } = () => { };
 
-    /// <summary>The Headset pop-ups card changed: the whole settings record as it now reads.</summary>
+    /// <summary>The Pop-ups card's headset settings changed: the whole settings record as it now reads.</summary>
     public Action<NotifyOverlaySettings> SetNotifyOverlay { get; init; } = _ => { };
 
     /// <summary>
-    /// The Settings page's Desktop pop-ups card changed: the switch, the corner and the
+    /// The Pop-ups card's Desktop switch changed: the switch, the corner and the
     /// seconds as the controls now read. Added the same way.
     /// </summary>
     public Action<DesktopNotifySettings> SetDesktopNotifyOverlay { get; init; } = _ => { };
