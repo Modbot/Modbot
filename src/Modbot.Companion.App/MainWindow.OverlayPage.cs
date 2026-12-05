@@ -4,8 +4,8 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The Overlay page: every setting of the two overlays. What they share, the headset overlay, the
-/// desktop overlay, and the pop-ups of both.
+/// The Overlay page: every setting of the two overlays. What they share, the headset overlay and
+/// the desktop overlay. Their pop-ups are on the Settings page, under Alerts.
 /// </summary>
 /// <remarks>
 /// The settings stay on the page whichever way each switch is set: a moderator arranges where a
@@ -52,14 +52,11 @@ public sealed partial class MainWindow
 
         _body.Children.Add(Ui.Card(headset, HeadsetCardTitle, HeaderSwitch(_overlayOnBox)));
         _body.Children.Add(Ui.Card(DesktopOverlayCard(), DesktopCardTitle, HeaderSwitch(_desktopOverlayOn)));
-
-        RenderPopUpsCard();
     }
 
     /// <summary>
     /// The Overlay page's parts that are put in where they stand: the kept switches and sliders,
-    /// so that saving what one is dragged to does not build the page again under the hand, and the
-    /// headset pop-ups' status.
+    /// so that saving what one is dragged to does not build the page again under the hand.
     /// </summary>
     private void RefreshOverlayPage()
     {
@@ -70,14 +67,10 @@ public sealed partial class MainWindow
         Quietly(() =>
         {
             RefreshDesktopOverlayControls();
-            RefreshDesktopNotifyControls();
             _pushSpeed.Follow(_snapshot.OverlayPushSpeed);
             _gripSensitivity.Follow(_snapshot.OverlayGripSensitivity);
             _widthSlider.Follow(placement.Width);
             _curveSlider.Follow(placement.Curve);
-            FollowNotifySliders();
         });
-
-        FillNotifyStatus();
     }
 }

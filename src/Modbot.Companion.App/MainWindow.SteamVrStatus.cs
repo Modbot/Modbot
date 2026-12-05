@@ -12,8 +12,8 @@ namespace Modbot.Companion.App;
 /// </summary>
 /// <remarks>
 /// The numbers change about once a second while the panel draws. So the block is filled where it
-/// stands, and so is the headset pop-ups' status on the Overlay page
-/// (<see cref="Parts.PanelStatus"/>): a page built again for them would cut a slider drag short.
+/// stands (<see cref="Parts.PanelStatus"/>): a page built again for them would cut a slider drag
+/// short.
 /// </remarks>
 public sealed partial class MainWindow
 {

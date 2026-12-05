@@ -37,13 +37,8 @@ public sealed partial class MainWindow
         private readonly Button _modbotColours = Ui.Button("Modbot");
         private readonly Button _vrchatColours = Ui.Button("VRChat");
         private readonly CheckBox _showButton = new();
-        private readonly SliderRow _seconds = new(
-            NotifyOverlaySettings.MinSeconds, NotifyOverlaySettings.MaxSeconds, 1, v => $"{v:0} s", buttonStep: 1);
-
         private readonly SliderRow _opacity = new(
             SharedOverlaySettings.MinimumOpacity, SharedOverlaySettings.MaximumOpacity, 1, v => $"{Math.Round(v):0}%", buttonStep: 5);
-
-        private readonly Dictionary<ScreenSpot, Button> _spots = [];
 
         public SharedOverlayControls(MainWindow window)
         {
@@ -68,25 +63,11 @@ public sealed partial class MainWindow
                     _window._actions.SetOverlayButtonOn(_showButton.IsChecked == true);
             };
 
-            _seconds.Slider.ValueChanged += (_, e) =>
-            {
-                if (!_window.Quiet)
-                    _window._actions.SetSharedOverlay(_window._snapshot.SharedOverlay with { PopUpSeconds = (float)e.NewValue });
-            };
-
             _opacity.Slider.ValueChanged += (_, e) =>
             {
                 if (!_window.Quiet)
                     _window._actions.SetSharedOverlay(_window._snapshot.SharedOverlay with { Opacity = (int)Math.Round(e.NewValue) });
             };
-
-            foreach (var spot in Enum.GetValues<ScreenSpot>())
-            {
-                var button = Ui.Button(NotifyOverlaySettings.Name(spot));
-                var picked = spot;
-                button.Click += (_, _) => _window._actions.ChoosePopUpSpot(picked);
-                _spots[spot] = button;
-            }
         }
 
         /// <summary>The card's rows around the kept controls. <see cref="Refresh"/> fills them.</summary>
@@ -102,15 +83,6 @@ public sealed partial class MainWindow
             colours.Children.Add(_modbotColours);
             colours.Children.Add(_vrchatColours);
 
-            // Six spots do not fit on one line at the window's narrowest, so this row wraps.
-            var spots = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
-            spots.Classes.Add(Ui.ChoiceRowClass);
-            foreach (var spot in Enum.GetValues<ScreenSpot>())
-            {
-                DetachFromParent(_spots[spot]);
-                spots.Children.Add(_spots[spot]);
-            }
-
             return new StackPanel
             {
                 Spacing = 12,
@@ -119,9 +91,7 @@ public sealed partial class MainWindow
                     _editMode,
                     Ui.Field("Colours", colours),
                     _showButton,
-                    _seconds.Build("Pop-up stays"),
                     _opacity.Build("Opacity"),
-                    Ui.Field("Where pop-ups appear", spots),
                 },
             };
         }
@@ -137,16 +107,7 @@ public sealed partial class MainWindow
             Ui.SetPrimary(_vrchatColours, snapshot.VRChatColours);
             _showButton.IsChecked = snapshot.OverlayButtonOn;
 
-            _seconds.Follow(shared.PopUpSeconds);
             _opacity.Follow(shared.Opacity);
-
-            // Pop-ups that either surface has been moved off the spot are on no spot, so none is
-            // lit; choosing one, the saved one included, puts both back on it.
-            var movedByHand = snapshot.NotifyOverlayOrNone.SettingsOrDefault.Placed is not null
-                || snapshot.DesktopNotifyOrDefault.Placed is not null;
-
-            foreach (var (spot, button) in _spots)
-                Ui.SetPrimary(button, spot == shared.PopUpSpot && !movedByHand);
         });
     }
 }

@@ -767,9 +767,8 @@ public sealed partial class MainWindow : Window
         Overlays = 4,
 
         /// <summary>
-        /// Everything the Settings page keeps controls for, and puts into them on every tick, the
-        /// desktop pop-ups switch, which the Overlay page does the same with, and the log folder,
-        /// which the Log page does the same with.
+        /// Everything the Settings page keeps controls for, and puts into them on every tick, and
+        /// the log folder, which the Log page does the same with.
         /// </summary>
         Settings = 8,
 
@@ -1405,10 +1404,10 @@ public sealed partial class MainWindow : Window
             new StackPanel { Spacing = 6, Children = { _startupBox, _closeToTrayBox, _debugPageBox } },
             "General"));
 
-        // The alerts: which kinds, then the ways of being told that are set on this page, in that
-        // card's column order.
+        // The alerts: which kinds, then each way of being told, in that card's column order.
         _body.Children.Add(SectionHeading("Alerts"));
         _body.Children.Add(Ui.Card(NotificationFiltersCard(), "Tell me about"));
+        _body.Children.Add(Ui.Card(PopUpsCard(), PopUpsCardTitle));
         _body.Children.Add(Ui.Card(NotificationsCard(), SoundCardTitle, HeaderSwitch(_bleepOn)));
         _body.Children.Add(Ui.Card(VoiceSettingsCard(), "Voice", HeaderSwitch(_voiceOn)));
 
@@ -1447,6 +1446,7 @@ public sealed partial class MainWindow : Window
         RefreshVoiceControls(_snapshot.VoiceOrNone);
         RefreshNotificationControls(_snapshot.NotificationsOrDefault);
         RefreshNotificationFilterControls(_snapshot.NotificationFiltersOrDefault);
+        RefreshPopUpControls();
         RefreshClipControls(_snapshot.ClipsOrNone);
         RefreshListeningControls(_snapshot.ListeningOrNone);
         RefreshTalkControls();
@@ -1883,13 +1883,13 @@ public sealed record MainWindowActions(
     public Action<bool> SetOverlayButtonOn { get; init; } = _ => { };
 
     /// <summary>
-    /// The Shared card's Pop-up stays and Opacity sliders: everything the headset and the desktop
-    /// share, with the one value that changed.
+    /// The Shared card's Opacity slider and the Pop-ups card's Pop-up stays: everything the headset
+    /// and the desktop share, with the one value that changed.
     /// </summary>
     public Action<SharedOverlaySettings> SetSharedOverlay { get; init; } = _ => { };
 
     /// <summary>
-    /// The Shared card's <strong>Where pop-ups appear</strong>: both surfaces' pop-ups go to the
+    /// The Pop-ups card's <strong>Where pop-ups appear</strong>: both surfaces' pop-ups go to the
     /// spot, also from a place a hand had put them.
     /// </summary>
     public Action<ScreenSpot> ChoosePopUpSpot { get; init; } = _ => { };

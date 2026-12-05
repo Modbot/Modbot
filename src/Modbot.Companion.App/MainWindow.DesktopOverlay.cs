@@ -9,9 +9,9 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The desktop overlay's controls: whether the overlay and its pop-ups run, and the overlay's
-/// shortcut, on the Overlay page, and Dictate's shortcut on a card of its own on the Settings
-/// page. What they share with the headset is on the Shared card.
+/// The desktop overlay's controls: whether the overlay runs and its shortcut, on the Overlay page;
+/// whether its pop-ups run, on the Settings page's Pop-ups card; and Dictate's shortcut on a card
+/// of its own on the Settings page. What the overlay shares with the headset is on the Shared card.
 /// </summary>
 /// <remarks>
 /// <para>The shortcut is recorded by pressing it. Storing it spelled the way the window's own keys

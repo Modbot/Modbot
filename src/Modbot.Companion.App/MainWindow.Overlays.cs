@@ -8,9 +8,9 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The Pop-ups card on the Overlay page: the headset's switch, where in the view its pop-up panel
-/// sits and how big it is, and the desktop's switch. The spot, the opacity and how long a pop-up
-/// stays are on the Shared card.
+/// The Settings page's Pop-ups card, under Alerts: how long a pop-up stays and where pop-ups
+/// appear, the headset's switch, where in the view its pop-up panel sits and how big it is, and the
+/// desktop's switch. The pop-ups' opacity is on the Overlay page's Shared card.
 /// </summary>
 /// <remarks>
 /// <para>Its own file because the two overlays are two things with two sets of settings, and the
@@ -33,25 +33,23 @@ public sealed partial class MainWindow
     private SliderRow _notifyWidth = null!;
     private bool _notifyWired;
 
+    // Both surfaces' pop-ups: how long one stays, and the spot they appear at.
+    private readonly SliderRow _popUpSeconds = new(
+        NotifyOverlaySettings.MinSeconds, NotifyOverlaySettings.MaxSeconds, 1, v => $"{v:0} s", buttonStep: 1);
+
+    private readonly Dictionary<ScreenSpot, Button> _popUpSpots = [];
+
     // The places the last build of the card made for what changes.
     private Border? _notifyPill;
     private StackPanel? _notifyStatus;
 
     private NotifyOverlaySettings NotifySettings => _snapshot.NotifyOverlayOrNone.SettingsOrDefault;
 
-    /// <summary>The Pop-ups card, the last one on the Overlay page.</summary>
-    private void RenderPopUpsCard()
+    /// <summary>The Pop-ups card, filled by <see cref="RefreshPopUpControls"/> after every build.</summary>
+    private Control PopUpsCard()
     {
-        var settings = NotifySettings;
-
         WireNotifyControls();
         WireDesktopNotify();
-
-        Quietly(() =>
-        {
-            _notifyOnBox.IsChecked = settings.On;
-            FollowNotifySliders();
-        });
 
         _notifyPill = new Border();
         _notifyStatus = new StackPanel { Spacing = 12 };
@@ -60,9 +58,30 @@ public sealed partial class MainWindow
         DetachFromParent(_notifyOnBox);
         DetachFromParent(_desktopNotifyOn);
 
-        // The headset's switch and pill, then everything that is the headset's alone under them.
+        // Six spots do not fit on one line at the window's narrowest, so this row wraps.
+        var spots = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
+        spots.Classes.Add(Ui.ChoiceRowClass);
+        foreach (var spot in Enum.GetValues<ScreenSpot>())
+        {
+            DetachFromParent(_popUpSpots[spot]);
+            spots.Children.Add(_popUpSpots[spot]);
+        }
+
+        // What both surfaces' pop-ups share, then the headset's switch and pill with everything
+        // that is the headset's alone under them, then the desktop's switch.
         _notifyPill.VerticalAlignment = VerticalAlignment.Center;
-        var lines = new StackPanel { Spacing = 12, Children = { Ui.WithStatus(_notifyOnBox, _notifyPill), _notifyStatus } };
+        var lines = new StackPanel
+        {
+            Spacing = 12,
+            Children =
+            {
+                _popUpSeconds.Build("Pop-up stays"),
+                Ui.Field("Where pop-ups appear", spots),
+                Ui.Hairline(),
+                Ui.WithStatus(_notifyOnBox, _notifyPill),
+                _notifyStatus,
+            },
+        };
 
         lines.Children.Add(_notifyAcross.Build("Across"));
         lines.Children.Add(_notifyDown.Build("Down"));
@@ -84,9 +103,26 @@ public sealed partial class MainWindow
         lines.Children.Add(Ui.Hairline());
         lines.Children.Add(_desktopNotifyOn);
 
-        _body.Children.Add(Ui.Card(lines, PopUpsCardTitle));
+        return lines;
+    }
 
-        // Filled now as well as on each refresh: until it is, the pill and the status are empty.
+    /// <summary>What the card says right now, put into the controls it keeps.</summary>
+    private void RefreshPopUpControls()
+    {
+        var shared = _snapshot.SharedOverlay;
+
+        _popUpSeconds.Follow(shared.PopUpSeconds);
+
+        // Pop-ups that either surface has been moved off the spot are on no spot, so none is
+        // lit; choosing one, the saved one included, puts both back on it.
+        var movedByHand = NotifySettings.Placed is not null || _snapshot.DesktopNotifyOrDefault.Placed is not null;
+
+        foreach (var (spot, button) in _popUpSpots)
+            Ui.SetPrimary(button, spot == shared.PopUpSpot && !movedByHand);
+
+        _notifyOnBox.IsChecked = NotifySettings.On;
+        FollowNotifySliders();
+        RefreshDesktopNotifyControls();
         FillNotifyStatus();
     }
 
@@ -135,6 +171,20 @@ public sealed partial class MainWindow
             return;
 
         _notifyWired = true;
+
+        _popUpSeconds.Slider.ValueChanged += (_, e) =>
+        {
+            if (!Quiet)
+                _actions.SetSharedOverlay(_snapshot.SharedOverlay with { PopUpSeconds = (float)e.NewValue });
+        };
+
+        foreach (var spot in Enum.GetValues<ScreenSpot>())
+        {
+            var button = Ui.Button(NotifyOverlaySettings.Name(spot));
+            var picked = spot;
+            button.Click += (_, _) => _actions.ChoosePopUpSpot(picked);
+            _popUpSpots[spot] = button;
+        }
 
         _notifyAcross = NotifySlider(-NotifyOverlaySettings.MaxFine, NotifyOverlaySettings.MaxFine, 0.02, (s, v) => s with { Across = (float)v });
         _notifyDown = NotifySlider(-NotifyOverlaySettings.MaxFine, NotifyOverlaySettings.MaxFine, 0.02, (s, v) => s with { Down = (float)v });
