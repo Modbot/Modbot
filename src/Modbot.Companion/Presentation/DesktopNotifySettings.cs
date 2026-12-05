@@ -15,7 +15,7 @@ namespace Modbot.Companion.Presentation;
 /// argument that split the headset panel in two (two overlay modes design §1). So it has its own
 /// switch, its own corner and its own lifetime, and neither can take the other down.</para>
 /// <para><strong>It is the pop-up way of being told, on a monitor.</strong> The kinds of event that
-/// raise a notification are the ones ticked in the Pop-up column of the Notifications card, the
+/// raise a notification are the ones ticked in the Pop-up column of the Tell me about card, the
 /// same column the headset's notification overlay reads. One decision, two surfaces — a moderator
 /// who asked to be shown a card when a flagged person arrives asked once, not once per screen they
 /// happen to be wearing (desktop overlay design §7.3).</para>
@@ -59,11 +59,11 @@ public sealed record DesktopNotifySettings(
     /// <remarks>
     /// <para>This was off until 2026-09-19, on the reasoning that a window over everything else on
     /// the machine is a thing to be asked for. What that missed is that being told is the whole
-    /// reason somebody installs this: a moderator who has not found the Notifications card gets no
+    /// reason somebody installs this: a moderator who has not found the Tell me about card gets no
     /// pop-up at all and has no way of knowing there was one to switch on. The headset's
     /// notification panel has been on by default since it was built, for the same reason, and
     /// having the two disagree was an accident rather than a decision.</para>
-    /// <para>Which kinds of event actually raise one is still the Notifications card's Pop-up
+    /// <para>Which kinds of event actually raise one is still the Tell me about card's Pop-up
     /// column, so "on" here is a window that exists, not a window that is constantly in the way.
     /// </para>
     /// </remarks>

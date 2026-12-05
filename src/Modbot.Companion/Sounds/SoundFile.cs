@@ -9,10 +9,10 @@ namespace Modbot.Companion.Sounds;
 public sealed record SoundFileResult(VoiceClip? Clip, string? Problem);
 
 /// <summary>
-/// Reads the sound file a moderator pointed the Notifications card at.
+/// Reads the sound file a moderator pointed the Sound card at.
 /// </summary>
 /// <remarks>
-/// <para><strong>What this reads.</strong> One file: the exact path typed into the Notifications
+/// <para><strong>What this reads.</strong> One file: the exact path typed into the Sound
 /// card, and nothing else. It is opened for reading, shared, and never written to. No folder is
 /// searched, nothing near it is looked at, and a path that is blank means no file is opened at all.
 /// The client made this sound itself until somebody chose otherwise, and goes back to making it the

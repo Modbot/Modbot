@@ -165,7 +165,7 @@ public sealed class NotificationFilters : IEquatable<NotificationFilters>
     public static NotificationKind? KindFor(string? word)
         => Kinds.Cast<NotificationKind?>().FirstOrDefault(k => string.Equals(Word(k!.Value), word, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The row's label on the Notifications card.</summary>
+    /// <summary>The row's label on the Tell me about card.</summary>
     public static string Label(NotificationKind kind) => kind switch
     {
         NotificationKind.Joined => "Joined",
@@ -178,7 +178,7 @@ public sealed class NotificationFilters : IEquatable<NotificationFilters>
         _ => "Test",
     };
 
-    /// <summary>The column's label on the Notifications card.</summary>
+    /// <summary>The column's label on the Tell me about card.</summary>
     public static string Label(NotificationWay way) => way switch
     {
         NotificationWay.PopUp => "Pop-up",

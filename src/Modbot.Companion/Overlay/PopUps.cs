@@ -142,7 +142,7 @@ public sealed record PopUp(
 /// These are made by the client out of what it already holds, and they live in memory until their
 /// time is up.</para>
 /// <para><strong>The moderator's filters are asked here.</strong> <see cref="Wanted"/> is the
-/// pop-up column of the Notifications card, so every card in the client passes one gate rather
+/// pop-up column of the Tell me about card, so every card in the client passes one gate rather
 /// than each caller remembering to ask (notification filters design 2026-09-19 §5).</para>
 /// </remarks>
 public sealed class PopUps

@@ -120,5 +120,5 @@ A tile that throws shows its error on the board and the others still draw.
 - The desktop Dictate tiles are the overlay window's title strip, cut where the strip ends.
 - The companion's pop-ups, tray menu and command palette are not on the board.
 - The headset's size on the page is a choice (1000 pixels per metre); only the sizes relative to each other are true.
-- Alerts, Overlay and Settings cards are cut out of one tall window, so a card taller than the window (1420 pixels on Overlay, 4000 on Alerts and Settings) would be cut off.
+- Alerts, Overlay and Settings cards are cut out of one tall window, so a card taller than the window (1460 pixels on Overlay, 4000 on Alerts and Settings) would be cut off.
 - Text times in the companion tiles use this PC's time zone.

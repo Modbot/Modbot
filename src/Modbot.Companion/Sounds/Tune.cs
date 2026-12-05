@@ -40,7 +40,7 @@ public enum Tune
 /// <remarks>
 /// <para><strong>The mapping is the whole of the decision.</strong> The moderator's table is
 /// written in terms of what they care about; the client knows <see cref="NotificationKind"/>. This
-/// is where one becomes the other, in one place, so the Notifications card, the rule and the sound
+/// is where one becomes the other, in one place, so the Sound card, the rule and the sound
 /// itself cannot disagree about which sound a thing gets.</para>
 /// <para><strong>Nothing raises <see cref="Tune.AllClear"/>.</strong> The client has no event today
 /// that means "this is over": a problem that stops reporting is never told that it has been put
@@ -51,7 +51,7 @@ public enum Tune
 /// </remarks>
 public static class Tunes
 {
-    /// <summary>The five sounds, in the order the Notifications card lists their buttons.</summary>
+    /// <summary>The five sounds, in the order the Sound card lists their buttons.</summary>
     public static IReadOnlyList<Tune> All { get; } =
         [Tune.Chime, Tune.Alert, Tune.AlertTwice, Tune.Urgent, Tune.AllClear];
 
@@ -89,7 +89,7 @@ public static class Tunes
         _ => 0,
     };
 
-    /// <summary>What the sound is called on the Notifications card and in the docs.</summary>
+    /// <summary>What the sound is called on the Sound card and in the docs.</summary>
     public static string Name(Tune tune) => tune switch
     {
         Tune.Chime => "Chime",

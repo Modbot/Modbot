@@ -3,7 +3,7 @@ using Modbot.Core.Time;
 namespace Modbot.Companion.Sounds;
 
 /// <summary>
-/// What the client wants to tell the moderator about. Each of these is a row on the Notifications
+/// What the client wants to tell the moderator about. Each of these is a row on the Tell me about
 /// card's filter list, except <see cref="Test"/>, which is never filtered.
 /// </summary>
 public enum NotificationKind
@@ -29,7 +29,7 @@ public enum NotificationKind
     /// <summary>Something about the companion itself: a server that rejected this device, so reporting has stopped.</summary>
     Problem,
 
-    /// <summary>The Test button on the Notifications card. Never filtered: a person pressed it.</summary>
+    /// <summary>The Test button on the Sound card. Never filtered: a person pressed it.</summary>
     Test,
 }
 

@@ -29,7 +29,7 @@ namespace Modbot.Companion.Sounds;
 /// (notification filters design 2026-09-19 §5).</para>
 /// <para><strong>The moderator's own file, when they chose one.</strong> The client still ships no
 /// audio file; it makes them, and plays a <c>.wav</c> of the moderator's instead when the
-/// Notifications card names one (<see cref="SoundFile"/>). One file is read, by the exact path they
+/// Sound card names one (<see cref="SoundFile"/>). One file is read, by the exact path they
 /// typed, and only the first time it is needed — after that the samples are held. A file that has
 /// gone missing, or that this account may not read, plays the built-in sound and leaves one
 /// sentence in <see cref="LastProblem"/> for the Alerts page.</para>
@@ -72,7 +72,7 @@ public sealed class NotificationSound
     /// <param name="outputDeviceId">The voice's chosen output device, or null for the system default.</param>
     /// <param name="log">Where one-line notes go: a sound that could not be played.</param>
     /// <param name="filters">
-    /// The Notifications card's Sound column, read at the moment of playing so a tick changed
+    /// The Tell me about card's Sound column, read at the moment of playing so a tick changed
     /// mid-session takes effect at once. Null means nothing is filtered.
     /// </param>
     public NotificationSound(
@@ -98,7 +98,7 @@ public sealed class NotificationSound
 
     /// <summary>
     /// What went wrong with the moderator's own sound file most recently, in one sentence, or null.
-    /// Shown on the Notifications card; the built-in sound plays either way.
+    /// Shown on the Sound card; the built-in sound plays either way.
     /// </summary>
     public string? LastProblem { get; private set; }
 

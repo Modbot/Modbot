@@ -119,7 +119,7 @@ public sealed class SettingsPageTests
         }
 
         /// <summary>
-        /// Opens the Overlay or the SteamVR page on a snapshot that already has both panels'
+        /// Opens the Alerts, Overlay or SteamVR page on a snapshot that already has both panels'
         /// status, as the client's does, so that a later change is compared with one the page was
         /// drawn from.
         /// </summary>

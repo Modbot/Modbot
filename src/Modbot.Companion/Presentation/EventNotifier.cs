@@ -12,7 +12,7 @@ namespace Modbot.Companion.Presentation;
 /// moderator has ticked.
 /// </summary>
 /// <remarks>
-/// <para><strong>Why it exists.</strong> Before the Notifications card's filters there was nothing
+/// <para><strong>Why it exists.</strong> Before the Tell me about card's filters there was nothing
 /// to do here: the only card and the only bleep came from the paired server's flagged-join alert
 /// and from the companion's own problems, both of which are raised elsewhere. A moderator can now
 /// ask for a card or a bleep when anybody arrives, leaves, was already there, changes avatar, or

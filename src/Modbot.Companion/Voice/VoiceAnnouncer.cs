@@ -18,7 +18,7 @@ namespace Modbot.Companion.Voice;
 /// device, because that means reporting has silently stopped. It can also say the three it used
 /// not to — somebody who was already there, an avatar change, and VRChat's log stopping — though
 /// none of those is on by default.</para>
-/// <para><strong>Which kinds it says is the Notifications card's Voice column.</strong> Read on
+/// <para><strong>Which kinds it says is the Tell me about card's Voice column.</strong> Read on
 /// every event, so a tick changed mid-session takes effect at once. When no filters are handed in
 /// — a test, or a client older than the card — the voice's own three switches decide, as they
 /// always did (notification filters design 2026-09-19 §4.2).</para>
@@ -54,7 +54,7 @@ public sealed class VoiceAnnouncer : IObservationSink
     /// <param name="synthesizer">The engine, or null while the voice is not downloaded or not loaded; lines wait and age out.</param>
     /// <param name="log">Where one-line notes go: a device that fell back, a line that could not be played.</param>
     /// <param name="filters">
-    /// The Notifications card's Voice column. Null falls back to the voice's own three switches.
+    /// The Tell me about card's Voice column. Null falls back to the voice's own three switches.
     /// </param>
     /// <param name="ownIds">
     /// Every id the running VRChat clients are signed in as, when there can be more than one
@@ -148,7 +148,7 @@ public sealed class VoiceAnnouncer : IObservationSink
     }
 
     /// <summary>
-    /// Whether the voice says this kind: the Notifications card's Voice column when there is one,
+    /// Whether the voice says this kind: the Tell me about card's Voice column when there is one,
     /// and the voice's own three switches when there is not.
     /// </summary>
     private bool Says(VoiceSettings settings, NotificationKind kind)
@@ -196,7 +196,7 @@ public sealed class VoiceAnnouncer : IObservationSink
     /// waiting.
     /// </summary>
     /// <remarks>
-    /// <para>Not filtered by the Notifications card. Those filters are about what the client
+    /// <para>Not filtered by the Tell me about card. Those filters are about what the client
     /// volunteers; this is a reply to a person who just spoke, and refusing to answer them because
     /// of a tick box they set for arrivals would read as broken — the same reasoning that makes the
     /// Test button always speak.</para>
