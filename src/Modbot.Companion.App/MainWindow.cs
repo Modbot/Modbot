@@ -1090,7 +1090,7 @@ public sealed partial class MainWindow : Window
     };
 
 /// <summary>
-    /// The pairing card, then one small card per paired server.
+    /// The pairing card, then one card per paired server, each as wide as the page.
     /// </summary>
     /// <remarks>
     /// The card is the group: its icon, its name, and whether reporting is working. The counts
@@ -1103,11 +1103,8 @@ public sealed partial class MainWindow : Window
         DetachFromParent(_pairingCard);
         _body.Children.Add(_pairingCard);
 
-        var cards = new WrapPanel { ItemSpacing = 12, LineSpacing = 12 };
         foreach (var server in _snapshot.Servers)
-            cards.Children.Add(ServerCard(server));
-
-        _body.Children.Add(cards);
+            _body.Children.Add(ServerCard(server));
     }
 
     /// <summary>
@@ -1136,9 +1133,9 @@ public sealed partial class MainWindow : Window
         };
     }
 
-/// <summary>
-    /// One group, small enough that several sit side by side: the icon, the name, whether
-    /// reporting is working, and the two things a moderator does to it.
+    /// <summary>
+    /// One group: the icon, the name, whether reporting is working, and the two things a
+    /// moderator does to it.
     /// </summary>
     private Control ServerCard(ServerRow server)
     {
@@ -1163,16 +1160,8 @@ public sealed partial class MainWindow : Window
         });
 
         var picture = Pictures?.For(server.GroupIconUrl);
-        var card = Ui.Card(body, server.GroupName, StatePill(server), picture is null ? null : Ui.Picture(picture, 28));
-        card.Width = ServerCardWidth;
-        return card;
+        return Ui.Card(body, server.GroupName, StatePill(server), picture is null ? null : Ui.Picture(picture, 28));
     }
-
-    /// <summary>
-    /// Wide enough for a long group name and the address under it, narrow enough that two sit
-    /// side by side in the window at its smallest.
-    /// </summary>
-    private const double ServerCardWidth = 320;
 
     /// <summary>
     /// The one distinction that must be legible at a glance.
