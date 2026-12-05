@@ -33,16 +33,16 @@ public sealed class SettingsPageTests
     [
         "General",
         "Tell me about",
-        "Desktop pop-ups",
         "Sound",
         "Voice",
         "Clips",
         "Listening",
         "Dictate",
         "Talk in Discord or VRChat",
-        "Overlay",
-        "Desktop overlay",
     ];
+
+    /// <summary>The Overlay page's cards, in the order they are drawn.</summary>
+    private static readonly string[] OverlayCardTitles = ["Shared", "Headset", "Desktop", "Pop-ups"];
 
     /// <summary>A window with saved settings no slider's minimum matches, and a record of every write.</summary>
     private sealed class Harness
@@ -107,10 +107,11 @@ public sealed class SettingsPageTests
         }
 
         /// <summary>
-        /// Opens the SteamVR page on a snapshot that already has both panels' status, as the
-        /// client's does, so that a later change is compared with one the page was drawn from.
+        /// Opens the Overlay or the SteamVR page on a snapshot that already has both panels'
+        /// status, as the client's does, so that a later change is compared with one the page was
+        /// drawn from.
         /// </summary>
-        public void OpenSteamVr()
+        public void OpenWithPanels(string page)
         {
             Snapshot = Snapshot with
             {
@@ -119,7 +120,7 @@ public sealed class SettingsPageTests
             };
 
             Open();
-            Press("SteamVR");
+            Press(page);
         }
 
         /// <summary>Presses a sidebar row, the way a person gets to a page.</summary>
@@ -159,18 +160,24 @@ public sealed class SettingsPageTests
                 .OfType<Border>()
                 .First(border => border.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault()?.Text == title);
 
+        /// <summary>The titles of the open page's cards, in the order they are drawn.</summary>
+        public IReadOnlyList<string> CardTitles()
+            => [.. Window.GetLogicalDescendants().OfType<Border>().Select(b => b.Tag).OfType<CardMark>().Select(mark => mark.Title)];
+
         public IReadOnlyList<string> Headings()
             => [.. Window.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "")];
     }
 
-    [Fact]
-    public void EverySliderStandsBetweenAMinusAndAPlus()
+    [Theory]
+    [InlineData("Settings")]
+    [InlineData("Overlay")]
+    public void EverySliderStandsBetweenAMinusAndAPlus(string page)
     {
         AvaloniaTestHost.Run(() =>
         {
             var harness = new Harness();
             harness.Open();
-            harness.Press("Settings");
+            harness.Press(page);
 
             var sliders = Sliders(harness);
 
@@ -187,19 +194,43 @@ public sealed class SettingsPageTests
     }
 
     [Fact]
-    public void TheDesktopPopUpsAreSwitchedFromTheirCardsHeader()
+    public void BothPopUpSwitchesAreOnThePopUpsCard()
     {
         AvaloniaTestHost.Run(() =>
         {
             var harness = new Harness();
-            harness.Open();
+            harness.OpenWithPanels("Overlay");
+
+            var card = harness.Card("Pop-ups");
+            var headset = SwitchNamed(card, "Headset pop-ups");
+            var desktop = SwitchNamed(card, "Desktop pop-ups");
+
+            Assert.Equal("Headset", Assert.IsType<TextBlock>(headset.Content).Text);
+            Assert.Equal("Desktop", Assert.IsType<TextBlock>(desktop.Content).Text);
+
+            headset.IsChecked = headset.IsChecked != true;
+            desktop.IsChecked = desktop.IsChecked != true;
+
+            Assert.Equal(["notify overlay", "notification overlay"], harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void EveryOverlayCardIsOnTheOverlayPageAndNowhereElse()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.OpenWithPanels("Overlay");
+
+            Assert.Equal(OverlayCardTitles, harness.CardTitles());
+
+            harness.Press("SteamVR");
+            Assert.Equal(["Status", "Showing"], harness.CardTitles());
+            Assert.Empty(Sliders(harness));
+
             harness.Press("Settings");
-
-            var box = Switch(harness.Card("Desktop pop-ups"));
-
-            Assert.Equal("On", Assert.IsType<TextBlock>(box.Content).Text);
-            box.IsChecked = box.IsChecked != true;
-            Assert.Equal(["notification overlay"], harness.Writes);
+            Assert.Equal(SettingsCards, harness.CardTitles());
         });
     }
 
@@ -265,9 +296,24 @@ public sealed class SettingsPageTests
 
             harness.Press("Settings");
 
-            Assert.Equal([9, 80], SharedValues(harness));
             Assert.Equal(4, Slider(harness.Card("Clips")).Value);
             Assert.True(harness.Card("Clips").GetLogicalDescendants().OfType<CheckBox>().First().IsChecked);
+        });
+    }
+
+    [Fact]
+    public void OpeningTheOverlayPageTheFirstTimeShowsWhatIsSaved()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+
+            harness.Press("Overlay");
+
+            Assert.Equal([9, 80], SharedValues(harness));
+            Assert.True(Switch(harness.Card("Desktop")).IsChecked);
+            Assert.Empty(harness.Writes);
         });
     }
 
@@ -290,20 +336,22 @@ public sealed class SettingsPageTests
     }
 
     [Fact]
-    public void BothCopiesOfTheOverlayCardShowASharedChange()
+    public void TheSharedCardShowsASharedChangeMadeWhileItIsOpenOrNot()
     {
         AvaloniaTestHost.Run(() =>
         {
             var harness = new Harness();
             harness.Open();
-            harness.Press("Settings");
-            harness.Press("SteamVR");
+            harness.Press("Overlay");
 
             harness.ChangeElsewhere(n => n with { SharedOverlay = n.SharedOverlay with { PopUpSeconds = 12, Opacity = 55 } });
+            Assert.Equal([12, 55], SharedValues(harness));
 
-            Assert.Equal([12, 55], SharedValues(harness));
             harness.Press("Settings");
-            Assert.Equal([12, 55], SharedValues(harness));
+            harness.ChangeElsewhere(n => n with { SharedOverlay = n.SharedOverlay with { PopUpSeconds = 7, Opacity = 70 } });
+            harness.Press("Overlay");
+
+            Assert.Equal([7, 70], SharedValues(harness));
             Assert.Empty(harness.Writes);
         });
     }
@@ -315,9 +363,9 @@ public sealed class SettingsPageTests
         {
             var harness = new Harness();
             harness.Open();
-            harness.Press("Settings");
+            harness.Press("Overlay");
 
-            var seconds = Slider(harness.Card("Overlay"));
+            var seconds = Slider(harness.Card("Shared"));
             seconds.Focus();
             harness.ChangeElsewhere(n => n with { SharedOverlay = n.SharedOverlay with { PopUpSeconds = 12 } });
 
@@ -340,9 +388,9 @@ public sealed class SettingsPageTests
         {
             var harness = new Harness();
             harness.Open();
-            harness.Press("Settings");
+            harness.Press("Overlay");
 
-            var seconds = Slider(harness.Card("Overlay"));
+            var seconds = Slider(harness.Card("Shared"));
             seconds.BringIntoView();
             harness.Window.UpdateLayout();
             var middle = Assert.NotNull(seconds.TranslatePoint(
@@ -365,17 +413,40 @@ public sealed class SettingsPageTests
     }
 
     [Fact]
-    public void AStatsChangeOnSteamVrKeepsTheSameCardsAndSlidersAndShowsTheNewNumbers()
+    public void AStatsChangeOnTheOverlayPageKeepsTheSameCardsAndSlidersAndShowsThePopUpNumbers()
     {
         AvaloniaTestHost.Run(() =>
         {
             var harness = new Harness();
-            harness.OpenSteamVr();
+            harness.OpenWithPanels("Overlay");
 
-            var cards = SteamVrCards(harness);
+            var cards = OverlayCards(harness);
             var sliders = Sliders(harness);
 
-            // Only status changes: each panel's placement and settings stay as the page was drawn with.
+            harness.ChangeElsewhere(n => n with
+            {
+                Overlay = n.OverlayOrNone with { Attached = true, State = "attached", FramesDrawn = 4312 },
+                NotifyOverlay = n.NotifyOverlayOrNone with { Attached = true, State = "attached", FramesDrawn = 1286 },
+            });
+
+            AssertSame(cards, OverlayCards(harness));
+            AssertSame(sliders, Sliders(harness));
+            Assert.Contains($"{1286:N0}", harness.Headings());
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void AStatsChangeOnSteamVrKeepsTheSameCardsAndShowsTheNewNumbers()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.OpenWithPanels("SteamVR");
+
+            var cards = SteamVrCards(harness);
+
+            // Only status changes: the panel's placement and settings stay as the page was drawn with.
             harness.ChangeElsewhere(n => n with
             {
                 Overlay = n.OverlayOrNone with
@@ -387,18 +458,15 @@ public sealed class SettingsPageTests
                     People = 37,
                     RosterAge = "2 s ago",
                 },
-                NotifyOverlay = n.NotifyOverlayOrNone with { Attached = true, State = "attached", FramesDrawn = 1286 },
             });
 
             AssertSame(cards, SteamVrCards(harness));
-            AssertSame(sliders, Sliders(harness));
 
             var shown = harness.Headings();
             Assert.Contains("The panel is up in SteamVR.", shown);
             Assert.Contains($"{4312:N0}", shown);
             Assert.Contains($"{37:N0}", shown);
             Assert.Contains("2 s ago", shown);
-            Assert.Contains($"{1286:N0}", shown);
             Assert.Empty(harness.Writes);
         });
     }
@@ -409,12 +477,12 @@ public sealed class SettingsPageTests
         AvaloniaTestHost.Run(() =>
         {
             var harness = new Harness();
-            harness.OpenSteamVr();
+            harness.OpenWithPanels("Overlay");
 
-            var pushSpeed = SliderLabelled(harness.Card("SteamVR"), "Push speed");
-            var width = SliderLabelled(harness.Card("Placement"), "Width");
-            var across = SliderLabelled(harness.Card("Headset pop-ups"), "Across");
-            var cards = SteamVrCards(harness);
+            var pushSpeed = SliderLabelled(harness.Card("Headset"), "Push speed");
+            var width = SliderLabelled(harness.Card("Headset"), "Width");
+            var across = SliderLabelled(harness.Card("Pop-ups"), "Across");
+            var cards = OverlayCards(harness);
 
             harness.ChangeElsewhere(n => n with
             {
@@ -423,10 +491,10 @@ public sealed class SettingsPageTests
                 NotifyOverlay = NotifyOverlayStatus.None with { Settings = NotifyOverlaySettings.Default with { Across = 0.2f } },
             });
 
-            AssertSame(cards, SteamVrCards(harness));
-            Assert.Same(pushSpeed, SliderLabelled(harness.Card("SteamVR"), "Push speed"));
-            Assert.Same(width, SliderLabelled(harness.Card("Placement"), "Width"));
-            Assert.Same(across, SliderLabelled(harness.Card("Headset pop-ups"), "Across"));
+            AssertSame(cards, OverlayCards(harness));
+            Assert.Same(pushSpeed, SliderLabelled(harness.Card("Headset"), "Push speed"));
+            Assert.Same(width, SliderLabelled(harness.Card("Headset"), "Width"));
+            Assert.Same(across, SliderLabelled(harness.Card("Pop-ups"), "Across"));
             Assert.Equal(CompanionSettings.MaxPushSpeed, pushSpeed.Value);
             Assert.Equal(0.8, width.Value, 2);
             Assert.Equal(0.2, across.Value, 2);
@@ -437,14 +505,14 @@ public sealed class SettingsPageTests
     }
 
     [Fact]
-    public void AnAnchorChangeOrAnOverlaySwitchStillUpdatesTheSteamVrControls()
+    public void AnAnchorChangeOrAnOverlaySwitchStillUpdatesTheOverlayControls()
     {
         AvaloniaTestHost.Run(() =>
         {
             var harness = new Harness();
-            harness.OpenSteamVr();
+            harness.OpenWithPanels("Overlay");
 
-            Assert.False(Chosen(harness.Card("Placement"), "Left wrist"));
+            Assert.False(Chosen(harness.Card("Headset"), "Left wrist"));
 
             harness.ChangeElsewhere(n => n with
             {
@@ -454,26 +522,41 @@ public sealed class SettingsPageTests
                 },
             });
 
-            Assert.True(Chosen(harness.Card("Placement"), "Left wrist"));
+            Assert.True(Chosen(harness.Card("Headset"), "Left wrist"));
 
             harness.ChangeElsewhere(n => n with { Overlay = OverlayStatus.Off });
-
-            Assert.False(Switch(harness.Card("SteamVR")).IsChecked);
-            Assert.DoesNotContain("Showing", harness.Headings());
-            Assert.DoesNotContain("Look for SteamVR now", harness.Headings());
+            Assert.False(Switch(harness.Card("Headset")).IsChecked);
 
             harness.ChangeElsewhere(n => n with { Overlay = OverlayStatus.None });
-
-            Assert.True(Switch(harness.Card("SteamVR")).IsChecked);
-            Assert.Contains("Showing", harness.Headings());
-            Assert.Contains("Look for SteamVR now", harness.Headings());
+            Assert.True(Switch(harness.Card("Headset")).IsChecked);
 
             harness.ChangeElsewhere(n => n with
             {
                 NotifyOverlay = NotifyOverlayStatus.None with { Settings = NotifyOverlaySettings.Default with { On = false } },
             });
 
-            Assert.False(Switch(harness.Card("Headset pop-ups")).IsChecked);
+            Assert.False(SwitchNamed(harness.Card("Pop-ups"), "Headset pop-ups").IsChecked);
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void AnOverlaySwitchStillUpdatesTheSteamVrPage()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.OpenWithPanels("SteamVR");
+
+            harness.ChangeElsewhere(n => n with { Overlay = OverlayStatus.Off });
+
+            Assert.DoesNotContain("Showing", harness.Headings());
+            Assert.DoesNotContain("Look for SteamVR now", harness.Headings());
+
+            harness.ChangeElsewhere(n => n with { Overlay = OverlayStatus.None });
+
+            Assert.Contains("Showing", harness.Headings());
+            Assert.Contains("Look for SteamVR now", harness.Headings());
             Assert.Empty(harness.Writes);
         });
     }
@@ -510,7 +593,8 @@ public sealed class SettingsPageTests
             harness.ChangeElsewhere(n => n with { DebugPage = true });
             harness.Press("Debug");
 
-            Assert.NotNull(harness.Card("Overlay"));
+            // The Debug page's own card; the sidebar row of that name is not a card.
+            Assert.Contains("Overlay", harness.CardTitles());
             Assert.DoesNotContain("VRChat's log", harness.Headings());
 
             harness.ChangeElsewhere(n => n with { DebugPage = false });
@@ -602,7 +686,7 @@ public sealed class SettingsPageTests
             harness.Open();
             harness.ChangeElsewhere(n => n with { DebugPage = true });
 
-            var rows = new[] { "Servers", "Audit Log", "SteamVR", "Settings", "VRChat log", "Debug" }
+            var rows = new[] { "Servers", "Audit Log", "Overlay", "SteamVR", "Settings", "VRChat log", "Debug" }
                 .Select(harness.SidebarRow)
                 .ToList();
             var nav = Assert.IsAssignableFrom<Panel>(rows[0].Parent);
@@ -616,6 +700,7 @@ public sealed class SettingsPageTests
     [Theory]
     [InlineData("Servers")]
     [InlineData("Audit Log")]
+    [InlineData("Overlay")]
     [InlineData("SteamVR")]
     [InlineData("VRChat log")]
     [InlineData("Settings")]
@@ -644,7 +729,16 @@ public sealed class SettingsPageTests
     private static Control[] Sliders(Harness harness) => [.. harness.Window.GetLogicalDescendants().OfType<Slider>()];
 
     private static Control[] SteamVrCards(Harness harness)
-        => [harness.Card("Showing"), harness.Card("SteamVR"), harness.Card("Placement"), harness.Card("Headset pop-ups")];
+        => [harness.Card("Status"), harness.Card("Showing")];
+
+    private static Control[] OverlayCards(Harness harness)
+        => [.. OverlayCardTitles.Select(harness.Card)];
+
+    /// <summary>A card's switch, by what Ctrl K calls it.</summary>
+    private static CheckBox SwitchNamed(Control card, string named)
+        => card.GetLogicalDescendants()
+            .OfType<CheckBox>()
+            .Single(box => box.Tag is SwitchMark mark && mark.Named == named);
 
     private static void AssertSame(Control[] before, Control[] after)
     {
@@ -669,7 +763,7 @@ public sealed class SettingsPageTests
             .Single(button => button.Content is TextBlock text && text.Text == caption)
             .Classes.Contains(Ui.ChosenClass);
 
-    /// <summary>The Overlay card's two sliders on the open page: Pop-up stays, then Opacity.</summary>
+    /// <summary>The Shared card's two sliders: Pop-up stays, then Opacity.</summary>
     private static IEnumerable<double> SharedValues(Harness harness)
-        => [.. harness.Card("Overlay").GetLogicalDescendants().OfType<Slider>().Select(s => s.Value)];
+        => [.. harness.Card("Shared").GetLogicalDescendants().OfType<Slider>().Select(s => s.Value)];
 }
