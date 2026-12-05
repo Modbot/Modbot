@@ -35,8 +35,8 @@ public sealed partial class MainWindow
     private readonly CheckBox _clipsSendForActions = new();
     private readonly SliderRow _clipsMinutes = new(
         ClipSettings.MinMinutes, ClipSettings.MaxMinutes, 1, v => $"{(int)v}", buttonStep: 1);
-    private readonly TextBox _clipsFolderBox = Ui.Input();
-    private readonly Button _clipsFolderSave = Ui.Button("Save");
+    // Made in SetUpClips: it needs the window, which a field cannot name yet.
+    private FolderField _clipsFolder = null!;
     private readonly Button _clipsFolderReset = Ui.Button("Use the usual folder");
     private readonly Button _clipsSave = ClipsSaveButton();
     private readonly TextBlock _clipsLine = Ui.Faint("");
@@ -97,13 +97,16 @@ public sealed partial class MainWindow
 
         _clipsMinutes.Slider.ValueChanged += (_, _) => ClipsChanged();
 
-        _clipsFolderBox.FontFamily = Ui.Mono;
+        _clipsFolder = new FolderField(
+            () => Quiet,
+            typed => _actions.SetClips(_snapshot.ClipsOrNone.Settings with { Folder = typed }));
 
-        _clipsFolderSave.Click += (_, _) => _actions.SetClips(
-            _snapshot.ClipsOrNone.Settings with { Folder = _clipsFolderBox.Text });
-
-        _clipsFolderReset.Click += (_, _) => _actions.SetClips(
-            _snapshot.ClipsOrNone.Settings with { Folder = null });
+        _clipsFolderReset.HorizontalAlignment = HorizontalAlignment.Left;
+        _clipsFolderReset.Click += (_, _) =>
+        {
+            _clipsFolder.Clear();
+            _actions.SetClips(_snapshot.ClipsOrNone.Settings with { Folder = null });
+        };
 
         _clipsSave.Click += (_, _) => _actions.SaveClip();
 
@@ -137,11 +140,7 @@ public sealed partial class MainWindow
         _clipsMinutes.Follow(ClipSettings.ClampMinutes(clips.Settings.Minutes));
 
         // Only refilled while nobody is typing in it: the window redraws on a timer.
-        if (!_clipsFolderBox.IsFocused)
-        {
-            _clipsFolderBox.Text = clips.Settings.Folder ?? "";
-            _clipsFolderBox.Watermark = clips.Folder.Path;
-        }
+        _clipsFolder.Show(clips.Settings.Folder, clips.Folder.Path);
 
         _clipsSave.IsEnabled = clips.CanSave;
         _clipsLine.Text = Describe(clips);
@@ -153,7 +152,7 @@ public sealed partial class MainWindow
         _clipsTellServer.IsEnabled = clips.Supported;
         _clipsSendForActions.IsEnabled = clips.Supported;
         _clipsMinutes.Slider.IsEnabled = clips.Supported;
-        _clipsFolderBox.IsEnabled = clips.Supported;
+        _clipsFolder.IsEnabled = clips.Supported;
 
         // A label names a control and an error says what failed; this card's sentences are the
         // folder's problem, the last thing that went wrong, and why it cannot record here at all.
@@ -166,8 +165,8 @@ public sealed partial class MainWindow
     {
         foreach (var control in new Control[]
         {
-            _clipsOn, _clipsDiscordSound, _clipsTellServer, _clipsSendForActions, _clipsFolderBox,
-            _clipsFolderSave, _clipsFolderReset, _clipsSave, _clipsLine, _clipsProblem,
+            _clipsOn, _clipsDiscordSound, _clipsTellServer, _clipsSendForActions,
+            _clipsFolderReset, _clipsSave, _clipsLine, _clipsProblem,
         })
         {
             DetachFromParent(control);
@@ -185,20 +184,11 @@ public sealed partial class MainWindow
                 _clipsTellServer,
                 _clipsSendForActions,
                 _clipsMinutes.Build("Minutes"),
-                Ui.Field("Folder", new StackPanel
+                new StackPanel
                 {
                     Spacing = 8,
-                    Children =
-                    {
-                        _clipsFolderBox,
-                        new StackPanel
-                        {
-                            Orientation = Orientation.Horizontal,
-                            Spacing = 8,
-                            Children = { _clipsFolderSave, _clipsFolderReset },
-                        },
-                    },
-                }),
+                    Children = { _clipsFolder.Build(), _clipsFolderReset },
+                },
                 _clipsProblem,
             },
         };

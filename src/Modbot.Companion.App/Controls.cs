@@ -1,8 +1,11 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Modbot.Companion.Presentation;
 using Modbot.Overlay;
 
@@ -398,4 +401,158 @@ internal static class Ui
             },
         },
     };
+}
+
+/// <summary>
+/// A folder somebody can name: a box with a folder button at its right end, which opens the
+/// system's folder picker.
+/// </summary>
+/// <remarks>
+/// <para>Saves on Enter, when focus leaves the box, and when a folder is picked, and only when the
+/// text differs from what the window last put there or handed on. Built once and kept across page
+/// builds, so a half-typed path is not lost.</para>
+/// <para>The picker is the system's own window. Only the path of the folder somebody picks comes
+/// back; nothing in it is read here and nothing leaves the machine.</para>
+/// </remarks>
+internal sealed class FolderField
+{
+    private readonly Func<bool> _quiet;
+    private readonly Action<string> _save;
+
+    // What the window itself last put in the box, or has already handed on. Any other text is
+    // somebody's typing that has not been saved.
+    private string _filled = "";
+
+    /// <param name="quiet">Whether the window is building or filling controls right now.</param>
+    /// <param name="save">Gets the box's text as it stands; blank means the usual folder.</param>
+    public FolderField(Func<bool> quiet, Action<string> save)
+    {
+        _quiet = quiet;
+        _save = save;
+
+        Box = Ui.Input();
+        Box.FontFamily = Ui.Mono;
+        Box.LostFocus += (_, _) => Save();
+        Box.KeyDown += (_, e) =>
+        {
+            if (e.Key is not Key.Enter)
+                return;
+
+            e.Handled = true;
+            Save();
+        };
+
+        Choose = ChooseButton();
+        Choose.Click += (_, _) => _ = CrashGuard.RunAsync("choosing a folder", PickAsync);
+    }
+
+    public TextBox Box { get; }
+
+    public Button Choose { get; }
+
+    public bool IsEnabled
+    {
+        set
+        {
+            Box.IsEnabled = value;
+            Choose.IsEnabled = value;
+        }
+    }
+
+    /// <summary>
+    /// The box and its button. No label is drawn; the Ctrl K palette still lists it as "Folder".
+    /// </summary>
+    public Control Build()
+    {
+        MainWindow.DetachFromParent(Box);
+        MainWindow.DetachFromParent(Choose);
+        Grid.SetColumn(Choose, 1);
+
+        return new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = 8,
+            Children = { Box, Choose },
+            Tag = new FieldMark(Ui.Dim("Folder"), Box),
+        };
+    }
+
+    /// <summary>
+    /// Puts the saved folder in the box, with the one in use as grey text under a blank. The box
+    /// is not refilled while the person is in it, or while it holds typing not yet saved.
+    /// </summary>
+    public void Show(string? saved, string usual)
+    {
+        Box.Watermark = usual;
+
+        if (Box.IsFocused || (Box.Text ?? "") != _filled)
+            return;
+
+        _filled = saved ?? "";
+        Box.Text = _filled;
+    }
+
+    /// <summary>Empties the box without saving, for a caller that saves "no folder" itself.</summary>
+    public void Clear()
+    {
+        _filled = "";
+        Box.Text = "";
+    }
+
+    /// <summary>Hands on what the box holds. A box nobody typed in saves nothing.</summary>
+    private void Save()
+    {
+        // Focus lost to a page being built, or to the box's own cut and paste menu, is not the
+        // person leaving: the path may be half typed.
+        if (_quiet() || Box.ContextFlyout?.IsOpen == true)
+            return;
+
+        var typed = Box.Text ?? "";
+        if (typed == _filled)
+            return;
+
+        _filled = typed;
+        _save(typed);
+    }
+
+    /// <summary>Opens the folder picker; a picked folder is saved at once, cancel changes nothing.</summary>
+    private async Task PickAsync()
+    {
+        if (TopLevel.GetTopLevel(Choose) is not { } window)
+            return;
+
+        var picked = await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            AllowMultiple = false,
+        });
+
+        if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } path)
+            return;
+
+        Box.Text = path;
+        Save();
+    }
+
+    private static Button ChooseButton()
+    {
+        var button = Ui.Button("");
+        button.Content = new Avalonia.Controls.Shapes.Path
+        {
+            // Lucide's folder.
+            Data = Geometry.Parse(
+                "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9" +
+                "A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"),
+            Stroke = Ui.T.TextBrush,
+            StrokeThickness = 1.6,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
+            Stretch = Stretch.Uniform,
+            Width = 16,
+            Height = 16,
+        };
+        button.Width = Ui.T.Density.ControlHeight;
+        button.Padding = new Thickness(0);
+        AutomationProperties.SetName(button, "Choose folder");
+        return button;
+    }
 }

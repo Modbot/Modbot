@@ -147,11 +147,7 @@ public sealed partial class MainWindow : Window
     private readonly SliderRow _gripSensitivity = new(
         CompanionSettings.MinGripSensitivity, CompanionSettings.MaxGripSensitivity, 1, v => $"{(int)v}", buttonStep: 1);
 
-    private readonly TextBox _logFolderBox;
-
-    // What the window itself last put in that box, or has already handed on. Any other text is
-    // somebody's typing that has not been saved.
-    private string _logFolderFilled = "";
+    private readonly FolderField _logFolder;
 
     // The panel's size and curve: sliders, built once so a drag is not cut short by the
     // timer. They follow a change made elsewhere, except while being dragged.
@@ -240,17 +236,10 @@ public sealed partial class MainWindow : Window
                 _actions.SetOverlayGripSensitivity((int)e.NewValue);
         };
 
-        _logFolderBox = Ui.Input();
-        _logFolderBox.FontFamily = Ui.Mono;
-        _logFolderBox.LostFocus += (_, _) => SaveLogFolder();
-        _logFolderBox.KeyDown += (_, e) =>
-        {
-            if (e.Key is not Key.Enter)
-                return;
-
-            e.Handled = true;
-            SaveLogFolder();
-        };
+        // Blank means the well-known places.
+        _logFolder = new FolderField(
+            () => Quiet,
+            typed => _actions.SetLogFolder(string.IsNullOrWhiteSpace(typed) ? null : typed.Trim()));
 
         _widthSlider = PlacementSlider(OverlayPlacement.MinWidth, OverlayPlacement.MaxWidth, 0.05, v => $"{v:0.00} m", (p, v) => p with { Width = (float)v });
         _curveSlider = PlacementSlider(0, 1, 0.05, v => $"{v:0%}", (p, v) => p with { Curve = (float)v });
@@ -956,8 +945,9 @@ public sealed partial class MainWindow : Window
     {
         var moveHighlight = KeepJump();
 
-        // Asked before the build, which takes the box out of the window and focus with it.
-        var typingFolder = _logFolderBox.IsFocused;
+        // Asked before the build, which takes a folder box out of the window and focus with it.
+        var typingLogFolder = _logFolder.Box.IsFocused;
+        var typingClipsFolder = _clipsFolder.Box.IsFocused;
         RenderWarnings();
         _body.Children.Clear();
 
@@ -994,8 +984,10 @@ public sealed partial class MainWindow : Window
         _drawnPictures = PicturesArrived;
 
         // Back before the refresh, which fills a box nobody is in.
-        if (typingFolder && _page is Page.Log)
-            _logFolderBox.Focus();
+        if (typingLogFolder && _page is Page.Log)
+            _logFolder.Box.Focus();
+        if (typingClipsFolder && _page is Page.Settings)
+            _clipsFolder.Box.Focus();
 
         RefreshPage();
         LetGoOfPicturesNothingShows();
@@ -1559,57 +1551,23 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private Control LogFolderSettings()
     {
-        DetachFromParent(_logFolderBox);
-
         var reset = Ui.Button("Use the usual folder");
         reset.HorizontalAlignment = HorizontalAlignment.Left;
         reset.Click += (_, _) =>
         {
-            _logFolderFilled = "";
-            _logFolderBox.Text = "";
+            _logFolder.Clear();
             _actions.SetLogFolder(null);
         };
 
         return new StackPanel
         {
             Spacing = 12,
-            Children = { Ui.Field("Folder", _logFolderBox), reset },
+            Children = { _logFolder.Build(), reset },
         };
     }
 
-    /// <summary>
-    /// Hands on what was typed in the folder box, on Enter or when focus leaves it. Blank means the
-    /// well-known places. A box nobody typed in saves nothing.
-    /// </summary>
-    private void SaveLogFolder()
-    {
-        // Focus lost to a page being built, or to the box's own cut and paste menu, is not the
-        // person leaving: the path may be half typed.
-        if (Quiet || _logFolderBox.ContextFlyout?.IsOpen == true)
-            return;
-
-        var typed = _logFolderBox.Text ?? "";
-        if (typed == _logFolderFilled)
-            return;
-
-        _logFolderFilled = typed;
-        _actions.SetLogFolder(string.IsNullOrWhiteSpace(typed) ? null : typed.Trim());
-    }
-
-    /// <summary>
-    /// The folder the log reader is watching, in the box that can point it somewhere else. The box
-    /// is not refilled while the person is in it, or while it holds typing not yet saved.
-    /// </summary>
-    private void RefreshLogFolderControls()
-    {
-        _logFolderBox.Watermark = _snapshot.LogFolder;
-
-        if (_logFolderBox.IsFocused || (_logFolderBox.Text ?? "") != _logFolderFilled)
-            return;
-
-        _logFolderFilled = _snapshot.LogFolderConfigured ?? "";
-        _logFolderBox.Text = _logFolderFilled;
-    }
+    /// <summary>The folder the log reader is watching, in the box that can point it somewhere else.</summary>
+    private void RefreshLogFolderControls() => _logFolder.Show(_snapshot.LogFolderConfigured, _snapshot.LogFolder);
 
     /// <summary>The SteamVR page: whether the headset panel is up, and what it shows.</summary>
     private void RenderSteamVr() => RenderSteamVrStatus(_snapshot.OverlayOrNone.On);
@@ -1798,7 +1756,7 @@ public sealed partial class MainWindow : Window
         return box;
     }
 
-    private static void DetachFromParent(Control control)
+    internal static void DetachFromParent(Control control)
     {
         if (control.Parent is Panel panel)
             panel.Children.Remove(control);
