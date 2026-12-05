@@ -3,20 +3,23 @@ title: Client settings
 description: Every setting in the companion, including starting with Windows, the voice, Modbot Cloud backup, and the ones kept in its settings file.
 ---
 
-The client's **Settings** page is in four sections:
+The client's **Settings** page is in three sections:
 
 | Section | Cards |
 |---|---|
 | **General** | **General**, with the start-with-Windows switch, the **Close to tray** box and the [**Debug page**](#debug-mode) box |
-| **Alerts** | [**Tell me about**](#tell-me-about), [**Pop-ups**](#pop-ups-card), [**Sound**](#notification-sound), [**Voice**](#voice) |
 | **Clips** | [**Clips**](/companion/clips) |
 | **Microphone** | [**Listening**](/companion/listening), [**Talk in Discord or VRChat**](/companion/talk) |
 
-The settings of the overlays are on the [**Overlay** page](#overlay-page); those of their pop-ups are on the [**Pop-ups** card](#pop-ups-card). The [VRChat log folder](#vrchat-log-folder) is set on the **VRChat log** page. The rest is set in the client's settings file or in environment variables on your PC.
+While the page is open, the sidebar lists the three sections under **Settings**; click one to scroll to it.
+
+What you are told about is on the [**Alerts** page](/companion/alerts), with the cards [**Tell me about**](#tell-me-about), [**Pop-ups**](#pop-ups-card), [**Sound**](#notification-sound) and [**Voice**](#voice). The settings of the overlays are on the [**Overlay** page](#overlay-page); those of their pop-ups are on the [**Pop-ups** card](#pop-ups-card). The [VRChat log folder](#vrchat-log-folder) is set on the **VRChat log** page. The rest is set in the client's settings file or in environment variables on your PC.
 
 Nothing on this page is sent to any server. These settings decide what the client does on your PC.
 
 ## Voice
+
+The **Voice** card is on the [**Alerts** page](/companion/alerts).
 
 **Off by default.** With **Voice** switched on, the client says out loud what it sees, so a moderator in a
 headset hears it rather than having to look at the overlay. The speech is made on your PC by a
@@ -379,7 +382,11 @@ The settings of the two overlays are on the **Overlay** page, in three cards:
 | **Headset** | The headset overlay's [**On** switch](/companion/overlay#turning-it-off), the [show and hide button](/companion/overlay#the-show-and-hide-button)'s choices and the panel's [placement](#overlay-placement). |
 | **Desktop** | The [desktop overlay](#desktop-overlay)'s **On** switch, shortcut, **Dictate shortcut** and **Open**. |
 
-The pop-ups' settings are on the **Settings** page, on its [**Pop-ups** card](#pop-ups-card).
+The pop-ups' settings are on the [**Alerts** page](/companion/alerts), on its [**Pop-ups** card](#pop-ups-card).
+The **Pop-ups** button at the top of the **Overlay** page goes there.
+
+While the **Overlay** page is open, the sidebar lists its three cards under **Overlay**; click one to
+scroll to it.
 
 The **SteamVR** page shows how the headset overlay and the headset pop-ups stand with SteamVR,
 on its **Panel** and **Pop-ups** cards. While the headset overlay is off, the **Panel** card's
@@ -457,7 +464,7 @@ beside it choose the [stick shortcut](/companion/overlay#the-stick-shortcut): `o
 
 ## Pop-ups card [#pop-ups-card]
 
-The **Pop-ups** card is on the **Settings** page, under **Alerts**, after
+The **Pop-ups** card is on the [**Alerts** page](/companion/alerts), after
 [Tell me about](#tell-me-about).
 
 | On the card | What it does |
@@ -604,6 +611,8 @@ something you asked for. The notification panel in the headset has been on from 
 
 ## Notification sound
 
+The **Sound** card is on the [**Alerts** page](/companion/alerts).
+
 A short sound when you are told something, with its own switch and its own volume, separate from
 the voice. It plays through the same output device the voice uses. The same thing about the same
 person does not sound twice within half a minute, and nothing sounds again until two seconds after
@@ -647,11 +656,11 @@ The sounds changed on 19 September 2026. Before that there was one, and before t
 sine tones, 880 then 1245 hertz, each switched on and off in six milliseconds — a smoke alarm rather
 than a notification, and a moderator hearing it forty times an evening said so.
 
-**Settings** → **Sound** → **Test** has a button for each of the five.
+**Alerts** → **Sound** → **Test** has a button for each of the five.
 
 ### Using a sound of your own
 
-**Settings** → **Sound** → **Sound file**. Point it at a `.wav` file on your PC and that
+**Alerts** → **Sound** → **Sound file**. Point it at a `.wav` file on your PC and that
 plays instead — for all five, not one of them, so you lose the difference between them. Leave it
 empty, or press **Use Modbot's sound**, to go back.
 
@@ -668,7 +677,7 @@ anywhere and no server is told it exists.
 
 ## Tell me about
 
-The **Tell me about** card on the **Settings** page is one row per kind of event and one tick per
+The **Tell me about** card on the [**Alerts** page](/companion/alerts) is one row per kind of event and one tick per
 way of being told: a pop-up, the [notification sound](#notification-sound), and the
 [voice](#voice).
 
