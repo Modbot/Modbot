@@ -626,6 +626,92 @@ public sealed class SettingsPageTests
         });
     }
 
+    [Theory]
+    [InlineData("VRChat log", false)]
+    [InlineData("VRChat log", true)]
+    [InlineData("Settings", false)]
+    [InlineData("Settings", true)]
+    public void APageChordFromAFolderButtonSavesTheTypedFolderOnce(string page, bool usual)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press(page);
+            TypeThenTabTo(harness, page, usual);
+
+            Chord(harness, PhysicalKey.S);
+
+            Assert.Contains("Pair with a server", harness.CardTitles());
+            Assert.Single(harness.Writes);
+            Assert.Equal("D:\\Typed", Saved(harness, page));
+        });
+    }
+
+    [Theory]
+    [InlineData("VRChat log")]
+    [InlineData("Settings")]
+    public void ClosingTheWindowFromAFolderButtonSavesTheTypedFolderOnce(string page)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press(page);
+            TypeThenTabTo(harness, page, usual: false);
+
+            harness.Window.Close();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(harness.Window.IsVisible);
+            Assert.Single(harness.Writes);
+            Assert.Equal("D:\\Typed", Saved(harness, page));
+        });
+    }
+
+    [Theory]
+    [InlineData("VRChat log", PhysicalKey.L)]
+    [InlineData("Settings", PhysicalKey.T)]
+    public void ARebuildOfThePageWithAFolderButtonFocusedSavesNothingAndKeepsItsRing(string page, PhysicalKey own)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press(page);
+            TypeThenTabTo(harness, page, usual: false);
+            var button = Field(harness, page).Choose;
+
+            harness.ChangeElsewhere(n => n with { UpdateFound = "9999.1.0" });
+            Chord(harness, own);
+
+            Assert.True(button.IsFocused);
+            Assert.Contains(":focus-visible", button.Classes);
+            Assert.Equal("D:\\Typed", Field(harness, page).Box.Text);
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    /// <summary>Types a folder without leaving the field, then reaches one of its buttons by keyboard.</summary>
+    private static void TypeThenTabTo(Harness harness, string page, bool usual)
+    {
+        var field = Field(harness, page);
+        field.Box.Focus();
+        field.Box.Text = "D:\\Typed";
+        (usual ? field.Usual : field.Choose).Focus(NavigationMethod.Tab);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(harness.Writes);
+    }
+
+    /// <summary><c>g</c> and then a page's letter.</summary>
+    private static void Chord(Harness harness, PhysicalKey letter)
+    {
+        harness.Window.KeyPressQwerty(PhysicalKey.G, RawInputModifiers.None);
+        harness.Window.KeyPressQwerty(letter, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+    }
+
     [Fact]
     public void OpeningSettingsTheFirstTimeShowsWhatIsSaved()
     {

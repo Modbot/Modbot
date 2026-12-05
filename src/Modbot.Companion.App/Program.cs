@@ -4269,6 +4269,8 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// </summary>
     private void QuitNow()
     {
+        // First, while a save still reaches a running client.
+        Window.LeaveFolderButtons();
         StopEverything();
         _desktop?.Shutdown();
     }

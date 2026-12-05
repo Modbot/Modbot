@@ -416,10 +416,11 @@ internal static class Ui
 /// system's folder picker, and a "Use the usual folder" button for the caller to put under it.
 /// </summary>
 /// <remarks>
-/// <para>Saves on Enter, when focus leaves the box and both buttons, and when a folder is picked,
-/// and only when the text differs from what the window last put there or handed on. Moving between
-/// the box and its own buttons is not leaving. Built once and kept across page builds, so a
-/// half-typed path is not lost.</para>
+/// <para>Saves on Enter, when focus leaves the box and both buttons, when a folder is picked, and
+/// when the page or the window goes while one of the buttons has focus, and only when the text
+/// differs from what the window last put there or handed on. Moving between the box and its own
+/// buttons is not leaving. Built once and kept across page builds, so a half-typed path is not
+/// lost.</para>
 /// <para>The picker is the system's own window. Only the path of the folder somebody picks comes
 /// back; nothing in it is read here and nothing leaves the machine.</para>
 /// </remarks>
@@ -529,6 +530,17 @@ internal sealed class FolderField
 
         _filled = saved ?? "";
         Box.Text = _filled;
+    }
+
+    /// <summary>
+    /// For a page or a window about to go: saves when one of the buttons has focus. Called before
+    /// it goes, because the focus lost to the page being built comes during a draw, which saves
+    /// nothing. Focus in the box itself is not this method's business.
+    /// </summary>
+    public void LeaveFromButton()
+    {
+        if (Choose.IsFocused || Usual.IsFocused)
+            Save();
     }
 
     /// <summary>Saves when focus goes from the box or a button to something outside the field.</summary>

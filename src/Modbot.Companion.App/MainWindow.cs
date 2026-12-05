@@ -344,6 +344,11 @@ public sealed partial class MainWindow : Window
     {
         base.OnClosing(e);
 
+        // Not on the application's own shutdown: the client has stopped by then, and its quit has
+        // already saved.
+        if (e.CloseReason is not WindowCloseReason.ApplicationShutdown)
+            LeaveFolderButtons();
+
         if (e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)
             return;
 
@@ -687,8 +692,21 @@ public sealed partial class MainWindow : Window
         CancelTalkCapture();
         CancelDictateShortcutCapture();
 
+        if (page != _page)
+            LeaveFolderButtons();
+
         _page = page;
         RenderPage();
+    }
+
+    /// <summary>
+    /// Saves a folder typed and then left by way of its field's own buttons, before the page goes
+    /// or the window does (<see cref="FolderField.LeaveFromButton"/>).
+    /// </summary>
+    internal void LeaveFolderButtons()
+    {
+        _logFolder.LeaveFromButton();
+        _clipsFolder.LeaveFromButton();
     }
 
     /// <summary>
@@ -950,6 +968,9 @@ public sealed partial class MainWindow : Window
         // Asked before the build, which takes a folder box out of the window and focus with it.
         var inLogFolder = _logFolder.Focused;
         var inClipsFolder = _clipsFolder.Focused;
+        // A button reached with the keyboard has a ring round it, which a plain Focus() would drop.
+        var ringed = (inLogFolder ?? inClipsFolder) is Button button && button.Classes.Contains(":focus-visible");
+        var focusAs = ringed ? NavigationMethod.Tab : NavigationMethod.Unspecified;
         RenderWarnings();
         _body.Children.Clear();
 
@@ -987,9 +1008,9 @@ public sealed partial class MainWindow : Window
 
         // Back before the refresh, which fills a box nobody is in.
         if (_page is Page.Log)
-            inLogFolder?.Focus();
+            inLogFolder?.Focus(focusAs);
         if (_page is Page.Settings)
-            inClipsFolder?.Focus();
+            inClipsFolder?.Focus(focusAs);
 
         RefreshPage();
         LetGoOfPicturesNothingShows();
