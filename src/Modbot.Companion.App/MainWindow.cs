@@ -27,6 +27,9 @@ internal enum Page
     /// <summary>The pairing instructions. Reached from Servers, not from the sidebar.</summary>
     AddServer,
     Events,
+
+    /// <summary>Every setting of the headset and the desktop overlay.</summary>
+    Overlay,
     SteamVr,
     Log,
     Settings,
@@ -221,7 +224,7 @@ public sealed partial class MainWindow : Window
                 _actions.SetDebugPage(_debugPageBox.IsChecked == true);
         };
 
-        _overlayOnBox = Ui.CardSwitch(new CheckBox(), "Overlay");
+        _overlayOnBox = Ui.CardSwitch(new CheckBox(), "Headset overlay");
         _overlayOnBox.IsCheckedChanged += (_, _) =>
         {
             if (!Quiet)
@@ -602,6 +605,8 @@ public sealed partial class MainWindow : Window
         NavItem(Page.Servers, "Servers", _snapshot.Servers.Count == 0 ? null : $"{_snapshot.Servers.Count}");
         NavItem(Page.Events, "Audit Log", _snapshot.Events.Count == 0 ? null : $"{_snapshot.Events.Count}");
 
+        NavItem(Page.Overlay, "Overlay", null);
+
         // "on" is the panel actually up in a headset; "off" is the switch. Between them sits the
         // ordinary case -- switched on, SteamVR not running -- which says nothing, because it is
         // what most of the day looks like and a badge for it would mean nothing.
@@ -729,6 +734,8 @@ public sealed partial class MainWindow : Window
         var ignored = _page switch
         {
             Page.Events => Parts.Log | Parts.Overlays | Parts.Settings | Parts.Shared,
+            Page.Overlay => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared | Parts.PanelStatus
+                | Parts.DesktopOverlay,
             Page.SteamVr => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared | Parts.PanelStatus,
             Page.Log => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
             Page.Settings => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
@@ -752,12 +759,13 @@ public sealed partial class MainWindow : Window
         /// <summary>The events. The Events page shows them; every other page shows only how many, in the sidebar.</summary>
         Events = 2,
 
-        /// <summary>The three panels. The SteamVR page shows two and the Settings page refreshes the third.</summary>
+        /// <summary>The three panels. The SteamVR and Overlay pages show the headset's two.</summary>
         Overlays = 4,
 
         /// <summary>
-        /// Everything the Settings page keeps controls for, and puts into them on every tick, and
-        /// the log folder, which the Log page does the same with.
+        /// Everything the Settings page keeps controls for, and puts into them on every tick, the
+        /// desktop pop-ups switch, which the Overlay page does the same with, and the log folder,
+        /// which the Log page does the same with.
         /// </summary>
         Settings = 8,
 
@@ -765,17 +773,21 @@ public sealed partial class MainWindow : Window
         Servers = 16,
 
         /// <summary>
-        /// What the Overlay card shows, wherever the snapshot carries it. The Settings and SteamVR
-        /// pages put it into the card's kept controls, and no other card of theirs shows it. No
-        /// other page shows it at all.
+        /// What the Shared card shows, wherever the snapshot carries it. The Overlay page puts it
+        /// into the card's kept controls, and no other card of its own shows it. No other page
+        /// shows it at all.
         /// </summary>
         Shared = 32,
 
         /// <summary>
-        /// The headset panels' status and what the SteamVR page's sliders are at. That page puts
-        /// them in where they stand (<see cref="RefreshSteamVr"/>).
+        /// The headset panels' status and what the headset sliders are at. The SteamVR and Overlay
+        /// pages put them in where they stand (<see cref="RefreshSteamVr"/>,
+        /// <see cref="RefreshOverlayPage"/>).
         /// </summary>
         PanelStatus = 64,
+
+        /// <summary>The desktop overlay. The Overlay page refreshes its kept controls with it.</summary>
+        DesktopOverlay = 128,
     }
 
     /// <summary>
@@ -837,6 +849,9 @@ public sealed partial class MainWindow : Window
             };
         }
 
+        if (parts.HasFlag(Parts.DesktopOverlay))
+            next = next with { DesktopOverlay = drawn.DesktopOverlay };
+
         // After the overlays, which may already have been taken from the drawn page whole.
         if (parts.HasFlag(Parts.Shared))
         {
@@ -865,7 +880,7 @@ public sealed partial class MainWindow : Window
             : next;
 
     /// <summary>
-    /// The notification overlay's row with the values the Overlay card shows, and where a hand left
+    /// The notification overlay's row with the values the Shared card shows, and where a hand left
     /// the panel (which only decides whether a spot is lit), as the page was drawn with.
     /// </summary>
     private static NotifyOverlayStatus? WithDrawnShared(NotifyOverlayStatus? next, NotifyOverlayStatus? drawn)
@@ -886,10 +901,11 @@ public sealed partial class MainWindow : Window
         {
             case Page.Settings:
                 RefreshSettings();
-                SharedOverlayOn(Page.Settings).Refresh();
+                break;
+            case Page.Overlay:
+                RefreshOverlayPage();
                 break;
             case Page.SteamVr:
-                SharedOverlayOn(Page.SteamVr).Refresh();
                 RefreshSteamVr();
                 break;
             case Page.Log:
@@ -943,6 +959,9 @@ public sealed partial class MainWindow : Window
         {
             case Page.Events:
                 RenderEvents();
+                break;
+            case Page.Overlay:
+                RenderOverlayPage();
                 break;
             case Page.SteamVr:
                 RenderSteamVr();
@@ -1417,11 +1436,10 @@ public sealed partial class MainWindow : Window
             new StackPanel { Spacing = 6, Children = { _startupBox, _closeToTrayBox, _debugPageBox } },
             "General"));
 
-        // The alerts: which kinds, then the three ways of being told, in that card's column order.
+        // The alerts: which kinds, then the ways of being told that are set on this page, in that
+        // card's column order.
         _body.Children.Add(SectionHeading("Alerts"));
         _body.Children.Add(Ui.Card(NotificationFiltersCard(), "Tell me about"));
-        WireDesktopNotify();
-        _body.Children.Add(Ui.Card(null, DesktopPopUpsCardTitle, HeaderSwitch(_desktopNotifyOn)));
         _body.Children.Add(Ui.Card(NotificationsCard(), SoundCardTitle, HeaderSwitch(_bleepOn)));
         _body.Children.Add(Ui.Card(VoiceSettingsCard(), "Voice", HeaderSwitch(_voiceOn)));
 
@@ -1432,10 +1450,6 @@ public sealed partial class MainWindow : Window
         _body.Children.Add(Ui.Card(ListeningCard(), "Listening"));
         _body.Children.Add(Ui.Card(DictateCard(), DictateCardTitle));
         _body.Children.Add(Ui.Card(TalkCard(), TalkCardTitle, HeaderSwitch(_talkOn)));
-
-        _body.Children.Add(SectionHeading("Overlay"));
-        _body.Children.Add(SharedOverlayCard(Page.Settings));
-        _body.Children.Add(Ui.Card(DesktopOverlayCard(), "Desktop overlay", HeaderSwitch(_desktopOverlayOn)));
     }
 
     /// <summary>
@@ -1459,8 +1473,8 @@ public sealed partial class MainWindow : Window
         _debugPageBox.IsChecked = _snapshot.DebugPage;
         _debugPageBox.IsEnabled = !_snapshot.DebugMode;
 
+        // For the Dictate card.
         RefreshDesktopOverlayControls();
-        RefreshDesktopNotifyControls();
         RefreshVoiceControls(_snapshot.VoiceOrNone);
         RefreshNotificationControls(_snapshot.NotificationsOrDefault);
         RefreshNotificationFilterControls(_snapshot.NotificationFiltersOrDefault);
@@ -1620,37 +1634,8 @@ public sealed partial class MainWindow : Window
         _logFolderWatching.IsVisible = _logFolderBox.Text != _snapshot.LogFolder;
     }
 
-    /// <summary>The headset panel: whether it is up, what it shows, and where it sits.</summary>
-    private void RenderSteamVr()
-    {
-        var overlay = _snapshot.OverlayOrNone;
-
-        Quietly(() =>
-        {
-            _overlayOnBox.IsChecked = overlay.On;
-            _pushSpeed.Follow(_snapshot.OverlayPushSpeed);
-            _gripSensitivity.Follow(_snapshot.OverlayGripSensitivity);
-        });
-
-        RenderSteamVrStatus(overlay.On);
-
-        _body.Children.Add(SharedOverlayCard(Page.SteamVr));
-
-        // The settings stay on the page whichever way the switch is set: a moderator arranges where
-        // the panel will sit and then turns it on, not the other way round. What goes away while
-        // it is off is only what there is nothing to report on.
-        var controls = new StackPanel
-        {
-            Spacing = 12,
-            Children = { Ui.Field("Button place", ButtonPlaceChoices(_snapshot.OverlayButtonPlace)), Ui.Field("Shortcut", ShortcutChoices(_snapshot.OverlayButtonShortcut)), Ui.Field("Direction", DirectionChoices(_snapshot.OverlayButtonShortcut)), Ui.Field("Hold time", HoldChoices(_snapshot.OverlayButtonShortcut)), _pushSpeed.Build("Push speed"), _gripSensitivity.Build("Grip sensitivity") },
-        };
-
-        _body.Children.Add(Ui.Card(controls, "SteamVR", HeaderSwitch(_overlayOnBox)));
-
-        _body.Children.Add(Ui.Card(PlacementControls(overlay.PlacementOrDefault, overlay.Holding), "Placement"));
-
-        RenderNotificationOverlay();
-    }
+    /// <summary>The SteamVR page: whether the headset panel is up, and what it shows.</summary>
+    private void RenderSteamVr() => RenderSteamVrStatus(_snapshot.OverlayOrNone.On);
 
     /// <summary>Where the show and hide button sits: the corner of the view, or the left wrist.</summary>
     private Control ButtonPlaceChoices(ButtonPlace place)

@@ -9,9 +9,9 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The Settings page's desktop cards: whether the overlay and the notification overlay run, and
-/// the shortcuts, with Dictate's on a card of its own. What they share with the headset is on the
-/// Overlay card.
+/// The desktop overlay's controls: whether the overlay and its pop-ups run, and the overlay's
+/// shortcut, on the Overlay page, and Dictate's shortcut on a card of its own on the Settings
+/// page. What they share with the headset is on the Shared card.
 /// </summary>
 /// <remarks>
 /// <para>The shortcut is recorded by pressing it. Storing it spelled the way the window's own keys
@@ -178,8 +178,9 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// What the card says right now, put into its controls. Called from the Settings page's own
-    /// refresh, which has already stopped the controls answering back, so this one does not.
+    /// What the Desktop and Dictate cards say right now, put into their controls. Called from the
+    /// Overlay and Settings pages' refreshes, which have already stopped the controls answering
+    /// back, so this one does not.
     /// </summary>
     private void RefreshDesktopOverlayControls()
     {
@@ -270,8 +271,6 @@ public sealed partial class MainWindow
 
     // The pop-ups on a monitor: their own switch. Built once and kept, like everything else on this
     // page.
-    internal const string DesktopPopUpsCardTitle = "Desktop pop-ups";
-
     private readonly CheckBox _desktopNotifyOn = new();
 
     private bool _desktopNotifyWired;
@@ -285,7 +284,8 @@ public sealed partial class MainWindow
 
         _desktopNotifyWired = true;
 
-        Ui.CardSwitch(_desktopNotifyOn, DesktopPopUpsCardTitle);
+        _desktopNotifyOn.Content = Ui.Text("Desktop", Ui.T.Density.TextSmall, Ui.T.TextBrush);
+        _desktopNotifyOn.Tag = new SwitchMark("Desktop pop-ups");
 
         _desktopNotifyOn.IsCheckedChanged += (_, _) =>
         {

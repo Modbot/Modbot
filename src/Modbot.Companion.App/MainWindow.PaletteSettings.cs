@@ -16,7 +16,10 @@ internal sealed record FieldMark(TextBlock Label, Control Input);
 /// <summary>An uppercase label's text as it was written. See <see cref="Ui.Label"/>.</summary>
 internal sealed record LabelMark(string Text);
 
-/// <summary>A card header's on/off switch and what the palette calls it. See <see cref="Ui.CardSwitch"/>.</summary>
+/// <summary>
+/// An on/off switch and what the palette calls it: a card header's (<see cref="Ui.CardSwitch"/>),
+/// or one in a card whose words alone do not say what it turns on.
+/// </summary>
 internal sealed record SwitchMark(string Named);
 
 /// <summary>One thing on a settings page the palette can jump to. No label means the card itself.</summary>
@@ -34,24 +37,20 @@ public sealed partial class MainWindow
     // The setting last jumped to, while its card is highlighted; null at any other time.
     private Jump? _jump;
 
-    /// <summary>Every titled card on the Settings, SteamVR and VRChat log pages, and the settings on each.</summary>
+    /// <summary>
+    /// Every titled card on the Settings, Overlay, SteamVR and VRChat log pages, and the settings
+    /// on each.
+    /// </summary>
     internal IReadOnlyList<SettingEntry> SettingsIndex()
     {
         var entries = new List<SettingEntry>();
 
-        // The Overlay card is on both pages and listed once: on the SteamVR page when that one is
-        // open, so a jump stays there, and on the Settings page otherwise.
-        var sharedHome = _page is Page.SteamVr ? Page.SteamVr : Page.Settings;
-
-        foreach (var page in new[] { Page.Settings, Page.SteamVr, Page.Log })
+        foreach (var page in new[] { Page.Settings, Page.Overlay, Page.SteamVr, Page.Log })
         {
             ReadPage(page, drawn =>
             {
                 foreach (var (title, card) in CardsIn(drawn))
                 {
-                    if (title == SharedOverlayCardTitle && page != sharedHome)
-                        continue;
-
                     entries.Add(new SettingEntry(page, title, null));
                     entries.AddRange(SettingsIn(card)
                         .Where(s => s.Label.Length > 0)
@@ -94,6 +93,11 @@ public sealed partial class MainWindow
                 {
                     RenderLog();
                     RefreshLog();
+                }
+                else if (page is Page.Overlay)
+                {
+                    RenderOverlayPage();
+                    RefreshOverlayPage();
                 }
                 else
                 {
@@ -196,6 +200,7 @@ public sealed partial class MainWindow
     /// <summary>A page that has settings, as the sidebar calls it.</summary>
     private static string PageName(Page page) => page switch
     {
+        Page.Overlay => "Overlay",
         Page.SteamVr => "SteamVR",
         Page.Log => "VRChat log",
         _ => "Settings",

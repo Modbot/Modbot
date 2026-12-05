@@ -6,40 +6,31 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The Overlay card, on the Settings page and on the SteamVR page: what the headset and the desktop
-/// share.
+/// The Shared card on the Overlay page: what the headset and the desktop share.
 /// </summary>
 /// <remarks>
-/// <para>One class, kept once for each page. One set of controls for both would not do: the
-/// <c>Ctrl+K</c> palette draws the page that is not open into a spare panel, which would take the
-/// controls out of the open card.</para>
-/// <para>The card is put into its kept controls by <see cref="SharedOverlayCopy.Refresh"/>, on
-/// every tick, and neither page is built again for these values
-/// (<see cref="Parts.Shared"/>), so a slider being dragged is not cut short. None of it is ever
-/// disabled: the values are saved whether or not either overlay is on.</para>
+/// The card is put into its kept controls by <see cref="SharedOverlayControls.Refresh"/>, on every
+/// tick, and the page is not built again for these values (<see cref="Parts.Shared"/>), so a
+/// slider being dragged is not cut short. None of it is ever disabled: the values are saved whether
+/// or not either overlay is on.
 /// </remarks>
 public sealed partial class MainWindow
 {
-    internal const string SharedOverlayCardTitle = "Overlay";
+    internal const string SharedOverlayCardTitle = "Shared";
 
-    private SharedOverlayCopy? _settingsSharedOverlay;
-    private SharedOverlayCopy? _steamVrSharedOverlay;
+    private SharedOverlayControls? _sharedOverlay;
 
-    private SharedOverlayCopy SharedOverlayOn(Page page) => page is Page.SteamVr
-        ? _steamVrSharedOverlay ??= new SharedOverlayCopy(this)
-        : _settingsSharedOverlay ??= new SharedOverlayCopy(this);
-
-    /// <summary>A page's copy of the card, filled in.</summary>
-    private Control SharedOverlayCard(Page page)
+    /// <summary>The card, filled in.</summary>
+    private Control SharedOverlayCard()
     {
-        var copy = SharedOverlayOn(page);
-        var content = copy.Build();
-        copy.Refresh();
+        _sharedOverlay ??= new SharedOverlayControls(this);
+        var content = _sharedOverlay.Build();
+        _sharedOverlay.Refresh();
         return Ui.Card(content, SharedOverlayCardTitle);
     }
 
-    /// <summary>One page's controls for the card, built once and put back on every build.</summary>
-    private sealed class SharedOverlayCopy
+    /// <summary>The card's controls, built once and put back on every build.</summary>
+    private sealed class SharedOverlayControls
     {
         private readonly MainWindow _window;
         private readonly CheckBox _editMode = new();
@@ -54,7 +45,7 @@ public sealed partial class MainWindow
 
         private readonly Dictionary<ScreenSpot, Button> _spots = [];
 
-        public SharedOverlayCopy(MainWindow window)
+        public SharedOverlayControls(MainWindow window)
         {
             _window = window;
 

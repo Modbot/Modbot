@@ -1,20 +1,21 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.Presentation;
 
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The notification overlay's card on the SteamVR page: the switch, where in the view the panel
-/// sits and how big it is. The spot, the opacity and how long a pop-up stays are on the Overlay
-/// card.
+/// The Pop-ups card on the Overlay page: the headset's switch, where in the view its pop-up panel
+/// sits and how big it is, and the desktop's switch. The spot, the opacity and how long a pop-up
+/// stays are on the Shared card.
 /// </summary>
 /// <remarks>
 /// <para>Its own file because the two overlays are two things with two sets of settings, and the
 /// window is long enough already.</para>
-/// <para>The settings stay on the page whichever way the switch is set. A moderator setting up for
+/// <para>The settings stay on the page whichever way each switch is set. A moderator setting up for
 /// the first time arranges where the pop-ups will appear and then turns them on, and the way to do
 /// that used to be to turn them on, arrange them, and turn them off again (two overlay modes
 /// design §6.1).</para>
@@ -23,7 +24,7 @@ public sealed partial class MainWindow
 {
     // Built once and re-attached on every render, like the other switches and sliders: the window
     // redraws on a timer, and a control rebuilt every second loses the click or the drag on it.
-    internal const string HeadsetPopUpsCardTitle = "Headset pop-ups";
+    internal const string PopUpsCardTitle = "Pop-ups";
 
     private readonly CheckBox _notifyOnBox = new();
     private SliderRow _notifyAcross = null!;
@@ -38,12 +39,13 @@ public sealed partial class MainWindow
 
     private NotifyOverlaySettings NotifySettings => _snapshot.NotifyOverlayOrNone.SettingsOrDefault;
 
-    /// <summary>The Headset pop-ups card, added to the page under the main overlay's.</summary>
-    private void RenderNotificationOverlay()
+    /// <summary>The Pop-ups card, the last one on the Overlay page.</summary>
+    private void RenderPopUpsCard()
     {
         var settings = NotifySettings;
 
         WireNotifyControls();
+        WireDesktopNotify();
 
         Quietly(() =>
         {
@@ -54,7 +56,13 @@ public sealed partial class MainWindow
         _notifyPill = new Border();
         _notifyStatus = new StackPanel { Spacing = 12 };
 
-        var lines = new StackPanel { Spacing = 12, Children = { _notifyStatus } };
+        // Both switches are kept, so each comes out of the last build's row before going into this one.
+        DetachFromParent(_notifyOnBox);
+        DetachFromParent(_desktopNotifyOn);
+
+        // The headset's switch and pill, then everything that is the headset's alone under them.
+        _notifyPill.VerticalAlignment = VerticalAlignment.Center;
+        var lines = new StackPanel { Spacing = 12, Children = { Ui.WithStatus(_notifyOnBox, _notifyPill), _notifyStatus } };
 
         lines.Children.Add(_notifyAcross.Build("Across"));
         lines.Children.Add(_notifyDown.Build("Down"));
@@ -73,16 +81,10 @@ public sealed partial class MainWindow
         });
         lines.Children.Add(reset);
 
-        // The pill and then the switch, both in the card's header.
-        _notifyPill.VerticalAlignment = VerticalAlignment.Center;
-        var head = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 12,
-            Children = { _notifyPill, HeaderSwitch(_notifyOnBox) },
-        };
+        lines.Children.Add(Ui.Hairline());
+        lines.Children.Add(_desktopNotifyOn);
 
-        _body.Children.Add(Ui.Card(lines, HeadsetPopUpsCardTitle, head));
+        _body.Children.Add(Ui.Card(lines, PopUpsCardTitle));
 
         // Filled now as well as on each refresh: until it is, the pill and the status are empty.
         FillNotifyStatus();
@@ -139,7 +141,9 @@ public sealed partial class MainWindow
         _notifyDistance = NotifySlider(NotifyOverlaySettings.MinDistance, NotifyOverlaySettings.MaxDistance, 0.05, (s, v) => s with { Distance = (float)v });
         _notifyWidth = NotifySlider(NotifyOverlaySettings.MinWidth, NotifyOverlaySettings.MaxWidth, 0.05, (s, v) => s with { Width = (float)v });
 
-        Ui.CardSwitch(_notifyOnBox, HeadsetPopUpsCardTitle);
+        // Named for Ctrl K, where "Headset" alone would not say what it turns on.
+        _notifyOnBox.Content = Ui.Text("Headset", Ui.T.Density.TextSmall, Ui.T.TextBrush);
+        _notifyOnBox.Tag = new SwitchMark("Headset pop-ups");
         _notifyOnBox.IsCheckedChanged += (_, _) =>
         {
             if (!Quiet)

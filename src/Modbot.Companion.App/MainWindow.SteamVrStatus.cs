@@ -12,7 +12,7 @@ namespace Modbot.Companion.App;
 /// </summary>
 /// <remarks>
 /// The numbers change about once a second while the panel draws. So the block is filled where it
-/// stands, and so is the notification overlay's status on its card
+/// stands, and so is the headset pop-ups' status on the Overlay page
 /// (<see cref="Parts.PanelStatus"/>): a page built again for them would cut a slider drag short.
 /// </remarks>
 public sealed partial class MainWindow
@@ -108,31 +108,14 @@ public sealed partial class MainWindow
             _steamVrShowing.Children.Add(Line("Pinned sample", pinned));
     }
 
-    /// <summary>
-    /// The SteamVR page's parts that are put in where they stand: both panels' status, and the
-    /// sliders, so that saving what one is dragged to does not build the page again under the hand.
-    /// </summary>
-    private void RefreshSteamVr()
-    {
-        var placement = _snapshot.OverlayOrNone.PlacementOrDefault;
-
-        Quietly(() =>
-        {
-            _pushSpeed.Follow(_snapshot.OverlayPushSpeed);
-            _gripSensitivity.Follow(_snapshot.OverlayGripSensitivity);
-            _widthSlider.Follow(placement.Width);
-            _curveSlider.Follow(placement.Curve);
-            FollowNotifySliders();
-        });
-
-        FillSteamVrStatus();
-        FillNotifyStatus();
-    }
+    /// <summary>The SteamVR page's part that is put in where it stands: the main panel's status.</summary>
+    private void RefreshSteamVr() => FillSteamVrStatus();
 
     /// <summary>
-    /// <paramref name="next"/> with what <see cref="RefreshSteamVr"/> puts in taken from the
-    /// snapshot the page was drawn from. What changes a control is left to be compared: either
-    /// switch, what the panel is fixed to, and what is holding it.
+    /// <paramref name="next"/> with what <see cref="RefreshSteamVr"/> and
+    /// <see cref="RefreshOverlayPage"/> put in taken from the snapshot the page was drawn from.
+    /// What changes a control is left to be compared: either switch, what the panel is fixed to,
+    /// and what is holding it.
     /// </summary>
     private static CompanionAppSnapshot IgnoringPanelStatus(CompanionAppSnapshot next, CompanionAppSnapshot drawn)
         => next with

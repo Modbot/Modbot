@@ -139,6 +139,7 @@ public sealed partial class MainWindow
 
             // The page was called Events until 2026-09-26; the old keys still go there, unlisted.
             new("g e", "Audit Log", ShortcutGroup.GoTo, () => GoTo(Page.Events), Hidden: true),
+            new("g o", "Overlay", ShortcutGroup.GoTo, () => GoTo(Page.Overlay)),
             new("g v", "SteamVR", ShortcutGroup.GoTo, () => GoTo(Page.SteamVr)),
             new("g t", "Settings", ShortcutGroup.GoTo, () => GoTo(Page.Settings)),
             new("g l", "VRChat log", ShortcutGroup.GoTo, () => GoTo(Page.Log)),
@@ -360,6 +361,7 @@ public sealed partial class MainWindow
         {
             (Page.Servers, "Servers"),
             (Page.Events, "Audit Log"),
+            (Page.Overlay, "Overlay"),
             (Page.SteamVr, "SteamVR"),
             (Page.Settings, "Settings"),
             (Page.Log, "VRChat log"),
@@ -419,9 +421,12 @@ public sealed partial class MainWindow
                     yield return new PaletteItem(group, "Clear filters", null, () => SetFilters(EventFilterSet.Empty));
                 break;
 
+            case Page.Overlay:
+                yield return new PaletteItem(group, "Bring to me", null, _actions.PutOverlayBack);
+                break;
+
             case Page.SteamVr:
                 yield return new PaletteItem(group, "Look for SteamVR now", null, _actions.AttachSteamVr);
-                yield return new PaletteItem(group, "Bring to me", null, _actions.PutOverlayBack);
                 break;
 
             case Page.Settings:
