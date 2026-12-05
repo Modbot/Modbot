@@ -220,7 +220,7 @@ public sealed partial class MainWindow
     }
 
     private static string KeyCaption(string? key, bool waiting)
-        => waiting ? "Press the keys" : key is null ? "Record" : TalkKeys.Describe(key);
+        => waiting ? "Press the keys" : key is null ? "Set keys" : TalkKeys.Describe(key);
 
     private Control TalkKeyRow(string label, TalkKeySlot slot) => Ui.Field(label, new StackPanel
     {

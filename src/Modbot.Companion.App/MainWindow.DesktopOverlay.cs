@@ -197,7 +197,7 @@ public sealed partial class MainWindow
 
         _dictateShortcutText.Text = _capturingDictateShortcut
             ? "Press the keys"
-            : desktop.Settings.DictateShortcutOrNone is { } dictateKeys ? KeyTokens.Describe(dictateKeys) : "Record";
+            : desktop.Settings.DictateShortcutOrNone is { } dictateKeys ? KeyTokens.Describe(dictateKeys) : "Set keys";
         _dictateShortcutClear.IsVisible = desktop.Settings.DictateShortcutOrNone is not null;
         _dictateShortcut.IsEnabled = desktop.Settings.On;
         _dictateShortcutClear.IsEnabled = desktop.Settings.On;
