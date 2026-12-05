@@ -24,7 +24,7 @@ public abstract record RemoteCommand
     /// <summary>The thumbstick on the main panel's list for about this many rows' worth of polls; negative is up.</summary>
     public sealed record ScrollPanel(int Rows, double X, double Y) : RemoteCommand;
 
-    /// <summary><strong>Put it back in front of me</strong>.</summary>
+    /// <summary><strong>Bring to me</strong>.</summary>
     public sealed record PutBack : RemoteCommand;
 
     /// <summary>One test event, as the Debug page's Send.</summary>

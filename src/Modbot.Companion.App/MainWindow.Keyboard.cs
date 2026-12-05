@@ -421,7 +421,7 @@ public sealed partial class MainWindow
 
             case Page.SteamVr:
                 yield return new PaletteItem(group, "Look for SteamVR now", null, _actions.AttachSteamVr);
-                yield return new PaletteItem(group, "Put it back", null, _actions.PutOverlayBack);
+                yield return new PaletteItem(group, "Bring to me", null, _actions.PutOverlayBack);
                 break;
 
             case Page.Settings:

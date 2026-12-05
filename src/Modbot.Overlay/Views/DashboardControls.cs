@@ -50,7 +50,7 @@ public static class DashboardControls
             OverlayAnchor.RightHand => "Right wrist",
             _ => "Room",
         },
-        DashboardTarget.PutBack => "Put it back in front of me",
+        DashboardTarget.PutBack => "Bring to me",
         DashboardTarget.Spot spot => NotifyOverlaySettings.Name(spot.Where),
         DashboardTarget.PopUp tick => NotificationFilters.Label(tick.Kind),
         DashboardTarget.Step step => SliderName(step.Which) + (step.By < 0 ? " -" : " +"),

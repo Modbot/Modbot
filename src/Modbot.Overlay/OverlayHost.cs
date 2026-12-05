@@ -385,7 +385,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     public bool HeadTracked => _lastTracking.Head != Pose.Identity;
 
     /// <summary>
-    /// <strong>Put it back in front of me</strong>: the panel goes to <paramref name="placement"/>,
+    /// <strong>Bring to me</strong>: the panel goes to <paramref name="placement"/>,
     /// is shown again if it was hidden, and draws its card for <see cref="PutBackShowsFor"/> even
     /// when there is nothing to say, so it can be found. UI thread only.
     /// </summary>

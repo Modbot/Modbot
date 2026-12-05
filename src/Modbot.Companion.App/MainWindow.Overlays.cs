@@ -61,7 +61,7 @@ public sealed partial class MainWindow
         lines.Children.Add(_notifyDistance.Build("Distance"));
         lines.Children.Add(_notifyWidth.Build("Width"));
 
-        var reset = Ui.Button("Put it back");
+        var reset = Ui.Button("Bring to me");
         // Where the panel was put is what goes back; the spot, the time and the opacity are the
         // desktop's too and stay as they are.
         reset.Click += (_, _) => _actions.SetNotifyOverlay(NotifyOverlaySettings.Default with

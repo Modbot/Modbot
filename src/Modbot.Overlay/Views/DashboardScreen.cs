@@ -88,7 +88,7 @@ public abstract record DashboardTarget
     /// <summary>One of the main panel's anchors.</summary>
     public sealed record FixTo(OverlayAnchor Anchor) : DashboardTarget;
 
-    /// <summary><strong>Put it back in front of me</strong>, for the main panel.</summary>
+    /// <summary><strong>Bring to me</strong>, for the main panel.</summary>
     public sealed record PutBack : DashboardTarget;
 
     /// <summary>One of the notification overlay's six places on the screen.</summary>

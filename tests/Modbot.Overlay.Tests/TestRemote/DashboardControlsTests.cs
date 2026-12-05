@@ -72,7 +72,7 @@ public class DashboardControlsTests
             Assert.Contains(controls, c => c is { Label: "Overlay on", Kind: "switch", On: true });
             Assert.Contains(controls, c => c is { Label: "Show Modbot button", Kind: "switch", On: true });
             Assert.Contains(controls, c => c is { Label: "Head", Kind: "choice", On: true });
-            Assert.Contains(controls, c => c is { Label: "Put it back in front of me", Kind: "button" });
+            Assert.Contains(controls, c => c is { Label: "Bring to me", Kind: "button" });
             Assert.Contains(controls, c => c is { Label: "Width", Kind: "slider", Value: not null });
             Assert.Contains(controls, c => c is { Label: "Width +", Kind: "step" });
             Assert.All(controls, c => Assert.True(c.Bounds.Width > 0 && c.Bounds.Height > 0));
@@ -115,7 +115,7 @@ public class DashboardControlsTests
             host.PutBackPressed += () => putBack++;
 
             DashboardControls.Press(host, "Left wrist");
-            DashboardControls.Press(host, "Put it back in front of me");
+            DashboardControls.Press(host, "Bring to me");
 
             Assert.Equal(OverlayAnchor.LeftHand, anchor);
             Assert.Equal(1, putBack);

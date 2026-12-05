@@ -106,7 +106,7 @@ public sealed record OverlayPlacement(
     public float Side => Width * Longest;
 
     /// <summary>
-    /// Where <strong>Put it back in front of me</strong> puts the panel: on the head, straight
+    /// Where <strong>Bring to me</strong> puts the panel: on the head, straight
     /// ahead at 0.8 m, its middle 0.15 m below the eyes, at the ordinary width, flat, unlocked and
     /// not click-through. The app puts the shared opacity into it.
     /// </summary>

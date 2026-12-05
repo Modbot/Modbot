@@ -141,7 +141,7 @@ public sealed class DashboardHost : IDisposable
     /// <summary>One of <strong>Fixed to</strong>'s choices was pressed.</summary>
     public event Action<OverlayAnchor>? AnchorChosen;
 
-    /// <summary><strong>Put it back in front of me</strong> was pressed.</summary>
+    /// <summary><strong>Bring to me</strong> was pressed.</summary>
     public event Action? PutBackPressed;
 
     /// <summary>The notification overlay's switch or a slider changed it.</summary>

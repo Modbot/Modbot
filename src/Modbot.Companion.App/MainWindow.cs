@@ -1727,7 +1727,7 @@ public sealed partial class MainWindow : Window
             anchors.Children.Add(button);
         }
 
-        var reset = Ui.Button("Put it back");
+        var reset = Ui.Button("Bring to me");
         reset.Click += (_, _) => _actions.PutOverlayBack();
 
         var lines = new StackPanel
@@ -1879,7 +1879,7 @@ public sealed record MainWindowActions(
     public Action<bool> SetOverlayOn { get; init; } = _ => { };
 
     /// <summary>
-    /// The SteamVR page's <strong>Put it back</strong>: the panel switched on, shown,
+    /// The SteamVR page's <strong>Bring to me</strong>: the panel switched on, shown,
     /// and put straight ahead with nothing that could hide it.
     /// </summary>
     public Action PutOverlayBack { get; init; } = () => { };

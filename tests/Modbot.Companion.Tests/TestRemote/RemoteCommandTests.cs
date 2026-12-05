@@ -38,11 +38,11 @@ public class RemoteCommandTests
     [Fact]
     public void PressTakesOneLabelQuotedWhenItHasSpaces()
     {
-        Assert.Equal(new RemoteCommand.Press("Put it back in front of me"), Ok("press \"Put it back in front of me\""));
+        Assert.Equal(new RemoteCommand.Press("Bring to me"), Ok("press \"Bring to me\""));
         Assert.Equal(new RemoteCommand.Press("Head"), Ok("press Head"));
 
         Fails("press");
-        Fails("press Put it back");
+        Fails("press Bring to me");
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public class RemoteCommandTests
     [Fact]
     public void WordsSplitOnSpacesAndKeepQuotedOnes()
     {
-        Assert.Equal(["press", "Put it back", "x"], RemoteCommands.Words("press  \"Put it back\" x"));
+        Assert.Equal(["press", "Bring to me", "x"], RemoteCommands.Words("press  \"Bring to me\" x"));
         Assert.Equal(["event", "joined", ""], RemoteCommands.Words("event joined \"\""));
     }
 }

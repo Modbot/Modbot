@@ -4746,7 +4746,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// <strong>Put it back in front of me</strong>, from the SteamVR page, the command palette or
+    /// <strong>Bring to me</strong>, from the SteamVR page, the command palette or
     /// the SteamVR dashboard tab: the "I cannot find my panel" button.
     /// </summary>
     /// <remarks>

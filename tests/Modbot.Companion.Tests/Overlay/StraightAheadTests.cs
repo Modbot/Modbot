@@ -3,7 +3,7 @@ using Modbot.Companion.Overlay;
 namespace Modbot.Companion.Tests.Overlay;
 
 /// <summary>
-/// Where <strong>Put it back in front of me</strong> puts the panel. It is the button for a panel
+/// Where <strong>Bring to me</strong> puts the panel. It is the button for a panel
 /// nobody can find, so nothing it leaves behind may hide or strand the panel.
 /// </summary>
 public class StraightAheadTests

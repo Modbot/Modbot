@@ -6,7 +6,7 @@ using Modbot.Overlay.Views;
 namespace Modbot.Overlay.Tests;
 
 /// <summary>
-/// <strong>Put it back in front of me</strong>, at the host: the panel goes straight ahead, is
+/// <strong>Bring to me</strong>, at the host: the panel goes straight ahead, is
 /// shown again if it was hidden, and draws its card for a few seconds even where it would
 /// otherwise draw nothing.
 /// </summary>
