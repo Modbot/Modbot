@@ -1245,19 +1245,22 @@ public sealed partial class MainWindow : Window
             }
         };
 
+        // The box takes what the button leaves, so the two stay on one row at any width.
+        var paste = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = 8,
+            Children = { _pasteBox, use },
+        };
+        Grid.SetColumn(use, 1);
+
         var body = new StackPanel
         {
             Spacing = 12,
             Children =
             {
                 open,
-                Ui.Field("Pairing token", _pasteBox),
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 8,
-                    Children = { use },
-                },
+                paste,
                 _pairingMessage,
             },
         };

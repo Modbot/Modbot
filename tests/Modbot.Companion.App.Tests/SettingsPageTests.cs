@@ -1288,7 +1288,10 @@ public sealed class SettingsPageTests
             });
 
             Assert.Equal(["Pair with a server", "Cat Lounge", "Dog Park"], harness.CardTitles());
-            Assert.Contains("Pairing token", harness.Headings());
+            // The box says what goes in it, so it has no label, and its button is on its row.
+            var box = Assert.Single(harness.Card("Pair with a server").GetLogicalDescendants().OfType<TextBox>());
+            Assert.Single(Assert.IsType<Grid>(box.Parent).Children.OfType<Button>());
+            Assert.DoesNotContain("Pairing token", harness.Headings());
         });
     }
 
