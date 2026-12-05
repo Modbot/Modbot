@@ -22,13 +22,13 @@ internal static partial class Surfaces
     private const double SettingsWindowHeight = 4000;
 
     /// <summary>How tall the main window is made for the whole Alerts tile: the page, with little left under it.</summary>
-    private const double AlertsPageHeight = 1700;
+    private const double AlertsPageHeight = 1800;
 
     /// <summary>How tall the main window is made for the whole Settings tile: the page, with little left under it.</summary>
-    private const double SettingsPageHeight = 1600;
+    private const double SettingsPageHeight = 1380;
 
     /// <summary>How tall the main window is made for the Overlay page, which scrolls at the usual height.</summary>
-    private const double OverlayWindowHeight = 1420;
+    private const double OverlayWindowHeight = 1460;
 
     /// <summary>
     /// Adds what draws the companion app's tiles of <see cref="Names"/>: the real main window, shown
