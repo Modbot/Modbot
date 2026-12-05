@@ -23,9 +23,6 @@ namespace Modbot.Companion.App;
 internal enum Page
 {
     Servers,
-
-    /// <summary>The pairing instructions. Reached from Servers, not from the sidebar.</summary>
-    AddServer,
     Events,
 
     /// <summary>Every setting of the headset and the desktop overlay.</summary>
@@ -128,10 +125,6 @@ public sealed partial class MainWindow : Window
     private readonly Border _pairingCard;
     private readonly TextBox _pasteBox;
     private readonly TextBlock _pairingMessage;
-
-    // Set while the open Servers page has been the pairing card, so that what a pairing made there
-    // said stays on it once the card gives way to the server cards. Forgotten on leaving the page.
-    private bool _pairingFromEmptyPage;
 
     // Built once for the same reason: a switch rebuilt every second can lose the click on it.
     private readonly CheckBox _startupBox;
@@ -690,8 +683,6 @@ public sealed partial class MainWindow : Window
 
         CancelTalkCapture();
         CancelDictateShortcutCapture();
-        if (page != Page.Servers)
-            _pairingFromEmptyPage = false;
 
         _page = page;
         RenderPage();
@@ -972,9 +963,6 @@ public sealed partial class MainWindow : Window
             case Page.Settings:
                 RenderSettings();
                 break;
-            case Page.AddServer:
-                RenderAddServer();
-                break;
             case Page.Credits:
                 RenderCredits();
                 break;
@@ -1056,7 +1044,7 @@ public sealed partial class MainWindow : Window
     };
 
 /// <summary>
-    /// One small card per paired server, and the way to add another.
+    /// The pairing card, then one small card per paired server.
     /// </summary>
     /// <remarks>
     /// The card is the group: its icon, its name, and whether reporting is working. The counts
@@ -1066,54 +1054,14 @@ public sealed partial class MainWindow : Window
     /// </remarks>
     private void RenderServers()
     {
-        // Nothing paired yet: pairing is the one thing to do, so its card is the page.
-        if (_snapshot.Servers.Count == 0)
-        {
-            _pairingFromEmptyPage = true;
-            DetachFromParent(_pairingCard);
-            _body.Children.Add(_pairingCard);
-            return;
-        }
-
-        var add = Ui.Button("Add a server", primary: true);
-        add.Click += (_, _) => GoTo(Page.AddServer);
-
-        _body.Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(0, 0, 0, 4),
-            Children = { add },
-        });
-
-        if (_pairingFromEmptyPage && _snapshot.LastPairing is { Kind: PairingNoticeKind.Succeeded } paired)
-        {
-            var said = Ui.Dim(paired.Message);
-            said.Foreground = Ui.T.OkBrush;
-            _body.Children.Add(said);
-        }
+        DetachFromParent(_pairingCard);
+        _body.Children.Add(_pairingCard);
 
         var cards = new WrapPanel { ItemSpacing = 12, LineSpacing = 12 };
         foreach (var server in _snapshot.Servers)
             cards.Children.Add(ServerCard(server));
 
         _body.Children.Add(cards);
-    }
-
-    /// <summary>The pairing instructions, on a screen of their own, with the way back.</summary>
-    private void RenderAddServer()
-    {
-        var back = Ui.Button("Back to servers");
-        back.Click += (_, _) => GoTo(Page.Servers);
-
-        _body.Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(0, 0, 0, 4),
-            Children = { back },
-        });
-
-        DetachFromParent(_pairingCard);
-        _body.Children.Add(_pairingCard);
     }
 
     /// <summary>
