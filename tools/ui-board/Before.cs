@@ -80,7 +80,8 @@ internal static class Before
             .Select(n => tabs.Find(t => Holds(t, n)))
             .FirstOrDefault(t => t is not null) ?? tabs[0];
 
-        var side = word == "companion" ? Side.Companion : id.Contains("-vr") ? Side.Vr : Side.Desktop;
+        // A headset id ends in -vr or -vr-vrchat; -desktop-vrchat holds "-vr" too.
+        var side = word == "companion" ? Side.Companion : Regex.IsMatch(id, "-vr(-vrchat)?$") ? Side.Vr : Side.Desktop;
         var surface = Surface(id);
         var colours = word == "companion" ? ""
             : id.EndsWith("-vrchat", StringComparison.Ordinal) ? Names.VRChatColours

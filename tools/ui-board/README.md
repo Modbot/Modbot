@@ -57,7 +57,8 @@ photographed, so their own top strip and frame are there. The companion tiles ar
   A before set saved without places puts it by its neighbours and names it from its file name.
 - **Same size**: a tile's before and now boxes are as wide as the wider picture and as tall as the taller one, so a
   flip moves nothing, also with a picture enlarged.
-- **Changed** in a caption marks a tile whose before and now pictures differ, new and removed ones included.
+- **Changed** in a caption marks a tile whose before and now pictures differ, new ones included. A removed tile, or
+  one that failed to draw, has no picture today and is not marked.
 - **Save as before** replaces the before pictures with the current ones, after asking. The page shows them once
   the tool has drawn again, a few seconds later. It needs `--watch` running, and works only from the board's own
   page on this PC.

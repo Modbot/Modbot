@@ -143,7 +143,7 @@ internal static class Board
         body.Append("<header><h1>Modbot UI board</h1><span class=\"version\">Version <span id=\"version\">%VERSION%</span></span>\n<nav class=\"tabs\">");
 
         foreach (var tab in tabs)
-            body.Append("<button type=\"button\" data-tab=\"").Append(Slug(tab.Name)).Append("\">").Append(Html(tab.Name)).Append("</button>");
+            body.Append("<button type=\"button\" data-tab=\"").Append(Html(Slug(tab.Name))).Append("\">").Append(Html(tab.Name)).Append("</button>");
 
         body.Append("</nav>\n<nav class=\"looks\">")
             .Append("<button type=\"button\" data-look=\"modbot\">").Append(Html(Names.ModbotColours)).Append("</button>")
@@ -158,7 +158,7 @@ internal static class Board
 
         foreach (var tab in tabs)
         {
-            body.Append("<section class=\"page\" data-tab=\"").Append(Slug(tab.Name)).Append("\" data-percent=\"").Append(tab.DefaultPercent).Append("\">\n");
+            body.Append("<section class=\"page\" data-tab=\"").Append(Html(Slug(tab.Name))).Append("\" data-percent=\"").Append(tab.DefaultPercent).Append("\">\n");
 
             foreach (var row in tab.Rows)
             {
@@ -174,8 +174,8 @@ internal static class Board
                         var old = before.GetValueOrDefault(tile.Id);
                         var now = drawn.GetValueOrDefault(tile.Id);
 
-                        // With no before pictures at all there is nothing to differ from.
-                        var changed = saved.Count > 0 && (old is null || now is null || old.Hash != now.Hash);
+                        // With no before pictures at all there is nothing to differ from, and with no picture of today nothing to compare.
+                        var changed = saved.Count > 0 && now is { Error: null } && (old is null || old.Hash != now.Hash);
 
                         body.Append("<div class=\"slot\">");
                         BeforeFigure(body, tile, tab.Panel, old, now, changed);
@@ -265,7 +265,7 @@ internal static class Board
     private static void Space(StringBuilder body, Tile tile, Panel panel, string? id, Drawn? other)
     {
         if (id is not null && other is { Error: null })
-            body.Append("<img class=\"space\" style=\"--w:").Append(Shown(tile, panel, other.Width)).Append("\" src=\"").Append(id).Append(".png?h=").Append(other.Hash).Append("\" alt=\"\">");
+            body.Append("<img class=\"space\" style=\"--w:").Append(Shown(tile, panel, other.Width)).Append("\" src=\"").Append(Html($"{id}.png?h={other.Hash}")).Append("\" alt=\"\">");
     }
 
     /// <summary>What a figure holds, so the live refresh keeps it only while neither its own picture nor the one holding its box open has changed.</summary>
@@ -285,7 +285,7 @@ internal static class Board
     }
 
     private static void Picture(StringBuilder body, Tile tile, string src)
-        => body.Append("<img src=\"").Append(src).Append("\" alt=\"").Append(Html(tile.Name)).Append("\">");
+        => body.Append("<img src=\"").Append(Html(src)).Append("\" alt=\"").Append(Html(tile.Name)).Append("\">");
 
     private static string Shown(Tile tile, Panel panel, int pixels)
         => Sizes.Shown(tile, panel, pixels).ToString("0.#", CultureInfo.InvariantCulture);
