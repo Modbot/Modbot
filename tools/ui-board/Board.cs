@@ -174,8 +174,9 @@ internal static class Board
                         var old = before.GetValueOrDefault(tile.Id);
                         var now = drawn.GetValueOrDefault(tile.Id);
 
-                        // With no before pictures at all there is nothing to differ from, and with no picture of today nothing to compare.
-                        var changed = saved.Count > 0 && now is { Error: null } && (old is null || old.Hash != now.Hash);
+                        // With no before pictures at all there is nothing to differ from. A tile that failed to draw has
+                        // nothing to compare; new and removed tiles count as changed.
+                        var changed = saved.Count > 0 && now?.Error is null && (old is null || now is null || old.Hash != now.Hash);
 
                         body.Append("<div class=\"slot\">");
                         BeforeFigure(body, tile, tab.Panel, old, now, changed);
@@ -279,7 +280,7 @@ internal static class Board
         var caption = string.Join(" · ", new[] { side, tile.Colours, size }.Where(s => s.Length > 0));
 
         body.Append("<figure class=\"tile ").Append(tile.Side.ToString().ToLowerInvariant()).Append(' ').Append(when).Append("\" data-id=\"").Append(Html(id))
-            .Append("\" data-hash=\"").Append(hash).Append("\" style=\"").Append(style).Append("\">")
+            .Append("\" data-hash=\"").Append(Html(hash)).Append("\" style=\"").Append(style).Append("\">")
             .Append("<figcaption><span class=\"label\">").Append(label).Append(" · </span>").Append(Html(caption))
             .Append(changed ? "<span class=\"changed\">Changed</span>" : "").Append("</figcaption>");
     }

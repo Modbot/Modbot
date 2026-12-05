@@ -39,7 +39,10 @@ internal static class Sizes
         _ => throw new ArgumentOutOfRangeException(nameof(panel), panel, "A window has no width in metres."),
     };
 
-    /// <summary>How wide <paramref name="tile"/> is shown at a slider of 100 percent, in board pixels. <paramref name="pixels"/> is the picture's own width.</summary>
+    /// <summary>
+    /// How wide <paramref name="tile"/> is shown at a slider of 100 percent, in board pixels. <paramref name="pixels"/> is the picture's own width.
+    /// A before set saved without places can put a headset tile on a window's tab: it is then shown by its own width.
+    /// </summary>
     public static double Shown(Tile tile, Panel panel, int pixels)
-        => tile.Side == Side.Vr ? Metres(panel) * PixelsPerMetre : pixels * WindowScale;
+        => tile.Side == Side.Vr && panel != Panel.Window ? Metres(panel) * PixelsPerMetre : pixels * WindowScale;
 }
