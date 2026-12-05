@@ -77,9 +77,23 @@ public sealed class PaletteSettingsTests
                     Assert.Contains(new SettingEntry(Page.Overlay, card, label), index);
             }
 
-            // The SteamVR page has only SteamVR's own status, and Settings has none of the overlay.
+            // While the headset overlay is on the SteamVR page has only the two panels' status, and
+            // Settings has none of the overlay.
+            Assert.Contains(new SettingEntry(Page.SteamVr, "Panel", null), index);
+            Assert.Contains(new SettingEntry(Page.SteamVr, "Pop-ups", null), index);
             Assert.DoesNotContain(index, e => e.Page == Page.SteamVr && e.Label is not null);
             Assert.DoesNotContain(index, e => e.Page == Page.Settings && cards.ContainsKey(e.Card));
+        });
+    }
+
+    [Fact]
+    public void TheSteamVrPagesSwitchIsListedWhileTheHeadsetOverlayIsOff()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var index = Open(Snapshot with { Overlay = OverlayStatus.Off }).SettingsIndex();
+
+            Assert.Contains(new SettingEntry(Page.SteamVr, "Panel", "Headset overlay on"), index);
         });
     }
 
