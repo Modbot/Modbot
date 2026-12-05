@@ -626,34 +626,33 @@ public sealed class SettingsPageTests
     }
 
     [Fact]
-    public void WithNoServerPairedTheServersPageIsThePairingCard()
+    public void TheServersPageIsThePairingCardWithACardPerServerUnderIt()
     {
         AvaloniaTestHost.Run(() =>
         {
             var harness = new Harness();
             harness.Open();
 
-            Assert.Contains("Pairing token", harness.Headings());
-            Assert.DoesNotContain("Add a server", harness.Headings());
+            Assert.Equal(["Pair with a server"], harness.CardTitles());
             Assert.DoesNotContain("Not reporting anywhere", harness.Headings());
+
+            var lounge = new ServerRow("srv_1", "modbot.example.invalid", "grp_1", "Cat Lounge", null, ConnectionState.Healthy, false, 0, 0, 0, "Reporting normally.");
+            harness.ChangeElsewhere(n => n with { Servers = [lounge] });
+
+            Assert.Equal(["Pair with a server", "Cat Lounge"], harness.CardTitles());
 
             harness.ChangeElsewhere(n => n with
             {
-                Servers = [new ServerRow("srv_1", "modbot.example.invalid", "grp_1", "Cat Lounge", null, ConnectionState.Healthy, false, 0, 0, 0, "Reporting normally.")],
+                Servers = [lounge, lounge with { ServerId = "srv_2", ManagedGroupId = "grp_2", GroupName = "Dog Park" }],
             });
 
-            Assert.Contains("Add a server", harness.Headings());
-            Assert.DoesNotContain("Pairing token", harness.Headings());
-
-            harness.Press("Add a server");
-
+            Assert.Equal(["Pair with a server", "Cat Lounge", "Dog Park"], harness.CardTitles());
             Assert.Contains("Pairing token", harness.Headings());
-            Assert.Contains("Back to servers", harness.Headings());
         });
     }
 
     [Fact]
-    public void WhatAFirstPairingSaidStaysOnTheServersPageUntilItIsLeft()
+    public void WhatAPairingSaidStaysInThePairingCardOnTheServersPage()
     {
         AvaloniaTestHost.Run(() =>
         {
@@ -667,13 +666,12 @@ public sealed class SettingsPageTests
                 LastPairing = new PairingNotice(PairingNoticeKind.Succeeded, said),
             });
 
-            Assert.Contains(said, harness.Headings());
+            Assert.Single(harness.Headings(), said);
 
             harness.Press("Settings");
             harness.Press("Servers");
 
-            Assert.Contains("Add a server", harness.Headings());
-            Assert.DoesNotContain(said, harness.Headings());
+            Assert.Single(harness.Headings(), said);
         });
     }
 
