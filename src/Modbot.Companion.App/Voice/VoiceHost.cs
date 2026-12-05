@@ -19,7 +19,7 @@ namespace Modbot.Companion.App.Voice;
 /// <see cref="VoiceDownload"/>, and only when the voice is turned on or tested and is not yet on the
 /// disk. Nothing about what is said, or to whom, goes anywhere.</para>
 /// <para><strong>No output is not a fault.</strong> A PC with no sound device, or a Linux box
-/// without OpenAL's library, keeps every other part of the companion running; the settings page
+/// without OpenAL's library, keeps every other part of the companion running; the Alerts page
 /// says the voice has nothing to play through, and that is all.</para>
 /// <para><strong>The engine is loaded only to say something, and let go of afterwards.</strong>
 /// It costs about 400 MB while it is held, which is most of what the whole client uses, so it is
@@ -71,7 +71,7 @@ internal sealed class VoiceHost : IDisposable
     /// <param name="moderatorId">The moderator's own VRChat id, as the log last said.</param>
     /// <param name="names">How names are spoken. The default strips decoration lightly; the real normaliser plugs in here.</param>
     /// <param name="filters">The Tell me about card's Voice column. Null leaves the voice's own three switches deciding.</param>
-    /// <param name="mayDownload">False in a test copy: the voice is never downloaded, and the settings page says so.</param>
+    /// <param name="mayDownload">False in a test copy: the voice is never downloaded, and the Alerts page says so.</param>
     /// <param name="ownIds">Every id the running VRChat clients are signed in as, each the moderator's own.</param>
     public VoiceHost(
         string companionFolder,
@@ -199,7 +199,7 @@ internal sealed class VoiceHost : IDisposable
         UnloadIfDue();
     }
 
-    /// <summary>The voice as the settings page shows it.</summary>
+    /// <summary>The voice as the Alerts page shows it.</summary>
     public VoiceStatus Status()
     {
         RefreshDevices();

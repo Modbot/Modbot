@@ -24,7 +24,7 @@ public enum VoiceState
     Failed,
 }
 
-/// <summary>The voice, as the Settings page shows it.</summary>
+/// <summary>The voice, as the Alerts page shows it.</summary>
 /// <remarks>
 /// Plain words and a list of device names, with none of the audio library's types: this library
 /// does not know WASAPI or OpenAL, and the page needs only what a moderator can pick from.

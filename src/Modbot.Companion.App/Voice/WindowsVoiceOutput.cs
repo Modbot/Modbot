@@ -21,7 +21,7 @@ namespace Modbot.Companion.App.Voice;
 /// it, even mid-sentence, the way a voice chat program follows it. Each line opens its own
 /// stream and closes it after, so nothing is held open between sentences. Windows also tells
 /// this class when a device comes, goes or becomes the default, through its own device
-/// notifications, which is how the settings page's list stays current; the notification itself
+/// notifications, which is how the Alerts page's list stays current; the notification itself
 /// is answered with nothing more than a flag.</para>
 /// <para>Nothing here reads a file or touches the network.</para>
 /// </remarks>

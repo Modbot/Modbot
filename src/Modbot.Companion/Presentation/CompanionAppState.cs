@@ -188,10 +188,10 @@ public sealed record NotifyOverlayStatus(
 /// the Settings page's Debug page switch cannot turn it off. Whether the page shows is
 /// <see cref="CompanionAppSnapshot.DebugPage"/>.
 /// </param>
-/// <param name="Voice">The voice, for the Settings page.</param>
+/// <param name="Voice">The voice, for the Alerts page.</param>
 /// <param name="EventsFilters">The Events page's chips as settings remember them; the window takes them once, when it first draws the page.</param>
 /// <param name="Credits">The people the project thanks, for the Credits page.</param>
-/// <param name="Notifications">The bleep and the tray notice, for the Settings page.</param>
+/// <param name="Notifications">The bleep and the tray notice, for the Alerts page.</param>
 /// <param name="NotificationFilters">Which kinds of event raise a notification, by each of the three ways.</param>
 public sealed record CompanionAppSnapshot(
     IReadOnlyList<ServerRow> Servers,
