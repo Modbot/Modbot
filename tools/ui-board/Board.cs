@@ -389,9 +389,10 @@ internal static class Board
         .marked { position: relative; }
         .mark { position: absolute; box-sizing: border-box; border: 2px solid #888; border-radius: 4px; color: #888; pointer-events: none; }
         .mark.is-changed { border-color: #8a6d2f; color: #e6c36a; }
-        .mark span { position: absolute; top: 0; right: 6px; transform: translateY(-50%); padding: 0 4px; border: 1px solid; border-color: inherit; border-radius: 4px; background: #101010; font-size: 11px; line-height: 13px; white-space: nowrap; }
+        /* A label stands on its outline's top edge, off the card's header controls. It is low enough to stay inside the picture above the first card at a 20 percent size. */
+        .mark span { position: absolute; bottom: 100%; right: 6px; padding: 0 4px; border: 1px solid; border-color: inherit; border-radius: 4px; background: #101010; font-size: 11px; line-height: 11px; white-space: nowrap; }
         .mark.gap { border-style: dashed; }
-        .mark.gap span { top: 50%; right: auto; left: 50%; transform: translate(-50%, -50%); }
+        .mark.gap span { top: 50%; bottom: auto; right: auto; left: 50%; transform: translate(-50%, -50%); }
         body[data-marks="off"] .mark { display: none; }
         figcaption .label { display: none; }
         body[data-when="both"] figcaption .label { display: inline; }

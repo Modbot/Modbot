@@ -54,7 +54,8 @@ photographed, so their own top strip and frame are there. The companion tiles ar
   spots, and Both puts each before picture beside today's, labelled. A tile with no before picture shows **New**.
   The **B** key flips between Now and Before (from Both it goes to Now), also with a picture enlarged.
 - **Removed**: a before picture whose tile is gone stays in its before place, with a **Removed** box on the Now side.
-  A before set saved without places puts it by its neighbours and names it from its file name.
+  A before set saved without places puts it by its neighbours and names it from its file name. Old Alerts, Overlay and
+  Settings card tiles are the exception: they are not brought back (see `Before.cs`).
 - **Same size**: a tile's before and now boxes are as wide as the wider picture and as tall as the taller one, so a
   flip moves nothing, also with a picture enlarged.
 - **Changed** in a caption marks a tile whose before and now pictures differ, new and removed ones included.

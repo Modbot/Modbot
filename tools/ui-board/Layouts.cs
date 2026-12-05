@@ -21,7 +21,10 @@ internal static class Layouts
 
     public static string FileName(string id) => id + ".layout.json";
 
-    /// <summary>Writes the layout file of a tile, or removes it when the tile has no cards to record. A file that cannot be written prints why.</summary>
+    /// <summary>
+    /// Writes the layout file of a tile, or removes it when the tile has no cards to record. A file that cannot be written
+    /// prints why, and the last draw's one is removed where possible, so its cards never mark a newer picture.
+    /// </summary>
     public static void Write(string folder, string id, IReadOnlyList<CardSpot>? cards)
     {
         var path = Path.Combine(folder, FileName(id));
@@ -36,6 +39,15 @@ internal static class Layouts
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"Could not write {path}: {ex.Message}");
+
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception again) when (again is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Could not remove {path}: {again.Message}");
+            }
         }
     }
 
