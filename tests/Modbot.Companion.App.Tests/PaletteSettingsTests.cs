@@ -120,6 +120,18 @@ public sealed class PaletteSettingsTests
     }
 
     [Fact]
+    public void TheClipsAndListeningSwitchesAreListedByTheirCards()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var index = Open().SettingsIndex();
+
+            Assert.Contains(new SettingEntry(Page.Settings, "Clips", "Clips on"), index);
+            Assert.Contains(new SettingEntry(Page.Settings, "Listening", "Listening on"), index);
+        });
+    }
+
+    [Fact]
     public void TheClipsFolderIsListedOnTheClipsCard()
     {
         AvaloniaTestHost.Run(() =>

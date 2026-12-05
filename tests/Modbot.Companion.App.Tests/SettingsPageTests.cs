@@ -728,6 +728,26 @@ public sealed class SettingsPageTests
         });
     }
 
+    [Theory]
+    [InlineData("Clips", "Keep the last few minutes, with VRChat's sound")]
+    [InlineData("Listening", "Listen for “Modbot”")]
+    public void ACardWithItsSwitchInTheHeaderKeepsItsSentenceAndShowsItsState(string title, string sentence)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+
+            var card = harness.Card(title);
+            var words = card.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+
+            Assert.Contains(sentence, words);
+            Assert.Contains("Off", words);
+            Assert.Equal("On", Assert.IsType<TextBlock>(Switch(card).Content).Text);
+        });
+    }
+
     [Fact]
     public void OpeningTheOverlayPageTheFirstTimeShowsWhatIsSaved()
     {

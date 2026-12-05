@@ -33,11 +33,18 @@ public sealed partial class MainWindow
     private readonly CheckBox _clipsDiscordSound = new();
     private readonly CheckBox _clipsTellServer = new();
     private readonly CheckBox _clipsSendForActions = new();
+
     private readonly SliderRow _clipsMinutes = new(
         ClipSettings.MinMinutes, ClipSettings.MaxMinutes, 1, v => $"{(int)v}", buttonStep: 1);
     // Made in SetUpClips: it needs the window, which a field cannot name yet.
     private FolderField _clipsFolder = null!;
     private readonly Button _clipsSave = ClipsSaveButton();
+    private readonly Border _clipsPill = new() { VerticalAlignment = VerticalAlignment.Center };
+    // The switch names what it does, sound included. A moderator turning this on is turning on a
+    // recording of what people say in the instance, and finding that out afterwards would be the
+    // wrong way round. The switch itself is in the card's header and says On.
+    private readonly TextBlock _clipsWhat = Ui.Text(
+        "Keep the last few minutes, with VRChat's sound", Ui.T.Density.TextSmall, Ui.T.TextBrush);
     private readonly TextBlock _clipsLine = Ui.Faint("");
     private readonly TextBlock _clipsProblem = Ui.Faint("");
 
@@ -76,10 +83,7 @@ public sealed partial class MainWindow
     /// <summary>Wires the Clips card. Called once, from the constructor.</summary>
     private void SetUpClips()
     {
-        // The switch names what it does, sound included. A moderator turning this on is turning on
-        // a recording of what people say in the instance, and finding that out afterwards would be
-        // the wrong way round.
-        _clipsOn.Content = Ui.Text("Keep the last few minutes, with VRChat's sound", Ui.T.Density.TextSmall, Ui.T.TextBrush);
+        Ui.CardSwitch(_clipsOn, "Clips");
         _clipsOn.IsCheckedChanged += (_, _) => ClipsChanged();
 
         _clipsDiscordSound.Content = Ui.Text("Discord's sound too", Ui.T.Density.TextSmall, Ui.T.TextBrush);
@@ -136,7 +140,9 @@ public sealed partial class MainWindow
         _clipsFolder.Show(clips.Settings.Folder, clips.Folder.Path);
 
         _clipsSave.IsEnabled = clips.CanSave;
+        _clipsPill.Child = StatePill(clips.State);
         _clipsLine.Text = Describe(clips);
+        _clipsLine.IsVisible = _clipsLine.Text.Length > 0;
 
         // A machine that cannot record says so and its switch does nothing, rather than reading
         // "Off" like a choice somebody made.
@@ -153,26 +159,31 @@ public sealed partial class MainWindow
         _clipsProblem.IsVisible = _clipsProblem.Text.Length > 0;
     }
 
-    /// <summary>The Clips card: the switch with Clip beside it, how many minutes, and where clips go.</summary>
+    /// <summary>
+    /// The Clips card under its header: what the switch keeps, Clip, how many minutes, and where
+    /// clips go.
+    /// </summary>
     private Control ClipsCard()
     {
         foreach (var control in new Control[]
         {
-            _clipsOn, _clipsDiscordSound, _clipsTellServer, _clipsSendForActions,
+            _clipsWhat, _clipsDiscordSound, _clipsTellServer, _clipsSendForActions,
             _clipsSave, _clipsLine, _clipsProblem,
         })
         {
             DetachFromParent(control);
         }
 
-        // Everything that changes — the word beside the button, the problem line, what can be
-        // pressed — is put in by RefreshClipControls, which runs after every build as well.
+        // Everything that changes — the header's pill, the line beside the button, the problem
+        // line, what can be pressed — is put in by RefreshClipControls, which runs after every
+        // build as well.
         return new StackPanel
         {
             Spacing = 12,
             Children =
             {
-                Ui.WithStatus(_clipsOn, _clipsSave, _clipsLine),
+                _clipsWhat,
+                Ui.WithStatus(_clipsSave, _clipsLine),
                 _clipsDiscordSound,
                 _clipsTellServer,
                 _clipsSendForActions,
@@ -187,18 +198,22 @@ public sealed partial class MainWindow
         };
     }
 
-    /// <summary>The one word beside the button: what the recorder is doing, and nothing more.</summary>
-    private static string Describe(ClipsStatus clips) => clips.State switch
+    /// <summary>The header's pill: what the recorder is doing, and nothing more.</summary>
+    private static Control StatePill(ClipRecordingState state) => state switch
     {
-        ClipRecordingState.Off => "Off",
-        ClipRecordingState.Waiting => "Waiting for VRChat",
-        ClipRecordingState.Recording => clips.LastSaved is { } saved
-            ? $"Recording. Last clip: {saved}"
-            : "Recording",
-        ClipRecordingState.NoWindow => "Waiting for VRChat's window",
-        ClipRecordingState.NothingRecordedYet => "Nothing recorded yet",
-        ClipRecordingState.NotOnThisMachine => "Not available on this machine",
-        ClipRecordingState.FolderUnusable => "The folder cannot be used",
-        _ => "Stopped",
+        ClipRecordingState.Off => Ui.Pill("Off", Ui.T.Palette.TextFaint, Ui.T.Palette.Surface2),
+        ClipRecordingState.Waiting => Ui.Pill("Waiting for VRChat", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
+        ClipRecordingState.Recording => Ui.Pill("Recording", Ui.T.Palette.Ok, Ui.T.Palette.OkDim),
+        ClipRecordingState.NoWindow => Ui.Pill("Waiting for VRChat's window", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
+        ClipRecordingState.NothingRecordedYet => Ui.Pill("Nothing recorded yet", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
+        ClipRecordingState.NotOnThisMachine =>
+            Ui.Pill("Not available on this machine", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
+        ClipRecordingState.FolderUnusable =>
+            Ui.Pill("The folder cannot be used", Ui.T.Palette.Danger, Ui.T.Palette.DangerDim),
+        _ => Ui.Pill("Stopped", Ui.T.Palette.Danger, Ui.T.Palette.DangerDim),
     };
+
+    /// <summary>The line beside the button: what the pill does not say, which is the last clip.</summary>
+    private static string Describe(ClipsStatus clips)
+        => clips is { State: ClipRecordingState.Recording, LastSaved: { } saved } ? $"Last clip: {saved}" : "";
 }

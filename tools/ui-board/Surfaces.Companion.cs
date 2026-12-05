@@ -139,11 +139,17 @@ internal static partial class Surfaces
         Clips = ClipsStatus.None with
         {
             Settings = new ClipSettings(On: true, Minutes: 4),
+            State = ClipRecordingState.Recording,
+            LastSaved = "Clip 2.mp4",
             Folder = new ClipsFolderCheck("C:\\Users\\Sample\\Videos\\Modbot clips", null),
         },
         DesktopOverlay = DesktopOverlayStatus.None with { Settings = DesktopOverlaySettings.Default with { On = true } },
         SharedOverlay = SharedOverlaySettings.Default with { PopUpSeconds = 9, Opacity = 80 },
-        Listening = ListeningStatus.None with { Settings = new ListeningSettings(On: true) },
+        Listening = ListeningStatus.None with
+        {
+            Settings = new ListeningSettings(On: true),
+            State = ListeningState.Waiting,
+        },
     };
 
     private static JournalRow Event(int minutesAgo, string summary, string server, JournalEntryKind state)

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Modbot.Companion.Listening;
 
 namespace Modbot.Companion.App;
@@ -27,7 +28,8 @@ namespace Modbot.Companion.App;
 public sealed partial class MainWindow
 {
     private readonly CheckBox _listeningOn = new();
-    private readonly TextBlock _listeningOnLabel = Ui.Text("", Ui.T.Density.TextSmall, Ui.T.TextBrush);
+    private readonly TextBlock _listeningWhat = Ui.Text("", Ui.T.Density.TextSmall, Ui.T.TextBrush);
+    private readonly Border _listeningPill = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _listeningLine = Ui.Faint("");
     private readonly TextBlock _listeningProblem = Ui.Faint("");
 
@@ -41,7 +43,7 @@ public sealed partial class MainWindow
     /// <summary>Wires the Listening card. Called once, from the constructor.</summary>
     private void SetUpListening()
     {
-        _listeningOn.Content = _listeningOnLabel;
+        Ui.CardSwitch(_listeningOn, "Listening");
         _listeningOn.IsCheckedChanged += (_, _) => ListeningChanged();
         _listeningProblem.Foreground = Ui.T.DangerBrush;
 
@@ -109,17 +111,19 @@ public sealed partial class MainWindow
                 Math.Max(0, _listeningMicrophoneIds.IndexOf(listening.Settings.MicrophoneId));
         }
 
-        // The label names the control and says the word out loud, because a control called "Listen
-        // for a phrase" would leave somebody guessing which phrase. Its own name is the whole of
-        // what it listens for until that name is heard, so that is what the switch is called.
-        _listeningOnLabel.Text = $"Listen for “{listening.Called}”";
+        // The card's first line says what the switch in its header does, and says the word out
+        // loud, because "Listen for a phrase" would leave somebody guessing which phrase. Its own
+        // name is the whole of what it listens for until that name is heard.
+        _listeningWhat.Text = $"Listen for “{listening.Called}”";
 
         // A machine that cannot listen says so and its switch does nothing, rather than reading
         // "Off" like a choice somebody made.
         _listeningOn.IsEnabled = listening.Supported;
         _listeningMicrophone.IsEnabled = listening.Supported;
 
+        _listeningPill.Child = StatePill(listening);
         _listeningLine.Text = Describe(listening);
+        _listeningLine.IsVisible = _listeningLine.Text.Length > 0;
 
         // A label names a control and an error says what failed; this card's sentences are why it
         // cannot listen here at all, that a picked microphone is not plugged in, and the last
@@ -128,20 +132,24 @@ public sealed partial class MainWindow
         _listeningProblem.IsVisible = _listeningProblem.Text.Length > 0;
     }
 
-    /// <summary>The Listening card: one switch, and what it is doing.</summary>
+    /// <summary>
+    /// The Listening card under its header: what the switch does, what was last heard, and which
+    /// microphone.
+    /// </summary>
     private Control ListeningCard()
     {
-        foreach (var control in new Control[] { _listeningOn, _listeningLine, _listeningMicrophone, _listeningProblem })
+        foreach (var control in new Control[] { _listeningWhat, _listeningLine, _listeningMicrophone, _listeningProblem })
             DetachFromParent(control);
 
-        // Everything that changes — the word beside the switch, the problem line, the list — is
+        // Everything that changes — the header's pill, the lines, the problem line, the list — is
         // put in by RefreshListeningControls, which runs after every build as well.
         return new StackPanel
         {
             Spacing = 12,
             Children =
             {
-                Ui.WithStatus(_listeningOn, _listeningLine),
+                _listeningWhat,
+                _listeningLine,
                 Ui.Field("Microphone", _listeningMicrophone),
                 _listeningProblem,
             },
@@ -154,22 +162,38 @@ public sealed partial class MainWindow
     private static string? Missing(ListeningStatus listening)
         => listening.MicrophoneMissing ? MicrophoneChoice.NotConnected : null;
 
-    /// <summary>The one word beside the switch: what the listener is doing, and nothing more.</summary>
+    /// <summary>The header's pill: what the listener is doing, and nothing more.</summary>
     /// <remarks>
     /// "Listening for what to do" is only ever said while the client would actually act on one,
     /// because the snapshot works that out from the same clock the wait itself is worked out from.
     /// A screen that said it a second late would be a screen a moderator learns not to believe.
     /// </remarks>
+    private static Control StatePill(ListeningStatus listening) => listening.State switch
+    {
+        ListeningState.Off => Ui.Pill("Off", Ui.T.Palette.TextFaint, Ui.T.Palette.Surface2),
+        ListeningState.NotOnThisMachine =>
+            Ui.Pill("Not available on this machine", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
+        ListeningState.Getting => Ui.Pill("Downloading", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
+        ListeningState.NoModel => Ui.Pill("Not downloaded", Ui.T.Palette.Warn, Ui.T.Palette.WarnDim),
+        ListeningState.Waiting => Ui.Pill("Waiting for VRChat", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
+        ListeningState.NoMicrophone =>
+            Ui.Pill("Waiting for the microphone", Ui.T.Palette.Warn, Ui.T.Palette.WarnDim),
+        _ when listening.IsWaitingForCommand =>
+            Ui.Pill("Listening for what to do", Ui.T.Palette.Ok, Ui.T.Palette.OkDim),
+        _ => Ui.Pill("Listening", Ui.T.Palette.Ok, Ui.T.Palette.OkDim),
+    };
+
+    /// <summary>
+    /// The line under the switch's words: what the pill does not say, which is how far the
+    /// download is, or what was last heard.
+    /// </summary>
     private static string Describe(ListeningStatus listening) => listening.State switch
     {
-        ListeningState.Off => "Off",
-        ListeningState.NotOnThisMachine => "Not available on this machine",
         ListeningState.Getting =>
             $"Downloading {listening.ModelBytes / (1024.0 * 1024):N0} MB — {listening.Progress:P0}",
-        ListeningState.NoModel => "Not downloaded",
-        ListeningState.Waiting => "Waiting for VRChat",
-        ListeningState.NoMicrophone => "Waiting for the microphone",
-        _ when listening.IsWaitingForCommand => "Listening for what to do",
-        _ => listening.LastHeard is { } heard ? $"Listening. Last heard: {heard}" : "Listening",
+        ListeningState.Off or ListeningState.NotOnThisMachine or ListeningState.NoModel
+            or ListeningState.Waiting or ListeningState.NoMicrophone => "",
+        _ when listening.IsWaitingForCommand => "",
+        _ => listening.LastHeard is { } heard ? $"Last heard: {heard}" : "",
     };
 }

@@ -1440,10 +1440,10 @@ public sealed partial class MainWindow : Window
         _body.Children.Add(Ui.Card(VoiceSettingsCard(), "Voice", HeaderSwitch(_voiceOn)));
 
         _body.Children.Add(SectionHeading("Clips"));
-        _body.Children.Add(Ui.Card(ClipsCard(), "Clips"));
+        _body.Children.Add(Ui.Card(ClipsCard(), "Clips", PillAndSwitch(_clipsPill, _clipsOn)));
 
         _body.Children.Add(SectionHeading("Microphone"));
-        _body.Children.Add(Ui.Card(ListeningCard(), "Listening"));
+        _body.Children.Add(Ui.Card(ListeningCard(), "Listening", PillAndSwitch(_listeningPill, _listeningOn)));
         _body.Children.Add(Ui.Card(DictateCard(), DictateCardTitle));
         _body.Children.Add(Ui.Card(TalkCard(), TalkCardTitle, HeaderSwitch(_talkOn)));
     }
@@ -1836,6 +1836,18 @@ public sealed partial class MainWindow : Window
     {
         DetachFromParent(box);
         return box;
+    }
+
+    /// <summary>A card header's state pill and then its switch, both kept from the last build.</summary>
+    private static Control PillAndSwitch(Border pill, CheckBox box)
+    {
+        DetachFromParent(pill);
+        return new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12,
+            Children = { pill, HeaderSwitch(box) },
+        };
     }
 
     internal static void DetachFromParent(Control control)
