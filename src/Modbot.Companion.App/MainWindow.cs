@@ -126,6 +126,10 @@ public sealed partial class MainWindow : Window
     private readonly TextBox _pasteBox;
     private readonly TextBlock _pairingMessage;
 
+    // Set while the open Servers page has been the pairing card, so that what a pairing made there
+    // said stays on it once the card gives way to the server cards. Forgotten on leaving the page.
+    private bool _pairingFromEmptyPage;
+
     // Built once for the same reason: a switch rebuilt every second can lose the click on it.
     private readonly CheckBox _startupBox;
 
@@ -495,13 +499,17 @@ public sealed partial class MainWindow : Window
         panel.Children.Add(Dock(_brandFoot, Avalonia.Controls.Dock.Bottom));
         panel.Children.Add(new Panel());
 
+        // A window too short for every row scrolls the sidebar rather than cutting off its foot.
+        // With room to spare the panel is given the whole height and the foot sits at the bottom.
+        // The spacing is on the panel, not around the ScrollViewer, as on the page.
+        panel.Margin = new Thickness(12, 16);
+
         return new Border
         {
             Background = Ui.T.SurfaceBrush,
             BorderBrush = Ui.T.BorderBrush,
             BorderThickness = new Thickness(0, 0, Ui.T.Density.Hairline, 0),
-            Padding = new Thickness(12, 16),
-            Child = panel,
+            Child = new ScrollViewer { Content = panel },
         };
     }
 
@@ -677,6 +685,9 @@ public sealed partial class MainWindow : Window
 
         CancelTalkCapture();
         CancelDictateShortcutCapture();
+        if (page != Page.Servers)
+            _pairingFromEmptyPage = false;
+
         _page = page;
         RenderPage();
     }
@@ -1039,6 +1050,7 @@ public sealed partial class MainWindow : Window
         // Nothing paired yet: pairing is the one thing to do, so its card is the page.
         if (_snapshot.Servers.Count == 0)
         {
+            _pairingFromEmptyPage = true;
             DetachFromParent(_pairingCard);
             _body.Children.Add(_pairingCard);
             return;
@@ -1053,6 +1065,13 @@ public sealed partial class MainWindow : Window
             Margin = new Thickness(0, 0, 0, 4),
             Children = { add },
         });
+
+        if (_pairingFromEmptyPage && _snapshot.LastPairing is { Kind: PairingNoticeKind.Succeeded } paired)
+        {
+            var said = Ui.Dim(paired.Message);
+            said.Foreground = Ui.T.OkBrush;
+            _body.Children.Add(said);
+        }
 
         var cards = new WrapPanel { ItemSpacing = 12, LineSpacing = 12 };
         foreach (var server in _snapshot.Servers)

@@ -569,6 +569,31 @@ public sealed class SettingsPageTests
     }
 
     [Fact]
+    public void WhatAFirstPairingSaidStaysOnTheServersPageUntilItIsLeft()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            const string said = "Paired with Cat Lounge.";
+            var harness = new Harness();
+            harness.Open();
+
+            harness.ChangeElsewhere(n => n with
+            {
+                Servers = [new ServerRow("srv_1", "modbot.example.invalid", "grp_1", "Cat Lounge", null, ConnectionState.Healthy, false, 0, 0, 0, "Reporting normally.")],
+                LastPairing = new PairingNotice(PairingNoticeKind.Succeeded, said),
+            });
+
+            Assert.Contains(said, harness.Headings());
+
+            harness.Press("Settings");
+            harness.Press("Servers");
+
+            Assert.Contains("Add a server", harness.Headings());
+            Assert.DoesNotContain(said, harness.Headings());
+        });
+    }
+
+    [Fact]
     public void TheSidebarListsThePagesInOrder()
     {
         AvaloniaTestHost.Run(() =>

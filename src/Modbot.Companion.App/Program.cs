@@ -5040,6 +5040,12 @@ internal sealed partial class CompanionHost : IOverlayListener
         var removed = _pairing.UnpairAsync(serverId);
         Disconnect(serverId);
         _state.UnusablePairings.RemoveAll(p => p.ServerId == serverId);
+
+        // "Paired with ..." must not outlive the pairing: with the last server gone it would sit on
+        // the pairing card. A pairing still under way, or one that failed, keeps its line.
+        if (_state.LastPairing is { Kind: PairingNoticeKind.Succeeded })
+            _state.LastPairing = null;
+
         ChatPairingChanged();
         Render();
 
