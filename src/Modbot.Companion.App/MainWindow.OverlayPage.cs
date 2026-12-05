@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Modbot.Companion.Presentation;
 
 namespace Modbot.Companion.App;
@@ -27,6 +28,12 @@ public sealed partial class MainWindow
             _pushSpeed.Follow(_snapshot.OverlayPushSpeed);
             _gripSensitivity.Follow(_snapshot.OverlayGripSensitivity);
         });
+
+        // The two overlays' pop-ups are set on the Alerts page.
+        var popUps = Ui.Button(PopUpsCardTitle);
+        popUps.HorizontalAlignment = HorizontalAlignment.Left;
+        popUps.Click += (_, _) => JumpTo(new SettingEntry(Page.Alerts, PopUpsCardTitle, null));
+        _body.Children.Add(popUps);
 
         _body.Children.Add(SharedOverlayCard());
 

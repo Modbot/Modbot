@@ -737,6 +737,7 @@ public sealed partial class MainWindow : Window
         }
 
         RefreshPage();
+        RenderSectionNav();
         _drawnFrom = _snapshot;
     }
 
@@ -762,7 +763,7 @@ public sealed partial class MainWindow : Window
         {
             Page.Events => Parts.Log | Parts.Overlays | Parts.Settings | Parts.Shared,
             Page.Alerts => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
-            Page.Overlay =>Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared | Parts.PanelStatus
+            Page.Overlay => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared | Parts.PanelStatus
                 | Parts.DesktopOverlay,
             Page.SteamVr => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared | Parts.PanelStatus,
             Page.Log => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
@@ -1035,6 +1036,7 @@ public sealed partial class MainWindow : Window
             inClipsFolder?.Focus(focusAs);
 
         RefreshPage();
+        RenderSectionNav();
         LetGoOfPicturesNothingShows();
         moveHighlight?.Invoke();
     }
