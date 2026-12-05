@@ -101,7 +101,6 @@ internal static class Names
         OverlayCard("Shared", "shared"),
         OverlayCard("Headset", "headset"),
         OverlayCard("Desktop", "desktop"),
-        OverlayCard("Pop-ups", "pop-ups"),
     ];
 
     /// <summary>The Settings page's cards, top to bottom.</summary>
@@ -109,6 +108,7 @@ internal static class Names
     [
         Card("General", "general"),
         Card("Tell me about", "tell-me-about"),
+        Card("Pop-ups", "pop-ups"),
         Card("Sound", "notifications"),
         Card("Voice", "voice"),
         Card("Clips", "clips"),

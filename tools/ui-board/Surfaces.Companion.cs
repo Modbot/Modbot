@@ -22,7 +22,7 @@ internal static partial class Surfaces
     private const double SettingsWindowHeight = 4000;
 
     /// <summary>How tall the main window is made for the whole Settings tile: the page, with little left under it.</summary>
-    private const double SettingsPageHeight = 2660;
+    private const double SettingsPageHeight = 3320;
 
     /// <summary>How tall the main window is made for the Overlay page, which scrolls at the usual height.</summary>
     private const double OverlayWindowHeight = 2100;
