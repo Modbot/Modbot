@@ -2855,7 +2855,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// <strong>Where pop-ups appear</strong>, from the Shared card or the SteamVR dashboard
+    /// <strong>Where pop-ups appear</strong>, from the Pop-ups card or the SteamVR dashboard
     /// tab: both surfaces' pop-ups go to the spot, also from a place a hand had put them.
     /// </summary>
     private void ChoosePopUpSpot(ScreenSpot spot)

@@ -433,13 +433,114 @@ public sealed class SettingsPageTests
             box.Text = "D:\\Logs";
 
             // A mouse press takes focus from the box before it clicks.
-            LeaveFolderBox(harness);
+            UsualFolderButton(harness).Focus();
+            Dispatcher.UIThread.RunJobs();
             UsualFolderButton(harness).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
+            LeaveFolderBox(harness);
 
-            Assert.Equal(["D:\\Logs", null], harness.Folders);
+            Assert.Equal([null], harness.Folders);
             Assert.True(string.IsNullOrEmpty(box.Text));
             Assert.Equal("C:\\VRChat", box.Watermark);
+        });
+    }
+
+    [Theory]
+    [InlineData("VRChat log")]
+    [InlineData("Settings")]
+    public void CancellingTheFolderPickerSavesNothingAndKeepsTheTypedText(string page)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press(page);
+            var field = Field(harness, page);
+            field.Picker = _ => Task.FromResult<string?>(null);
+
+            field.Box.Focus();
+            field.Box.Text = "D:\\Typed";
+            PressFolderButton(field);
+
+            Assert.Empty(harness.Writes);
+            Assert.Equal("D:\\Typed", field.Box.Text);
+
+            // Leaving from the button is leaving the field.
+            LeaveFolderBox(harness);
+
+            Assert.Single(harness.Writes);
+            Assert.Equal("D:\\Typed", Saved(harness, page));
+        });
+    }
+
+    [Theory]
+    [InlineData("VRChat log")]
+    [InlineData("Settings")]
+    public void PickingAFolderSavesItOnce(string page)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press(page);
+            var field = Field(harness, page);
+            field.Picker = _ => Task.FromResult<string?>("E:\\Picked");
+
+            field.Box.Focus();
+            field.Box.Text = "D:\\Typed";
+            PressFolderButton(field);
+            LeaveFolderBox(harness);
+
+            Assert.Single(harness.Writes);
+            Assert.Equal("E:\\Picked", Saved(harness, page));
+        });
+    }
+
+    [Theory]
+    [InlineData("VRChat log")]
+    [InlineData("Settings")]
+    public void UsingTheUsualFolderAfterTypingSavesOnce(string page)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press(page);
+            var field = Field(harness, page);
+
+            field.Box.Focus();
+            field.Box.Text = "D:\\Typed";
+            field.Usual.Focus();
+            Dispatcher.UIThread.RunJobs();
+            field.Usual.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            LeaveFolderBox(harness);
+
+            Assert.Single(harness.Writes);
+            Assert.Null(Saved(harness, page));
+        });
+    }
+
+    [Theory]
+    [InlineData("VRChat log")]
+    [InlineData("Settings")]
+    public void APageRebuiltWhileOnTheFolderButtonKeepsFocusAndTheTypedText(string page)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press(page);
+            var field = Field(harness, page);
+
+            field.Box.Focus();
+            field.Box.Text = "D:\\Ty";
+            field.Choose.Focus();
+            harness.ChangeElsewhere(n => n with { UpdateFound = "9999.1.0" });
+
+            Assert.True(field.Choose.IsFocused);
+            Assert.Equal("D:\\Ty", field.Box.Text);
+            Assert.Empty(harness.Writes);
         });
     }
 
@@ -478,7 +579,7 @@ public sealed class SettingsPageTests
             box.Focus();
             box.Text = "D:\\Clips";
             PressEnter(box);
-            LeaveClipsFolderBox(harness);
+            LeaveFolderBox(harness);
 
             Assert.Equal(["clips"], harness.Writes);
             Assert.Equal("D:\\Clips", harness.Snapshot.ClipsOrNone.Settings.Folder);
@@ -495,7 +596,7 @@ public sealed class SettingsPageTests
             harness.Press("Settings");
 
             ClipsFolderBox(harness).Focus();
-            LeaveClipsFolderBox(harness);
+            LeaveFolderBox(harness);
 
             Assert.Empty(harness.Writes);
         });
@@ -1010,26 +1111,29 @@ public sealed class SettingsPageTests
         .OfType<Button>()
         .First(b => (b.Content as TextBlock)?.Text == "Use the usual folder");
 
-    /// <summary>Takes focus from the folder box, as a press on the button under it does.</summary>
+    /// <summary>Takes focus right out of a folder field, as a press on a sidebar row does.</summary>
     private static void LeaveFolderBox(Harness harness)
     {
-        UsualFolderButton(harness).Focus();
+        harness.SidebarRow("Servers").Focus();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static FolderField Field(Harness harness, string page)
+        => page == "Settings" ? harness.Window.ClipsFolderField : harness.Window.LogFolderField;
+
+    private static string? Saved(Harness harness, string page)
+        => page == "Settings" ? harness.Snapshot.ClipsOrNone.Settings.Folder : harness.Snapshot.LogFolderConfigured;
+
+    private static void PressFolderButton(FolderField field)
+    {
+        field.Choose.Focus();
+        Dispatcher.UIThread.RunJobs();
+        field.Choose.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
     }
 
     private static TextBox ClipsFolderBox(Harness harness)
         => Assert.Single(harness.Card("Clips").GetLogicalDescendants().OfType<TextBox>());
-
-    /// <summary>Takes focus from the Clips folder box, as a press on the button under it does.</summary>
-    private static void LeaveClipsFolderBox(Harness harness)
-    {
-        harness.Card("Clips")
-            .GetLogicalDescendants()
-            .OfType<Button>()
-            .First(b => (b.Content as TextBlock)?.Text == "Use the usual folder")
-            .Focus();
-        Dispatcher.UIThread.RunJobs();
-    }
 
     private static void PressEnter(TextBox box)
     {

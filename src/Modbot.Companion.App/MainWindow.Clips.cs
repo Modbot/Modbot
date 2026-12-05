@@ -37,7 +37,6 @@ public sealed partial class MainWindow
         ClipSettings.MinMinutes, ClipSettings.MaxMinutes, 1, v => $"{(int)v}", buttonStep: 1);
     // Made in SetUpClips: it needs the window, which a field cannot name yet.
     private FolderField _clipsFolder = null!;
-    private readonly Button _clipsFolderReset = Ui.Button("Use the usual folder");
     private readonly Button _clipsSave = ClipsSaveButton();
     private readonly TextBlock _clipsLine = Ui.Faint("");
     private readonly TextBlock _clipsProblem = Ui.Faint("");
@@ -99,14 +98,8 @@ public sealed partial class MainWindow
 
         _clipsFolder = new FolderField(
             () => Quiet,
-            typed => _actions.SetClips(_snapshot.ClipsOrNone.Settings with { Folder = typed }));
-
-        _clipsFolderReset.HorizontalAlignment = HorizontalAlignment.Left;
-        _clipsFolderReset.Click += (_, _) =>
-        {
-            _clipsFolder.Clear();
-            _actions.SetClips(_snapshot.ClipsOrNone.Settings with { Folder = null });
-        };
+            typed => _actions.SetClips(_snapshot.ClipsOrNone.Settings with { Folder = typed }),
+            () => _actions.SetClips(_snapshot.ClipsOrNone.Settings with { Folder = null }));
 
         _clipsSave.Click += (_, _) => _actions.SaveClip();
 
@@ -166,7 +159,7 @@ public sealed partial class MainWindow
         foreach (var control in new Control[]
         {
             _clipsOn, _clipsDiscordSound, _clipsTellServer, _clipsSendForActions,
-            _clipsFolderReset, _clipsSave, _clipsLine, _clipsProblem,
+            _clipsSave, _clipsLine, _clipsProblem,
         })
         {
             DetachFromParent(control);
@@ -187,7 +180,7 @@ public sealed partial class MainWindow
                 new StackPanel
                 {
                     Spacing = 8,
-                    Children = { _clipsFolder.Build(), _clipsFolderReset },
+                    Children = { _clipsFolder.Build(), _clipsFolder.Usual },
                 },
                 _clipsProblem,
             },

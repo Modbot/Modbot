@@ -384,33 +384,42 @@ internal static class Ui
     };
 
     /// <summary>A big number with a quiet label. The prototype's <c>.stat</c>.</summary>
-    internal static Control Stat(string label, string value, IBrush? valueBrush = null) => new Border
+    /// <param name="wrapLabel">For a label too long for its tile in a narrow window.</param>
+    internal static Control Stat(string label, string value, IBrush? valueBrush = null, bool wrapLabel = false)
     {
-        Background = T.SurfaceBrush,
-        BorderBrush = T.BorderBrush,
-        BorderThickness = new Thickness(T.Density.Hairline),
-        CornerRadius = new CornerRadius(10),
-        Padding = new Thickness(14, 12),
-        Child = new StackPanel
+        var name = Label(label);
+        if (wrapLabel)
+            name.TextWrapping = TextWrapping.Wrap;
+
+        return new Border
         {
-            Spacing = 4,
-            Children =
+            Background = T.SurfaceBrush,
+            BorderBrush = T.BorderBrush,
+            BorderThickness = new Thickness(T.Density.Hairline),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14, 12),
+            Child = new StackPanel
             {
-                Label(label),
-                Text(value, 22, valueBrush ?? T.TextBrush, FontWeight.Medium, wrap: false, mono: true),
+                Spacing = 4,
+                Children =
+                {
+                    name,
+                    Text(value, 22, valueBrush ?? T.TextBrush, FontWeight.Medium, wrap: false, mono: true),
+                },
             },
-        },
-    };
+        };
+    }
 }
 
 /// <summary>
 /// A folder somebody can name: a box with a folder button at its right end, which opens the
-/// system's folder picker.
+/// system's folder picker, and a "Use the usual folder" button for the caller to put under it.
 /// </summary>
 /// <remarks>
-/// <para>Saves on Enter, when focus leaves the box, and when a folder is picked, and only when the
-/// text differs from what the window last put there or handed on. Built once and kept across page
-/// builds, so a half-typed path is not lost.</para>
+/// <para>Saves on Enter, when focus leaves the box and both buttons, and when a folder is picked,
+/// and only when the text differs from what the window last put there or handed on. Moving between
+/// the box and its own buttons is not leaving. Built once and kept across page builds, so a
+/// half-typed path is not lost.</para>
 /// <para>The picker is the system's own window. Only the path of the folder somebody picks comes
 /// back; nothing in it is read here and nothing leaves the machine.</para>
 /// </remarks>
@@ -423,16 +432,19 @@ internal sealed class FolderField
     // somebody's typing that has not been saved.
     private string _filled = "";
 
+    // The system's picker is open: wherever focus is meanwhile, the person has not left.
+    private bool _picking;
+
     /// <param name="quiet">Whether the window is building or filling controls right now.</param>
     /// <param name="save">Gets the box's text as it stands; blank means the usual folder.</param>
-    public FolderField(Func<bool> quiet, Action<string> save)
+    /// <param name="useUsual">Saves "no folder"; the box is already empty when it is called.</param>
+    public FolderField(Func<bool> quiet, Action<string> save, Action useUsual)
     {
         _quiet = quiet;
         _save = save;
 
         Box = Ui.Input();
         Box.FontFamily = Ui.Mono;
-        Box.LostFocus += (_, _) => Save();
         Box.KeyDown += (_, e) =>
         {
             if (e.Key is not Key.Enter)
@@ -444,18 +456,44 @@ internal sealed class FolderField
 
         Choose = ChooseButton();
         Choose.Click += (_, _) => _ = CrashGuard.RunAsync("choosing a folder", PickAsync);
+
+        Usual = Ui.Button("Use the usual folder");
+        Usual.HorizontalAlignment = HorizontalAlignment.Left;
+        Usual.Click += (_, _) =>
+        {
+            _filled = "";
+            Box.Text = "";
+            useUsual();
+        };
+
+        foreach (var part in Parts)
+            part.LostFocus += (_, _) => Left();
     }
 
     public TextBox Box { get; }
 
     public Button Choose { get; }
 
+    /// <summary>Not part of <see cref="Build"/>: the caller puts it under the box.</summary>
+    public Button Usual { get; }
+
+    private Control[] Parts => [Box, Choose, Usual];
+
+    /// <summary>The box or button of this field that has focus, if one has.</summary>
+    public Control? Focused => Parts.FirstOrDefault(part => part.IsFocused);
+
+    /// <summary>Asks for a folder; null when the person cancels. A test puts its own here.</summary>
+    internal Func<TopLevel, Task<string?>> Picker { get; set; } = AskSystemAsync;
+
+    /// <summary>The box and the folder button. "Use the usual folder" stays as it is.</summary>
     public bool IsEnabled
     {
         set
         {
             Box.IsEnabled = value;
             Choose.IsEnabled = value;
+            // The icon has its own colour, which the button's disabled look does not reach.
+            ((Control)Choose.Content!).Opacity = value ? 1 : 0.4;
         }
     }
 
@@ -466,6 +504,7 @@ internal sealed class FolderField
     {
         MainWindow.DetachFromParent(Box);
         MainWindow.DetachFromParent(Choose);
+        MainWindow.DetachFromParent(Usual);
         Grid.SetColumn(Choose, 1);
 
         return new Grid
@@ -492,11 +531,17 @@ internal sealed class FolderField
         Box.Text = _filled;
     }
 
-    /// <summary>Empties the box without saving, for a caller that saves "no folder" itself.</summary>
-    public void Clear()
+    /// <summary>Saves when focus goes from the box or a button to something outside the field.</summary>
+    private void Left()
     {
-        _filled = "";
-        Box.Text = "";
+        if (_picking)
+            return;
+
+        var now = TopLevel.GetTopLevel(Box)?.FocusManager?.GetFocusedElement();
+        if (Parts.Any(part => ReferenceEquals(part, now)))
+            return;
+
+        Save();
     }
 
     /// <summary>Hands on what the box holds. A box nobody typed in saves nothing.</summary>
@@ -521,16 +566,32 @@ internal sealed class FolderField
         if (TopLevel.GetTopLevel(Choose) is not { } window)
             return;
 
+        string? path;
+        _picking = true;
+        try
+        {
+            path = await Picker(window);
+        }
+        finally
+        {
+            _picking = false;
+        }
+
+        if (path is null)
+            return;
+
+        Box.Text = path;
+        Save();
+    }
+
+    private static async Task<string?> AskSystemAsync(TopLevel window)
+    {
         var picked = await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             AllowMultiple = false,
         });
 
-        if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } path)
-            return;
-
-        Box.Text = path;
-        Save();
+        return picked.Count == 0 ? null : picked[0].TryGetLocalPath();
     }
 
     private static Button ChooseButton()

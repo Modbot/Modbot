@@ -12,9 +12,9 @@ namespace Modbot.Overlay.Views;
 /// own settings each time they change.
 /// </summary>
 /// <remarks>
-/// The same settings the window's Overlay page and <strong>Tell me about</strong> card show,
-/// and changed through the same calls, so the tab and the window never disagree for longer than
-/// one redraw.
+/// The same settings the window's Overlay page, <strong>Pop-ups</strong> card and
+/// <strong>Tell me about</strong> card show, and changed through the same calls, so the tab and
+/// the window never disagree for longer than one redraw.
 /// </remarks>
 /// <param name="OverlayOn">The main panel's switch (<c>overlayOn</c>).</param>
 /// <param name="Anchor">What the main panel is fixed to (<c>overlay.anchor</c>).</param>
@@ -35,7 +35,7 @@ public sealed record DashboardScreen(
     bool DesktopPopUpsMoved = false)
 {
     /// <summary>
-    /// Whether a spot is lit, as on the window's Shared card: pop-ups that either surface has been
+    /// Whether a spot is lit, as on the window's Pop-ups card: pop-ups that either surface has been
     /// moved off the spot are on no spot.
     /// </summary>
     public bool SpotLit(ScreenSpot spot) => spot == Notify.Spot && Notify.Placed is null && !DesktopPopUpsMoved;

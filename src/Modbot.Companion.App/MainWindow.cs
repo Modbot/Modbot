@@ -239,7 +239,8 @@ public sealed partial class MainWindow : Window
         // Blank means the well-known places.
         _logFolder = new FolderField(
             () => Quiet,
-            typed => _actions.SetLogFolder(string.IsNullOrWhiteSpace(typed) ? null : typed.Trim()));
+            typed => _actions.SetLogFolder(string.IsNullOrWhiteSpace(typed) ? null : typed.Trim()),
+            () => _actions.SetLogFolder(null));
 
         _widthSlider = PlacementSlider(OverlayPlacement.MinWidth, OverlayPlacement.MaxWidth, 0.05, v => $"{v:0.00} m", (p, v) => p with { Width = (float)v });
         _curveSlider = PlacementSlider(0, 1, 0.05, v => $"{v:0%}", (p, v) => p with { Curve = (float)v });
@@ -765,9 +766,9 @@ public sealed partial class MainWindow : Window
         Servers = 16,
 
         /// <summary>
-        /// What the Shared card shows, wherever the snapshot carries it. The Overlay page puts it
-        /// into the card's kept controls, and no other card of its own shows it. No other page
-        /// shows it at all.
+        /// What the headset and the desktop share, wherever the snapshot carries it. The Overlay
+        /// page puts the Shared card's values into its kept controls; the Settings page puts the
+        /// pop-ups' time and spot into the Pop-ups card's. No other page shows any of it.
         /// </summary>
         Shared = 32,
 
@@ -872,8 +873,9 @@ public sealed partial class MainWindow : Window
             : next;
 
     /// <summary>
-    /// The notification overlay's row with the values the Shared card shows, and where a hand left
-    /// the panel (which only decides whether a spot is lit), as the page was drawn with.
+    /// The notification overlay's row with the shared values (the Shared card's opacity, the
+    /// Pop-ups card's time and spot), and where a hand left the panel (which only decides whether
+    /// a spot is lit), as the page was drawn with.
     /// </summary>
     private static NotifyOverlayStatus? WithDrawnShared(NotifyOverlayStatus? next, NotifyOverlayStatus? drawn)
         => next is { Settings: { } now } && drawn is { Settings: { } was }
@@ -946,8 +948,8 @@ public sealed partial class MainWindow : Window
         var moveHighlight = KeepJump();
 
         // Asked before the build, which takes a folder box out of the window and focus with it.
-        var typingLogFolder = _logFolder.Box.IsFocused;
-        var typingClipsFolder = _clipsFolder.Box.IsFocused;
+        var inLogFolder = _logFolder.Focused;
+        var inClipsFolder = _clipsFolder.Focused;
         RenderWarnings();
         _body.Children.Clear();
 
@@ -984,10 +986,10 @@ public sealed partial class MainWindow : Window
         _drawnPictures = PicturesArrived;
 
         // Back before the refresh, which fills a box nobody is in.
-        if (typingLogFolder && _page is Page.Log)
-            _logFolder.Box.Focus();
-        if (typingClipsFolder && _page is Page.Settings)
-            _clipsFolder.Box.Focus();
+        if (_page is Page.Log)
+            inLogFolder?.Focus();
+        if (_page is Page.Settings)
+            inClipsFolder?.Focus();
 
         RefreshPage();
         LetGoOfPicturesNothingShows();
@@ -1350,7 +1352,7 @@ public sealed partial class MainWindow : Window
         Control[] tiles =
         [
             Ui.Stat("lines seen", $"{_snapshot.LinesRead:N0}"),
-            Ui.Stat("lines Modbot looks at", $"{_snapshot.BehaviourLines:N0}"),
+            Ui.Stat("lines Modbot looks at", $"{_snapshot.BehaviourLines:N0}", wrapLabel: true),
             Ui.Stat("recognised", $"{_snapshot.RecognisedEvents:N0}"),
         ];
 
@@ -1551,20 +1553,16 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private Control LogFolderSettings()
     {
-        var reset = Ui.Button("Use the usual folder");
-        reset.HorizontalAlignment = HorizontalAlignment.Left;
-        reset.Click += (_, _) =>
-        {
-            _logFolder.Clear();
-            _actions.SetLogFolder(null);
-        };
-
         return new StackPanel
         {
             Spacing = 12,
-            Children = { _logFolder.Build(), reset },
+            Children = { _logFolder.Build(), _logFolder.Usual },
         };
     }
+
+    internal FolderField LogFolderField => _logFolder;
+
+    internal FolderField ClipsFolderField => _clipsFolder;
 
     /// <summary>The folder the log reader is watching, in the box that can point it somewhere else.</summary>
     private void RefreshLogFolderControls() => _logFolder.Show(_snapshot.LogFolderConfigured, _snapshot.LogFolder);

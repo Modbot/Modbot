@@ -265,7 +265,7 @@ public sealed record CompanionAppSnapshot(
     /// <summary>Whether Modbot's button is shown, for the Shared card's Show Modbot button switch.</summary>
     public bool OverlayButtonOn { get; init; } = true;
 
-    /// <summary>What the headset and the desktop share, for the Shared card.</summary>
+    /// <summary>What the headset and the desktop share, for the Shared and Pop-ups cards.</summary>
     public SharedOverlaySettings SharedOverlay { get; init; } = SharedOverlaySettings.Default;
 
     /// <summary>The button's stick shortcut, for the Headset card's Shortcut and Hold time choices.</summary>
