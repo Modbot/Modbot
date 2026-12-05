@@ -30,6 +30,9 @@ public sealed partial class MainWindow
 
         _body.Children.Add(SharedOverlayCard());
 
+        var placement = Ui.Label("Placement");
+        placement.Tag = new SectionMark("Placement");
+
         var headset = new StackPanel
         {
             Spacing = 12,
@@ -42,7 +45,7 @@ public sealed partial class MainWindow
                 _pushSpeed.Build("Push speed"),
                 _gripSensitivity.Build("Grip sensitivity"),
                 Ui.Hairline(),
-                Ui.Label("Placement"),
+                placement,
                 PlacementControls(overlay.PlacementOrDefault, overlay.Holding),
             },
         };

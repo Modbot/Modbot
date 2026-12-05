@@ -227,6 +227,32 @@ public sealed class PaletteSettingsTests
     }
 
     [Fact]
+    public void PlacementIsListedOnTheHeadsetCardAndPickedAtItsFirstControl()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var window = Open();
+
+            Assert.Contains(new SettingEntry(Page.Overlay, "Headset", "Placement"), window.SettingsIndex());
+
+            Pick(window, "placement");
+
+            var card = Card(window, "Headset");
+            Assert.Same(Ui.T.AccentBrush, card.BorderBrush);
+
+            var anchors = card.GetLogicalDescendants()
+                .OfType<Control>()
+                .Select(c => c.Tag)
+                .OfType<FieldMark>()
+                .Single(f => f.Label.Text == "Fixed to")
+                .Input;
+
+            var focused = Assert.IsType<Button>(window.FocusManager?.GetFocusedElement());
+            Assert.Same(anchors, focused.Parent);
+        });
+    }
+
+    [Fact]
     public void TheSharedCardIsListedOnceWhileTheOverlayPageIsOpen()
     {
         AvaloniaTestHost.Run(() =>

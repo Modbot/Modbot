@@ -176,7 +176,7 @@ public class DesktopOverlaySettingsTests
     }
 }
 
-/// <summary>What the Settings page says when the shortcut did not get registered.</summary>
+/// <summary>What the Desktop card says when the shortcut did not get registered.</summary>
 public class DesktopOverlayStatusTests
 {
     [Fact]

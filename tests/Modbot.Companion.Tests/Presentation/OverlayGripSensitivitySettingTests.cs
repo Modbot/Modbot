@@ -3,7 +3,7 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.Tests.Presentation;
 
 /// <summary>
-/// The SteamVR page's Grip sensitivity, in <c>settings.json</c> as <c>overlayGripSensitivity</c>:
+/// The Overlay page's Grip sensitivity, in <c>settings.json</c> as <c>overlayGripSensitivity</c>:
 /// 10 (a squeeze of 0.3, like XSOverlay) unless the file says otherwise, kept inside 1 to 14,
 /// written without losing the rest of the file.
 /// </summary>

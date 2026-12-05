@@ -17,6 +17,12 @@ internal sealed record FieldMark(TextBlock Label, Control Input);
 internal sealed record LabelMark(string Text);
 
 /// <summary>
+/// A sub-heading inside a card that the palette finds by name. Picking it goes to the first setting
+/// under it.
+/// </summary>
+internal sealed record SectionMark(string Named);
+
+/// <summary>
 /// An on/off switch and what the palette calls it: a card header's (<see cref="Ui.CardSwitch"/>),
 /// or one in a card whose words alone do not say what it turns on.
 /// </summary>
@@ -183,6 +189,14 @@ public sealed partial class MainWindow
                 && children[index + 1].IsVisible)
             {
                 yield return (mark.Text, children[index + 1]);
+            }
+
+            // A sub-heading with its settings under it.
+            if (children[index] is TextBlock { IsVisible: true, Tag: SectionMark section }
+                && index + 1 < children.Count
+                && SettingsIn(children[index + 1]).FirstOrDefault().Target is { } first)
+            {
+                yield return (section.Named, first);
             }
 
             foreach (var found in SettingsIn(children[index]))

@@ -4,7 +4,7 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.Tests.Presentation;
 
 /// <summary>
-/// The SteamVR page's Button place, in <c>settings.json</c> as <c>overlayButtonPlace</c>: the
+/// The Overlay page's Button place, in <c>settings.json</c> as <c>overlayButtonPlace</c>: the
 /// corner unless the file says otherwise, written without losing the rest of the file.
 /// </summary>
 public class OverlayButtonPlaceSettingTests : IDisposable

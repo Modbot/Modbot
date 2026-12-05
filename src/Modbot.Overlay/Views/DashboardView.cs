@@ -15,7 +15,7 @@ namespace Modbot.Overlay.Views;
 /// </summary>
 /// <remarks>
 /// <para><strong>Controls and their names, nothing else.</strong> Switches, rows of choices, ticks
-/// and sliders, each with a plain label, as on the window's SteamVR page.</para>
+/// and sliders, each with a plain label, as on the window's Overlay page.</para>
 /// <para><strong>Sized for a laser at the dashboard's distance.</strong> Every control is at least
 /// 60 pixels tall on a page 2.5 metres across, and a slider has a minus and a plus beside it for a
 /// hand that cannot land the laser on one step of the track.</para>

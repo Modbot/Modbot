@@ -4,7 +4,7 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.Tests.Presentation;
 
 /// <summary>
-/// The SteamVR page's Shortcut and Hold time, in <c>settings.json</c> as <c>overlayButtonStick</c>,
+/// The Overlay page's Shortcut and Hold time, in <c>settings.json</c> as <c>overlayButtonStick</c>,
 /// <c>overlayButtonDirection</c> and <c>overlayButtonHold</c>: the right stick pulled back for five
 /// seconds unless the file says otherwise, written without losing the rest of the file.
 /// </summary>

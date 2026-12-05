@@ -12,7 +12,7 @@ namespace Modbot.Overlay.Views;
 /// own settings each time they change.
 /// </summary>
 /// <remarks>
-/// The same settings the window's SteamVR page and its <strong>Tell me about</strong> card show,
+/// The same settings the window's Overlay page and <strong>Tell me about</strong> card show,
 /// and changed through the same calls, so the tab and the window never disagree for longer than
 /// one redraw.
 /// </remarks>
@@ -35,7 +35,7 @@ public sealed record DashboardScreen(
     bool DesktopPopUpsMoved = false)
 {
     /// <summary>
-    /// Whether a spot is lit, as on the window's Overlay card: pop-ups that either surface has been
+    /// Whether a spot is lit, as on the window's Shared card: pop-ups that either surface has been
     /// moved off the spot are on no spot.
     /// </summary>
     public bool SpotLit(ScreenSpot spot) => spot == Notify.Spot && Notify.Placed is null && !DesktopPopUpsMoved;
@@ -192,7 +192,7 @@ public static class DashboardEdits
 
     /// <summary>
     /// How far a slider's minus and plus move it. The opacity's move 5% while its track snaps to
-    /// 1%, as on the window's Overlay card; every other slider moves by its track's step.
+    /// 1%, as on the window's Shared card; every other slider moves by its track's step.
     /// </summary>
     public static double ButtonStepOf(DashboardSlider slider)
         => slider is DashboardSlider.Opacity ? 0.05 : RangeOf(slider).Step;

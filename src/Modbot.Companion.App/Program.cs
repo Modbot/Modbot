@@ -4654,8 +4654,8 @@ internal sealed partial class CompanionHost : IOverlayListener
     private OverlayStatus DescribeOverlay()
     {
         // Off and "could not be set up" are different answers to "why is there no panel", and the
-        // page says which. Both carry the saved placement, because the Placement card stays on
-        // the page either way: a moderator arranges where the panel will sit and then turns it on.
+        // page says which. Both carry the saved placement, because the Headset card's placement
+        // settings stay either way: a moderator arranges where the panel will sit, then turns it on.
         var saved = _state?.Settings.Overlay;
 
         if (_state?.Settings.OverlayOn is false)
@@ -4708,7 +4708,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The SteamVR page moving the panel: a size, an opacity, a curve, or back in front of the
+    /// The Overlay page moving the panel: a size, an opacity, a curve, or back in front of the
     /// head.
     /// </summary>
     /// <remarks>
@@ -4746,7 +4746,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// <strong>Bring to me</strong>, from the SteamVR page, the command palette or
+    /// <strong>Bring to me</strong>, from the Overlay page, the command palette or
     /// the SteamVR dashboard tab: the "I cannot find my panel" button.
     /// </summary>
     /// <remarks>
@@ -4784,7 +4784,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         Render();
     }
 
-    /// <summary>The SteamVR page fixing the panel to the head, a hand or the room.</summary>
+    /// <summary>The Overlay page fixing the panel to the head, a hand or the room.</summary>
     private void AnchorOverlay(OverlayAnchor anchor)
     {
         if (_overlayHost is not null)
