@@ -287,15 +287,21 @@ internal static class Board
         figcaption .label { display: none; }
         body[data-when="both"] figcaption .label { display: inline; }
         .error { color: #ff7a7a; max-width: 480px; margin: 4px 0; }
-        #full { position: fixed; inset: 0; z-index: 10; display: flex; overflow: auto; background: rgba(0, 0, 0, 0.88); cursor: zoom-out; }
+        #full { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; overflow: auto; background: rgba(0, 0, 0, 0.88); cursor: zoom-out; }
         #full[hidden] { display: none; }
-        #full img { margin: auto; max-width: none; }
+        #full .when { position: sticky; top: 0; left: 0; align-self: flex-start; padding: 10px 24px; }
+        #full .pictures { display: flex; gap: 16px; align-items: flex-start; margin: auto; padding: 0 24px 24px; }
+        #full .pictures > div { flex: none; }
+        #full img { display: block; max-width: none; }
         </style>
         </head>
         <body data-version="%VERSION%" data-page="%PAGE%">
         <div id="board">
         %BODY%</div>
-        <div id="full" hidden><img alt=""></div>
+        <div id="full" hidden>
+        <nav class="when"><button type="button" data-when="before">Before</button><button type="button" data-when="now">Now</button><button type="button" data-when="both">Both</button></nav>
+        <div class="pictures"></div>
+        </div>
         <script>
         let version = document.body.dataset.version;
 
@@ -335,6 +341,29 @@ internal static class Board
           document.getElementById('percent').textContent = percent + '%';
         }
 
+        // The enlarged view: the tile's before picture, its now picture or both, as the choice says. It holds copies, so a live refresh leaves it as it is.
+        let fullTile = '';
+
+        function figureOf(id) { return [...document.querySelectorAll('figure')].find(f => f.dataset.id === id); }
+
+        function fill() {
+          const box = document.querySelector('#full .pictures');
+          const now = figureOf(fullTile)?.querySelector('img');
+          box.replaceChildren();
+
+          for (const when of state.when === 'both' ? ['before', 'now'] : [state.when]) {
+            const figure = figureOf(when === 'before' ? 'before/' + fullTile : fullTile);
+            if (!figure) continue;
+            const item = document.createElement('div');
+            const img = figure.querySelector('img');
+            const none = figure.querySelector('.new')?.cloneNode(true);
+            item.append(figure.querySelector('figcaption').cloneNode(true));
+            if (img) { const copy = new Image(); copy.src = img.getAttribute('src'); copy.alt = img.alt; item.append(copy); }
+            else if (none) { none.style.cssText = 'width:' + (now?.naturalWidth || 200) + 'px;height:' + (now?.naturalHeight || 120) + 'px'; item.append(none); }
+            box.append(item);
+          }
+        }
+
         document.addEventListener('click', e => {
           const from = e.target instanceof Element ? e.target : null;
           const tab = from?.closest('.tabs button');
@@ -344,12 +373,15 @@ internal static class Board
           const picture = from?.closest('.tile img');
           const full = document.getElementById('full');
 
-          if (!full.hidden) full.hidden = true;
+          if (!full.hidden) {
+            if (when) { state.when = when.dataset.when; save(); show(); fill(); }
+            else full.hidden = true;
+          }
           else if (tab) { state.tab = tab.dataset.tab; save(); show(); window.scrollTo(0, 0); }
           else if (look) { state.look = look.dataset.look; save(); show(); }
           else if (when) { state.when = when.dataset.when; save(); show(); }
           else if (keepBefore) saveBefore();
-          else if (picture) { full.querySelector('img').src = picture.getAttribute('src'); full.hidden = false; }
+          else if (picture) { fullTile = picture.closest('figure').dataset.id.replace(/^before\//, ''); fill(); full.hidden = false; }
         });
 
         document.addEventListener('input', e => {
