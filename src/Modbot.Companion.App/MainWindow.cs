@@ -1429,7 +1429,8 @@ public sealed partial class MainWindow : Window
         _body.Children.Add(SectionHeading("General"));
         _body.Children.Add(Ui.Card(
             new StackPanel { Spacing = 6, Children = { _startupBox, _closeToTrayBox, _debugPageBox } },
-            "General"));
+            "General",
+            showTitle: false));
 
         // The alerts: which kinds, then each way of being told, in that card's column order.
         _body.Children.Add(SectionHeading("Alerts"));
@@ -1440,7 +1441,7 @@ public sealed partial class MainWindow : Window
         _body.Children.Add(Ui.Card(VoiceSettingsCard(), "Voice", HeaderSwitch(_voiceOn)));
 
         _body.Children.Add(SectionHeading("Clips"));
-        _body.Children.Add(Ui.Card(ClipsCard(), "Clips", PillAndSwitch(_clipsPill, _clipsOn)));
+        _body.Children.Add(Ui.Card(ClipsCard(), "Clips", PillAndSwitch(_clipsPill, _clipsOn), showTitle: false));
 
         _body.Children.Add(SectionHeading("Microphone"));
         _body.Children.Add(Ui.Card(ListeningCard(), "Listening", PillAndSwitch(_listeningPill, _listeningOn)));

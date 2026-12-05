@@ -162,11 +162,11 @@ public sealed class SettingsPageTests
             Tick();
         }
 
-        /// <summary>The card headed <paramref name="title"/> on the open page.</summary>
+        /// <summary>The card named <paramref name="title"/> on the open page, whether or not it draws the name.</summary>
         public Border Card(string title)
             => Window.GetLogicalDescendants()
                 .OfType<Border>()
-                .First(border => border.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault()?.Text == title);
+                .First(border => border.Tag is CardMark mark && mark.Title == title);
 
         /// <summary>The titles of the open page's cards, in the order they are drawn.</summary>
         public IReadOnlyList<string> CardTitles()
@@ -267,9 +267,25 @@ public sealed class SettingsPageTests
 
             harness.Press("Settings");
 
-            var headings = harness.Headings();
-            foreach (var card in SettingsCards)
-                Assert.Contains(card, headings);
+            Assert.Equal(SettingsCards, harness.CardTitles());
+        });
+    }
+
+    [Theory]
+    [InlineData("General")]
+    [InlineData("Clips")]
+    public void ASectionOfOneCardDoesNotSayItsNameTwice(string title)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+
+            harness.Press("Settings");
+
+            Assert.DoesNotContain(
+                harness.Card(title).GetLogicalDescendants().OfType<TextBlock>(),
+                text => text.Text == title);
         });
     }
 

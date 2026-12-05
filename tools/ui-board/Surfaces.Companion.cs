@@ -90,13 +90,13 @@ internal static partial class Surfaces
         Dispatcher.UIThread.RunJobs();
     }
 
-    /// <summary>Where the card headed <paramref name="title"/> is in the window.</summary>
+    /// <summary>Where the card named <paramref name="title"/> is in the window.</summary>
     private static Rect? CardArea(Window shown, string title)
     {
         var window = (MainWindow)shown;
         var card = window.GetLogicalDescendants()
             .OfType<Border>()
-            .First(border => border.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault()?.Text == title);
+            .First(border => border.Tag is CardMark mark && mark.Title == title);
 
         var origin = card.TranslatePoint(new Point(0, 0), window) ?? throw new InvalidOperationException($"The card '{title}' is not on the page.");
         return new Rect(origin, card.Bounds.Size);

@@ -69,15 +69,22 @@ internal static class Ui
     };
 
     /// <param name="child">What is under the header; null for a card that is only its header.</param>
-    internal static Border Card(Control? child, string? title = null, Control? action = null, Control? picture = null)
+    /// <param name="showTitle">
+    /// False where the heading over the card already says its name. The card is still marked with
+    /// it, and its header is drawn only for an <paramref name="action"/>.
+    /// </param>
+    internal static Border Card(
+        Control? child,
+        string? title = null,
+        Control? action = null,
+        Control? picture = null,
+        bool showTitle = true)
     {
         var body = new StackPanel { Spacing = 0 };
 
-        if (title is not null)
+        if (title is not null && (showTitle || action is not null))
         {
             var head = new DockPanel { LastChildFill = false };
-            var heading = Text(title, T.Density.TextBase, T.TextBrush, FontWeight.SemiBold, wrap: false);
-            heading.VerticalAlignment = VerticalAlignment.Center;
 
             if (picture is not null)
             {
@@ -86,8 +93,13 @@ internal static class Ui
                 head.Children.Add(picture);
             }
 
-            DockPanel.SetDock(heading, Dock.Left);
-            head.Children.Add(heading);
+            if (showTitle)
+            {
+                var heading = Text(title, T.Density.TextBase, T.TextBrush, FontWeight.SemiBold, wrap: false);
+                heading.VerticalAlignment = VerticalAlignment.Center;
+                DockPanel.SetDock(heading, Dock.Left);
+                head.Children.Add(heading);
+            }
 
             if (action is not null)
             {
