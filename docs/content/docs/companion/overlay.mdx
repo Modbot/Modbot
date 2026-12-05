@@ -39,9 +39,11 @@ mode preview), it uses the real graphics card with the most memory of its own, s
 screen-sharing programs' and Windows' stand-in adapters.
 
 The client window's **SteamVR** page has two cards. **Panel** shows where the overlay stands:
-attached (and to what), not running, not installed, refused (with the runtime's reason) or could
-not start (with the reason), and when it attached, what screen it is showing, how many people are
-on it, and the alert or problem when there is one. **Pop-ups** shows where the
+attached, not running, not installed, refused (with the runtime's reason) or could not start (with
+the reason), and when it attached, what screen it is showing, how many people are on it, and the
+alert or problem when there is one. While it is attached, the page shows only the **Attached** pill
+for that state; the sentence saying what it is attached to is the **Status** line on the **Panel**
+card of the [Debug page](/companion/settings#debug-mode). **Pop-ups** shows where the
 [headset pop-ups](/companion/settings#headset-pop-ups) stand and, while they are attached, when
 they attached, how many frames they have drawn and how many pop-ups are up.
 
@@ -58,8 +60,9 @@ On Linux with WiVRn or Monado, the companion draws the same panel through OpenXR
 SteamVR. It needs the OpenXR loader (`libopenxr_loader.so.1`) and Vulkan, both of which a machine
 running WiVRn or Monado already has; there is nothing to install. xrizer alone is not enough,
 because it runs OpenVR games only and turns overlay programs away, so the companion goes to the
-OpenXR runtime itself. When the panel is up, the **SteamVR** page reads **Attached to WiVRn.** (or
-the name of the runtime it found).
+OpenXR runtime itself. When the panel is up, the **SteamVR** page shows the **Attached** pill, and
+the **Status** line on the [Debug page](/companion/settings#debug-mode)'s **Panel** card reads
+**Attached to WiVRn.** (or the name of the runtime it found).
 
 ## Turning it off
 

@@ -129,7 +129,7 @@ internal static partial class Surfaces
         LogFolder = "C:\\Users\\Sample\\AppData\\LocalLow\\VRChat\\VRChat",
         Overlay = new OverlayStatus(
             true, "attached", "The panel is up in SteamVR.", Samples.Now.AddMinutes(-20), 4312, Samples.Now.AddSeconds(-1),
-            Samples.Group, 8, "2 s ago", null, null, "srv_sample_1"),
+            Samples.Group, 8, "2 s ago", null, null, Samples.Group),
         NotifyOverlay = new NotifyOverlayStatus(
             true, "attached", "", Samples.Now.AddMinutes(-20), 120, Samples.Now.AddSeconds(-1), 1),
         Credits = new CreditsList(
