@@ -37,12 +37,55 @@ public sealed class PaletteSettingsTests
 
             Assert.Contains(new SettingEntry(Page.Settings, "Clips", null), index);
             Assert.Contains(new SettingEntry(Page.Settings, "Clips", "Minutes"), index);
-            Assert.Contains(index, e => e is { Page: Page.SteamVr, Card: "SteamVR", Label: null });
+            Assert.Contains(index, e => e is { Page: Page.Overlay, Card: "Headset", Label: null });
 
             // The real page still builds after it was drawn out of sight.
             Press(window, "Settings");
             Assert.NotNull(Card(window, "Clips"));
             Assert.NotNull(Card(window, "General"));
+        });
+    }
+
+    [Fact]
+    public void EveryOverlaySettingIsListedOnTheOverlayPage()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var window = Open();
+
+            var index = window.SettingsIndex();
+
+            var cards = new Dictionary<string, string[]>
+            {
+                ["Shared"] =
+                [
+                    "Edit mode", "Colours", "Show Modbot button", "Pop-up stays", "Opacity",
+                    "Where pop-ups appear",
+                ],
+                ["Headset"] =
+                [
+                    "Headset overlay on", "Button place", "Shortcut", "Direction", "Hold time",
+                    "Push speed", "Grip sensitivity", "Fixed to", "Width", "Curve",
+                ],
+                ["Desktop"] = ["Desktop overlay on", "Shortcut"],
+                ["Pop-ups"] =
+                [
+                    "Headset pop-ups on", "Across", "Down", "Distance", "Width",
+                    "Desktop pop-ups on",
+                ],
+            };
+
+            foreach (var (card, labels) in cards)
+            {
+                Assert.Contains(new SettingEntry(Page.Overlay, card, null), index);
+
+                foreach (var label in labels)
+                    Assert.Contains(new SettingEntry(Page.Overlay, card, label), index);
+            }
+
+            // The SteamVR page has only SteamVR's own status, and Settings has none of the overlay.
+            Assert.DoesNotContain(index, e => e.Page == Page.SteamVr && e.Label is not null);
+            Assert.DoesNotContain(index, e => e.Page == Page.Settings && cards.ContainsKey(e.Card));
         });
     }
 
@@ -94,14 +137,14 @@ public sealed class PaletteSettingsTests
             // Both are drawn whether or not an overlay is on or a headset is there.
             Assert.Equal(
                 [
-                    (Page.SteamVr, "Placement"),
-                    (Page.SteamVr, "Headset pop-ups"),
+                    (Page.Overlay, "Headset"),
+                    (Page.Overlay, "Pop-ups"),
                 ],
                 cards);
 
-            // What the headset and the desktop share is on a card on both pages, and listed once.
+            // What the headset and the desktop share is on one card, and listed once.
             Assert.Equal(
-                new SettingEntry(Page.Settings, "Overlay", "Opacity"),
+                new SettingEntry(Page.Overlay, "Shared", "Opacity"),
                 Assert.Single(index, e => e.Label == "Opacity"));
         });
     }
@@ -114,12 +157,12 @@ public sealed class PaletteSettingsTests
             var index = Open().SettingsIndex();
 
             // The number beside a slider is no part of its name.
-            Assert.Contains(new SettingEntry(Page.SteamVr, "SteamVR", "Push speed"), index);
-            Assert.Contains(new SettingEntry(Page.SteamVr, "SteamVR", "Grip sensitivity"), index);
-            Assert.Contains(new SettingEntry(Page.SteamVr, "Placement", "Curve"), index);
-            Assert.Contains(new SettingEntry(Page.SteamVr, "Headset pop-ups", "Across"), index);
+            Assert.Contains(new SettingEntry(Page.Overlay, "Headset", "Push speed"), index);
+            Assert.Contains(new SettingEntry(Page.Overlay, "Headset", "Grip sensitivity"), index);
+            Assert.Contains(new SettingEntry(Page.Overlay, "Headset", "Curve"), index);
+            Assert.Contains(new SettingEntry(Page.Overlay, "Pop-ups", "Across"), index);
             Assert.Contains(new SettingEntry(Page.Settings, "Voice", "Volume"), index);
-            Assert.Contains(new SettingEntry(Page.Settings, "Overlay", "Pop-up stays"), index);
+            Assert.Contains(new SettingEntry(Page.Overlay, "Shared", "Pop-up stays"), index);
         });
     }
 
@@ -184,15 +227,15 @@ public sealed class PaletteSettingsTests
     }
 
     [Fact]
-    public void TheSharedCardIsListedOnTheSteamVrPageWhileThatPageIsOpen()
+    public void TheSharedCardIsListedOnceWhileTheOverlayPageIsOpen()
     {
         AvaloniaTestHost.Run(() =>
         {
             var window = Open();
-            Press(window, "SteamVR");
+            Press(window, "Overlay");
 
             Assert.Equal(
-                new SettingEntry(Page.SteamVr, "Overlay", "Opacity"),
+                new SettingEntry(Page.Overlay, "Shared", "Opacity"),
                 Assert.Single(window.SettingsIndex(), e => e.Label == "Opacity"));
         });
     }
@@ -220,7 +263,7 @@ public sealed class PaletteSettingsTests
             var window = Open();
 
             Pick(window, "push speed");
-            var before = Card(window, "SteamVR");
+            var before = Card(window, "Headset");
 
             // What taking hold of the panel in the headset does.
             window.Render(
@@ -228,7 +271,7 @@ public sealed class PaletteSettingsTests
                 MainWindowActions.None);
             Dispatcher.UIThread.RunJobs();
 
-            var card = Card(window, "SteamVR");
+            var card = Card(window, "Headset");
             Assert.NotSame(before, card);
             Assert.Same(Ui.T.AccentBrush, card.BorderBrush);
 
