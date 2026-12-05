@@ -92,26 +92,35 @@ internal static class Names
             new Tile(id + "-desktop-vrchat", name, Side.Desktop, VRChatColours),
         ]);
 
-    /// <summary>One card of the companion's Settings page: the heading it carries in the window (how the tool finds it) and its tile.</summary>
-    internal sealed record SettingsCard(string Title, string Id, string Name);
+    /// <summary>One card of a companion page: the heading it carries in the window (how the tool finds it) and its tile.</summary>
+    internal sealed record PageCard(string Title, string Id, string Name);
+
+    /// <summary>The Overlay page's cards, top to bottom.</summary>
+    public static IReadOnlyList<PageCard> OverlayCards { get; } =
+    [
+        OverlayCard("Shared", "shared"),
+        OverlayCard("Headset", "headset"),
+        OverlayCard("Desktop", "desktop"),
+        OverlayCard("Pop-ups", "pop-ups"),
+    ];
 
     /// <summary>The Settings page's cards, top to bottom.</summary>
-    public static IReadOnlyList<SettingsCard> SettingsCards { get; } =
+    public static IReadOnlyList<PageCard> SettingsCards { get; } =
     [
         Card("General", "general"),
         Card("Tell me about", "tell-me-about"),
-        Card("Desktop pop-ups", "notification-overlay"),
         Card("Sound", "notifications"),
         Card("Voice", "voice"),
         Card("Clips", "clips"),
         Card("Listening", "listening"),
         Card("Dictate", "dictate"),
         Card("Talk in Discord or VRChat", "talk"),
-        Card("Overlay", "overlay"),
-        Card("Desktop overlay", "desktop-overlay"),
     ];
 
-    private static SettingsCard Card(string title, string id, string? name = null)
+    private static PageCard OverlayCard(string title, string id)
+        => new(title, "companion-overlay-" + id, "Overlay: " + title);
+
+    private static PageCard Card(string title, string id, string? name = null)
         => new(title, "companion-settings-" + id, "Settings: " + (name ?? title));
 
     private static Row One(string id, string name)
@@ -168,13 +177,15 @@ internal static class Names
             Both("chat-error", ChatPopUp + ": answer failed"),
         ]),
 
-        // The companion app's own window: its pages as it opens, then each Settings card on its own.
+        // The companion app's own window: its pages as it opens, then each Overlay and Settings card on its own.
         new Tab(CompanionApp, Panel.Window, 40,
         [
             One("companion-servers", "Servers"),
             One("companion-servers-empty", "Servers: none paired"),
             One("companion-add-server", "Servers: Add a server"),
             One("companion-audit-log", "Audit Log"),
+            One("companion-overlay", "Overlay: whole page"),
+            .. OverlayCards.Select(card => One(card.Id, card.Name)),
             One("companion-steamvr", "SteamVR"),
             One("companion-log", "VRChat log"),
             One("companion-debug", "Debug"),

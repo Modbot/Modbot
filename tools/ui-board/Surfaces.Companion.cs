@@ -22,15 +22,15 @@ internal static partial class Surfaces
     private const double SettingsWindowHeight = 4000;
 
     /// <summary>How tall the main window is made for the whole Settings tile: the page, with little left under it.</summary>
-    private const double SettingsPageHeight = 3360;
+    private const double SettingsPageHeight = 2660;
 
-    /// <summary>How tall the main window is made for the SteamVR page, which scrolls at the usual height.</summary>
-    private const double SteamVrWindowHeight = 2300;
+    /// <summary>How tall the main window is made for the Overlay page, which scrolls at the usual height.</summary>
+    private const double OverlayWindowHeight = 2100;
 
     /// <summary>
     /// Adds what draws the companion app's tiles of <see cref="Names"/>: the real main window, shown
     /// offscreen on a made-up snapshot with every action doing nothing, and photographed. A page is
-    /// the window as it opens (900 by 660); a Settings card is cut out of the whole Settings page.
+    /// the window as it opens (900 by 660); an Overlay or Settings card is cut out of its whole page.
     /// </summary>
     private static void AddCompanion(Dictionary<string, Func<RenderTargetBitmap>> draws)
     {
@@ -38,14 +38,21 @@ internal static partial class Surfaces
         draws["companion-servers-empty"] = () => Drawing.OfWindow(MainWindowOn(null, snapshot: MadeUpSnapshot() with { Servers = [] }));
         draws["companion-add-server"] = () => Drawing.OfWindow(MainWindowOn(null, "Add a server"));
         draws["companion-audit-log"] = () => Drawing.OfWindow(MainWindowOn("Audit Log"));
-        // The SteamVR page scrolls, so its window is made tall enough to show the whole page.
-        draws["companion-steamvr"] = () => Drawing.OfWindow(MainWindowOn("SteamVR", height: SteamVrWindowHeight));
+        // The Overlay page scrolls, so its window is made tall enough to show the whole page.
+        draws["companion-overlay"] = () => Drawing.OfWindow(MainWindowOn("Overlay", height: OverlayWindowHeight));
+        draws["companion-steamvr"] = () => Drawing.OfWindow(MainWindowOn("SteamVR"));
         draws["companion-log"] = () => Drawing.OfWindow(MainWindowOn("VRChat log"));
         // The whole Settings page in one piece, so its section headings show.
         draws["companion-settings"] = () => Drawing.OfWindow(MainWindowOn("Settings", height: SettingsPageHeight));
         // The Debug page is in the sidebar only while its switch is on.
         draws["companion-debug"] = () => Drawing.OfWindow(MainWindowOn("Debug", snapshot: MadeUpSnapshot() with { DebugPage = true }));
         draws["companion-credits"] = () => Drawing.OfWindow(MainWindowOn("Credits"));
+
+        foreach (var card in Names.OverlayCards)
+        {
+            var title = card.Title;
+            draws[card.Id] = () => Drawing.OfWindowPart(MainWindowOn("Overlay", height: OverlayWindowHeight), window => CardArea(window, title));
+        }
 
         foreach (var card in Names.SettingsCards)
         {
@@ -86,7 +93,7 @@ internal static partial class Surfaces
         Dispatcher.UIThread.RunJobs();
     }
 
-    /// <summary>Where the Settings card headed <paramref name="title"/> is in the window.</summary>
+    /// <summary>Where the card headed <paramref name="title"/> is in the window.</summary>
     private static Rect? CardArea(Window shown, string title)
     {
         var window = (MainWindow)shown;
