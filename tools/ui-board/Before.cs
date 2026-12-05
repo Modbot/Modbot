@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Modbot.UiBoard;
 
@@ -17,6 +18,103 @@ internal static class Before
     public const string Folder = "before";
 
     private const string Manifest = "manifest.json";
+
+    /// <summary>
+    /// <paramref name="tabs"/> with every tile that only <paramref name="before"/> has, each after the tile it came after
+    /// in the before manifest. A tab or row that is gone is made again.
+    /// </summary>
+    public static List<Tab> WithRemoved(IReadOnlyList<Tab> tabs, IReadOnlyDictionary<string, Board.Drawn> before)
+    {
+        var all = tabs.ToList();
+        var order = before.Keys.ToList();
+        var current = tabs.SelectMany(t => t.Rows).SelectMany(r => r.Tiles).Select(t => t.Id).ToHashSet();
+
+        for (var i = 0; i < order.Count; i++)
+        {
+            var id = order[i];
+
+            if (current.Contains(id))
+                continue;
+
+            var earlier = order.Take(i).Reverse().ToList();
+            var at = before[id].At ?? Guess(all, before, id, earlier, order.Skip(i + 1).ToList());
+
+            var t = all.FindIndex(tab => tab.Name == at.Tab);
+
+            if (t < 0)
+            {
+                // After the tab of the nearest tile before it, or first.
+                t = earlier.Select(e => all.FindIndex(tab => Holds(tab, e))).FirstOrDefault(x => x >= 0, -1) + 1;
+                all.Insert(t, new Tab(at.Tab, at.Panel, at.Percent, []));
+            }
+
+            var rows = all[t].Rows.ToList();
+            var r = rows.FindIndex(row => row.Name == at.Row);
+
+            if (r < 0)
+            {
+                r = earlier.Select(e => rows.FindIndex(row => row.Tiles.Any(x => x.Id == e))).FirstOrDefault(x => x >= 0, -1) + 1;
+                rows.Insert(r, new Row(at.Row, []));
+            }
+
+            var tiles = rows[r].Tiles.ToList();
+            var spot = earlier.Select(e => tiles.FindIndex(x => x.Id == e)).FirstOrDefault(x => x >= 0, -1) + 1;
+
+            tiles.Insert(spot, new Tile(id, at.Name, at.Side, at.Colours));
+            rows[r] = rows[r] with { Tiles = tiles };
+            all[t] = all[t] with { Rows = rows };
+        }
+
+        return all;
+    }
+
+    /// <summary>
+    /// The place of a tile in a before manifest that records none: the tab of the nearest tile whose id starts with the
+    /// same word, the row of the same surface when there is one, and names read from the id.
+    /// </summary>
+    private static Board.Place Guess(List<Tab> tabs, IReadOnlyDictionary<string, Board.Drawn> before, string id, List<string> earlier, List<string> later)
+    {
+        var word = id.Split('-')[0];
+        var near = earlier.Concat(later).ToList();
+        var tab = near.Where(n => n.Split('-')[0] == word).Concat(near)
+            .Select(n => tabs.Find(t => Holds(t, n)))
+            .FirstOrDefault(t => t is not null) ?? tabs[0];
+
+        var side = word == "companion" ? Side.Companion : id.Contains("-vr") ? Side.Vr : Side.Desktop;
+        var surface = Surface(id);
+        var colours = word == "companion" ? ""
+            : id.EndsWith("-vrchat", StringComparison.Ordinal) ? Names.VRChatColours
+            : before.ContainsKey(id + "-vrchat") ? Names.ModbotColours
+            : "";
+
+        var row = tab.Rows.FirstOrDefault(r => r.Tiles.Any(t => Surface(t.Id) == surface))?.Name ?? Spoken(surface);
+
+        return new Board.Place(tab.Name, tab.Panel, tab.DefaultPercent, row, row, side, colours);
+    }
+
+    private static bool Holds(Tab tab, string id) => tab.Rows.Any(r => r.Tiles.Any(t => t.Id == id));
+
+    /// <summary>A tile's id without the side and colour set at its end; the companion's ids have neither.</summary>
+    private static string Surface(string id)
+        => id.StartsWith("companion-", StringComparison.Ordinal) ? id : Regex.Replace(id, "-(vr|desktop)(-vrchat)?$", "");
+
+    /// <summary>An id as words: <c>companion-settings-desktop-overlay</c> is "Settings: Desktop overlay".</summary>
+    private static string Spoken(string id)
+    {
+        const string companion = "companion-";
+        const string settings = "settings-";
+
+        var rest = id.StartsWith(companion, StringComparison.Ordinal) ? id[companion.Length..] : id;
+        var start = "";
+
+        if (rest.StartsWith(settings, StringComparison.Ordinal))
+        {
+            start = "Settings: ";
+            rest = rest[settings.Length..];
+        }
+
+        return start + char.ToUpperInvariant(rest[0]) + rest[1..].Replace('-', ' ');
+    }
 
     /// <summary>A copy of the pictures taken by hand, which becomes the first before pictures.</summary>
     private const string FirstCopy = "before-2026-12-04";

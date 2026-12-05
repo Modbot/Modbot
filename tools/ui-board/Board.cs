@@ -13,7 +13,11 @@ namespace Modbot.UiBoard;
 /// </summary>
 internal static class Board
 {
-    internal sealed record Drawn(int Width, int Height, string Hash, string? Error);
+    /// <summary><paramref name="At"/> is where the tile was on the board; a manifest written before it was recorded has none.</summary>
+    internal sealed record Drawn(int Width, int Height, string Hash, string? Error, Place? At = null);
+
+    /// <summary>A tile's spot and names on the board, kept so a before picture still has its place once its tile is gone.</summary>
+    internal sealed record Place(string Tab, Panel Panel, int Percent, string Row, string Name, Side Side, string Colours);
 
     private sealed record Manifest(Dictionary<string, Drawn> Tiles);
 
@@ -100,11 +104,15 @@ internal static class Board
         var version = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             string.Join('|', Names.Tiles.Select(t => $"{t.Id}={drawn[t.Id].Hash}")) + body + Template)))[..12];
 
+        var places = Names.Tabs
+            .SelectMany(tab => tab.Rows.SelectMany(row => row.Tiles.Select(t => (t.Id, At: new Place(tab.Name, tab.Panel, tab.DefaultPercent, row.Name, t.Name, t.Side, t.Colours)))))
+            .ToDictionary(p => p.Id, p => p.At);
+
         WriteAtomic(Path.Combine(folder, "board.html"), Template.Replace("%BODY%", body).Replace("%VERSION%", version).Replace("%PAGE%", PageId));
         WriteAtomic(Path.Combine(folder, "manifest.json"), JsonSerializer.Serialize(new
         {
             version,
-            tiles = drawn.ToDictionary(p => p.Key, p => new { p.Value.Width, p.Value.Height, p.Value.Hash, p.Value.Error }),
+            tiles = drawn.ToDictionary(p => p.Key, p => new { p.Value.Width, p.Value.Height, p.Value.Hash, p.Value.Error, At = places[p.Key] }),
         }));
 
         return version;
@@ -122,11 +130,19 @@ internal static class Board
     {
         var body = new StringBuilder();
         var beforeFolder = Path.Combine(folder, Before.Folder);
-        var before = ReadBefore(beforeFolder);
+        var saved = ReadBefore(beforeFolder);
+
+        // A picture named in the before manifest but missing, or one that had failed to draw, counts as none.
+        var before = saved
+            .Where(p => p.Value is { Error: null } && File.Exists(Path.Combine(beforeFolder, p.Key + ".png")))
+            .ToDictionary(p => p.Key, p => p.Value);
+
+        // The board's own tabs, with the tiles only the before pictures have put back in their before places.
+        var tabs = Before.WithRemoved(Names.Tabs, before);
 
         body.Append("<header><h1>Modbot UI board</h1><span class=\"version\">Version <span id=\"version\">%VERSION%</span></span>\n<nav class=\"tabs\">");
 
-        foreach (var tab in Names.Tabs)
+        foreach (var tab in tabs)
             body.Append("<button type=\"button\" data-tab=\"").Append(Slug(tab.Name)).Append("\">").Append(Html(tab.Name)).Append("</button>");
 
         body.Append("</nav>\n<nav class=\"looks\">")
@@ -140,7 +156,7 @@ internal static class Board
             .Append("<button type=\"button\" id=\"save-before\">Save as before</button>\n")
             .Append("<label class=\"size\">Size <input id=\"size\" type=\"range\" min=\"20\" max=\"200\" step=\"5\"> <output id=\"percent\"></output></label></header>\n");
 
-        foreach (var tab in Names.Tabs)
+        foreach (var tab in tabs)
         {
             body.Append("<section class=\"page\" data-tab=\"").Append(Slug(tab.Name)).Append("\" data-percent=\"").Append(tab.DefaultPercent).Append("\">\n");
 
@@ -155,11 +171,16 @@ internal static class Board
 
                     foreach (var tile in pair)
                     {
-                        // A picture named in the before manifest but missing, or one that had failed to draw, counts as none.
-                        var old = before.TryGetValue(tile.Id, out var o) && o is { Error: null } &&File.Exists(Path.Combine(beforeFolder, tile.Id + ".png")) ? o : null;
+                        var old = before.GetValueOrDefault(tile.Id);
+                        var now = drawn.GetValueOrDefault(tile.Id);
 
-                        BeforeFigure(body, tile, tab.Panel, old, drawn[tile.Id]);
-                        Figure(body, tile, tab.Panel, drawn[tile.Id]);
+                        // With no before pictures at all there is nothing to differ from.
+                        var changed = saved.Count > 0 && (old is null || now is null || old.Hash != now.Hash);
+
+                        body.Append("<div class=\"slot\">");
+                        BeforeFigure(body, tile, tab.Panel, old, now, changed);
+                        Figure(body, tile, tab.Panel, now, old, changed);
+                        body.Append("</div>");
                     }
 
                     body.Append("</div>\n");
@@ -191,49 +212,76 @@ internal static class Board
         }
     }
 
-    private static void Figure(StringBuilder body, Tile tile, Panel panel, Drawn d)
+    /// <summary>The tile's picture of today, or a "Removed" box when <paramref name="d"/> is null: only the before pictures have it.</summary>
+    private static void Figure(StringBuilder body, Tile tile, Panel panel, Drawn? d, Drawn? old, bool changed)
     {
-        var size = d.Width > 0 ? $"{d.Width}x{d.Height}" : "not drawn";
+        var size = d is null ? "" : d.Width > 0 ? $"{d.Width}x{d.Height}" : "not drawn";
+        var style = d is null ? "" : "--w:" + Shown(tile, panel, d.Width);
+        var other = old is null ? null : $"{Before.Folder}/{tile.Id}";
 
-        OpenFigure(body, tile, "now", tile.Id, d.Hash, "--w:" + Shown(tile, panel, d.Width), "Now", size);
+        OpenFigure(body, tile, "now", tile.Id, Key(tile, panel, d?.Hash ?? "removed", old), style, "Now", size, changed);
 
-        if (d.Error is { } error)
+        if (d?.Error is { } error)
             body.Append("<p class=\"error\">").Append(Html(error)).Append("</p>");
-
-        if (d.Error is null)
-            Picture(body, tile, $"{tile.Id}.png?h={d.Hash}");
-
-        body.Append("</figure>\n");
-    }
-
-    /// <summary>The tile's before picture, or a "New" box as big as the picture it has now when there is none.</summary>
-    private static void BeforeFigure(StringBuilder body, Tile tile, Panel panel, Drawn? old, Drawn now)
-    {
-        var id = $"{Before.Folder}/{tile.Id}";
-
-        if (old is null)
+        else
         {
-            var style = "--w:" + Shown(tile, panel, now.Width) + (now.Height > 0 ? $";--ratio:{now.Width}/{now.Height}" : "");
+            body.Append("<div class=\"box\">");
 
-            OpenFigure(body, tile, "before", id, "new", style, "Before", "");
-            body.Append("<p class=\"new\">New</p></figure>\n");
-            return;
+            if (d is null)
+                body.Append("<p class=\"new\">Removed</p>");
+            else
+                Picture(body, tile, $"{tile.Id}.png?h={d.Hash}");
+
+            Space(body, tile, panel, other, old);
+            body.Append("</div>");
         }
 
-        OpenFigure(body, tile, "before", id, old.Hash, "--w:" + Shown(tile, panel, old.Width), "Before", $"{old.Width}x{old.Height}");
-        Picture(body, tile, $"{id}.png?h={old.Hash}");
         body.Append("</figure>\n");
     }
 
+    /// <summary>The tile's before picture, or a "New" box when there is none.</summary>
+    private static void BeforeFigure(StringBuilder body, Tile tile, Panel panel, Drawn? old, Drawn? now, bool changed)
+    {
+        var id = $"{Before.Folder}/{tile.Id}";
+        var style = old is null ? "" : "--w:" + Shown(tile, panel, old.Width);
+        var size = old is null ? "" : $"{old.Width}x{old.Height}";
+
+        OpenFigure(body, tile, "before", id, Key(tile, panel, old?.Hash ?? "new", now), style, "Before", size, changed);
+        body.Append("<div class=\"box\">");
+
+        if (old is null)
+            body.Append("<p class=\"new\">New</p>");
+        else
+            Picture(body, tile, $"{id}.png?h={old.Hash}");
+
+        Space(body, tile, panel, tile.Id, now);
+        body.Append("</div></figure>\n");
+    }
+
+    /// <summary>
+    /// The other side's picture, unseen: it holds the box open, so both boxes are as wide as the wider picture and as
+    /// tall as the taller one, and a "New" or "Removed" box is as big as the picture on the other side.
+    /// </summary>
+    private static void Space(StringBuilder body, Tile tile, Panel panel, string? id, Drawn? other)
+    {
+        if (id is not null && other is { Error: null })
+            body.Append("<img class=\"space\" style=\"--w:").Append(Shown(tile, panel, other.Width)).Append("\" src=\"").Append(id).Append(".png?h=").Append(other.Hash).Append("\" alt=\"\">");
+    }
+
+    /// <summary>What a figure holds, so the live refresh keeps it only while neither its own picture nor the one holding its box open has changed.</summary>
+    private static string Key(Tile tile, Panel panel, string own, Drawn? other)
+        => other is { Error: null } ? $"{own}-{other.Hash}-{Shown(tile, panel, other.Width)}" : own;
+
     /// <summary>A figure's start and caption. <paramref name="label"/> (Before or Now) shows only when both are up.</summary>
-    private static void OpenFigure(StringBuilder body, Tile tile, string when, string id, string hash, string style, string label, string size)
+    private static void OpenFigure(StringBuilder body, Tile tile, string when, string id, string hash, string style, string label, string size, bool changed)
     {
         var side = tile.Side switch { Side.Vr => "VR", Side.Desktop => "Desktop", _ => "Companion app" };
         var caption = string.Join(" · ", new[] { side, tile.Colours, size }.Where(s => s.Length > 0));
 
         body.Append("<figure class=\"tile ").Append(tile.Side.ToString().ToLowerInvariant()).Append(' ').Append(when).Append("\" data-id=\"").Append(Html(id))
             .Append("\" data-hash=\"").Append(hash).Append("\" style=\"").Append(style).Append("\">")
-            .Append("<figcaption><span class=\"label\">").Append(label).Append(" · </span>").Append(Html(caption)).Append("</figcaption>");
+            .Append("<figcaption><span class=\"label\">").Append(label).Append(" · </span>").Append(Html(caption))
+            .Append(changed ? "<span class=\"changed\">Changed</span>" : "").Append("</figcaption>");
     }
 
     private static void Picture(StringBuilder body, Tile tile, string src)
@@ -282,16 +330,25 @@ internal static class Board
         .tile.desktop figcaption { color: #9fd68f; }
         .tile.companion figcaption { color: #e0b080; }
         .tile img { display: block; box-sizing: border-box; width: calc(var(--w) * var(--scale) * 1px); height: auto; border: 1px solid #2c2c2c; cursor: zoom-in; }
-        .new { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: calc(var(--w) * var(--scale) * 1px); aspect-ratio: var(--ratio); min-width: 60px; min-height: 40px; margin: 0; border: 1px solid #444; color: #888; }
-        body[data-when="now"] .tile.before, body[data-when="before"] .tile.now { display: none; }
+        /* A slot is one tile's before and now. When one shows, both still lie in the same spot, so the slot keeps the larger size and a flip moves nothing. */
+        .slot { display: grid; grid-auto-flow: column; gap: 16px; align-items: start; justify-items: start; }
+        body[data-when="now"] .slot > *, body[data-when="before"] .slot > * { grid-area: 1 / 1; }
+        body[data-when="now"] .slot > .before, body[data-when="before"] .slot > .now { visibility: hidden; }
+        .box { display: grid; width: fit-content; background: #1c1c1c; }
+        .box > * { grid-area: 1 / 1; place-self: start; }
+        .box > .space { visibility: hidden; }
+        .new { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 60px; min-height: 40px; margin: 0; border: 1px solid #444; color: #888; }
+        .box > .new { place-self: stretch; }
+        /* Beside a picture the word takes no room of its own, so the box is the picture's size even when that is smaller than the word. */
+        .box > .new:not(:only-child) { min-width: 0; min-height: 0; contain: size; }
+        .changed { margin-left: 6px; padding: 0 5px; border: 1px solid #8a6d2f; border-radius: 4px; color: #e6c36a; }
         figcaption .label { display: none; }
         body[data-when="both"] figcaption .label { display: inline; }
         .error { color: #ff7a7a; max-width: 480px; margin: 4px 0; }
         #full { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; overflow: auto; background: rgba(0, 0, 0, 0.88); cursor: zoom-out; }
         #full[hidden] { display: none; }
         #full .when { position: sticky; top: 0; left: 0; align-self: flex-start; padding: 10px 24px; }
-        #full .pictures { display: flex; gap: 16px; align-items: flex-start; margin: auto; padding: 0 24px 24px; }
-        #full .pictures > div { flex: none; }
+        #full .pictures { flex: none; margin: auto; padding: 0 24px 24px; }
         #full img { display: block; max-width: none; }
         </style>
         </head>
@@ -300,7 +357,7 @@ internal static class Board
         %BODY%</div>
         <div id="full" hidden>
         <nav class="when"><button type="button" data-when="before">Before</button><button type="button" data-when="now">Now</button><button type="button" data-when="both">Both</button></nav>
-        <div class="pictures"></div>
+        <div class="pictures slot"></div>
         </div>
         <script>
         let version = document.body.dataset.version;
@@ -346,20 +403,19 @@ internal static class Board
 
         function figureOf(id) { return [...document.querySelectorAll('figure')].find(f => f.dataset.id === id); }
 
+        // Both are always put in, as on the page: the one not chosen is unseen and holds its place.
         function fill() {
           const box = document.querySelector('#full .pictures');
-          const now = figureOf(fullTile)?.querySelector('img');
           box.replaceChildren();
 
-          for (const when of state.when === 'both' ? ['before', 'now'] : [state.when]) {
+          for (const when of ['before', 'now']) {
             const figure = figureOf(when === 'before' ? 'before/' + fullTile : fullTile);
             if (!figure) continue;
             const item = document.createElement('div');
-            const img = figure.querySelector('img');
-            const none = figure.querySelector('.new')?.cloneNode(true);
+            item.className = when;
             item.append(figure.querySelector('figcaption').cloneNode(true));
-            if (img) { const copy = new Image(); copy.src = img.getAttribute('src'); copy.alt = img.alt; item.append(copy); }
-            else if (none) { none.style.cssText = 'width:' + (now?.naturalWidth || 200) + 'px;height:' + (now?.naturalHeight || 120) + 'px'; item.append(none); }
+            const picture = figure.querySelector('.box');
+            if (picture) item.append(picture.cloneNode(true));
             box.append(item);
           }
         }
@@ -422,8 +478,8 @@ internal static class Board
           for (const figure of next.querySelectorAll('figure')) {
             const old = before.get(figure.dataset.id);
             if (old && old.dataset.hash === figure.dataset.hash) { keep.push([figure, old]); continue; }
-            const img = figure.querySelector('img');
-            if (img) loading.push(new Promise(done => { const p = new Image(); p.onload = p.onerror = done; p.src = img.getAttribute('src'); }));
+            for (const img of figure.querySelectorAll('img'))
+              loading.push(new Promise(done => { const p = new Image(); p.onload = p.onerror = done; p.src = img.getAttribute('src'); }));
           }
 
           await Promise.all(loading);

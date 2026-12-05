@@ -51,9 +51,13 @@ photographed, so their own top strip and frame are there. The companion tiles ar
 - **Tabs** pick the area. One area shows at a time.
 - **Colours**: Modbot colours, VRChat colours (the start) or Both. In Both a surface's row holds both colour sets.
 - **Before / Now / Both**: Now (the start) is today's pictures, Before is the saved before pictures in the same
-  spots, and Both puts each before picture beside today's, labelled. A tile with no before picture shows **New**;
-  a before picture whose tile is gone is not shown. The **B** key flips between Now and Before (from Both it goes
-  to Now), also with a picture enlarged.
+  spots, and Both puts each before picture beside today's, labelled. A tile with no before picture shows **New**.
+  The **B** key flips between Now and Before (from Both it goes to Now), also with a picture enlarged.
+- **Removed**: a before picture whose tile is gone stays in its before place, with a **Removed** box on the Now side.
+  A before set saved without places puts it by its neighbours and names it from its file name.
+- **Same size**: a tile's before and now boxes are as wide as the wider picture and as tall as the taller one, so a
+  flip moves nothing, also with a picture enlarged.
+- **Changed** in a caption marks a tile whose before and now pictures differ, new and removed ones included.
 - **Save as before** replaces the before pictures with the current ones, after asking. The page shows them once
   the tool has drawn again, a few seconds later. It needs `--watch` running, and works only from the board's own
   page on this PC.
