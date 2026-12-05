@@ -30,6 +30,9 @@ public sealed partial class MainWindow
 
         _body.Children.Add(SharedOverlayCard());
 
+        var button = Ui.Label("Button");
+        button.Tag = new SectionMark("Button");
+
         var placement = Ui.Label("Placement");
         placement.Tag = new SectionMark("Placement");
 
@@ -38,15 +41,17 @@ public sealed partial class MainWindow
             Spacing = 12,
             Children =
             {
+                button,
                 Ui.Field("Button place", ButtonPlaceChoices(_snapshot.OverlayButtonPlace)),
                 Ui.Field("Shortcut", ShortcutChoices(_snapshot.OverlayButtonShortcut)),
                 Ui.Field("Direction", DirectionChoices(_snapshot.OverlayButtonShortcut)),
                 Ui.Field("Hold time", HoldChoices(_snapshot.OverlayButtonShortcut)),
-                _pushSpeed.Build("Push speed"),
-                _gripSensitivity.Build("Grip sensitivity"),
                 Ui.Hairline(),
                 placement,
                 PlacementControls(overlay.PlacementOrDefault, overlay.Holding),
+                // These two are for moving any headset panel by hand, not for the button alone.
+                _pushSpeed.Build("Push speed"),
+                _gripSensitivity.Build("Grip sensitivity"),
             },
         };
 

@@ -63,7 +63,7 @@ public sealed class PaletteSettingsTests
                 ],
                 ["Headset"] =
                 [
-                    "Headset overlay on", "Button place", "Shortcut", "Direction", "Hold time",
+                    "Headset overlay on", "Button", "Button place", "Shortcut", "Direction", "Hold time",
                     "Push speed", "Grip sensitivity", "Fixed to", "Width", "Curve",
                 ],
                 ["Desktop"] = ["Desktop overlay on", "Shortcut"],
