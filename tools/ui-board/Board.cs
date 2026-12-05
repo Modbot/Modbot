@@ -61,6 +61,8 @@ internal static class Board
                 if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(data))
                     File.WriteAllBytes(path, data);
 
+                Layouts.Write(folder, tile.Id, Surfaces.PageCards.GetValueOrDefault(tile.Id));
+
                 drawn[tile.Id] = new Drawn(picture.PixelSize.Width, picture.PixelSize.Height, Convert.ToHexString(SHA256.HashData(data))[..12], null);
                 Console.WriteLine($"  {tile.Id}.png {picture.PixelSize.Width}x{picture.PixelSize.Height}");
             }
@@ -125,7 +127,7 @@ internal static class Board
         File.Move(temp, path, overwrite: true);
     }
 
-    /// <summary>The page inside <c>#board</c>: the header (tabs, colours switch, before switch, size slider) and one page per tab. The live refresh swaps all of it.</summary>
+    /// <summary>The page inside <c>#board</c>: the header (tabs, colours switch, before switch, marks switch, size slider) and one page per tab. The live refresh swaps all of it.</summary>
     private static string Body(string folder, Dictionary<string, Drawn> drawn)
     {
         var body = new StringBuilder();
@@ -153,6 +155,7 @@ internal static class Board
             .Append("<button type=\"button\" data-when=\"before\">Before</button>")
             .Append("<button type=\"button\" data-when=\"now\">Now</button>")
             .Append("<button type=\"button\" data-when=\"both\">Both</button></nav>\n")
+            .Append("<button type=\"button\" id=\"marks\">Marks</button>\n")
             .Append("<button type=\"button\" id=\"save-before\">Save as before</button>\n")
             .Append("<label class=\"size\">Size <input id=\"size\" type=\"range\" min=\"20\" max=\"200\" step=\"5\"> <output id=\"percent\"></output></label></header>\n");
 
@@ -178,9 +181,22 @@ internal static class Board
                         // nothing to compare; new and removed tiles count as changed.
                         var changed = saved.Count > 0 && now?.Error is null && (old is null || now is null || old.Hash != now.Hash);
 
+                        // Card marks need a picture and a layout file on both sides; without them the caption's mark is all.
+                        var compare = old is not null && now is { Error: null };
+                        var cards = compare ? Layouts.Read(folder, tile.Id) : null;
+                        var oldCards = compare ? Layouts.Read(beforeFolder, tile.Id) : null;
+                        var nowMarks = "";
+                        var beforeMarks = "";
+
+                        if (cards is not null && oldCards is not null)
+                        {
+                            nowMarks = MarksOver(Layouts.Compare(cards, oldCards, "New", "Removed", now!.Height), now);
+                            beforeMarks = MarksOver(Layouts.Compare(oldCards, cards, "Removed", "New", old!.Height), old);
+                        }
+
                         body.Append("<div class=\"slot\">");
-                        BeforeFigure(body, tile, tab.Panel, old, now, changed);
-                        Figure(body, tile, tab.Panel, now, old, changed);
+                        BeforeFigure(body, tile, tab.Panel, old, now, changed, beforeMarks);
+                        Figure(body, tile, tab.Panel, now, old, changed, nowMarks);
                         body.Append("</div>");
                     }
 
@@ -214,13 +230,13 @@ internal static class Board
     }
 
     /// <summary>The tile's picture of today, or a "Removed" box when <paramref name="d"/> is null: only the before pictures have it.</summary>
-    private static void Figure(StringBuilder body, Tile tile, Panel panel, Drawn? d, Drawn? old, bool changed)
+    private static void Figure(StringBuilder body, Tile tile, Panel panel, Drawn? d, Drawn? old, bool changed, string marks)
     {
         var size = d is null ? "" : d.Width > 0 ? $"{d.Width}x{d.Height}" : "not drawn";
         var style = d is null ? "" : "--w:" + Shown(tile, panel, d.Width);
         var other = old is null ? null : $"{Before.Folder}/{tile.Id}";
 
-        OpenFigure(body, tile, "now", tile.Id, Key(tile, panel, d?.Hash ?? "removed", old), style, "Now", size, changed);
+        OpenFigure(body, tile, "now", tile.Id, Key(tile, panel, d?.Hash ?? "removed", old, marks), style, "Now", size, changed);
 
         if (d?.Error is { } error)
             body.Append("<p class=\"error\">").Append(Html(error)).Append("</p>");
@@ -231,7 +247,7 @@ internal static class Board
             if (d is null)
                 body.Append("<p class=\"new\">Removed</p>");
             else
-                Picture(body, tile, $"{tile.Id}.png?h={d.Hash}");
+                Picture(body, tile, $"{tile.Id}.png?h={d.Hash}", marks);
 
             Space(body, tile, panel, other, old);
             body.Append("</div>");
@@ -241,19 +257,19 @@ internal static class Board
     }
 
     /// <summary>The tile's before picture, or a "New" box when there is none.</summary>
-    private static void BeforeFigure(StringBuilder body, Tile tile, Panel panel, Drawn? old, Drawn? now, bool changed)
+    private static void BeforeFigure(StringBuilder body, Tile tile, Panel panel, Drawn? old, Drawn? now, bool changed, string marks)
     {
         var id = $"{Before.Folder}/{tile.Id}";
         var style = old is null ? "" : "--w:" + Shown(tile, panel, old.Width);
         var size = old is null ? "" : $"{old.Width}x{old.Height}";
 
-        OpenFigure(body, tile, "before", id, Key(tile, panel, old?.Hash ?? "new", now), style, "Before", size, changed);
+        OpenFigure(body, tile, "before", id, Key(tile, panel, old?.Hash ?? "new", now, marks), style, "Before", size, changed);
         body.Append("<div class=\"box\">");
 
         if (old is null)
             body.Append("<p class=\"new\">New</p>");
         else
-            Picture(body, tile, $"{id}.png?h={old.Hash}");
+            Picture(body, tile, $"{id}.png?h={old.Hash}", marks);
 
         Space(body, tile, panel, tile.Id, now);
         body.Append("</div></figure>\n");
@@ -269,9 +285,16 @@ internal static class Board
             body.Append("<img class=\"space\" style=\"--w:").Append(Shown(tile, panel, other.Width)).Append("\" src=\"").Append(Html($"{id}.png?h={other.Hash}")).Append("\" alt=\"\">");
     }
 
-    /// <summary>What a figure holds, so the live refresh keeps it only while neither its own picture nor the one holding its box open has changed.</summary>
-    private static string Key(Tile tile, Panel panel, string own, Drawn? other)
-        => other is { Error: null } ? $"{own}-{other.Hash}-{Shown(tile, panel, other.Width)}" : own;
+    /// <summary>
+    /// What a figure holds, so the live refresh keeps it only while its own picture, the one holding its box open and its
+    /// card marks have not changed.
+    /// </summary>
+    private static string Key(Tile tile, Panel panel, string own, Drawn? other, string marks)
+    {
+        var key = other is { Error: null } ? $"{own}-{other.Hash}-{Shown(tile, panel, other.Width)}" : own;
+
+        return marks.Length == 0 ? key : $"{key}-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(marks)))[..8]}";
+    }
 
     /// <summary>A figure's start and caption. <paramref name="label"/> (Before or Now) shows only when both are up.</summary>
     private static void OpenFigure(StringBuilder body, Tile tile, string when, string id, string hash, string style, string label, string size, bool changed)
@@ -285,8 +308,27 @@ internal static class Board
             .Append(changed ? "<span class=\"changed\">Changed</span>" : "").Append("</figcaption>");
     }
 
-    private static void Picture(StringBuilder body, Tile tile, string src)
-        => body.Append("<img src=\"").Append(Html(src)).Append("\" alt=\"").Append(Html(tile.Name)).Append("\">");
+    /// <summary>A tile's picture, with its card marks over it when it has any.</summary>
+    private static void Picture(StringBuilder body, Tile tile, string src, string marks)
+    {
+        if (marks.Length > 0)
+            body.Append("<div class=\"marked\">");
+
+        body.Append("<img src=\"").Append(Html(src)).Append("\" alt=\"").Append(Html(tile.Name)).Append("\">");
+
+        if (marks.Length > 0)
+            body.Append(marks).Append("</div>");
+    }
+
+    /// <summary>The marks over <paramref name="picture"/>, placed in percent of it, so they follow the size slider and the enlarged view.</summary>
+    private static string MarksOver(IEnumerable<CardMarking> marks, Drawn picture)
+    {
+        static string Percent(int pixels, int of) => (pixels * 100.0 / of).ToString("0.###", CultureInfo.InvariantCulture);
+
+        return string.Concat(marks.Select(m =>
+            $"<div class=\"mark is-{m.Label.ToLowerInvariant()}{(m.Gap ? " gap" : "")}\" style=\"left:{Percent(m.X, picture.Width)}%;top:{Percent(m.Y, picture.Height)}%;"
+            + $"width:{Percent(m.Width, picture.Width)}%;height:{Percent(m.Height, picture.Height)}%\"><span>{Html(m.Label)}</span></div>"));
+    }
 
     private static string Shown(Tile tile, Panel panel, int pixels)
         => Sizes.Shown(tile, panel, pixels).ToString("0.#", CultureInfo.InvariantCulture);
@@ -343,6 +385,14 @@ internal static class Board
         /* Beside a picture the word takes no room of its own, so the box is the picture's size even when that is smaller than the word. */
         .box > .new:not(:only-child) { min-width: 0; min-height: 0; contain: size; }
         .changed { margin-left: 6px; padding: 0 5px; border: 1px solid #8a6d2f; border-radius: 4px; color: #e6c36a; }
+        /* Card marks over a whole-page picture: New and Removed in the New box's grey, Changed in the caption's amber. Clicks go through to the picture. */
+        .marked { position: relative; }
+        .mark { position: absolute; box-sizing: border-box; border: 2px solid #888; border-radius: 4px; color: #888; pointer-events: none; }
+        .mark.is-changed { border-color: #8a6d2f; color: #e6c36a; }
+        .mark span { position: absolute; top: 0; right: 6px; transform: translateY(-50%); padding: 0 4px; border: 1px solid; border-color: inherit; border-radius: 4px; background: #101010; font-size: 11px; line-height: 13px; white-space: nowrap; }
+        .mark.gap { border-style: dashed; }
+        .mark.gap span { top: 50%; right: auto; left: 50%; transform: translate(-50%, -50%); }
+        body[data-marks="off"] .mark { display: none; }
         figcaption .label { display: none; }
         body[data-when="both"] figcaption .label { display: inline; }
         .error { color: #ff7a7a; max-width: 480px; margin: 4px 0; }
@@ -363,17 +413,18 @@ internal static class Board
         <script>
         let version = document.body.dataset.version;
 
-        // The tab, the colours choice, the before choice and each tab's size are kept in the browser; the live refresh swaps #board only, and show() puts them back on it.
+        // The tab, the colours choice, the before choice, the marks switch and each tab's size are kept in the browser; the live refresh swaps #board only, and show() puts them back on it.
         const KEY = 'modbot-ui-board';
         const LOOKS = ['modbot', 'vrchat', 'both'];
         const WHENS = ['before', 'now', 'both'];
-        const state = { tab: '', look: 'vrchat', when: 'now', sizes: {} };
+        const state = { tab: '', look: 'vrchat', when: 'now', marks: true, sizes: {} };
 
         try {
           const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
           if (typeof saved.tab === 'string') state.tab = saved.tab;
           if (LOOKS.includes(saved.look)) state.look = saved.look;
           if (WHENS.includes(saved.when)) state.when = saved.when;
+          if (typeof saved.marks === 'boolean') state.marks = saved.marks;
           if (saved.sizes && typeof saved.sizes === 'object') state.sizes = saved.sizes;
         } catch (e) { /* no storage, or something else is in it: start from the defaults */ }
 
@@ -394,6 +445,8 @@ internal static class Board
           document.body.dataset.look = state.look;
           for (const b of document.querySelectorAll('.when button')) b.classList.toggle('on', b.dataset.when === state.when);
           document.body.dataset.when = state.when;
+          document.getElementById('marks').classList.toggle('on', state.marks);
+          document.body.dataset.marks = state.marks ? 'on' : 'off';
           document.body.style.setProperty('--scale', percent / 100);
           document.getElementById('size').value = percent;
           document.getElementById('percent').textContent = percent + '%';
@@ -427,6 +480,7 @@ internal static class Board
           const look = from?.closest('.looks button');
           const when = from?.closest('.when button');
           const keepBefore = from?.closest('#save-before');
+          const marks = from?.closest('#marks');
           const picture = from?.closest('.tile img');
           const full = document.getElementById('full');
 
@@ -437,6 +491,7 @@ internal static class Board
           else if (tab) { state.tab = tab.dataset.tab; save(); show(); window.scrollTo(0, 0); }
           else if (look) { state.look = look.dataset.look; save(); show(); }
           else if (when) { state.when = when.dataset.when; save(); show(); }
+          else if (marks) { state.marks = !state.marks; save(); show(); }
           else if (keepBefore) saveBefore();
           else if (picture) { fullTile = picture.closest('figure').dataset.id.replace(/^before\//, ''); fill(); full.hidden = false; }
         });

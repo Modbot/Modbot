@@ -18,9 +18,6 @@ namespace Modbot.UiBoard;
 
 internal static partial class Surfaces
 {
-    /// <summary>How tall the main window is made for an Alerts or Settings card, so the whole page is laid out and every card can be cut out.</summary>
-    private const double SettingsWindowHeight = 4000;
-
     /// <summary>How tall the main window is made for the whole Alerts tile: the page, with little left under it.</summary>
     private const double AlertsPageHeight = 1800;
 
@@ -30,10 +27,13 @@ internal static partial class Surfaces
     /// <summary>How tall the main window is made for the Overlay page, which scrolls at the usual height.</summary>
     private const double OverlayWindowHeight = 1460;
 
+    /// <summary>Where each card was in the last draw of a whole-page picture, by tile id; the board writes it beside the picture.</summary>
+    public static Dictionary<string, IReadOnlyList<CardSpot>> PageCards { get; } = [];
+
     /// <summary>
     /// Adds what draws the companion app's tiles of <see cref="Names"/>: the real main window, shown
     /// offscreen on a made-up snapshot with every action doing nothing, and photographed. A page is
-    /// the window as it opens (900 by 660); an Alerts, Overlay or Settings card is cut out of its whole page.
+    /// the window as it opens (900 by 660); Alerts, Overlay and Settings are made tall enough to show the whole page.
     /// </summary>
     private static void AddCompanion(Dictionary<string, Func<RenderTargetBitmap>> draws)
     {
@@ -43,35 +43,32 @@ internal static partial class Surfaces
         // The window as it opens, on a page that lists its sections in the sidebar.
         draws["companion-sidebar-sections"] = () => Drawing.OfWindow(MainWindowOn("Alerts"));
         // The whole Alerts page in one piece.
-        draws["companion-alerts"] = () => Drawing.OfWindow(MainWindowOn("Alerts", height: AlertsPageHeight));
+        draws["companion-alerts"] = () => WholePage("companion-alerts", "Alerts", AlertsPageHeight);
         // The Overlay page scrolls, so its window is made tall enough to show the whole page.
-        draws["companion-overlay"] = () => Drawing.OfWindow(MainWindowOn("Overlay", height: OverlayWindowHeight));
+        draws["companion-overlay"] = () => WholePage("companion-overlay", "Overlay", OverlayWindowHeight);
         draws["companion-steamvr"] = () => Drawing.OfWindow(MainWindowOn("SteamVR"));
         draws["companion-steamvr-off"] = () => Drawing.OfWindow(MainWindowOn("SteamVR", snapshot: MadeUpSnapshot() with { Overlay = OverlayStatus.Off }));
         draws["companion-log"] = () => Drawing.OfWindow(MainWindowOn("VRChat log"));
         // The whole Settings page in one piece, so its section headings show.
-        draws["companion-settings"] = () => Drawing.OfWindow(MainWindowOn("Settings", height: SettingsPageHeight));
+        draws["companion-settings"] = () => WholePage("companion-settings", "Settings", SettingsPageHeight);
         // The Debug page is in the sidebar only while its switch is on.
         draws["companion-debug"] = () => Drawing.OfWindow(MainWindowOn("Debug", snapshot: MadeUpSnapshot() with { DebugPage = true }));
         draws["companion-credits"] = () => Drawing.OfWindow(MainWindowOn("Credits"));
+    }
 
-        foreach (var card in Names.OverlayCards)
-        {
-            var title = card.Title;
-            draws[card.Id] = () => Drawing.OfWindowPart(MainWindowOn("Overlay", height: OverlayWindowHeight), window => CardArea(window, title));
-        }
+    /// <summary>A whole page in one picture, and where its cards are in it (<see cref="PageCards"/>).</summary>
+    private static RenderTargetBitmap WholePage(string id, string page, double height)
+    {
+        List<(string Name, Rect Area)> areas = [];
 
-        foreach (var card in Names.AlertCards)
+        var picture = Drawing.OfWindowPart(MainWindowOn(page, height: height), window =>
         {
-            var title = card.Title;
-            draws[card.Id] = () => Drawing.OfWindowPart(MainWindowOn("Alerts", height: SettingsWindowHeight), window => CardArea(window, title));
-        }
+            areas = CardAreas((MainWindow)window);
+            return null;
+        });
 
-        foreach (var card in Names.SettingsCards)
-        {
-            var title = card.Title;
-            draws[card.Id] = () => Drawing.OfWindowPart(MainWindowOn("Settings", height: SettingsWindowHeight), window => CardArea(window, title));
-        }
+        PageCards[id] = [.. areas.Select(card => Drawing.Spot(picture, card.Name, card.Area))];
+        return picture;
     }
 
     /// <summary>The main window, up on the Servers page, then taken to a page by pressing its sidebar row, as a person would.</summary>
@@ -103,17 +100,18 @@ internal static partial class Surfaces
         Dispatcher.UIThread.RunJobs();
     }
 
-    /// <summary>Where the card named <paramref name="title"/> is in the window.</summary>
-    private static Rect? CardArea(Window shown, string title)
-    {
-        var window = (MainWindow)shown;
-        var card = window.GetLogicalDescendants()
+    /// <summary>The titled cards showing in the window, top to bottom, each with its heading and where it is.</summary>
+    private static List<(string Name, Rect Area)> CardAreas(MainWindow window)
+        => [.. window.GetLogicalDescendants()
             .OfType<Border>()
-            .First(border => border.Tag is CardMark mark && mark.Title == title);
-
-        var origin = card.TranslatePoint(new Point(0, 0), window) ?? throw new InvalidOperationException($"The card '{title}' is not on the page.");
-        return new Rect(origin, card.Bounds.Size);
-    }
+            .Where(border => border.Tag is CardMark && border.IsEffectivelyVisible)
+            .Select(card =>
+            {
+                var title = ((CardMark)card.Tag!).Title;
+                var origin = card.TranslatePoint(new Point(0, 0), window) ?? throw new InvalidOperationException($"The card '{title}' is not on the page.");
+                return (Name: title, Area: new Rect(origin, card.Bounds.Size));
+            })
+            .OrderBy(card => card.Area.Y)];
 
     /// <summary>What the window shows: three paired servers in three states, a few events, the overlay up, the switches on.</summary>
     private static CompanionAppSnapshot MadeUpSnapshot() => CompanionAppSnapshot.Empty with

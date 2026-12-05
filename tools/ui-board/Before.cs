@@ -20,8 +20,14 @@ internal static class Before
     private const string Manifest = "manifest.json";
 
     /// <summary>
+    /// What the ids of the companion's card tiles start with. The board once showed each card of these pages on its own,
+    /// and a before set saved then still names them; the cards are now marked on the whole-page picture.
+    /// </summary>
+    private static readonly string[] CardTiles = ["companion-alerts-", "companion-overlay-", "companion-settings-"];
+
+    /// <summary>
     /// <paramref name="tabs"/> with every tile that only <paramref name="before"/> has, each after the tile it came after
-    /// in the before manifest. A tab or row that is gone is made again.
+    /// in the before manifest. A tab or row that is gone is made again. The old card tiles are left out.
     /// </summary>
     public static List<Tab> WithRemoved(IReadOnlyList<Tab> tabs, IReadOnlyDictionary<string, Board.Drawn> before)
     {
@@ -33,7 +39,7 @@ internal static class Before
         {
             var id = order[i];
 
-            if (current.Contains(id))
+            if (current.Contains(id) || CardTiles.Any(start => id.StartsWith(start, StringComparison.Ordinal)))
                 continue;
 
             var earlier = order.Take(i).Reverse().ToList();
@@ -99,22 +105,14 @@ internal static class Before
     private static string Surface(string id)
         => id.StartsWith("companion-", StringComparison.Ordinal) ? id : Regex.Replace(id, "-(vr|desktop)(-vrchat)?$", "");
 
-    /// <summary>An id as words: <c>companion-settings-desktop-overlay</c> is "Settings: Desktop overlay".</summary>
+    /// <summary>An id as words: <c>companion-add-server</c> is "Add server".</summary>
     private static string Spoken(string id)
     {
         const string companion = "companion-";
-        const string settings = "settings-";
 
         var rest = id.StartsWith(companion, StringComparison.Ordinal) ? id[companion.Length..] : id;
-        var start = "";
 
-        if (rest.StartsWith(settings, StringComparison.Ordinal))
-        {
-            start = "Settings: ";
-            rest = rest[settings.Length..];
-        }
-
-        return start + char.ToUpperInvariant(rest[0]) + rest[1..].Replace('-', ' ');
+        return char.ToUpperInvariant(rest[0]) + rest[1..].Replace('-', ' ');
     }
 
     /// <summary>A copy of the pictures taken by hand, which becomes the first before pictures.</summary>
@@ -163,7 +161,7 @@ internal static class Before
         Copy(board, Path.Combine(board, Folder));
     }
 
-    /// <summary>Copies a draw's manifest and the pictures it names. The old pictures go only once the new ones are in their place.</summary>
+    /// <summary>Copies a draw's manifest and the pictures it names, with their layout files. The old pictures go only once the new ones are in their place.</summary>
     private static void Copy(string from, string to)
     {
         var temp = to + ".tmp";
@@ -188,8 +186,15 @@ internal static class Before
             var picture = Path.Combine(from, id + ".png");
 
             // A tile that failed to draw may have an older picture lying beside it: that one is not current.
-            if (drawn is { Error: null } && File.Exists(picture))
-                File.Copy(picture, Path.Combine(temp, id + ".png"));
+            if (drawn is not { Error: null } || !File.Exists(picture))
+                continue;
+
+            File.Copy(picture, Path.Combine(temp, id + ".png"));
+
+            var layout = Path.Combine(from, Layouts.FileName(id));
+
+            if (File.Exists(layout))
+                File.Copy(layout, Path.Combine(temp, Layouts.FileName(id)));
         }
 
         if (Directory.Exists(to))

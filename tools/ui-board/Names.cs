@@ -92,44 +92,6 @@ internal static class Names
             new Tile(id + "-desktop-vrchat", name, Side.Desktop, VRChatColours),
         ]);
 
-    /// <summary>One card of a companion page: the heading it carries in the window (how the tool finds it) and its tile.</summary>
-    internal sealed record PageCard(string Title, string Id, string Name);
-
-    /// <summary>The Overlay page's cards, top to bottom.</summary>
-    public static IReadOnlyList<PageCard> OverlayCards { get; } =
-    [
-        OverlayCard("Shared", "shared"),
-        OverlayCard("Headset", "headset"),
-        OverlayCard("Desktop", "desktop"),
-    ];
-
-    /// <summary>The Alerts page's cards, top to bottom.</summary>
-    public static IReadOnlyList<PageCard> AlertCards { get; } =
-    [
-        AlertCard("Tell me about", "tell-me-about"),
-        AlertCard("Pop-ups", "pop-ups"),
-        AlertCard("Sound", "sound"),
-        AlertCard("Voice", "voice"),
-    ];
-
-    /// <summary>The Settings page's cards, top to bottom.</summary>
-    public static IReadOnlyList<PageCard> SettingsCards { get; } =
-    [
-        Card("General", "general"),
-        Card("Clips", "clips"),
-        Card("Listening", "listening"),
-        Card("Talk in Discord or VRChat", "talk"),
-    ];
-
-    private static PageCard OverlayCard(string title, string id)
-        => new(title, "companion-overlay-" + id, "Overlay: " + title);
-
-    private static PageCard AlertCard(string title, string id)
-        => new(title, "companion-alerts-" + id, "Alerts: " + title);
-
-    private static PageCard Card(string title, string id, string? name = null)
-        => new(title, "companion-settings-" + id, "Settings: " + (name ?? title));
-
     private static Row One(string id, string name)
         => new(name, [new Tile(id, name, Side.Companion)]);
 
@@ -184,7 +146,7 @@ internal static class Names
             Both("chat-error", ChatPopUp + ": answer failed"),
         ]),
 
-        // The companion app's own window: its pages as it opens, then each Alerts, Overlay and Settings card on its own.
+        // The companion app's own window: its pages as it opens, with Alerts, Overlay and Settings as whole pages.
         new Tab(CompanionApp, Panel.Window, 40,
         [
             One("companion-servers", "Servers"),
@@ -192,11 +154,8 @@ internal static class Names
             One("companion-audit-log", "Audit Log"),
             One("companion-sidebar-sections", "Sidebar: the open page's sections"),
             One("companion-alerts", "Alerts: whole page"),
-            .. AlertCards.Select(card => One(card.Id, card.Name)),
             One("companion-overlay", "Overlay: whole page"),
-            .. OverlayCards.Select(card => One(card.Id, card.Name)),
             One("companion-settings", "Settings: whole page"),
-            .. SettingsCards.Select(card => One(card.Id, card.Name)),
             One("companion-steamvr", "SteamVR"),
             One("companion-steamvr-off", "SteamVR: headset overlay off"),
             One("companion-log", "VRChat log"),

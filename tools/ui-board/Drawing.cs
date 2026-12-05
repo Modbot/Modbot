@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -76,18 +77,48 @@ internal static class Drawing
             var top = keep is { } t ? (int)Math.Floor(t.Y) : 0;
             var width = keep is { } w ? (int)Math.Ceiling(w.Width) : frame.PixelSize.Width;
             var height = keep is { } h ? (int)Math.Ceiling(h.Height) : frame.PixelSize.Height;
-            var picture = new Image { Source = frame, Width = frame.PixelSize.Width, Height = frame.PixelSize.Height, Stretch = Stretch.None };
-
-            Canvas.SetLeft(picture, -left);
-            Canvas.SetTop(picture, -top);
-
-            // A canvas keeps the picture at its own size, and the crop cuts what is outside the rectangle off.
-            return Draw(new Canvas { ClipToBounds = true, Children = { picture } }, width, height);
+            return Cut(frame, left, top, width, height);
         }
         finally
         {
             window.Close();
         }
+    }
+
+    /// <summary>The rectangle of <paramref name="source"/>, as a picture of its own.</summary>
+    private static RenderTargetBitmap Cut(Bitmap source, int left, int top, int width, int height)
+    {
+        var picture = new Image { Source = source, Width = source.PixelSize.Width, Height = source.PixelSize.Height, Stretch = Stretch.None };
+
+        Canvas.SetLeft(picture, -left);
+        Canvas.SetTop(picture, -top);
+
+        // A canvas keeps the picture at its own size, and the crop cuts what is outside the rectangle off.
+        return Draw(new Canvas { ClipToBounds = true, Children = { picture } }, width, height);
+    }
+
+    /// <summary>
+    /// Where the card named <paramref name="name"/> is in a whole-page picture, kept inside the picture's edges,
+    /// and a hash of the pixels there, which stays the same when the card only moves.
+    /// </summary>
+    public static CardSpot Spot(Bitmap picture, string name, Rect area)
+    {
+        var left = Math.Clamp((int)Math.Floor(area.X), 0, picture.PixelSize.Width);
+        var top = Math.Clamp((int)Math.Floor(area.Y), 0, picture.PixelSize.Height);
+        var width = Math.Clamp((int)Math.Ceiling(area.Right), left, picture.PixelSize.Width) - left;
+        var height = Math.Clamp((int)Math.Ceiling(area.Bottom), top, picture.PixelSize.Height) - top;
+        var hash = "";
+
+        // A card wholly below the picture has no pixels to hash.
+        if (width > 0 && height > 0)
+        {
+            using var cut = Cut(picture, left, top, width, height);
+            using var bytes = new MemoryStream();
+            cut.Save(bytes);
+            hash = Convert.ToHexString(SHA256.HashData(bytes.ToArray()))[..12];
+        }
+
+        return new CardSpot(name, left, top, width, height, hash);
     }
 
     /// <summary>Draws <paramref name="root"/> as wide as asked and as tall as it needs, like a window that sizes to its content.</summary>
