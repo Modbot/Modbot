@@ -1,58 +1,74 @@
 using Avalonia.Controls;
-using Avalonia.Layout;
-using Modbot.Companion.Overlay;
 using Modbot.Companion.Presentation;
-using Modbot.Overlay;
 
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The status block at the top of the SteamVR page: whether the panel is up, its numbers, where it
-/// sits and what it shows.
+/// The SteamVR page: two cards side by side, one for the main panel's status and one for the
+/// pop-ups'.
 /// </summary>
 /// <remarks>
-/// The numbers change about once a second while the panel draws. So the block is filled where it
-/// stands (<see cref="Parts.PanelStatus"/>): a page built again for them would cut a slider drag
+/// The numbers change about once a second while a panel draws. So the cards are filled where they
+/// stand (<see cref="Parts.PanelStatus"/>): a page built again for them would cut a slider drag
 /// short.
 /// </remarks>
 public sealed partial class MainWindow
 {
-    // The places the last build of the SteamVR page made for what changes.
+    internal const string PanelCardTitle = "Panel";
+
+    // The places the last build of the SteamVR page made for what changes. The pop-ups' pill is not
+    // the Settings card's: the palette draws other pages into a spare panel, which would take it.
     private Border? _steamVrPill;
+    private Button? _steamVrLook;
     private StackPanel? _steamVrStatus;
-    private StackPanel? _steamVrShowing;
+    private Border? _steamVrPopUpsPill;
+    private StackPanel? _steamVrPopUpsStatus;
 
     /// <summary>
-    /// Adds the block to the page: a card for the status and, while the overlay is on, the Showing
-    /// card under it. <see cref="FillSteamVrStatus"/> fills both.
+    /// Adds the two cards to the page. <see cref="FillSteamVrStatus"/> fills both. While the
+    /// headset overlay is off, the main panel's card carries its switch in the header.
     /// </summary>
     private void RenderSteamVrStatus(bool on)
     {
-        _steamVrPill = new Border { VerticalAlignment = VerticalAlignment.Center };
+        _steamVrPill = new Border();
         _steamVrStatus = new StackPanel { Spacing = 12 };
+        _steamVrPopUpsPill = new Border();
+        _steamVrPopUpsStatus = new StackPanel { Spacing = 12 };
+        _steamVrLook = null;
 
-        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _steamVrPill } };
+        var head = Ui.WithStatus(_steamVrPill);
 
         if (on)
         {
-            var attach = Ui.Button("Look for SteamVR now");
-            attach.Click += (_, _) => _actions.AttachSteamVr();
-            head.Children.Add(attach);
+            _steamVrLook = Ui.Button("Look for SteamVR now");
+            _steamVrLook.Click += (_, _) => _actions.AttachSteamVr();
+            _steamVrLook.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+            head.Children.Add(_steamVrLook);
         }
-
-        _body.Children.Add(Ui.Card(new StackPanel { Spacing = 12, Children = { head, _steamVrStatus } }, "Status"));
-
-        if (!on)
+        else
         {
-            _steamVrShowing = null;
-            return;
+            Quietly(() => _steamVrOnBox.IsChecked = false);
         }
 
-        _steamVrShowing = new StackPanel { Spacing = 6 };
-        _body.Children.Add(Ui.Card(_steamVrShowing, "Showing"));
+        var panel = Ui.Card(
+            new StackPanel { Spacing = 12, Children = { head, _steamVrStatus } },
+            PanelCardTitle,
+            on ? null : HeaderSwitch(_steamVrOnBox));
+
+        var popUps = Ui.Card(
+            new StackPanel { Spacing = 12, Children = { Ui.WithStatus(_steamVrPopUpsPill), _steamVrPopUpsStatus } },
+            PopUpsCardTitle);
+
+        Grid.SetColumn(popUps, 1);
+        _body.Children.Add(new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,*"),
+            ColumnSpacing = 12,
+            Children = { panel, popUps },
+        });
     }
 
-    /// <summary>What the block says right now. None of it takes a click.</summary>
+    /// <summary>What the two cards say right now. None of it takes a click.</summary>
     private void FillSteamVrStatus()
     {
         if (_steamVrPill is null || _steamVrStatus is null)
@@ -61,54 +77,65 @@ public sealed partial class MainWindow
         var overlay = _snapshot.OverlayOrNone;
 
         _steamVrPill.Child = StatePill(overlay.On, overlay.Attached, overlay.State);
+
+        // Looking again while the panel is attached does nothing.
+        if (_steamVrLook is not null)
+            _steamVrLook.IsVisible = !overlay.Attached;
+
         _steamVrStatus.Children.Clear();
 
         if (overlay.On)
         {
+            var lines = new List<(string, string)>
+            {
+                ("Attached since", Clock(overlay.AttachedAt)),
+                ("Screen", overlay.Showing),
+                ("People", $"{overlay.People:N0}"),
+            };
+
+            if (overlay.Alert is { } alert)
+                lines.Add(("Alert", alert));
+
+            if (overlay.Problem is { } problem)
+                lines.Add(("Problem", problem));
+
             _steamVrStatus.Children.Add(Ui.Text(overlay.Detail, Ui.T.Density.TextSmall, Ui.T.TextBrush));
-            _steamVrStatus.Children.Add(StatTiles(
-                Ui.Stat("attached since", Clock(overlay.AttachedAt)),
-                Ui.Stat("frames drawn", $"{overlay.FramesDrawn:N0}"),
-                Ui.Stat("last drawn", Clock(overlay.LastDrawnAt))));
+            _steamVrStatus.Children.Add(ShortLines(lines));
         }
 
-        var placement = overlay.PlacementOrDefault;
-        var offset = placement.Offset;
-        var where = placement.Anchor switch
-        {
-            OverlayAnchor.World => $"{offset.X:0.00} m, {offset.Y:0.00} m up, {-offset.Z:0.00} m into the room",
-            _ => $"{offset.X:0.00} m right, {-offset.Y:0.00} m down, {-offset.Z:0.00} m ahead",
-        };
+        // Hidden while empty, so it leaves no gap of its own.
+        _steamVrStatus.IsVisible = _steamVrStatus.Children.Count > 0;
 
-        _steamVrStatus.Children.Add(new StackPanel
-        {
-            Spacing = 6,
-            Children =
-            {
-                Line("Offset", where),
-                Line("Picture", $"{OverlayHost.DefaultResolution}×{OverlayHost.DefaultResolution}"),
-            },
-        });
-
-        if (_steamVrShowing is null)
-            return;
-
-        _steamVrShowing.Children.Clear();
-        _steamVrShowing.Children.AddRange(
-        [
-            Line("Screen", overlay.Showing),
-            Line("People", $"{overlay.People:N0}"),
-            Line("Roster", overlay.RosterAge),
-            Line("Alert", overlay.Alert ?? "none"),
-            Line("Problem", overlay.Problem ?? "none"),
-            Line("Reading from", overlay.FollowingServer ?? "no server"),
-        ]);
-
-        if (overlay.PinnedSample is { } pinned)
-            _steamVrShowing.Children.Add(Line("Pinned sample", pinned));
+        FillNotifyStatus();
     }
 
-    /// <summary>The SteamVR page's part that is put in where it stands: the main panel's status.</summary>
+    /// <summary>
+    /// A status card's lines: names in one column, values in the other, wrapping in what room a
+    /// card half the window wide has.
+    /// </summary>
+    private static Control ShortLines(IReadOnlyList<(string Label, string Value)> lines)
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10, RowSpacing = 6 };
+
+        for (var row = 0; row < lines.Count; row++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+
+            var caption = Ui.Label(lines[row].Label);
+            caption.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+            var value = Ui.Text(lines[row].Value, Ui.T.Density.TextSmall, Ui.T.TextBrush);
+
+            Grid.SetRow(caption, row);
+            Grid.SetRow(value, row);
+            Grid.SetColumn(value, 1);
+            grid.Children.Add(caption);
+            grid.Children.Add(value);
+        }
+
+        return grid;
+    }
+
+    /// <summary>The SteamVR page's part that is put in where it stands: both panels' status.</summary>
     private void RefreshSteamVr() => FillSteamVrStatus();
 
     /// <summary>
@@ -185,18 +212,4 @@ public sealed partial class MainWindow
                     "SteamVR not installed" or "not set up" => Ui.Pill("No SteamVR", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
                     _ => Ui.Pill("Not running", Ui.T.Palette.Warn, Ui.T.Palette.WarnDim),
                 };
-
-    /// <summary>Three numbers side by side, each as wide as the others.</summary>
-    private static Control StatTiles(params Control[] tiles)
-    {
-        var stats = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 10 };
-
-        for (var index = 0; index < tiles.Length; index++)
-        {
-            Grid.SetColumn(tiles[index], index);
-            stats.Children.Add(tiles[index]);
-        }
-
-        return stats;
-    }
 }

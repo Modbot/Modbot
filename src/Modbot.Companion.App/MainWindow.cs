@@ -139,6 +139,10 @@ public sealed partial class MainWindow : Window
 
     private readonly CheckBox _overlayOnBox;
 
+    // The same switch again, for the SteamVR page's header while the overlay is off: a control has
+    // one parent, and the palette draws the Overlay page into a spare panel to read it.
+    private readonly CheckBox _steamVrOnBox;
+
     /// <summary>How fast the thumbstick pushes and pulls a carried panel, 1 to 10. Kept, like the sliders under it.</summary>
     private readonly SliderRow _pushSpeed = new(
         CompanionSettings.MinPushSpeed, CompanionSettings.MaxPushSpeed, 1, v => $"{(int)v}", buttonStep: 1);
@@ -222,6 +226,13 @@ public sealed partial class MainWindow : Window
         {
             if (!Quiet)
                 _actions.SetOverlayOn(_overlayOnBox.IsChecked == true);
+        };
+
+        _steamVrOnBox = Ui.CardSwitch(new CheckBox(), "Headset overlay");
+        _steamVrOnBox.IsCheckedChanged += (_, _) =>
+        {
+            if (!Quiet)
+                _actions.SetOverlayOn(_steamVrOnBox.IsChecked == true);
         };
 
         _pushSpeed.Slider.ValueChanged += (_, e) =>
@@ -1422,7 +1433,8 @@ public sealed partial class MainWindow : Window
         // The alerts: which kinds, then each way of being told, in that card's column order.
         _body.Children.Add(SectionHeading("Alerts"));
         _body.Children.Add(Ui.Card(NotificationFiltersCard(), "Tell me about"));
-        _body.Children.Add(Ui.Card(PopUpsCard(), PopUpsCardTitle));
+        // The card is built first, which makes the pill its header takes.
+        _body.Children.Add(Ui.Card(PopUpsCard(), PopUpsCardTitle, _notifyPill));
         _body.Children.Add(Ui.Card(NotificationsCard(), SoundCardTitle, HeaderSwitch(_bleepOn)));
         _body.Children.Add(Ui.Card(VoiceSettingsCard(), "Voice", HeaderSwitch(_voiceOn)));
 
@@ -1588,7 +1600,7 @@ public sealed partial class MainWindow : Window
     /// <summary>The folder the log reader is watching, in the box that can point it somewhere else.</summary>
     private void RefreshLogFolderControls() => _logFolder.Show(_snapshot.LogFolderConfigured, _snapshot.LogFolder);
 
-    /// <summary>The SteamVR page: whether the headset panel is up, and what it shows.</summary>
+    /// <summary>The SteamVR page: whether the headset panel and the pop-ups are up.</summary>
     private void RenderSteamVr() => RenderSteamVrStatus(_snapshot.OverlayOrNone.On);
 
     /// <summary>Where the show and hide button sits: the corner of the view, or the left wrist.</summary>
@@ -1700,10 +1712,28 @@ public sealed partial class MainWindow : Window
             },
         };
 
+        // Read only, and put in where it stands: a carried panel moves it many times a second.
+        _offsetText = Ui.Text(OffsetText(placement), Ui.T.Density.TextSmall, Ui.T.TextBrush);
+        lines.Children.Insert(1, Line("Offset", _offsetText));
+
         if (holding is not null)
             lines.Children.Insert(1, Line("Held in", holding));
 
         return lines;
+    }
+
+    // The Offset line the last build of the Overlay page made.
+    private TextBlock? _offsetText;
+
+    private static string OffsetText(OverlayPlacement placement)
+    {
+        var offset = placement.Offset;
+
+        return placement.Anchor switch
+        {
+            OverlayAnchor.World => $"{offset.X:0.00} m, {offset.Y:0.00} m up, {-offset.Z:0.00} m into the room",
+            _ => $"{offset.X:0.00} m right, {-offset.Y:0.00} m down, {-offset.Z:0.00} m ahead",
+        };
     }
 
     private SliderRow PlacementSlider(
@@ -1735,6 +1765,8 @@ public sealed partial class MainWindow : Window
             new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { show, bubble } },
             "Overlay"));
 
+        _body.Children.Add(Ui.Card(PanelDetails(overlay), PanelCardTitle));
+
         var samples = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         foreach (var sample in Enum.GetValues<OverlaySample>())
         {
@@ -1752,9 +1784,35 @@ public sealed partial class MainWindow : Window
         _body.Children.Add(Ui.Card(TestEventsCard(), "Test events"));
     }
 
+    /// <summary>The main panel's numbers that only matter when something is being looked into.</summary>
+    private static Control PanelDetails(OverlayStatus overlay)
+    {
+        var lines = new StackPanel
+        {
+            Spacing = 6,
+            Children = { Line("Picture", $"{OverlayHost.DefaultResolution}×{OverlayHost.DefaultResolution}") },
+        };
+
+        if (!overlay.On)
+            return lines;
+
+        lines.Children.Add(Line("Frames drawn", $"{overlay.FramesDrawn:N0}"));
+        lines.Children.Add(Line("Last drawn", Clock(overlay.LastDrawnAt)));
+        lines.Children.Add(Line("Roster", overlay.RosterAge));
+        lines.Children.Add(Line("Reading from", overlay.FollowingServer ?? "no server"));
+
+        if (overlay.PinnedSample is { } pinned)
+            lines.Children.Add(Line("Pinned sample", pinned));
+
+        return lines;
+    }
+
     private static string Clock(DateTimeOffset? at) => at is { } time ? time.ToLocalTime().ToString("HH:mm:ss") : "—";
 
     private static Control Line(string label, string value)
+        => Line(label, Ui.Text(value, Ui.T.Density.TextSmall, Ui.T.TextBrush));
+
+    private static Control Line(string label, Control value)
     {
         var caption = Ui.Label(label);
         caption.Width = 120;
@@ -1764,7 +1822,7 @@ public sealed partial class MainWindow : Window
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
-            Children = { caption, Ui.Text(value, Ui.T.Density.TextSmall, Ui.T.TextBrush) },
+            Children = { caption, value },
         };
     }
 

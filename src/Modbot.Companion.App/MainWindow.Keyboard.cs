@@ -425,7 +425,7 @@ public sealed partial class MainWindow
                 yield return new PaletteItem(group, "Bring to me", null, _actions.PutOverlayBack);
                 break;
 
-            case Page.SteamVr:
+            case Page.SteamVr when !_snapshot.OverlayOrNone.Attached:
                 yield return new PaletteItem(group, "Look for SteamVR now", null, _actions.AttachSteamVr);
                 break;
 

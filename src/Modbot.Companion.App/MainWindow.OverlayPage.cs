@@ -72,5 +72,8 @@ public sealed partial class MainWindow
             _widthSlider.Follow(placement.Width);
             _curveSlider.Follow(placement.Curve);
         });
+
+        if (_offsetText is not null)
+            _offsetText.Text = OffsetText(placement);
     }
 }

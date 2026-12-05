@@ -39,9 +39,8 @@ public sealed partial class MainWindow
 
     private readonly Dictionary<ScreenSpot, Button> _popUpSpots = [];
 
-    // The places the last build of the card made for what changes.
+    // The place the last build of the card made in its header for what changes.
     private Border? _notifyPill;
-    private StackPanel? _notifyStatus;
 
     private NotifyOverlaySettings NotifySettings => _snapshot.NotifyOverlayOrNone.SettingsOrDefault;
 
@@ -51,8 +50,7 @@ public sealed partial class MainWindow
         WireNotifyControls();
         WireDesktopNotify();
 
-        _notifyPill = new Border();
-        _notifyStatus = new StackPanel { Spacing = 12 };
+        _notifyPill = new Border { VerticalAlignment = VerticalAlignment.Center };
 
         // Both switches are kept, so each comes out of the last build's row before going into this one.
         DetachFromParent(_notifyOnBox);
@@ -67,9 +65,8 @@ public sealed partial class MainWindow
             spots.Children.Add(_popUpSpots[spot]);
         }
 
-        // What both surfaces' pop-ups share, then the headset's switch and pill with everything
-        // that is the headset's alone under them, then the desktop's switch.
-        _notifyPill.VerticalAlignment = VerticalAlignment.Center;
+        // What both surfaces' pop-ups share, then the headset's switch with everything that is
+        // the headset's alone under it, then the desktop's switch.
         var lines = new StackPanel
         {
             Spacing = 12,
@@ -78,8 +75,7 @@ public sealed partial class MainWindow
                 _popUpSeconds.Build("Pop-up stays"),
                 Ui.Field("Where pop-ups appear", spots),
                 Ui.Hairline(),
-                Ui.WithStatus(_notifyOnBox, _notifyPill),
-                _notifyStatus,
+                _notifyOnBox,
             },
         };
 
@@ -136,33 +132,41 @@ public sealed partial class MainWindow
         _notifyWidth.Follow(settings.Width);
     }
 
-    /// <summary>The card's pill and status, put in where they stand.</summary>
+    /// <summary>
+    /// The pop-ups' status, put in where it stands: the pill in the Settings card's header, and the
+    /// SteamVR page's Pop-ups card.
+    /// </summary>
     private void FillNotifyStatus()
     {
-        if (_notifyPill is null || _notifyStatus is null)
-            return;
-
         var notifications = _snapshot.NotifyOverlayOrNone;
         var on = notifications.SettingsOrDefault.On;
 
-        _notifyPill.Child = StatePill(on, notifications.Attached, notifications.State);
-        _notifyStatus.Children.Clear();
+        if (_notifyPill is not null)
+            _notifyPill.Child = StatePill(on, notifications.Attached, notifications.State);
+
+        if (_steamVrPopUpsPill is null || _steamVrPopUpsStatus is null)
+            return;
+
+        _steamVrPopUpsPill.Child = StatePill(on, notifications.Attached, notifications.State);
+        _steamVrPopUpsStatus.Children.Clear();
 
         // What failed, as the main panel's status says it.
         if (on && notifications.State == OverlayStatus.CouldNotStartState)
-            _notifyStatus.Children.Add(Ui.Text(notifications.Detail, Ui.T.Density.TextSmall, Ui.T.TextBrush));
+            _steamVrPopUpsStatus.Children.Add(Ui.Text(notifications.Detail, Ui.T.Density.TextSmall, Ui.T.TextBrush));
 
         // Only while something is running is there anything to say about it.
         if (on && notifications.Attached)
         {
-            _notifyStatus.Children.Add(StatTiles(
-                Ui.Stat("attached since", Clock(notifications.AttachedAt)),
-                Ui.Stat("frames drawn", $"{notifications.FramesDrawn:N0}"),
-                Ui.Stat("pop-ups up", $"{notifications.PopUps:N0}")));
+            _steamVrPopUpsStatus.Children.Add(ShortLines(
+            [
+                ("Attached since", Clock(notifications.AttachedAt)),
+                ("Frames drawn", $"{notifications.FramesDrawn:N0}"),
+                ("Pop-ups up", $"{notifications.PopUps:N0}"),
+            ]));
         }
 
         // Hidden while empty, so it leaves no gap of its own.
-        _notifyStatus.IsVisible = _notifyStatus.Children.Count > 0;
+        _steamVrPopUpsStatus.IsVisible = _steamVrPopUpsStatus.Children.Count > 0;
     }
 
     private void WireNotifyControls()
