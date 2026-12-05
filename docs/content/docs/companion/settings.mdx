@@ -3,9 +3,17 @@ title: Client settings
 description: Every setting in the companion, including starting with Windows, the voice, Modbot Cloud backup, and the ones kept in its settings file.
 ---
 
-The client's **Settings** page has the start-with-Windows switch, the **Close to tray** box, the **Tell me about**,
-**Voice**, [**Clips**](/companion/clips), [**Listening**](/companion/listening) and
-[**Talk in Discord or VRChat**](/companion/talk) cards, the VRChat log folder, and the [**Debug page**](#debug-mode) box in its **Advanced** card. The rest is set in the client's settings file or in environment variables on your PC.
+The client's **Settings** page is in five sections:
+
+| Section | Cards |
+|---|---|
+| **General** | **General**, with the start-with-Windows switch, the **Close to tray** box and the [**Debug page**](#debug-mode) box |
+| **Alerts** | [**Tell me about**](#tell-me-about), [**Desktop pop-ups**](#desktop-pop-ups), [**Sound**](#notification-sound), [**Voice**](#voice) |
+| **Clips** | [**Clips**](/companion/clips) |
+| **Microphone** | [**Listening**](/companion/listening), [**Dictate**](/companion/dictate), [**Talk in Discord or VRChat**](/companion/talk) |
+| **Overlay** | [**Overlay**](#overlay-card), [**Desktop overlay**](#desktop-overlay) |
+
+The [VRChat log folder](#vrchat-log-folder) is set on the **VRChat log** page. The rest is set in the client's settings file or in environment variables on your PC.
 
 Nothing on this page is sent to any server. These settings decide what the client does on your PC.
 
@@ -222,7 +230,7 @@ the file:
 | `startWithWindows` | `true` | The **Start Modbot Companion when my computer starts** switch. |
 | `closeToTray` | `true` | The [**Close to tray**](#close-to-tray) box. `false` makes the X button quit. |
 | `vrchatLogFolder` | blank | The [VRChat log folder](#vrchat-log-folder). |
-| `debugPage` | `false` | The **Debug page** box in the **Advanced** card. See [Debug mode](#debug-mode). |
+| `debugPage` | `false` | The **Debug page** box in the **General** card. See [Debug mode](#debug-mode). |
 | `overlayOn` | `true` | The **On** switch at the top of the **SteamVR** card on the **SteamVR** page. `false` stops the main headset panel entirely. See [Turning it off](/companion/overlay#turning-it-off). |
 | `overlayButtonPlace` | `corner` | Where the [show and hide button](/companion/overlay#the-show-and-hide-button) sits, the **Button place** choice on the **SteamVR** page: `corner` or `wrist`. Anything else is the corner. Whether the panel is hidden is not saved. |
 | `showModbotButton` | `true` | **Show Modbot button** on the [Overlay card](#overlay-card) and on the [dashboard tab](/companion/overlay#the-modbot-tab-in-the-steamvr-dashboard). `false` hides the [show and hide button](/companion/overlay#the-show-and-hide-button) in the headset and the [bubble](/companion/overlay#the-desktop-overlay-and-its-bubble) on a monitor. The stick shortcut and the desktop overlay's keys still work. |
@@ -336,11 +344,12 @@ update checks running, and this setting leaves the backup running.
 
 ## VRChat log folder
 
-Blank means the usual folder: the Windows profile, or on Linux the Proton prefix inside whichever
-Steam layout the machine has ([which ones](/companion/install#what-it-reads)). The folder the
-companion is watching is on the **Log** page, and under the box unless the box already says it.
-Name a folder to watch that one instead -- a Steam library on another drive, say. It takes effect
-straight away; a log already in the new folder is treated as history and not reported, the same as
+Set in the **Folder** field on the **VRChat log** page, on its **VRChat's log** card. Blank means
+the usual folder: the Windows profile, or on Linux the Proton prefix inside whichever Steam layout
+the machine has ([which ones](/companion/install#what-it-reads)). The folder the companion is
+watching is under the box unless the box already says it. Name a folder to watch that one instead
+-- a Steam library on another drive, say -- and press **Save**; **Use the usual folder** goes back.
+It takes effect straight away; a log already in the new folder is treated as history and not reported, the same as
 at a fresh start. The field in the settings file is `vrchatLogFolder`.
 
 ## Client log level
@@ -391,7 +400,7 @@ saves to the same fields as the window.
 On the **SteamVR** page, the overlay's **On** switch is at the top of the **SteamVR** card, with
 **Button place**, **Shortcut**, **Direction**, **Hold time**, **Push speed** and **Grip sensitivity**. The **Placement** card has
 **Fixed to**, **Width**, **Curve** and
-[**Put it back**](/companion/overlay#put-it-back-in-front-of-me). The page's status
+[**Bring to me**](/companion/overlay#bring-to-me). The page's status
 is in a card at the top.
 
 Where the main headset panel sits, set on the **SteamVR** page or by [holding it](/companion/overlay#holding-it)
@@ -440,8 +449,9 @@ can be tapped, and only while the hand on that bar is plain. While the hand is s
 click goes through the pop-up, its buttons included. The bar answers either way.
 
 The **Headset pop-ups** card on the **SteamVR** page has its **On** switch, its status, **Across**,
-**Down**, **Distance** (how far ahead of you it floats), **Width** and **Put it back**. **Put it
-back** undoes where you moved the pop-ups with these and with a controller. Which spot they sit on,
+**Down**, **Distance** (how far ahead of you it floats), **Width** and **Bring to me**. On this
+card, **Bring to me** undoes where you moved the pop-ups with these and with a controller. It does
+not move the main panel. Which spot the pop-ups sit on,
 how long each one stays and how solid they are come from the [Overlay card](#overlay-card). In the
 headset and on a monitor alike, at most three pop-ups are drawn at once, and more when the pop-ups
 are made taller (up to six at twice the height). Older ones fall off the bottom. On a bottom spot the
@@ -477,7 +487,8 @@ own menu.
 
 The shortcut is asked of Windows by name, so it works while VRChat has the keyboard. Another
 program may already own the combination, and then the **Desktop overlay** card on the **Settings**
-page says so and the **Open** button on that card is the way in.
+page says so and the **Open** button on that card is the way in. The [Dictate](/companion/dictate)
+shortcut has a card of its own, **Dictate**, and says there when it is already taken.
 
 Write the shortcut with `mod` for Ctrl, `alt` for Alt, then the key: `mod+alt+m`. Shift is not
 written for a key that prints a character.
@@ -676,7 +687,7 @@ shows them once the server has said them, but nothing here decides by them.
 
 ## Debug mode
 
-Tick **Debug page** in the **Advanced** card on the **Settings** page, and the window gains a
+Tick **Debug page** in the **General** card on the **Settings** page, and the window gains a
 **Debug** page at once. Untick it and the page goes: a **Send a run** still playing stops, the
 overlay window closes, a pinned sample gives way to the live screen, a test **Update ready** card
 closes, and made-up Audit Log rows and a test flagged join's card leave the main panel. It is off
@@ -783,7 +794,7 @@ Each command prints one line of JSON with `"ok": true`, or `"ok": false` and an 
 | `slide <label> <0..1>` | Presses a dashboard slider's track that far along |
 | `tap-panel <x> <y>` | Clicks the main panel at a point of its picture, in pixels |
 | `scroll-panel <rows> [x y]` | Scrolls the main panel's list; negative is up |
-| `put-back` | **Put it back in front of me** |
+| `put-back` | The main panel's **Bring to me** |
 | `event <kind> <name> [rank] [18+] [reason]` | One test event, as the Debug page's **Send** |
 | `run [name] [rank] [18+]` | The Debug page's **Send a run** |
 | `clear-cards` | Takes every pop-up down |

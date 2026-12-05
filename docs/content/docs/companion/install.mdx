@@ -14,8 +14,8 @@ runs; on Linux it is an ordinary window.
 - **64-bit Windows 10 or 11, or 64-bit Linux.** There is no Mac or Quest version.
 - **VRChat on the same PC.** The client reads the log that VRChat writes on that PC. On Linux,
   VRChat runs through Steam's Proton, and the client looks for the log in Steam's usual folders,
-  including the Flatpak and Snap ones; if yours is somewhere else, point it there in
-  [Settings](/companion/settings#vrchat-log-folder).
+  including the Flatpak and Snap ones; if yours is somewhere else, point it there on the
+  [**VRChat log** page](/companion/settings#vrchat-log-folder).
 - **Nothing else installed first.** The client brings its own copy of .NET.
 - **No administrator rights.** It installs into your own user folder and only changes settings
   for your own account.
@@ -128,23 +128,26 @@ of the sidebar:
 
 | Page | What it shows |
 |---|---|
-| **Servers** | Each paired server, whether it is reporting, and the pairing controls. See [Pairing](/companion/pairing). |
+| **Servers** | Each paired server, whether it is reporting, and the pairing controls: the pairing card itself until a server is paired, then **Add a server**. See [Pairing](/companion/pairing). |
 | **Audit Log** | Every event the client has handled, newest first — one line each, with the group it was for and whether it was **sent**, **waiting**, **withheld** or **failed**. Events held back, for example while paused, are listed too, along with notes such as "Paused" or "Resumed reporting". An event the server took the batch for but would not keep is **failed**, with a note saying why. An event that was for no paired server has the time and the sentence and nothing else. It shows the latest 200 events and keeps 1,500 lines on disk. |
 | **SteamVR** | Whether the [overlay](/companion/overlay) is attached to SteamVR, what it is showing, how many frames it has drawn, and where the panel sits. **Look for SteamVR now** attaches without waiting for the next ten-second look. |
-| **Log** | What the client makes of VRChat's logs: **lines seen**, **lines Modbot looks at** and **recognised**, added up over every log it follows. You can open the same files in Notepad and check what they hold. Also **Copy crash details**: see [below](#crash-details). |
-| **Settings** | The client's switches, the voice and the VRChat log folder. See [Client settings](/companion/settings). |
+| **Settings** | The client's switches, alerts, clips, microphone and overlay. See [Client settings](/companion/settings). |
+| **VRChat log** | What the client makes of VRChat's logs: **lines seen**, **lines Modbot looks at** and **recognised**, added up over every log it follows, and the [log folder](/companion/settings#vrchat-log-folder). You can open the same files in Notepad and check what they hold. |
 | **Credits** | Sponsors, early adopters and contributors, read from Modbot Cloud. See [Credits in the client](/companion/credits). |
+
+**Copy crash details** is at the foot of the sidebar, under **Bugs and feedback**: see
+[below](#crash-details).
 
 The line at the bottom of the sidebar says **reading VRChat's log**, **VRChat not running**, or
 **log not recognised**. It says **reading VRChat's log** while you are alone in a world too: the
-**Log** page adds "Nothing has happened in a while", and that is not a problem. Nobody joining or
+**VRChat log** page adds "Nothing has happened in a while", and that is not a problem. Nobody joining or
 leaving is nothing to report, not a fault.
 
 ### Crash details
 
 When somebody crashes an instance, VRChat's staff ask for the instance, the people in it, what they
-were wearing, and VRChat's own log. **Log** → **Copy crash details** puts all of that on your
-clipboard as one block of text, ready to paste into a [VRChat Help Desk](https://help.vrchat.com)
+were wearing, and VRChat's own log. **Copy crash details**, at the foot of the sidebar under
+**Bugs and feedback**, puts all of that on your clipboard as one block of text, ready to paste into a [VRChat Help Desk](https://help.vrchat.com)
 ticket:
 
 - the world and the instance, written the way VRChat writes an instance's address,
@@ -177,7 +180,7 @@ Press `?` in the window for the list. Letters only work when you are not typing 
 | `Ctrl` `K` | Search and commands: every page, the buttons on the open page, and every setting, by name. Picking a setting opens its page and takes you to it |
 | `?` | Keyboard shortcuts |
 | `Esc` | Close what is open: the palette, the filter picker, an opened row, the selection |
-| `G` then `S` / `A` / `V` / `L` / `T` | Go to Servers, Audit Log, SteamVR, Log, Settings (`G` then `D` for Debug when it is on) |
+| `G` then `S` / `A` / `V` / `T` / `L` | Go to Servers, Audit Log, SteamVR, Settings, VRChat log (`G` then `D` for Debug when it is on) |
 | `J` / `K`, `↓` / `↑` | Next or previous row on Audit Log |
 | `Enter` | Open the selected row: every field it holds, and the row as JSON |
 | `F` | Add a filter on Audit Log (`Shift` `F` removes the last one) |
@@ -216,7 +219,7 @@ On Linux, VRChat runs under Proton and the same folder sits inside the Proton pr
 library, `steamapps/compatdata/438100/pfx/drive_c/users/steamuser/AppData/LocalLow/VRChat/VRChat`;
 the companion looks for it under `~/.local/share/Steam`, `~/.steam/steam`, the Flatpak and Snap
 Steam folders, and last a plain Wine prefix under `~/.wine`. A library somewhere else is set under
-**Settings**, **VRChat log folder**. Inside the folder, only the files VRChat names
+**VRChat log**, **Folder**. Inside the folder, only the files VRChat names
 `output_log_*.txt`. The client opens them to read while VRChat is still writing them, never changes
 them, and makes no copy.
 
