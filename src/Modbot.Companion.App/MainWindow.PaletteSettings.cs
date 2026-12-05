@@ -276,7 +276,7 @@ public sealed partial class MainWindow
         // or a setting that is turned off, gives focus to the first control the card has, so the
         // keyboard is not left with nowhere to be.
         var chosen = own.FirstOrDefault(c => c is Slider or CheckBox or TextBox or ComboBox)
-            ?? InChoiceRow(own.FirstOrDefault() ?? FocusableIn(card).FirstOrDefault(c => c != card));
+            ?? InChoiceRow(InFolderField(own.FirstOrDefault() ?? FocusableIn(card).FirstOrDefault(c => c != card)));
 
         // A card whose controls are all turned off takes focus itself, for as long as it has it.
         if (chosen is null)
@@ -297,6 +297,15 @@ public sealed partial class MainWindow
         if (sender is Border card && ReferenceEquals(e.Source, card))
             card.Focusable = false;
     }
+
+    /// <summary>
+    /// Where focus goes instead of a folder field's button, which is drawn ahead of its box: the
+    /// box, which holds the value.
+    /// </summary>
+    private static Control? InFolderField(Control? first)
+        => first is Button { Parent: Grid { Tag: FieldMark { Input: TextBox { IsEffectivelyEnabled: true } box } } }
+            ? box
+            : first;
 
     /// <summary>
     /// Where focus goes instead of a button in a row of choices: the current choice, because

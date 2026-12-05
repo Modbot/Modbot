@@ -454,7 +454,7 @@ internal static class Ui
 }
 
 /// <summary>
-/// A folder somebody can name: a box with a folder button at its right end, which opens the
+/// A folder somebody can name: a box with a folder button at its left end, which opens the
 /// system's folder picker, and a "Use the usual folder" button for the caller to put under it.
 /// </summary>
 /// <remarks>
@@ -539,20 +539,21 @@ internal sealed class FolderField
     }
 
     /// <summary>
-    /// The box and its button. No label is drawn; the Ctrl K palette still lists it as "Folder".
+    /// The button and then its box, which is also the Tab order. No label is drawn; the Ctrl K
+    /// palette still lists it as "Folder".
     /// </summary>
     public Control Build()
     {
         MainWindow.DetachFromParent(Box);
         MainWindow.DetachFromParent(Choose);
         MainWindow.DetachFromParent(Usual);
-        Grid.SetColumn(Choose, 1);
+        Grid.SetColumn(Box, 1);
 
         return new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
             ColumnSpacing = 8,
-            Children = { Box, Choose },
+            Children = { Choose, Box },
             Tag = new FieldMark(Ui.Dim("Folder"), Box),
         };
     }

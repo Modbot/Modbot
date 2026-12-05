@@ -581,6 +581,25 @@ public sealed class SettingsPageTests
         });
     }
 
+    [Theory]
+    [InlineData("VRChat log")]
+    [InlineData("Settings")]
+    public void TheFolderButtonComesBeforeTheFolderBox(string page)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press(page);
+            var field = Field(harness, page);
+
+            var row = Assert.IsType<Grid>(field.Box.Parent);
+
+            Assert.Equal(new Control[] { field.Choose, field.Box }, row.Children);
+            Assert.True(Grid.GetColumn(field.Choose) < Grid.GetColumn(field.Box));
+        });
+    }
+
     [Fact]
     public void EnterThenLeavingTheClipsFolderBoxSavesTheTypedFolderOnce()
     {
