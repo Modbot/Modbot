@@ -446,10 +446,15 @@ public sealed partial class MainWindow
         var words = (_paletteBox.Text ?? "")
             .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
+        bool Has(string text, string word) => text.Contains(word, StringComparison.OrdinalIgnoreCase);
+
+        // A setting is also found by where it is ("log folder"), as long as one word is in its name:
+        // a page's name alone does not list everything on the page.
         _paletteItems = PaletteItems()
-            .Where(item => words.All(w =>
-                item.Label.Contains(w, StringComparison.OrdinalIgnoreCase)
-                || item.Group.Contains(w, StringComparison.OrdinalIgnoreCase)))
+            .Where(item => words.All(w => Has(item.Label, w) || Has(item.Group, w))
+                || item.Where is { } where
+                && words.Any(w => Has(item.Label, w))
+                && words.All(w => Has(item.Label, w) || Has(item.Group, w) || Has(where, w)))
             .ToList();
 
         SettingsThatStartWithFirst(_paletteItems, (_paletteBox.Text ?? "").Trim());

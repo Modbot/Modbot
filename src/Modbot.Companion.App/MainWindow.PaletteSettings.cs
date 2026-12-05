@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -258,15 +259,24 @@ public sealed partial class MainWindow
         var chosen = own.FirstOrDefault(c => c is Slider or CheckBox or TextBox or ComboBox)
             ?? InChoiceRow(own.FirstOrDefault() ?? FocusableIn(card).FirstOrDefault(c => c != card));
 
-        // A card whose controls are all turned off takes focus itself.
+        // A card whose controls are all turned off takes focus itself, for as long as it has it.
         if (chosen is null)
         {
             card.Focusable = true;
+            card.LostFocus -= StopTakingFocus;
+            card.LostFocus += StopTakingFocus;
             chosen = card;
         }
 
         chosen.Focus(NavigationMethod.Tab);
         return chosen;
+    }
+
+    /// <summary>Takes a card out of the Tab order again once focus has left the card itself.</summary>
+    private static void StopTakingFocus(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Border card && ReferenceEquals(e.Source, card))
+            card.Focusable = false;
     }
 
     /// <summary>

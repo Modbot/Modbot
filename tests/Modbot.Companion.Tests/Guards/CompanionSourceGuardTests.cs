@@ -125,8 +125,8 @@ public class CompanionSourceGuardTests
     }
 
     /// <summary>
-    /// The only files allowed to name the clipboard: the Log page's Copy crash details and the
-    /// person card's Copy name.
+    /// The only files allowed to name the clipboard: Copy crash details, under Bugs and feedback,
+    /// and the person card's Copy name.
     /// </summary>
     private static readonly string[] ClipboardFiles = ["CompanionHost.PersonCard.cs", "MainWindow.Crash.cs"];
 

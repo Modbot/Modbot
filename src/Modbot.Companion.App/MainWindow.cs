@@ -137,7 +137,7 @@ public sealed partial class MainWindow : Window
     // stands empty when the start-with-Windows switch is hidden.
     private readonly CheckBox _closeToTrayBox;
 
-    // The Advanced card's one switch.
+    // The General card's Debug page switch.
     private readonly CheckBox _debugPageBox;
 
     private readonly CheckBox _overlayOnBox;
@@ -1956,7 +1956,7 @@ public sealed record MainWindowActions(
     /// <summary>The Settings page's Close to tray box.</summary>
     public Action<bool> SetCloseToTray { get; init; } = _ => { };
 
-    /// <summary>The Advanced card's Debug page switch.</summary>
+    /// <summary>The General card's Debug page switch.</summary>
     public Action<bool> SetDebugPage { get; init; } = _ => { };
 
     /// <summary>Quits: stops everything, then exits. The same as the tray menu's Quit.</summary>

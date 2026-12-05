@@ -248,7 +248,7 @@ public sealed record CompanionAppSnapshot(
     public bool CloseToTray { get; init; } = true;
 
     /// <summary>
-    /// Whether the window has a Debug page: the Advanced card's switch is on, or
+    /// Whether the window has a Debug page: the General card's switch is on, or
     /// <see cref="DebugMode"/> is.
     /// </summary>
     public bool DebugPage { get; init; }

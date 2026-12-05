@@ -1950,7 +1950,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The Advanced card's Debug page switch, which takes effect at once. It does nothing while
+    /// The General card's Debug page switch, which takes effect at once. It does nothing while
     /// <c>MODBOT_DEBUG_MODE</c> keeps the page on, and it never opens or closes the test remote.
     /// </summary>
     private void SetDebugPage(bool on)

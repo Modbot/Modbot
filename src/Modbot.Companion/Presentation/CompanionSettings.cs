@@ -89,7 +89,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     public bool CloseToTray { get; init; } = true;
 
     /// <summary>
-    /// Whether the window has a Debug page, from the Advanced card's switch. Off unless
+    /// Whether the window has a Debug page, from the General card's switch. Off unless
     /// <c>"debugPage": true</c> is in the file. <c>MODBOT_DEBUG_MODE=1</c> shows the page whatever this
     /// says. This setting never opens the test remote: that needs the environment variable
     /// (<see cref="TestRemote.TestRemoteSwitch"/>).

@@ -63,6 +63,21 @@ public sealed class PaletteSettingsTests
     }
 
     [Fact]
+    public void TheLogFolderIsFoundByItsPageAndItsName()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var window = Open();
+
+            // "log" is only in where the setting is, "folder" is its name.
+            Pick(window, "log folder");
+
+            Assert.IsType<TextBox>(window.FocusManager?.GetFocusedElement());
+            Assert.NotNull(Card(window, "VRChat's log"));
+        });
+    }
+
+    [Fact]
     public void ALabelOnTwoCardsIsListedForEach()
     {
         AvaloniaTestHost.Run(() =>
