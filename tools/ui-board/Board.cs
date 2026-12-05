@@ -391,7 +391,16 @@ internal static class Board
           show();
         });
 
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('full').hidden = true; });
+        document.addEventListener('keydown', e => {
+          if (e.key === 'Escape') document.getElementById('full').hidden = true;
+          else if ((e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat
+            && !(e.target instanceof Element && e.target.closest('input:not([type=range]), textarea, select, [contenteditable]'))) {
+            state.when = state.when === 'now' ? 'before' : 'now';
+            save();
+            show();
+            if (!document.getElementById('full').hidden) fill();
+          }
+        });
 
         // The tool copies the pictures, then draws again, and the live refresh brings the new before pictures in.
         async function saveBefore() {
