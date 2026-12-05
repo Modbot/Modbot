@@ -8,11 +8,11 @@ The client's **Settings** page is in four sections:
 | Section | Cards |
 |---|---|
 | **General** | **General**, with the start-with-Windows switch, the **Close to tray** box and the [**Debug page**](#debug-mode) box |
-| **Alerts** | [**Tell me about**](#tell-me-about), [**Sound**](#notification-sound), [**Voice**](#voice) |
+| **Alerts** | [**Tell me about**](#tell-me-about), [**Pop-ups**](#pop-ups-card), [**Sound**](#notification-sound), [**Voice**](#voice) |
 | **Clips** | [**Clips**](/companion/clips) |
 | **Microphone** | [**Listening**](/companion/listening), [**Dictate**](/companion/dictate), [**Talk in Discord or VRChat**](/companion/talk) |
 
-The settings of the overlays are on the [**Overlay** page](#overlay-page). The [VRChat log folder](#vrchat-log-folder) is set on the **VRChat log** page. The rest is set in the client's settings file or in environment variables on your PC.
+The settings of the overlays are on the [**Overlay** page](#overlay-page); those of their pop-ups are on the [**Pop-ups** card](#pop-ups-card). The [VRChat log folder](#vrchat-log-folder) is set on the **VRChat log** page. The rest is set in the client's settings file or in environment variables on your PC.
 
 Nothing on this page is sent to any server. These settings decide what the client does on your PC.
 
@@ -233,9 +233,9 @@ the file:
 | `overlayOn` | `true` | The **On** switch at the top of the **Headset** card on the **Overlay** page. `false` stops the main headset panel entirely. See [Turning it off](/companion/overlay#turning-it-off). |
 | `overlayButtonPlace` | `corner` | Where the [show and hide button](/companion/overlay#the-show-and-hide-button) sits, the **Button place** choice on the **Headset** card: `corner` or `wrist`. Anything else is the corner. Whether the panel is hidden is not saved. |
 | `showModbotButton` | `true` | **Show Modbot button** on the [Shared card](#overlay-card) and on the [dashboard tab](/companion/overlay#the-modbot-tab-in-the-steamvr-dashboard). `false` hides the [show and hide button](/companion/overlay#the-show-and-hide-button) in the headset and the [bubble](/companion/overlay#the-desktop-overlay-and-its-bubble) on a monitor. The stick shortcut and the desktop overlay's keys still work. |
-| `popUpSeconds` | `6` | **Pop-up stays** on the [Shared card](#overlay-card): how long one pop-up stays, in the headset and on a monitor, 2 to 30 seconds. |
+| `popUpSeconds` | `6` | **Pop-up stays** on the [Pop-ups card](#pop-ups-card): how long one pop-up stays, in the headset and on a monitor, 2 to 30 seconds. |
 | `overlayOpacity` | `90` | **Opacity** on the [Shared card](#overlay-card), in the headset and on a monitor, 10 to 100. |
-| `popUpSpot` | `topright` | **Where pop-ups appear** on the [Shared card](#overlay-card), in the headset and on a monitor: `topleft`, `topmiddle`, `topright`, `bottomleft`, `bottommiddle` or `bottomright`. |
+| `popUpSpot` | `topright` | **Where pop-ups appear** on the [Pop-ups card](#pop-ups-card), in the headset and on a monitor: `topleft`, `topmiddle`, `topright`, `bottomleft`, `bottommiddle` or `bottomright`. |
 | `vrchatColours` | `false` on a new install | **Colours** on the [Shared card](#overlay-card): `false` is **Modbot**, `true` is **VRChat**. A settings file you already had that does not have this field reads as `true`. |
 | `overlayButtonSpots` | none | Where you left the button in each place, written when you move it or press **Lock** or the hand on its bar: a `corner` and a `wrist` object, each shaped like the `overlay` object. A place missing from it, and a file with no such field, start from that place's own spot. |
 | `overlayButtonStick` | `right` | Which thumbstick the button's [stick shortcut](/companion/overlay#the-stick-shortcut) listens to, the **Shortcut** choice on the **Headset** card: `right`, `left` or `off`. Anything else is the right one. |
@@ -343,12 +343,13 @@ update checks running, and this setting leaves the backup running.
 
 ## VRChat log folder
 
-Set in the **Folder** field on the **VRChat log** page, on its **VRChat's log** card. Blank means
+Set in the folder box on the **VRChat log** page, on its **VRChat's log** card. Blank means
 the usual folder: the Windows profile, or on Linux the Proton prefix inside whichever Steam layout
 the machine has ([which ones](/companion/install#what-it-reads)). While the field is blank it shows
 the folder in use in grey. Name a folder to watch that one instead -- a Steam library on another
-drive, say -- and press Enter; moving on to another control or page saves it too. **Use the usual
-folder** goes back. It takes effect straight away; a log already in the new folder is treated as
+drive, say. Press the folder button at the end of the box to pick it, which saves it at once, or type
+it and press Enter; moving on to another control or page saves it too. **Use the usual folder** goes
+back. It takes effect straight away; a log already in the new folder is treated as
 history and not reported, the same as at a fresh start. The field in the settings file is
 `vrchatLogFolder`.
 
@@ -370,14 +371,15 @@ text.
 
 ## Overlay page
 
-Every setting of the two overlays is on the **Overlay** page, in four cards:
+The settings of the two overlays are on the **Overlay** page, in three cards:
 
 | Card | What is on it |
 |---|---|
 | **Shared** | What the headset and the desktop [share](#overlay-card). |
 | **Headset** | The headset overlay's [**On** switch](/companion/overlay#turning-it-off), the [show and hide button](/companion/overlay#the-show-and-hide-button)'s choices and the panel's [placement](#overlay-placement). |
 | **Desktop** | The [desktop overlay](#desktop-overlay)'s **On** switch, shortcut and **Open**. |
-| **Pop-ups** | The [headset pop-ups](#headset-pop-ups) and the [desktop pop-ups](#desktop-pop-ups). |
+
+The pop-ups' settings are on the **Settings** page, on its [**Pop-ups** card](#pop-ups-card).
 
 The **SteamVR** page shows only how the headset overlay stands with SteamVR.
 
@@ -391,9 +393,7 @@ page. Each setting works for the headset and the desktop at once.
 | **Edit mode** | Shows the [bar](/companion/overlay#the-bar-under-the-panel) with the lock and the hand, and the [resize corner](/companion/overlay#the-resize-corner). |
 | **Colours** | The [colours](/companion/overlay#colours) of the whole overlay: **Modbot** (what a new install starts with) or **VRChat**. |
 | **Show Modbot button** | The [show and hide button](/companion/overlay#the-show-and-hide-button) in the headset and the [bubble](/companion/overlay#the-desktop-overlay-and-its-bubble) on a monitor. |
-| **Pop-up stays** | How long one pop-up stays, 2 to 30 seconds. 6 by default. |
 | **Opacity** | How solid the backgrounds of the panels and pop-ups are, 10% to 100%. 90% by default. The words stay solid, and the headset's show and hide button does not change. |
-| **Where pop-ups appear** | One of six spots. Top right by default. Choosing one puts the pop-ups in the headset and on a monitor on that spot, even ones you moved by hand. No spot is lit after you move either by hand. |
 
 Before 2026-11-28 the headset and the desktop each had their own button switch, opacity, pop-up spot
 and pop-up time. An older settings file is moved over by itself. Where the two were different, the
@@ -452,6 +452,18 @@ yourself is saved per place in `overlayButtonSpots`. **Shortcut**, **Direction**
 beside it choose the [stick shortcut](/companion/overlay#the-stick-shortcut): `overlayButtonStick`,
 `overlayButtonDirection` and `overlayButtonHold`.
 
+## Pop-ups card [#pop-ups-card]
+
+The **Pop-ups** card is on the **Settings** page, under **Alerts**, after
+[Tell me about](#tell-me-about).
+
+| On the card | What it does |
+|---|---|
+| **Pop-up stays** | How long one pop-up stays, in the headset and on a monitor, 2 to 30 seconds. 6 by default. |
+| **Where pop-ups appear** | One of six spots, for the headset and a monitor at once. Top right by default. Choosing one puts the pop-ups in both on that spot, even ones you moved by hand. No spot is lit after you move either by hand. |
+| **Headset** | The [headset pop-ups](#headset-pop-ups): their switch and where they float. |
+| **Desktop** | The switch for the [desktop pop-ups](#desktop-pop-ups). |
+
 ## Headset pop-ups
 
 A second headset panel, fixed in your view, where pop-ups appear: a flagged arrival, a Modbot
@@ -460,12 +472,12 @@ is. Besides the [bar under it](/companion/overlay#the-bar-under-the-panel), only
 can be tapped, and only while the hand on that bar is plain. While the hand is struck through, a
 click goes through the pop-up, its buttons included. The bar answers either way.
 
-On the **Overlay** page's **Pop-ups** card, **Headset** is its switch, with its status, **Across**,
+On the [**Pop-ups** card](#pop-ups-card), **Headset** is its switch, with its status, **Across**,
 **Down**, **Distance** (how far ahead of you it floats), **Width** and **Bring to me** under it. This
 **Bring to me** undoes where you moved the pop-ups with these and with a controller. It does
-not move the main panel. Which spot the pop-ups sit on,
-how long each one stays and how solid they are come from the [Shared card](#overlay-card). In the
-headset and on a monitor alike, at most three pop-ups are drawn at once, and more when the pop-ups
+not move the main panel. Which spot the pop-ups sit on and
+how long each one stays are at the top of the same card; how solid they are comes from the
+[Shared card](#overlay-card). In the headset and on a monitor alike, at most three pop-ups are drawn at once, and more when the pop-ups
 are made taller (up to six at twice the height). Older ones fall off the bottom. On a bottom spot the
 headset pop-ups sit at the foot of their panel, unless you moved the panel by hand. The pop-ups use
 the [colours](/companion/overlay#colours) chosen with **Colours**.
@@ -546,14 +558,14 @@ want the overlay over it.
 
 Notifications in a corner of your screen, on top of whatever is there: a flagged arrival, a Modbot
 fault, and anything else you have ticked in the **Pop-up** column of [Tell me about](#tell-me-about).
-It has its own switch, **Desktop**, on the **Pop-ups** card of the
-**Overlay** page, and it is separate from the window above — the shortcut does not open it and
+It has its own switch, **Desktop**, on the [**Pop-ups** card](#pop-ups-card), and it is separate from
+the window above — the shortcut does not open it and
 closing that window does not take it away.
 
 It sits on the spot chosen in **Where pop-ups appear**, on the screen VRChat's window is on while
 VRChat is open and not minimised, and goes with it if you move VRChat to another screen. With no
 VRChat window it is on the screen the Modbot window is on. **Pop-up stays** is how long one
-notification stays; both are on the [Shared card](#overlay-card). Nothing is drawn while there is
+notification stays; both are on the [Pop-ups card](#pop-ups-card). Nothing is drawn while there is
 nothing to say, unless **Edit mode** is on, and it never takes the keyboard from VRChat. With
 **Edit mode** off, a click where it is goes through to the game, except while the question about
 installing an update is showing: then, with the plain hand, a click on the **Update** and **Later**

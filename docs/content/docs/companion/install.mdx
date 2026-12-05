@@ -130,7 +130,7 @@ of the sidebar:
 |---|---|
 | **Servers** | The pairing card, and under it each paired server and whether it is reporting. See [Pairing](/companion/pairing). |
 | **Audit Log** | Every event the client has handled, newest first — one line each, with the group it was for and whether it was **sent**, **waiting**, **withheld** or **failed**. Events held back, for example while paused, are listed too, along with notes such as "Paused" or "Resumed reporting". An event the server took the batch for but would not keep is **failed**, with a note saying why. An event that was for no paired server has the time and the sentence and nothing else. It shows the latest 200 events and keeps 1,500 lines on disk. |
-| **Overlay** | The settings of the headset and desktop overlays and their pop-ups. See [Client settings](/companion/settings#overlay-page). |
+| **Overlay** | The settings of the headset and desktop overlays. See [Client settings](/companion/settings#overlay-page). |
 | **SteamVR** | Whether the [overlay](/companion/overlay) is attached to SteamVR, what it is showing, how many frames it has drawn, and where the panel sits. **Look for SteamVR now** attaches without waiting for the next ten-second look. |
 | **Settings** | The client's switches, alerts, clips and microphone. See [Client settings](/companion/settings). |
 | **VRChat log** | What the client makes of VRChat's logs: **lines seen**, **lines Modbot looks at** and **recognised**, added up over every log it follows, and the [log folder](/companion/settings#vrchat-log-folder). You can open the same files in Notepad and check what they hold. |
@@ -219,8 +219,8 @@ One folder: VRChat's log folder. On Windows that is `%USERPROFILE%\AppData\Local
 On Linux, VRChat runs under Proton and the same folder sits inside the Proton prefix in your Steam
 library, `steamapps/compatdata/438100/pfx/drive_c/users/steamuser/AppData/LocalLow/VRChat/VRChat`;
 the companion looks for it under `~/.local/share/Steam`, `~/.steam/steam`, the Flatpak and Snap
-Steam folders, and last a plain Wine prefix under `~/.wine`. A library somewhere else is set under
-**VRChat log**, **Folder**. Inside the folder, only the files VRChat names
+Steam folders, and last a plain Wine prefix under `~/.wine`. A library somewhere else is set in the
+folder box on the **VRChat log** page. Inside the folder, only the files VRChat names
 `output_log_*.txt`. The client opens them to read while VRChat is still writing them, never changes
 them, and makes no copy.
 
