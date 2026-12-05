@@ -57,12 +57,12 @@ the name of the runtime it found).
 
 ## Turning it off
 
-The **SteamVR** page has the overlay's **On** switch at the top of its **SteamVR** card. Turn it off and the main panel
+The **Overlay** page has the overlay's **On** switch at the top of its **Headset** card. Turn it off and the main panel
 stops: nothing is drawn, your controllers are not read, and SteamVR is let go. The sidebar reads
-**off** beside it.
+**off** beside **SteamVR**.
 
-The placement settings stay on the page, so you can arrange where the panel will sit before you
-turn it on. What goes away is only what has nothing to report while it is off: how long it has
+The placement settings stay on the **Overlay** page, so you can arrange where the panel will sit before you
+turn it on. What goes away is only what has nothing to report while it is off, on the **SteamVR** page: how long it has
 been attached, how many frames it has drawn, and what it is showing.
 
 There are four panels and each has its own switch: this one, the
@@ -93,8 +93,8 @@ without taking the headset off:
 | **Button** | **Show Modbot button**, the switch for the [show and hide button](#the-show-and-hide-button) and the [bubble](#the-desktop-overlay-and-its-bubble) on a monitor, and **Edit mode**, the switch for the lock and the hand on the headset and desktop panels |
 
 Point at it with SteamVR's own laser and pull the trigger. A slider follows the laser while the
-trigger is held. These are the same settings as the window's **SteamVR** page, its
-[**Overlay** card](/companion/settings#overlay-card) and the
+trigger is held. These are the same settings as the window's **Overlay** page, with its
+[**Shared** card](/companion/settings#overlay-card), and the
 [Tell me about](/companion/settings#tell-me-about) card's **Pop-up** column, saved to the same
 fields of `settings.json`, so a change in either place shows in the other.
 
@@ -239,7 +239,7 @@ both draw these pictures.
 #### Colours
 
 The overlay has one look, in one of two sets of colours. The
-[**Overlay** card](/companion/settings#overlay-card) has a **Colours** choice:
+[**Shared** card](/companion/settings#overlay-card) has a **Colours** choice:
 
 - **Modbot**: Modbot's own colours. A new install starts with this one.
 - **VRChat**: the colour palette you picked in VRChat's settings. When Modbot cannot read a
@@ -454,18 +454,18 @@ Once an Instance list or the Audit Log is scrolled down, a small arrow appears a
 trigger on it on the headset panel, or click it on the desktop overlay, and the list glides back to
 the top. At the top it is not there, and a person's card has none.
 
-The **Grip sensitivity** slider on the **SteamVR** page, and on the dashboard tab's **Overlay** card, sets how lightly a squeeze takes hold of the panel: the further right, the lighter the squeeze. It starts at 10 of 14, the squeeze XSOverlay uses, and it is SteamVR only; on WiVRn and Monado the runtime decides.
+The **Grip sensitivity** slider on the **Overlay** page's **Headset** card, and on the dashboard tab's **Overlay** card, sets how lightly a squeeze takes hold of the panel: the further right, the lighter the squeeze. It starts at 10 of 14, the squeeze XSOverlay uses, and it is SteamVR only; on WiVRn and Monado the runtime decides.
 
 On SteamVR these controls can be changed in SteamVR's controller bindings, under Modbot.
 
-Where you leave the panel, its size and its curve are saved and used next time. The
-**SteamVR** page's **Placement** card has **Fixed to**, **Width**, **Curve** and **Bring to me**. **Opacity** is on the [**Overlay** card](/companion/settings#overlay-card): it makes
+Where you leave the panel, its size and its curve are saved and used next time. Under
+**Placement**, the **Overlay** page's **Headset** card has **Fixed to**, **Width**, **Curve** and **Bring to me**. **Opacity** is on the [**Shared** card](/companion/settings#overlay-card): it makes
 the backgrounds of the panels and pop-ups see-through and leaves the words solid.
 
 ### Bring to me
 
-For when you cannot find the panel. **Bring to me** is on the **Placement** card of the window's
-**SteamVR** page, in the command palette, and on the **Overlay** card of the
+For when you cannot find the panel. **Bring to me** is under **Placement** on the **Headset** card of the window's
+**Overlay** page, in the command palette, and on the **Overlay** card of the
 [Modbot tab](#the-modbot-tab-in-the-steamvr-dashboard) in the SteamVR dashboard, so you can reach it from inside the headset. Pressing it:
 
 - switches the main panel on if it was off, and shows it again if you had said "hide overlay" or hid it with the
@@ -521,7 +521,7 @@ middle of the screen to make it bigger.
 
 ## On your wrist
 
-The **Placement** card's **Fixed to** row offers **Head**, **Left wrist**, **Right wrist** and
+The **Fixed to** row, under **Placement** on the **Headset** card, offers **Head**, **Left wrist**, **Right wrist** and
 **Room**. Choosing a wrist puts the panel on that arm, facing out of the back of your hand, at
 0.16 metres across — something to glance at like a watch rather than a window to work in. You can
 also get there with a controller: carry the panel to your hand and let go of the grip, and it
@@ -543,7 +543,7 @@ squeeze a grip in VRChat — leaves the panel alone.
 
 Use your **other hand**: point at it as you would at any panel, and a tap anywhere on a flagged
 arrival clears it. To get the roster back, grip the panel twice quickly with that other hand, or
-choose **Head** or **Room** on the **SteamVR** page. If the controller wearing the panel is
+choose **Head** or **Room** on the **Overlay** page. If the controller wearing the panel is
 switched off, the panel has nothing to hang from, so move it from that page.
 
 On WiVRn and Monado the same works through OpenXR. The Valve Index, Oculus and Meta Touch, and
@@ -562,7 +562,7 @@ WiVRn or Monado), which is what lets the button bring the panel back. Saying **h
 [Listening](/companion/listening) switched on does the same thing and changes the button's eye
 too. The panel is shown again every time the client starts: whether it is hidden is not saved.
 
-**Show Modbot button** on the [**Overlay** card](/companion/settings#overlay-card), on by default,
+**Show Modbot button** on the [**Shared** card](/companion/settings#overlay-card), on by default,
 and the one of the same name on the
 [Modbot tab](#the-modbot-tab-in-the-steamvr-dashboard) in the SteamVR dashboard, are the same setting.
 Turn it off and the button is gone from your headset at once: nothing is drawn, and it takes no
@@ -570,7 +570,7 @@ pointing or grip. The [bubble](#the-desktop-overlay-and-its-bubble) on a monitor
 [stick shortcut](#the-stick-shortcut) still shows and hides the panel. Turn it
 on and the button comes back where you left it.
 
-The **SteamVR** page's **Button place** choice puts it in one of two places:
+The **Button place** choice on the **Overlay** page's **Headset** card puts it in one of two places:
 
 | Button place | Where it is |
 |---|---|
@@ -609,7 +609,7 @@ scrolling a list you are pointing at (with the right stick), never counts. The s
 the way it is set: a stick pushed off to the side, or only part of the way, does not start the
 count.
 
-The **SteamVR** page has three choices for it, beside **Button place**:
+The **Headset** card has three choices for it, beside **Button place**:
 
 | Choice | Options |
 |---|---|
@@ -674,7 +674,7 @@ server or quit the client.
   as the companion. Other OpenXR runtimes, SteamVR's own included, have no overlay extension, so
   the companion has nothing to hand them.
 - **It starts below and to the right of your view**, about an arm's length away, following your
-  head. Move it with a controller or from the **SteamVR** page; see
+  head. Move it with a controller or from the **Overlay** page; see
   [Holding it](#holding-it) and [On your wrist](#on-your-wrist).
 
 ## The desktop overlay and its bubble
@@ -729,7 +729,7 @@ and its eye is struck through. Clicking it opens and closes the overlay, the sam
 
 The bubble is there while the desktop overlay is on and VRChat's window is showing. With
 **Edit mode** on it is there without VRChat too, so you can move it. Turn **Show Modbot button** off
-on the [**Overlay** card](/companion/settings#overlay-card) to hide it.
+on the [**Shared** card](/companion/settings#overlay-card) to hide it.
 
 The eye and the Dictate button, **AI**, are one panel. With **Edit mode** on it has the bar with the lock and the
 hand, and while unlocked you can drag it. It stays where you leave it, and is kept on the screen,

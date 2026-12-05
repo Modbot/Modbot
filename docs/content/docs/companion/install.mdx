@@ -123,15 +123,16 @@ it into **Restart now** for five seconds.
 Only one copy runs per Windows account. Opening Modbot again while it is already running just
 brings up the window.
 
-The sidebar lists five pages. A sixth, **Credits**, opens from the link beside the version at the foot
+The sidebar lists six pages. A seventh, **Credits**, opens from the link beside the version at the foot
 of the sidebar:
 
 | Page | What it shows |
 |---|---|
 | **Servers** | Each paired server, whether it is reporting, and the pairing controls: the pairing card itself until a server is paired, then **Add a server**. See [Pairing](/companion/pairing). |
 | **Audit Log** | Every event the client has handled, newest first — one line each, with the group it was for and whether it was **sent**, **waiting**, **withheld** or **failed**. Events held back, for example while paused, are listed too, along with notes such as "Paused" or "Resumed reporting". An event the server took the batch for but would not keep is **failed**, with a note saying why. An event that was for no paired server has the time and the sentence and nothing else. It shows the latest 200 events and keeps 1,500 lines on disk. |
+| **Overlay** | The settings of the headset and desktop overlays and their pop-ups. See [Client settings](/companion/settings#overlay-page). |
 | **SteamVR** | Whether the [overlay](/companion/overlay) is attached to SteamVR, what it is showing, how many frames it has drawn, and where the panel sits. **Look for SteamVR now** attaches without waiting for the next ten-second look. |
-| **Settings** | The client's switches, alerts, clips, microphone and overlay. See [Client settings](/companion/settings). |
+| **Settings** | The client's switches, alerts, clips and microphone. See [Client settings](/companion/settings). |
 | **VRChat log** | What the client makes of VRChat's logs: **lines seen**, **lines Modbot looks at** and **recognised**, added up over every log it follows, and the [log folder](/companion/settings#vrchat-log-folder). You can open the same files in Notepad and check what they hold. |
 | **Credits** | Sponsors, early adopters and contributors, read from Modbot Cloud. See [Credits in the client](/companion/credits). |
 
@@ -180,7 +181,7 @@ Press `?` in the window for the list. Letters only work when you are not typing 
 | `Ctrl` `K` | Search and commands: every page, the buttons on the open page, and every setting, by name. Picking a setting opens its page and takes you to it |
 | `?` | Keyboard shortcuts |
 | `Esc` | Close what is open: the palette, the filter picker, an opened row, the selection |
-| `G` then `S` / `A` / `V` / `T` / `L` | Go to Servers, Audit Log, SteamVR, Settings, VRChat log (`G` then `D` for Debug when it is on) |
+| `G` then `S` / `A` / `O` / `V` / `T` / `L` | Go to Servers, Audit Log, Overlay, SteamVR, Settings, VRChat log (`G` then `D` for Debug when it is on) |
 | `J` / `K`, `↓` / `↑` | Next or previous row on Audit Log |
 | `Enter` | Open the selected row: every field it holds, and the row as JSON |
 | `F` | Add a filter on Audit Log (`Shift` `F` removes the last one) |
