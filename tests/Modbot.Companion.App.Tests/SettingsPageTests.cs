@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Modbot.Companion.Clips;
+using Modbot.Companion.Ingest;
 using Modbot.Companion.Listening;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.Presentation;
@@ -537,6 +538,53 @@ public sealed class SettingsPageTests
             Assert.True(box.IsChecked);
             Assert.Equal(canChange, box.IsEnabled);
             Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void WithNoServerPairedTheServersPageIsThePairingCard()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+
+            Assert.Contains("Pairing token", harness.Headings());
+            Assert.DoesNotContain("Add a server", harness.Headings());
+            Assert.DoesNotContain("Not reporting anywhere", harness.Headings());
+
+            harness.ChangeElsewhere(n => n with
+            {
+                Servers = [new ServerRow("srv_1", "modbot.example.invalid", "grp_1", "Cat Lounge", null, ConnectionState.Healthy, false, 0, 0, 0, "Reporting normally.")],
+            });
+
+            Assert.Contains("Add a server", harness.Headings());
+            Assert.DoesNotContain("Pairing token", harness.Headings());
+
+            harness.Press("Add a server");
+
+            Assert.Contains("Pairing token", harness.Headings());
+            Assert.Contains("Back to servers", harness.Headings());
+        });
+    }
+
+    [Fact]
+    public void TheSidebarListsThePagesInOrder()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.ChangeElsewhere(n => n with { DebugPage = true });
+
+            var rows = new[] { "Servers", "Audit Log", "SteamVR", "Settings", "VRChat log", "Debug" }
+                .Select(harness.SidebarRow)
+                .ToList();
+            var nav = Assert.IsAssignableFrom<Panel>(rows[0].Parent);
+            var places = rows.Select(row => nav.Children.IndexOf(row)).ToList();
+
+            Assert.DoesNotContain(-1, places);
+            Assert.Equal(places.Order(), places);
         });
     }
 

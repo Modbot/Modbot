@@ -599,8 +599,8 @@ public sealed partial class MainWindow : Window
         // what most of the day looks like and a badge for it would mean nothing.
         var overlay = _snapshot.OverlayOrNone;
         NavItem(Page.SteamVr, "SteamVR", !overlay.On ? "off" : overlay.Attached ? "on" : null);
-        NavItem(Page.Log, "VRChat log", null);
         NavItem(Page.Settings, "Settings", null);
+        NavItem(Page.Log, "VRChat log", null);
 
         // Always built, in its place, and shown or hidden: a row first added when the switch is
         // turned on would be added to the end rather than to its place.
@@ -1036,6 +1036,14 @@ public sealed partial class MainWindow : Window
     /// </remarks>
     private void RenderServers()
     {
+        // Nothing paired yet: pairing is the one thing to do, so its card is the page.
+        if (_snapshot.Servers.Count == 0)
+        {
+            DetachFromParent(_pairingCard);
+            _body.Children.Add(_pairingCard);
+            return;
+        }
+
         var add = Ui.Button("Add a server", primary: true);
         add.Click += (_, _) => GoTo(Page.AddServer);
 
@@ -1045,14 +1053,6 @@ public sealed partial class MainWindow : Window
             Margin = new Thickness(0, 0, 0, 4),
             Children = { add },
         });
-
-        if (_snapshot.Servers.Count == 0)
-        {
-            _body.Children.Add(Ui.Card(
-                Ui.Dim("No servers paired."),
-                "Not reporting anywhere"));
-            return;
-        }
 
         var cards = new WrapPanel { ItemSpacing = 12, LineSpacing = 12 };
         foreach (var server in _snapshot.Servers)
