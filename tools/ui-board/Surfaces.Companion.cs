@@ -40,6 +40,7 @@ internal static partial class Surfaces
         // The Overlay page scrolls, so its window is made tall enough to show the whole page.
         draws["companion-overlay"] = () => Drawing.OfWindow(MainWindowOn("Overlay", height: OverlayWindowHeight));
         draws["companion-steamvr"] = () => Drawing.OfWindow(MainWindowOn("SteamVR"));
+        draws["companion-steamvr-off"] = () => Drawing.OfWindow(MainWindowOn("SteamVR", snapshot: MadeUpSnapshot() with { Overlay = OverlayStatus.Off }));
         draws["companion-log"] = () => Drawing.OfWindow(MainWindowOn("VRChat log"));
         // The whole Settings page in one piece, so its section headings show.
         draws["companion-settings"] = () => Drawing.OfWindow(MainWindowOn("Settings", height: SettingsPageHeight));
@@ -129,6 +130,8 @@ internal static partial class Surfaces
         Overlay = new OverlayStatus(
             true, "attached", "The panel is up in SteamVR.", Samples.Now.AddMinutes(-20), 4312, Samples.Now.AddSeconds(-1),
             Samples.Group, 8, "2 s ago", null, null, "srv_sample_1"),
+        NotifyOverlay = new NotifyOverlayStatus(
+            true, "attached", "", Samples.Now.AddMinutes(-20), 120, Samples.Now.AddSeconds(-1), 1),
         Credits = new CreditsList(
             [new CreditPerson("Sample Sponsor", "", "", null, null, null)],
             [new CreditPerson("Sample Early Group", "", "", "grp_sample_early", null, null)],

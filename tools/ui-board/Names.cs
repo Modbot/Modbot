@@ -186,6 +186,7 @@ internal static class Names
             One("companion-overlay", "Overlay: whole page"),
             .. OverlayCards.Select(card => One(card.Id, card.Name)),
             One("companion-steamvr", "SteamVR"),
+            One("companion-steamvr-off", "SteamVR: headset overlay off"),
             One("companion-log", "VRChat log"),
             One("companion-debug", "Debug"),
             One("companion-credits", "Credits"),
