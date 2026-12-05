@@ -98,13 +98,13 @@ public sealed class PaletteSettingsTests
     }
 
     [Fact]
-    public void EveryPopUpSettingIsListedOnTheSettingsPage()
+    public void EveryPopUpSettingIsListedOnTheAlertsPage()
     {
         AvaloniaTestHost.Run(() =>
         {
             var index = Open().SettingsIndex();
 
-            Assert.Contains(new SettingEntry(Page.Settings, "Pop-ups", null), index);
+            Assert.Contains(new SettingEntry(Page.Alerts, "Pop-ups", null), index);
 
             foreach (var label in new[]
                      {
@@ -112,7 +112,7 @@ public sealed class PaletteSettingsTests
                          "Across", "Down", "Distance", "Width", "Desktop pop-ups on",
                      })
             {
-                Assert.Contains(new SettingEntry(Page.Settings, "Pop-ups", label), index);
+                Assert.Contains(new SettingEntry(Page.Alerts, "Pop-ups", label), index);
             }
 
             Assert.DoesNotContain(index, e => e.Page == Page.Overlay && e.Card == "Pop-ups");
@@ -188,7 +188,7 @@ public sealed class PaletteSettingsTests
             // Both are drawn whether or not an overlay is on or a headset is there.
             Assert.Equal(
                 [
-                    (Page.Settings, "Pop-ups"),
+                    (Page.Alerts, "Pop-ups"),
                     (Page.Overlay, "Headset"),
                 ],
                 cards);
@@ -211,9 +211,9 @@ public sealed class PaletteSettingsTests
             Assert.Contains(new SettingEntry(Page.Overlay, "Headset", "Push speed"), index);
             Assert.Contains(new SettingEntry(Page.Overlay, "Headset", "Grip sensitivity"), index);
             Assert.Contains(new SettingEntry(Page.Overlay, "Headset", "Curve"), index);
-            Assert.Contains(new SettingEntry(Page.Settings, "Pop-ups", "Across"), index);
-            Assert.Contains(new SettingEntry(Page.Settings, "Voice", "Volume"), index);
-            Assert.Contains(new SettingEntry(Page.Settings, "Pop-ups", "Pop-up stays"), index);
+            Assert.Contains(new SettingEntry(Page.Alerts, "Pop-ups", "Across"), index);
+            Assert.Contains(new SettingEntry(Page.Alerts, "Voice", "Volume"), index);
+            Assert.Contains(new SettingEntry(Page.Alerts, "Pop-ups", "Pop-up stays"), index);
         });
     }
 
@@ -228,7 +228,7 @@ public sealed class PaletteSettingsTests
             Assert.Contains(new SettingEntry(Page.Settings, "Listening", "Microphone"), index);
 
             // A table row: the name in the first column, tick boxes with no words beside it.
-            Assert.Contains(new SettingEntry(Page.Settings, "Tell me about", "Joined"), index);
+            Assert.Contains(new SettingEntry(Page.Alerts, "Tell me about", "Joined"), index);
         });
     }
 

@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Modbot.Companion.Clips;
 using Modbot.Companion.Ingest;
 using Modbot.Companion.Listening;
@@ -15,8 +16,8 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.App.Tests;
 
 /// <summary>
-/// Opening the Settings page for the first time after the companion starts: every card is built,
-/// and nothing is written to the settings file that nobody changed.
+/// Opening the Settings and Alerts pages for the first time after the companion starts: every card
+/// is built, and nothing is written to the settings file that nobody changed.
 /// </summary>
 /// <remarks>
 /// <para>Seen on 2026.9.3-preview.1 (2026-09-25 and 09-26). The first time a slider is shown,
@@ -30,13 +31,12 @@ namespace Modbot.Companion.App.Tests;
 /// </remarks>
 public sealed class SettingsPageTests
 {
+    /// <summary>The Alerts page's cards, in the order they are drawn.</summary>
+    private static readonly string[] AlertCardTitles = ["Tell me about", "Pop-ups", "Sound", "Voice"];
+
     private static readonly string[] SettingsCards =
     [
         "General",
-        "Tell me about",
-        "Pop-ups",
-        "Sound",
-        "Voice",
         "Clips",
         "Listening",
         "Talk in Discord or VRChat",
@@ -152,6 +152,17 @@ public sealed class SettingsPageTests
                 .OfType<Button>()
                 .First(button => button.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == label));
 
+        /// <summary>The section rows listed under a page's sidebar row: those before the next page's.</summary>
+        public IReadOnlyList<Button> SectionRows(string page, string next)
+        {
+            var row = SidebarRow(page);
+            var nav = Assert.IsAssignableFrom<Panel>(row.Parent);
+            var from = nav.Children.IndexOf(row) + 1;
+            var to = nav.Children.IndexOf(SidebarRow(next));
+
+            return [.. nav.Children.Skip(from).Take(to - from).OfType<Button>()];
+        }
+
         /// <summary>A timer tick: the same snapshot drawn again.</summary>
         public void Tick()
         {
@@ -182,6 +193,7 @@ public sealed class SettingsPageTests
 
     [Theory]
     [InlineData("Settings")]
+    [InlineData("Alerts")]
     [InlineData("Overlay")]
     public void EverySliderStandsBetweenAMinusAndAPlus(string page)
     {
@@ -211,7 +223,7 @@ public sealed class SettingsPageTests
         AvaloniaTestHost.Run(() =>
         {
             var harness = new Harness();
-            harness.OpenWithPanels("Settings");
+            harness.OpenWithPanels("Alerts");
 
             var card = harness.Card("Pop-ups");
             var headset = SwitchNamed(card, "Headset pop-ups");
@@ -243,6 +255,9 @@ public sealed class SettingsPageTests
 
             harness.Press("Settings");
             Assert.Equal(SettingsCards, harness.CardTitles());
+
+            harness.Press("Alerts");
+            Assert.Equal(AlertCardTitles, harness.CardTitles());
         });
     }
 
@@ -272,6 +287,94 @@ public sealed class SettingsPageTests
             harness.Press("Settings");
 
             Assert.Equal(SettingsCards, harness.CardTitles());
+        });
+    }
+
+    [Fact]
+    public void OpeningAlertsTheFirstTimeBuildsEveryCardAndShowsWhatIsSaved()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+
+            harness.Press("Alerts");
+            harness.Tick();
+
+            Assert.Equal(AlertCardTitles, harness.CardTitles());
+            Assert.Equal(9, PopUpStays(harness).Value);
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Theory]
+    [InlineData("Alerts", "Overlay", new[] { "Tell me about", "Pop-ups", "Sound", "Voice" })]
+    [InlineData("Overlay", "Settings", new[] { "Shared", "Headset", "Desktop" })]
+    [InlineData("Settings", "SteamVR", new[] { "General", "Clips", "Microphone" })]
+    public void TheOpenPagesSectionsAreListedUnderItsSidebarRow(string page, string next, string[] sections)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            Assert.Empty(harness.SectionRows(page, next));
+
+            harness.Press(page);
+            harness.Tick();
+            Assert.Equal(sections, harness.SectionRows(page, next).Select(Caption));
+
+            harness.Press("Servers");
+            Assert.Empty(harness.SectionRows(page, next));
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Theory]
+    [InlineData("Alerts", "Overlay", "Voice", "Voice")]
+    [InlineData("Settings", "SteamVR", "Microphone", "Listening")]
+    public void PressingASectionRowScrollsToItAndHighlightsItsCard(string page, string next, string section, string title)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            // Short enough that the page has to scroll to reach the section.
+            harness.Window.Width = 1100;
+            harness.Window.Height = 600;
+            harness.Open();
+            harness.Press(page);
+            harness.Window.UpdateLayout();
+            var scroller = harness.Card(title).GetVisualAncestors().OfType<ScrollViewer>().First();
+            Assert.Equal(0, scroller.Offset.Y);
+
+            var row = Assert.Single(harness.SectionRows(page, next), button => Caption(button) == section);
+            row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            harness.Window.UpdateLayout();
+
+            Assert.True(scroller.Offset.Y > 0);
+            Assert.Same(Ui.T.AccentBrush, harness.Card(title).BorderBrush);
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void TheOverlayPagesPopUpsButtonOpensThePopUpsCardOnAlerts()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Overlay");
+
+            var button = Assert.Single(
+                harness.Window.GetLogicalDescendants().OfType<Button>(),
+                b => (b.Content as TextBlock)?.Text == "Pop-ups");
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(AlertCardTitles, harness.CardTitles());
+            Assert.Same(Ui.T.AccentBrush, harness.Card("Pop-ups").BorderBrush);
+            Assert.Empty(harness.Writes);
         });
     }
 
@@ -761,7 +864,6 @@ public sealed class SettingsPageTests
             harness.Press("Settings");
 
             Assert.Equal(4, Slider(harness.Card("Clips")).Value);
-            Assert.Equal(9, PopUpStays(harness).Value);
             Assert.True(harness.Card("Clips").GetLogicalDescendants().OfType<CheckBox>().First().IsChecked);
         });
     }
@@ -832,7 +934,7 @@ public sealed class SettingsPageTests
             harness.ChangeElsewhere(n => n with { SharedOverlay = n.SharedOverlay with { PopUpSeconds = 12, Opacity = 55 } });
             Assert.Equal([55], SharedValues(harness));
 
-            harness.Press("Settings");
+            harness.Press("Alerts");
             Assert.Equal(12, PopUpStays(harness).Value);
 
             harness.ChangeElsewhere(n => n with { SharedOverlay = n.SharedOverlay with { PopUpSeconds = 7, Opacity = 70 } });
@@ -851,7 +953,7 @@ public sealed class SettingsPageTests
         {
             var harness = new Harness();
             harness.Open();
-            harness.Press("Settings");
+            harness.Press("Alerts");
 
             var seconds = PopUpStays(harness);
             seconds.Focus();
@@ -876,7 +978,7 @@ public sealed class SettingsPageTests
         {
             var harness = new Harness();
             harness.Open();
-            harness.Press("Settings");
+            harness.Press("Alerts");
 
             var seconds = PopUpStays(harness);
             seconds.BringIntoView();
@@ -924,12 +1026,12 @@ public sealed class SettingsPageTests
     }
 
     [Fact]
-    public void AStatsChangeOnSettingsKeepsTheSamePopUpsCardAndShowsThePopUpState()
+    public void AStatsChangeOnAlertsKeepsTheSamePopUpsCardAndShowsThePopUpState()
     {
         AvaloniaTestHost.Run(() =>
         {
             var harness = new Harness();
-            harness.OpenWithPanels("Settings");
+            harness.OpenWithPanels("Alerts");
 
             var card = harness.Card("Pop-ups");
             var sliders = Sliders(harness);
@@ -1026,7 +1128,7 @@ public sealed class SettingsPageTests
         AvaloniaTestHost.Run(() =>
         {
             var harness = new Harness();
-            harness.OpenWithPanels("Settings");
+            harness.OpenWithPanels("Alerts");
 
             var card = harness.Card("Pop-ups");
             var across = SliderLabelled(card, "Across");
@@ -1070,7 +1172,7 @@ public sealed class SettingsPageTests
             harness.ChangeElsewhere(n => n with { Overlay = OverlayStatus.None });
             Assert.True(Switch(harness.Card("Headset")).IsChecked);
 
-            harness.Press("Settings");
+            harness.Press("Alerts");
             harness.ChangeElsewhere(n => n with
             {
                 NotifyOverlay = NotifyOverlayStatus.None with { Settings = NotifyOverlaySettings.Default with { On = false } },
@@ -1354,7 +1456,7 @@ public sealed class SettingsPageTests
             harness.Open();
             harness.ChangeElsewhere(n => n with { DebugPage = true });
 
-            var rows = new[] { "Servers", "Audit Log", "Overlay", "Settings", "SteamVR", "VRChat log", "Debug" }
+            var rows = new[] { "Servers", "Audit Log", "Alerts", "Overlay", "Settings", "SteamVR", "VRChat log", "Debug" }
                 .Select(harness.SidebarRow)
                 .ToList();
             var nav = Assert.IsAssignableFrom<Panel>(rows[0].Parent);
@@ -1368,6 +1470,7 @@ public sealed class SettingsPageTests
     [Theory]
     [InlineData("Servers")]
     [InlineData("Audit Log")]
+    [InlineData("Alerts")]
     [InlineData("Overlay")]
     [InlineData("SteamVR")]
     [InlineData("VRChat log")]
@@ -1545,7 +1648,7 @@ public sealed class SettingsPageTests
             .Single(button => button.Content is TextBlock text && text.Text == caption)
             .Classes.Contains(Ui.ChosenClass);
 
-    /// <summary>The Pop-up stays slider, on the Settings page's Pop-ups card.</summary>
+    /// <summary>The Pop-up stays slider, on the Alerts page's Pop-ups card.</summary>
     private static Slider PopUpStays(Harness harness) => SliderLabelled(harness.Card("Pop-ups"), "Pop-up stays");
 
     /// <summary>The Shared card's one slider: Opacity.</summary>
