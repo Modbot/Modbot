@@ -8,7 +8,7 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The Settings page's Pop-ups card, under Alerts: how long a pop-up stays and where pop-ups
+/// The Alerts page's Pop-ups card: how long a pop-up stays and where pop-ups
 /// appear, the headset's switch, where in the view its pop-up panel sits and how big it is, and the
 /// desktop's switch. The pop-ups' opacity is on the Overlay page's Shared card.
 /// </summary>
@@ -133,7 +133,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// The pop-ups' status, put in where it stands: the pill in the Settings card's header, and the
+    /// The pop-ups' status, put in where it stands: the pill in the Alerts card's header, and the
     /// SteamVR page's Pop-ups card.
     /// </summary>
     private void FillNotifyStatus()

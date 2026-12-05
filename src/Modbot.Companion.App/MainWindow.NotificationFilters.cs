@@ -7,7 +7,7 @@ using Modbot.Companion.Sounds;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The Settings page's <strong>Tell me about</strong> card: one row per kind of event, one tick
+/// The Alerts page's <strong>Tell me about</strong> card: one row per kind of event, one tick
 /// per way of being told.
 /// </summary>
 /// <remarks>

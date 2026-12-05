@@ -10,7 +10,7 @@ namespace Modbot.Companion.App;
 
 /// <summary>
 /// The desktop overlay's controls: whether the overlay runs, its shortcut and Dictate's shortcut,
-/// on the Overlay page; and whether its pop-ups run, on the Settings page's Pop-ups card. What the
+/// on the Overlay page; and whether its pop-ups run, on the Alerts page's Pop-ups card. What the
 /// overlay shares with the headset is on the Shared card, but for the pop-ups' time and spot,
 /// which are on the Pop-ups card.
 /// </summary>

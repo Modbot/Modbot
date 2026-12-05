@@ -7,7 +7,7 @@ using Modbot.Companion.Sounds;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The Settings page's Sound card, and Restart in the sidebar's foot.
+/// The Alerts page's Sound card, and Restart in the sidebar's foot.
 /// </summary>
 /// <remarks>
 /// <para>The bleep has its own switch and its own volume, kept apart from the voice's: a moderator

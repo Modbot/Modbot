@@ -26,6 +26,9 @@ internal enum Page
     Servers,
     Events,
 
+    /// <summary>Which kinds of event to be told about, and every way of being told.</summary>
+    Alerts,
+
     /// <summary>Every setting of the headset and the desktop overlay.</summary>
     Overlay,
     SteamVr,
@@ -617,6 +620,7 @@ public sealed partial class MainWindow : Window
         NavItem(Page.Servers, "Servers", _snapshot.Servers.Count == 0 ? null : $"{_snapshot.Servers.Count}");
         NavItem(Page.Events, "Audit Log", _snapshot.Events.Count == 0 ? null : $"{_snapshot.Events.Count}");
 
+        NavItem(Page.Alerts, "Alerts", null);
         NavItem(Page.Overlay, "Overlay", null);
         NavItem(Page.Settings, "Settings", null);
 
@@ -757,7 +761,8 @@ public sealed partial class MainWindow : Window
         var ignored = _page switch
         {
             Page.Events => Parts.Log | Parts.Overlays | Parts.Settings | Parts.Shared,
-            Page.Overlay => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared | Parts.PanelStatus
+            Page.Alerts => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
+            Page.Overlay =>Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared | Parts.PanelStatus
                 | Parts.DesktopOverlay,
             Page.SteamVr => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared | Parts.PanelStatus,
             Page.Log => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
@@ -786,8 +791,8 @@ public sealed partial class MainWindow : Window
         Overlays = 4,
 
         /// <summary>
-        /// Everything the Settings page keeps controls for, and puts into them on every tick, and
-        /// the log folder, which the Log page does the same with.
+        /// Everything the Settings and Alerts pages keep controls for, and put into them on every
+        /// tick, and the log folder, which the Log page does the same with.
         /// </summary>
         Settings = 8,
 
@@ -796,7 +801,7 @@ public sealed partial class MainWindow : Window
 
         /// <summary>
         /// What the headset and the desktop share, wherever the snapshot carries it. The Overlay
-        /// page puts the Shared card's values into its kept controls; the Settings page puts the
+        /// page puts the Shared card's values into its kept controls; the Alerts page puts the
         /// pop-ups' time and spot into the Pop-ups card's. No other page shows any of it.
         /// </summary>
         Shared = 32,
@@ -925,6 +930,9 @@ public sealed partial class MainWindow : Window
             case Page.Settings:
                 RefreshSettings();
                 break;
+            case Page.Alerts:
+                RefreshAlerts();
+                break;
             case Page.Overlay:
                 RefreshOverlayPage();
                 break;
@@ -989,6 +997,9 @@ public sealed partial class MainWindow : Window
         {
             case Page.Events:
                 RenderEvents();
+                break;
+            case Page.Alerts:
+                RenderAlerts();
                 break;
             case Page.Overlay:
                 RenderOverlayPage();
@@ -1424,14 +1435,6 @@ public sealed partial class MainWindow : Window
             "General",
             showTitle: false));
 
-        // The alerts: which kinds, then each way of being told, in that card's column order.
-        _body.Children.Add(SectionHeading("Alerts"));
-        _body.Children.Add(Ui.Card(NotificationFiltersCard(), "Tell me about"));
-        // The card is built first, which makes the pill its header takes.
-        _body.Children.Add(Ui.Card(PopUpsCard(), PopUpsCardTitle, _notifyPill));
-        _body.Children.Add(Ui.Card(NotificationsCard(), SoundCardTitle, HeaderSwitch(_bleepOn)));
-        _body.Children.Add(Ui.Card(VoiceSettingsCard(), "Voice", HeaderSwitch(_voiceOn)));
-
         _body.Children.Add(SectionHeading("Clips"));
         _body.Children.Add(Ui.Card(ClipsCard(), "Clips", PillAndSwitch(_clipsPill, _clipsOn), showTitle: false));
 
@@ -1461,13 +1464,34 @@ public sealed partial class MainWindow : Window
         _debugPageBox.IsChecked = _snapshot.DebugPage;
         _debugPageBox.IsEnabled = !_snapshot.DebugMode;
 
+        RefreshClipControls(_snapshot.ClipsOrNone);
+        RefreshListeningControls(_snapshot.ListeningOrNone);
+        RefreshTalkControls();
+    });
+
+    /// <summary>
+    /// The Alerts page: which kinds of event, then each way of being told, in that card's column
+    /// order. The cards are kept between renders, like the Settings page's.
+    /// </summary>
+    private void RenderAlerts()
+    {
+        _body.Children.Add(Ui.Card(NotificationFiltersCard(), "Tell me about"));
+        // The card is built first, which makes the pill its header takes.
+        _body.Children.Add(Ui.Card(PopUpsCard(), PopUpsCardTitle, _notifyPill));
+        _body.Children.Add(Ui.Card(NotificationsCard(), SoundCardTitle, HeaderSwitch(_bleepOn)));
+        _body.Children.Add(Ui.Card(VoiceSettingsCard(), "Voice", HeaderSwitch(_voiceOn)));
+    }
+
+    /// <summary>
+    /// What the Alerts page says right now, put into the controls it keeps, with none of them
+    /// answering back. Run on every tick, whether or not the page was built again.
+    /// </summary>
+    private void RefreshAlerts() => Quietly(() =>
+    {
         RefreshVoiceControls(_snapshot.VoiceOrNone);
         RefreshNotificationControls(_snapshot.NotificationsOrDefault);
         RefreshNotificationFilterControls(_snapshot.NotificationFiltersOrDefault);
         RefreshPopUpControls();
-        RefreshClipControls(_snapshot.ClipsOrNone);
-        RefreshListeningControls(_snapshot.ListeningOrNone);
-        RefreshTalkControls();
     });
 
     /// <summary>

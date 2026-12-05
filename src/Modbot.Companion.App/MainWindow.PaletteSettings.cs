@@ -44,14 +44,14 @@ public sealed partial class MainWindow
     private Jump? _jump;
 
     /// <summary>
-    /// Every titled card on the Settings, Overlay, SteamVR and VRChat log pages, and the settings
-    /// on each.
+    /// Every titled card on the Alerts, Settings, Overlay, SteamVR and VRChat log pages, and the
+    /// settings on each.
     /// </summary>
     internal IReadOnlyList<SettingEntry> SettingsIndex()
     {
         var entries = new List<SettingEntry>();
 
-        foreach (var page in new[] { Page.Settings, Page.Overlay, Page.SteamVr, Page.Log })
+        foreach (var page in new[] { Page.Alerts, Page.Settings, Page.Overlay, Page.SteamVr, Page.Log })
         {
             ReadPage(page, drawn =>
             {
@@ -94,6 +94,11 @@ public sealed partial class MainWindow
 
                     // Some labels, and which controls show at all, are only set by the refresh.
                     RefreshSettings();
+                }
+                else if (page is Page.Alerts)
+                {
+                    RenderAlerts();
+                    RefreshAlerts();
                 }
                 else if (page is Page.Log)
                 {
@@ -214,6 +219,7 @@ public sealed partial class MainWindow
     /// <summary>A page that has settings, as the sidebar calls it.</summary>
     private static string PageName(Page page) => page switch
     {
+        Page.Alerts => "Alerts",
         Page.Overlay => "Overlay",
         Page.SteamVr => "SteamVR",
         Page.Log => "VRChat log",

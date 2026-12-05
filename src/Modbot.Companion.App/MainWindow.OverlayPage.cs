@@ -5,7 +5,7 @@ namespace Modbot.Companion.App;
 
 /// <summary>
 /// The Overlay page: every setting of the two overlays. What they share, the headset overlay and
-/// the desktop overlay. Their pop-ups are on the Settings page, under Alerts.
+/// the desktop overlay. Their pop-ups are on the Alerts page.
 /// </summary>
 /// <remarks>
 /// The settings stay on the page whichever way each switch is set: a moderator arranges where a
