@@ -182,7 +182,6 @@ internal static class Names
         [
             One("companion-servers", "Servers"),
             One("companion-servers-empty", "Servers: none paired"),
-            One("companion-add-server", "Servers: Add a server"),
             One("companion-audit-log", "Audit Log"),
             One("companion-overlay", "Overlay: whole page"),
             .. OverlayCards.Select(card => One(card.Id, card.Name)),

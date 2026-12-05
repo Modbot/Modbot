@@ -36,7 +36,6 @@ internal static partial class Surfaces
     {
         draws["companion-servers"] = () => Drawing.OfWindow(MainWindowOn(null));
         draws["companion-servers-empty"] = () => Drawing.OfWindow(MainWindowOn(null, snapshot: MadeUpSnapshot() with { Servers = [] }));
-        draws["companion-add-server"] = () => Drawing.OfWindow(MainWindowOn(null, "Add a server"));
         draws["companion-audit-log"] = () => Drawing.OfWindow(MainWindowOn("Audit Log"));
         // The Overlay page scrolls, so its window is made tall enough to show the whole page.
         draws["companion-overlay"] = () => Drawing.OfWindow(MainWindowOn("Overlay", height: OverlayWindowHeight));
@@ -61,8 +60,8 @@ internal static partial class Surfaces
         }
     }
 
-    /// <summary>The main window, up on the Servers page, then taken to a page by pressing the sidebar row and then a button on it, as a person would.</summary>
-    private static MainWindow MainWindowOn(string? sidebarRow, string? button = null, double? height = null, CompanionAppSnapshot? snapshot = null)
+    /// <summary>The main window, up on the Servers page, then taken to a page by pressing its sidebar row, as a person would.</summary>
+    private static MainWindow MainWindowOn(string? sidebarRow, double? height = null, CompanionAppSnapshot? snapshot = null)
     {
         var window = new MainWindow();
 
@@ -75,9 +74,6 @@ internal static partial class Surfaces
 
         if (sidebarRow is not null)
             Press(window, sidebarRow);
-
-        if (button is not null)
-            Press(window, button);
 
         return window;
     }
