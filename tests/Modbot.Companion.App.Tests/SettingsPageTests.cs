@@ -30,18 +30,18 @@ public sealed class SettingsPageTests
 {
     private static readonly string[] SettingsCards =
     [
-        "Settings",
-        "Overlay",
-        "Desktop overlay",
+        "General",
         "Tell me about",
         "Desktop pop-ups",
         "Sound",
         "Voice",
         "Clips",
         "Listening",
+        "Dictate",
         "Talk in Discord or VRChat",
         "VRChat log folder",
-        "Advanced",
+        "Overlay",
+        "Desktop overlay",
     ];
 
     /// <summary>A window with saved settings no slider's minimum matches, and a record of every write.</summary>
@@ -471,11 +471,11 @@ public sealed class SettingsPageTests
 
             Assert.False(harness.SidebarRow("Debug").IsVisible);
 
-            Switch(harness.Card("Advanced")).IsChecked = true;
+            DebugBox(harness).IsChecked = true;
 
             Assert.True(harness.SidebarRow("Debug").IsVisible);
 
-            Switch(harness.Card("Advanced")).IsChecked = false;
+            DebugBox(harness).IsChecked = false;
 
             Assert.False(harness.SidebarRow("Debug").IsVisible);
             Assert.Equal(["debug page", "debug page"], harness.Writes);
@@ -515,7 +515,7 @@ public sealed class SettingsPageTests
             harness.ChangeElsewhere(n => n with { DebugPage = true, DebugMode = variable });
             harness.Press("Settings");
 
-            var box = Switch(harness.Card("Advanced"));
+            var box = DebugBox(harness);
 
             Assert.True(box.IsChecked);
             Assert.Equal(canChange, box.IsEnabled);
@@ -566,6 +566,12 @@ public sealed class SettingsPageTests
 
     /// <summary>The card's first box: the On switch in its header, where it has one.</summary>
     private static CheckBox Switch(Control card) => card.GetLogicalDescendants().OfType<CheckBox>().First();
+
+    /// <summary>The "Debug page" box on the General card, which has other boxes above it.</summary>
+    private static CheckBox DebugBox(Harness harness) => harness.Card("General")
+        .GetLogicalDescendants()
+        .OfType<CheckBox>()
+        .Single(box => box.Content is TextBlock { Text: "Debug page" });
 
     private static bool Chosen(Control card, string caption)
         => card.GetLogicalDescendants()

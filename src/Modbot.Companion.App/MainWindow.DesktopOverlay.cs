@@ -9,8 +9,9 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The Settings page's two desktop cards: whether the overlay and the notification overlay run,
-/// and the shortcuts. What they share with the headset is on the Overlay card.
+/// The Settings page's desktop cards: whether the overlay and the notification overlay run, and
+/// the shortcuts, with Dictate's on a card of its own. What they share with the headset is on the
+/// Overlay card.
 /// </summary>
 /// <remarks>
 /// <para>The shortcut is recorded by pressing it. Storing it spelled the way the window's own keys
@@ -40,11 +41,16 @@ public sealed partial class MainWindow
     /// <summary>True while the next key press is the new shortcut rather than a shortcut.</summary>
     private bool _capturingShortcut;
 
+    internal const string DictateCardTitle = "Dictate";
+
     /// <summary>The Dictate shortcut's button, its Clear and its caption, built once like the rest.</summary>
     private readonly Button _dictateShortcut = Ui.Button("");
     private readonly Button _dictateShortcutClear = Ui.Button("Clear");
     private readonly TextBlock _dictateShortcutText = Ui.Text(
         "", Ui.T.Density.TextSmall, Ui.T.TextBrush, FontWeight.Medium, wrap: false);
+
+    /// <summary>What went wrong with the Dictate shortcut, on its own card.</summary>
+    private readonly TextBlock _dictateLine = Ui.Text("", Ui.T.Density.TextTiny, Ui.T.DangerBrush);
 
     /// <summary>True while the next key press is the new Dictate shortcut.</summary>
     private bool _capturingDictateShortcut;
@@ -194,14 +200,44 @@ public sealed partial class MainWindow
         _dictateShortcut.IsEnabled = desktop.Settings.On;
         _dictateShortcutClear.IsEnabled = desktop.Settings.On;
 
-        _desktopOverlayLine.Text = desktop.Problem ?? "";
-        _desktopOverlayLine.IsVisible = desktop.Problem is not null;
+        // Each card says what is wrong with its own shortcut.
+        var overlayProblem = (desktop with { DictateShortcut = ShortcutState.Off }).Problem;
+        _desktopOverlayLine.Text = overlayProblem ?? "";
+        _desktopOverlayLine.IsVisible = overlayProblem is not null;
+
+        var dictateProblem = (desktop with { Shortcut = ShortcutState.Off }).Problem;
+        _dictateLine.Text = dictateProblem ?? "";
+        _dictateLine.IsVisible = dictateProblem is not null;
 
         _desktopOverlayShortcut.IsEnabled = desktop.Settings.On;
         _desktopOverlayOpen.IsEnabled = desktop.Settings is { On: true } && !desktop.Showing;
     }
 
-    /// <summary>The card under its header switch: the two shortcuts, Open, and what failed if anything did.</summary>
+    /// <summary>The Dictate card: its shortcut, which works while the desktop overlay is on.</summary>
+    private Control DictateCard()
+    {
+        WireDesktopOverlay();
+
+        foreach (var control in new Control[] { _dictateShortcut, _dictateShortcutClear, _dictateLine })
+            DetachFromParent(control);
+
+        return new StackPanel
+        {
+            Spacing = 12,
+            Children =
+            {
+                Ui.Field("Shortcut", new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    Children = { _dictateShortcut, _dictateShortcutClear },
+                }),
+                _dictateLine,
+            },
+        };
+    }
+
+    /// <summary>The card under its header switch: its shortcut, Open, and what failed if anything did.</summary>
     private Control DesktopOverlayCard()
     {
         WireDesktopOverlay();
@@ -209,8 +245,6 @@ public sealed partial class MainWindow
         foreach (var control in new Control[]
                  {
                      _desktopOverlayShortcut,
-                     _dictateShortcut,
-                     _dictateShortcutClear,
                      _desktopOverlayLine,
                      _desktopOverlayOpen,
                  })
@@ -224,12 +258,6 @@ public sealed partial class MainWindow
             Children =
             {
                 Ui.Field("Shortcut", _desktopOverlayShortcut),
-                Ui.Field("Dictate", new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 8,
-                    Children = { _dictateShortcut, _dictateShortcutClear },
-                }),
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,

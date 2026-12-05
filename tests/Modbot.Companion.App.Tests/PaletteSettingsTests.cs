@@ -42,7 +42,7 @@ public sealed class PaletteSettingsTests
             // The real page still builds after it was drawn out of sight.
             Press(window, "Settings");
             Assert.NotNull(Card(window, "Clips"));
-            Assert.NotNull(Card(window, "Advanced"));
+            Assert.NotNull(Card(window, "General"));
         });
     }
 
@@ -173,11 +173,11 @@ public sealed class PaletteSettingsTests
         {
             var window = Open(Snapshot with { DesktopOverlay = DesktopOverlayStatus.None });
 
-            // The desktop overlay's Dictate shortcut is off while that overlay is.
+            // The Dictate shortcut is off while the desktop overlay is, so its card takes focus.
             Pick(window, "dictate");
 
             var focused = Assert.IsAssignableFrom<Control>(window.FocusManager?.GetFocusedElement());
-            Assert.Contains(Card(window, "Desktop overlay"), focused.GetLogicalAncestors());
+            Assert.Same(Card(window, "Dictate"), focused);
         });
     }
 

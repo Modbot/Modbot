@@ -243,9 +243,16 @@ public sealed partial class MainWindow
         // or a setting that is turned off, gives focus to the first control the card has, so the
         // keyboard is not left with nowhere to be.
         var chosen = own.FirstOrDefault(c => c is Slider or CheckBox or TextBox or ComboBox)
-            ?? InChoiceRow(own.FirstOrDefault() ?? FocusableIn(card).FirstOrDefault());
+            ?? InChoiceRow(own.FirstOrDefault() ?? FocusableIn(card).FirstOrDefault(c => c != card));
 
-        chosen?.Focus(NavigationMethod.Tab);
+        // A card whose controls are all turned off takes focus itself.
+        if (chosen is null)
+        {
+            card.Focusable = true;
+            chosen = card;
+        }
+
+        chosen.Focus(NavigationMethod.Tab);
         return chosen;
     }
 

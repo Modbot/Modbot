@@ -1350,8 +1350,17 @@ public sealed partial class MainWindow : Window
         _body.Children.Add(Ui.Card(CrashDetailsCard(), "Crash details"));
     }
 
+    /// <summary>The name over a group of cards on the Settings page.</summary>
+    private static TextBlock SectionHeading(string name)
+    {
+        var heading = Ui.Label(name);
+        heading.Margin = new Thickness(2, 8, 0, 0);
+        return heading;
+    }
+
     /// <summary>
-    /// The Settings page: a card for each group of controls, all of them kept between renders.
+    /// The Settings page: a card for each group of controls, all of them kept between renders,
+    /// under a heading for each section.
     /// </summary>
     /// <remarks>
     /// Everything on this page that changes reaches the screen through <see cref="RefreshSettings"/>
@@ -1364,32 +1373,34 @@ public sealed partial class MainWindow : Window
     {
         DetachFromParent(_startupBox);
         DetachFromParent(_closeToTrayBox);
+        DetachFromParent(_debugPageBox);
 
+        _body.Children.Add(SectionHeading("General"));
         _body.Children.Add(Ui.Card(
-            new StackPanel { Spacing = 6, Children = { _startupBox, _closeToTrayBox } },
-            "Settings"));
-
-        _body.Children.Add(SharedOverlayCard(Page.Settings));
-        _body.Children.Add(Ui.Card(DesktopOverlayCard(), "Desktop overlay", HeaderSwitch(_desktopOverlayOn)));
+            new StackPanel { Spacing = 6, Children = { _startupBox, _closeToTrayBox, _debugPageBox } },
+            "General"));
 
         // The alerts: which kinds, then the three ways of being told, in that card's column order.
+        _body.Children.Add(SectionHeading("Alerts"));
         _body.Children.Add(Ui.Card(NotificationFiltersCard(), "Tell me about"));
         WireDesktopNotify();
         _body.Children.Add(Ui.Card(null, DesktopPopUpsCardTitle, HeaderSwitch(_desktopNotifyOn)));
         _body.Children.Add(Ui.Card(NotificationsCard(), SoundCardTitle, HeaderSwitch(_bleepOn)));
         _body.Children.Add(Ui.Card(VoiceSettingsCard(), "Voice", HeaderSwitch(_voiceOn)));
 
+        _body.Children.Add(SectionHeading("Clips"));
         _body.Children.Add(Ui.Card(ClipsCard(), "Clips"));
 
+        _body.Children.Add(SectionHeading("Microphone"));
         _body.Children.Add(Ui.Card(ListeningCard(), "Listening"));
-
+        _body.Children.Add(Ui.Card(DictateCard(), DictateCardTitle));
         _body.Children.Add(Ui.Card(TalkCard(), TalkCardTitle, HeaderSwitch(_talkOn)));
 
         _body.Children.Add(Ui.Card(LogFolderSettings(), "VRChat log folder"));
 
-        DetachFromParent(_debugPageBox);
-        _body.Children.Add(Ui.Card(new StackPanel { Children = { _debugPageBox } }, "Advanced"));
-
+        _body.Children.Add(SectionHeading("Overlay"));
+        _body.Children.Add(SharedOverlayCard(Page.Settings));
+        _body.Children.Add(Ui.Card(DesktopOverlayCard(), "Desktop overlay", HeaderSwitch(_desktopOverlayOn)));
     }
 
     /// <summary>
