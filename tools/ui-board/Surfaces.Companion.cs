@@ -21,6 +21,9 @@ internal static partial class Surfaces
     /// <summary>How tall the main window is made for a Settings card, so the whole page is laid out and every card can be cut out.</summary>
     private const double SettingsWindowHeight = 4000;
 
+    /// <summary>How tall the main window is made for the whole Settings tile: the page, with little left under it.</summary>
+    private const double SettingsPageHeight = 3360;
+
     /// <summary>How tall the main window is made for the SteamVR page, which scrolls at the usual height.</summary>
     private const double SteamVrWindowHeight = 2300;
 
@@ -32,11 +35,14 @@ internal static partial class Surfaces
     private static void AddCompanion(Dictionary<string, Func<RenderTargetBitmap>> draws)
     {
         draws["companion-servers"] = () => Drawing.OfWindow(MainWindowOn(null));
+        draws["companion-servers-empty"] = () => Drawing.OfWindow(MainWindowOn(null, snapshot: MadeUpSnapshot() with { Servers = [] }));
         draws["companion-add-server"] = () => Drawing.OfWindow(MainWindowOn(null, "Add a server"));
         draws["companion-audit-log"] = () => Drawing.OfWindow(MainWindowOn("Audit Log"));
         // The SteamVR page scrolls, so its window is made tall enough to show the whole page.
         draws["companion-steamvr"] = () => Drawing.OfWindow(MainWindowOn("SteamVR", height: SteamVrWindowHeight));
-        draws["companion-log"] = () => Drawing.OfWindow(MainWindowOn("Log"));
+        draws["companion-log"] = () => Drawing.OfWindow(MainWindowOn("VRChat log"));
+        // The whole Settings page in one piece, so its section headings show.
+        draws["companion-settings"] = () => Drawing.OfWindow(MainWindowOn("Settings", height: SettingsPageHeight));
         // The Debug page is in the sidebar only while its switch is on.
         draws["companion-debug"] = () => Drawing.OfWindow(MainWindowOn("Debug", snapshot: MadeUpSnapshot() with { DebugPage = true }));
         draws["companion-credits"] = () => Drawing.OfWindow(MainWindowOn("Credits"));

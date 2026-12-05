@@ -98,18 +98,17 @@ internal static class Names
     /// <summary>The Settings page's cards, top to bottom.</summary>
     public static IReadOnlyList<SettingsCard> SettingsCards { get; } =
     [
-        Card("Settings", "general", "Start with Windows and Close to tray"),
-        Card("Overlay", "overlay"),
-        Card("Desktop overlay", "desktop-overlay"),
+        Card("General", "general"),
         Card("Tell me about", "tell-me-about"),
         Card("Desktop pop-ups", "notification-overlay"),
         Card("Sound", "notifications"),
         Card("Voice", "voice"),
         Card("Clips", "clips"),
         Card("Listening", "listening"),
+        Card("Dictate", "dictate"),
         Card("Talk in Discord or VRChat", "talk"),
-        Card("VRChat log folder", "log-folder"),
-        Card("Advanced", "advanced"),
+        Card("Overlay", "overlay"),
+        Card("Desktop overlay", "desktop-overlay"),
     ];
 
     private static SettingsCard Card(string title, string id, string? name = null)
@@ -173,12 +172,14 @@ internal static class Names
         new Tab(CompanionApp, Panel.Window, 40,
         [
             One("companion-servers", "Servers"),
+            One("companion-servers-empty", "Servers: none paired"),
             One("companion-add-server", "Servers: Add a server"),
             One("companion-audit-log", "Audit Log"),
             One("companion-steamvr", "SteamVR"),
-            One("companion-log", "Log"),
+            One("companion-log", "VRChat log"),
             One("companion-debug", "Debug"),
             One("companion-credits", "Credits"),
+            One("companion-settings", "Settings: whole page"),
             .. SettingsCards.Select(card => One(card.Id, card.Name)),
         ]),
     ];
