@@ -23,8 +23,16 @@ public class ClipSettingsReportsTests
     [Fact]
     public void IsReady_NeedsATestClipThatPlayed_EvenWithEveryBoxTicked()
     {
-        Assert.False(new ClipSettingsReport(true, true, 10, true, true).IsReady);
+        Assert.False(new ClipSettingsReport(true, true, 10, true, true, TestClip: false).IsReady);
         Assert.True(new ClipSettingsReport(true, true, 10, true, true, TestClip: true).IsReady);
+    }
+
+    [Fact]
+    public void IsReady_DoesNotHoldAnOlderCompanionToATestClip_ItNeverSends()
+    {
+        Assert.True(new ClipSettingsReport(true, true, 10, true, true).IsReady);
+        Assert.True(new ClipSettingsReport(true, true, 10, true, true, TestClip: null).IsReady);
+        Assert.False(new ClipSettingsReport(true, true, 9, true, true).IsReady);
     }
 
     [Fact]

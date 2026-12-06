@@ -290,7 +290,7 @@ public static class CompanionApi
                 + "those after `after`, at once when there are any, "
                 + "otherwise after waiting up to `wait` seconds for one. Send the returned `cursor` "
                 + "back as `after`. `clipsOn`, `clipsRecording`, `clipsMinutes`, `clipsSendForActions`, `clipsDiscordSound` and `clipsTestClip` "
-                + "tell the server the device's Clips settings, the first four or none; a missing `clipsDiscordSound` or `clipsTestClip` counts as off.")
+                + "tell the server the device's Clips settings, the first four or none; a missing `clipsDiscordSound` counts as off and a missing `clipsTestClip` (an older companion) counts as passed.")
             .Produces<LivePollResponse>()
             .Produces<CompanionError>(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status429TooManyRequests)
