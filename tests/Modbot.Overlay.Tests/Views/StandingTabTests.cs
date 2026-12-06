@@ -72,7 +72,8 @@ public class StandingTabTests
     [Fact]
     public void ANewReportMakesTheScreenDifferent()
     {
-        Assert.NotEqual(Screen(OverlayPage.Standing, Report()), Screen(OverlayPage.Standing, StandingReport.None));
-        Assert.Equal(Screen(OverlayPage.Standing, Report()), Screen(OverlayPage.Standing, Report()));
+        // Screens are compared by what they would draw (LooksTheSameAs): the records compare their lists by reference.
+        Assert.False(Screen(OverlayPage.Standing, Report()).LooksTheSameAs(Screen(OverlayPage.Standing, StandingReport.None)));
+        Assert.True(Screen(OverlayPage.Standing, Report()).LooksTheSameAs(Screen(OverlayPage.Standing, Report())));
     }
 }
