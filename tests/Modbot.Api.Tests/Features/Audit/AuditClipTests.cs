@@ -66,6 +66,60 @@ public class AuditClipTests
     }
 
     [Fact]
+    public async Task ACompanionThatDidNotAnswerSaysWhetherTheRequestReachedThePC()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await ReadSurfaceTestHost.StartAsync(_db);
+        await host.ResetAsync(ct);
+
+        var at = host.Clock.UtcNow.AddMinutes(-30);
+        await host.WriteFactAsync(
+            new FactRecord
+            {
+                Type = FactType.MemberBanned,
+                OccurredAt = at,
+                SubjectPlatform = FactPlatform.VRChat,
+                SubjectId = "usr_cid",
+                Source = FactSource.AuditLog,
+            },
+            ct);
+
+        var cookie = await host.SignedInAsync(ModbotPermissions.ViewAuditLog, ct);
+        var entry = await OnlyEntryAsync(host, cookie, ct);
+
+        using (var scope = host.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+            context.ClipRequests.Add(new ClipRequest
+            {
+                FactId = entry.Id,
+                Action = ClipAction.Ban,
+                SubjectId = "usr_cid",
+                ModeratorUserId = Guid.NewGuid(),
+                ActionAt = at,
+                Status = ClipStatus.DidNotAnswer,
+                CreatedAt = at,
+            });
+
+            await context.SaveChangesAsync(ct);
+        }
+
+        var never = await OnlyEntryAsync(host, cookie, ct);
+        Assert.Equal(new AuditClip("DidNotAnswer", "Companion didn't answer", "Never reached the PC"), never.Clip);
+
+        using (var scope = host.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+            var row = context.ClipRequests.Single(r => r.FactId == entry.Id);
+            row.DeliveredAt = at.AddMinutes(1);
+            await context.SaveChangesAsync(ct);
+        }
+
+        var reached = await OnlyEntryAsync(host, cookie, ct);
+        Assert.Equal(new AuditClip("DidNotAnswer", "Companion didn't answer", "Reached the PC, no answer"), reached.Clip);
+    }
+
+    [Fact]
     public async Task ABanPressedInModbotCarriesItsResultOnTheLinkedEntry()
     {
         var ct = TestContext.Current.CancellationToken;

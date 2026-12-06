@@ -45109,6 +45109,12 @@
           },
           "label": {
             "type": "string"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -51534,6 +51540,12 @@
             "type": "string"
           },
           "hash": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "detail": {
             "type": [
               "null",
               "string"

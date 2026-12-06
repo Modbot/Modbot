@@ -4114,6 +4114,7 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             entity.Property(e => e.WorldId).HasColumnType("text");
             entity.Property(e => e.InstanceId).HasColumnType("text");
             entity.Property(e => e.BlobHash).HasMaxLength(64);
+            entity.Property(e => e.Reason).HasMaxLength(ClipRequest.ReasonMaxLength);
 
             // One request per action: reading the same fact twice must not ask twice.
             entity.HasIndex(e => e.FactId).IsUnique().HasDatabaseName("ux_clip_request_fact");

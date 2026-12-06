@@ -666,6 +666,7 @@ function Sentence({ row, count }: { row: FactRow; count?: number }) {
       {clip && (
         <Badge variant={CLIP_VARIANT[clip.status]} className="ml-2 align-middle">
           {clip.label}
+          {clip.detail && ` · ${clip.detail}`}
         </Badge>
       )}
     </>

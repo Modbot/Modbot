@@ -67,7 +67,8 @@ public sealed record AuditReporter(Guid AccountId, string? Name, DateTimeOffset 
 /// <summary>How the clip asked for with one action went.</summary>
 /// <param name="Status">The <c>ClipStatus</c> by name.</param>
 /// <param name="Label">The words it shows as.</param>
-public sealed record AuditClip(string Status, string Label);
+/// <param name="Detail">One short line beside the label, for a missed clip only: whether the request reached the PC, or the companion's own reason. Null otherwise.</param>
+public sealed record AuditClip(string Status, string Label, string? Detail = null);
 
 /// <param name="Id">The fact's id. Also the second half of the paging cursor.</param>
 /// <param name="OccurredBefore">Null when the time is exact; otherwise the end of the window.</param>

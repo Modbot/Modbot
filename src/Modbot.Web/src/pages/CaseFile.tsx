@@ -286,6 +286,7 @@ const clipBadgeVariant = {
 /** How the clip asked for with the ban went. An attached clip scrolls to its place in the evidence below. */
 function ClipStatusBadge({ clip }: { clip: ClipRequestStatus }) {
   const variant = clipBadgeVariant[clip.status as keyof typeof clipBadgeVariant] ?? 'warn'
+  const words = clip.detail ? `${clip.label} · ${clip.detail}` : clip.label
   return (
     <div className="mt-2">
       {clip.hash ? (
@@ -301,7 +302,7 @@ function ClipStatusBadge({ clip }: { clip: ClipRequestStatus }) {
           </a>
         </Badge>
       ) : (
-        <Badge variant={variant}>{clip.label}</Badge>
+        <Badge variant={variant}>{words}</Badge>
       )}
     </div>
   )

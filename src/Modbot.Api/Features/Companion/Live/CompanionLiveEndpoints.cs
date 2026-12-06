@@ -184,10 +184,18 @@ public static class CompanionLiveEndpoints
             () => signal.NextAsync(deviceId),
             async (services, ct) =>
             {
-                var open = await services.GetRequiredService<ClipRequestStore>().PendingForAsync(deviceId, clock.UtcNow, ct);
+                var store = services.GetRequiredService<ClipRequestStore>();
+                var now = clock.UtcNow;
+                var open = await store.PendingForAsync(deviceId, now, ct);
 
-                return open
+                var toSend = open
                     .Where(r => !sendOnce || sent.Add(r.Id))
+                    .ToList();
+
+                // Only the first delivery counts; a repeat on connect or a later poll leaves the time alone.
+                await store.MarkDeliveredAsync(deviceId, [.. toSend.Where(r => r.DeliveredAt is null).Select(r => r.Id)], now, ct);
+
+                return toSend
                     .Select(r => new ClipRequestMessage(
                         ClipRequestWire.Kind,
                         r.Id,

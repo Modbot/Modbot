@@ -1264,7 +1264,7 @@ export type AuditEntry = {
   /** The review this entry leads to: a flag's review, or the review a review fact is about. */
   reviewId?: string | null
   /** How the clip asked for with this fact's action went, when one has a clip request. A linked fact carries its own. */
-  clip?: Pick<ClipRequestStatus, 'status' | 'label'> | null
+  clip?: Pick<ClipRequestStatus, 'status' | 'label' | 'detail'> | null
 }
 
 /** The same moderator's entries and the same person's around one entry, newest first, the entry in its place. */
@@ -4312,6 +4312,8 @@ export type ClipRequestStatus = {
   status: 'Asked' | 'Attached' | 'UploadFailed' | 'CouldNotCut' | 'DidNotAnswer' | 'ClipsOff' | 'NotInInstance' | 'NotRecording'
   label: string
   hash: string | null
+  /** One short line beside the label, for a missed clip only. Absent on an older server. */
+  detail?: string | null
 }
 
 /** Why and when a case file's ban was lifted. `unbanFactId` opens the unban's audit log row. */

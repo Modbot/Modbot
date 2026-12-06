@@ -73,6 +73,22 @@ public static class ClipStatusLabels
     public static readonly ClipStatus[] Missed =
         [ClipStatus.UploadFailed, ClipStatus.CouldNotCut, ClipStatus.DidNotAnswer, ClipStatus.NotRecording];
 
+    /// <summary>
+    /// The one short detail that goes beside the label of a missed clip, or null. "Companion didn't
+    /// answer" says whether the request reached the PC; the other missed ones say the companion's
+    /// own reason, when it gave one. Never for a clip that was not missed.
+    /// </summary>
+    public static string? DetailOf(ClipStatus status, DateTimeOffset? deliveredAt, string? reason)
+    {
+        if (!IsMissed(status))
+            return null;
+
+        if (status == ClipStatus.DidNotAnswer)
+            return deliveredAt is null ? "Never reached the PC" : "Reached the PC, no answer";
+
+        return string.IsNullOrWhiteSpace(reason) ? null : reason;
+    }
+
     /// <summary>What a companion may answer a request with.</summary>
     public static bool IsAnswer(ClipStatus status) => status
         is ClipStatus.Attached or ClipStatus.UploadFailed or ClipStatus.CouldNotCut or ClipStatus.ClipsOff
@@ -131,8 +147,21 @@ public class ClipRequest
     /// <summary>When the request was made, which the 15 minutes run from. Null when nothing was asked.</summary>
     public DateTimeOffset? RequestedAt { get; set; }
 
+    /// <summary>
+    /// When the request was first sent down the device's live connection, or first listed to it by a
+    /// poll. Null when it never was, which is what "Never reached the PC" is told from "Reached the
+    /// PC, no answer" by.
+    /// </summary>
+    public DateTimeOffset? DeliveredAt { get; set; }
+
     /// <summary>When the answer was taken, or the wait ran out.</summary>
     public DateTimeOffset? AnsweredAt { get; set; }
+
+    /// <summary>Longest <see cref="Reason"/> kept.</summary>
+    public const int ReasonMaxLength = 200;
+
+    /// <summary>The short words the companion gave with a refusal, cut to <see cref="ReasonMaxLength"/> characters.</summary>
+    public string? Reason { get; set; }
 
     /// <summary>The evidence file holding the clip, once <see cref="ClipStatus.Attached"/>.</summary>
     public string? BlobHash { get; set; }

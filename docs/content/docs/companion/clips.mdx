@@ -457,6 +457,15 @@ Each action Modbot asked for a clip shows one of these:
 | **Not recording** | Clips was on and the box was ticked, but nothing was being recorded, or the action was not in the recording. |
 | **Not in the instance** | Your companion was not there, so no clip was asked for. |
 
+A missed clip shows one short detail beside its status, on the [audit log](/moderation/audit-log)
+and on the ban's [case file](/moderation/evidence):
+
+| Status | Detail | What it tells you |
+|---|---|---|
+| **Companion didn't answer** | **Never reached the PC** | Modbot never sent the request to that PC: it was not running, not connected, or no longer signed in. |
+| **Companion didn't answer** | **Reached the PC, no answer** | The PC was sent the request and said nothing back inside 15 minutes. |
+| **Clip failed to upload**, **Clip couldn't be cut**, **Not recording** | The companion's own words | Why the companion gave for that miss, when it gave one. |
+
 Four of those count as a missed clip: **Clip failed to upload**, **Clip couldn't be cut**,
 **Companion didn't answer** and **Not recording**. **Clips was off** does not count. A group's
 [automatic role](/moderation/automatic-roles) can need **Clips ready** — the Clips boxes ticked

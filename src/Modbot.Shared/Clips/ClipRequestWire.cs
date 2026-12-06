@@ -56,5 +56,9 @@ public sealed record ClipRequestMessage(
     DateTimeOffset OccurredAt,
     DateTimeOffset ExpiresAt);
 
-/// <summary>The body of an answer that carries no file. <c>Outcome</c> is one of the <see cref="ClipRequestWire"/> answers.</summary>
-public sealed record ClipRequestAnswer(string Outcome);
+/// <summary>
+/// The body of an answer that carries no file. <c>Outcome</c> is one of the <see cref="ClipRequestWire"/> answers.
+/// <c>Reason</c> is the companion's own short words for it, kept up to 200 characters; a companion
+/// that leaves it out is answered as before, and a server that does not know it ignores it.
+/// </summary>
+public sealed record ClipRequestAnswer(string Outcome, string? Reason = null);

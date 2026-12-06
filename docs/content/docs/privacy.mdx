@@ -379,7 +379,8 @@ wherever you choose to store them. These pages describe what is kept and how it 
   answer to that request. Your server takes a file only as the answer to a request it sent to that
   one device, for that request, within 15 minutes, once. The clip is kept as evidence on the action,
   with where and when it was saved, whose PC it came from and its SHA-256, and a status is kept for
-  the request (such as **Clip attached** or **Companion didn't answer**). The companion writes each clip it sends to its own Audit Log page. A stolen
+  the request (such as **Clip attached** or **Companion didn't answer**), with when the request was
+  first sent to the PC and, for a miss, the short reason the companion gave (up to 200 characters). The companion writes each clip it sends to its own Audit Log page. A stolen
   device sign-in can answer a request your server already sent to that device; it cannot upload
   anything unasked, ask for a clip, or read anything new.
 

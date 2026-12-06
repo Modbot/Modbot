@@ -161,7 +161,7 @@ public static class ClipRequestEndpoints
         if (outcome is not { } status)
             return Results.BadRequest(new CompanionError(Invalid, "That is not an answer a companion can give."));
 
-        return await store.AnswerAsync(requestId, authentication.Device!.Id, status, null, clock.UtcNow, ct)
+        return await store.AnswerAsync(requestId, authentication.Device!.Id, status, null, clock.UtcNow, ct, body?.Reason)
             ? Results.NoContent()
             : Refused();
     }

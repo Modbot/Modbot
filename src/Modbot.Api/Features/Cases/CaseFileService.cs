@@ -536,7 +536,11 @@ public sealed class CaseFileService
             return null;
 
         var hash = canViewEvidence && request.Status == ClipStatus.Attached ? request.BlobHash : null;
-        return new ClipRequestView(request.Status.ToString(), ClipStatusLabels.Of(request.Status), hash);
+        return new ClipRequestView(
+            request.Status.ToString(),
+            ClipStatusLabels.Of(request.Status),
+            hash,
+            ClipStatusLabels.DetailOf(request.Status, request.DeliveredAt, request.Reason));
     }
 
     /// <summary>

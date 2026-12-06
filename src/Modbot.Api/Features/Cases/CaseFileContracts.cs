@@ -158,7 +158,8 @@ public sealed record CaseFileView(
 /// <param name="Status">The status name: Asked, Attached, UploadFailed, CouldNotCut, DidNotAnswer, ClipsOff, NotInInstance or NotRecording.</param>
 /// <param name="Label">The words the status shows as.</param>
 /// <param name="Hash">The clip's evidence hash once attached, and only for a caller who may view evidence; else null.</param>
-public sealed record ClipRequestView(string Status, string Label, string? Hash);
+/// <param name="Detail">One short line beside the label, for a missed clip only: whether the request reached the PC, or the companion's own reason. Null otherwise.</param>
+public sealed record ClipRequestView(string Status, string Label, string? Hash, string? Detail = null);
 
 /// <summary>The unban that lifted a case file's ban.</summary>
 /// <param name="At">When, on Modbot's clock.</param>

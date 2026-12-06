@@ -382,4 +382,70 @@ public class ClipRequestTests
         Assert.Equal(1, await store.MissedCountAsync(scene.Moderator.Id, Noon.AddDays(-1), ct));
         Assert.Equal(0, await store.MissedCountAsync(scene.Moderator.Id, Noon.AddDays(1), ct));
     }
+
+    [Fact]
+    public async Task OnlyTheFirstDeliveryToTheAskedDeviceSetsTheDeliveryTime()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (scene, id) = await AskedAsync(ct);
+
+        await using var db = _db.NewContext();
+        var store = new ClipRequestStore(db);
+
+        Assert.Null((await db.ClipRequests.AsNoTracking().SingleAsync(r => r.Id == id, ct)).DeliveredAt);
+
+        // Another device's delivery changes nothing.
+        Assert.Equal(0, await store.MarkDeliveredAsync(Guid.NewGuid(), [id], Noon.AddMinutes(1), ct));
+
+        Assert.Equal(1, await store.MarkDeliveredAsync(scene.Device, [id], Noon.AddMinutes(1), ct));
+        Assert.Equal(0, await store.MarkDeliveredAsync(scene.Device, [id], Noon.AddMinutes(2), ct));
+
+        var row = await db.ClipRequests.AsNoTracking().SingleAsync(r => r.Id == id, ct);
+        Assert.Equal(Noon.AddMinutes(1), row.DeliveredAt);
+    }
+
+    [Fact]
+    public async Task AnAnswerKeepsTheReasonTrimmedAndCutToTwoHundredCharacters()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (scene, id) = await AskedAsync(ct);
+
+        await using var db = _db.NewContext();
+        var store = new ClipRequestStore(db);
+
+        Assert.True(await store.AnswerAsync(
+            id, scene.Device, ClipStatus.CouldNotCut, null, Noon.AddMinutes(1), ct, "  " + new string('x', 300)));
+
+        var row = await db.ClipRequests.AsNoTracking().SingleAsync(r => r.Id == id, ct);
+        Assert.Equal(ClipStatus.CouldNotCut, row.Status);
+        Assert.Equal(new string('x', ClipRequest.ReasonMaxLength), row.Reason);
+    }
+
+    [Fact]
+    public async Task AnAnswerWithNoReasonLeavesItEmpty_AndAnAttachedClipKeepsNone()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (scene, id) = await AskedAsync(ct);
+
+        await using var db = _db.NewContext();
+        var store = new ClipRequestStore(db);
+
+        Assert.True(await store.AnswerAsync(
+            id, scene.Device, ClipStatus.Attached, new string('c', 64), Noon.AddMinutes(1), ct, "should not be kept"));
+
+        var row = await db.ClipRequests.AsNoTracking().SingleAsync(r => r.Id == id, ct);
+        Assert.Null(row.Reason);
+        Assert.Null(ClipRequestStore.TidyReason("   "));
+    }
+
+    [Fact]
+    public void AMissedClipSaysWhetherItReachedThePC_AndOthersSayTheReasonOrNothing()
+    {
+        Assert.Equal("Never reached the PC", ClipStatusLabels.DetailOf(ClipStatus.DidNotAnswer, null, null));
+        Assert.Equal("Reached the PC, no answer", ClipStatusLabels.DetailOf(ClipStatus.DidNotAnswer, Noon, null));
+        Assert.Equal("the disk was full", ClipStatusLabels.DetailOf(ClipStatus.UploadFailed, Noon, "the disk was full"));
+        Assert.Null(ClipStatusLabels.DetailOf(ClipStatus.NotRecording, Noon, null));
+        Assert.Null(ClipStatusLabels.DetailOf(ClipStatus.Attached, Noon, "ignored"));
+        Assert.Null(ClipStatusLabels.DetailOf(ClipStatus.ClipsOff, null, "ignored"));
+    }
 }
