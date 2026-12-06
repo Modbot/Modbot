@@ -72,13 +72,26 @@ public static class CalendarVRChatMatch
     internal static bool SameWords(string? a, string? b) =>
         string.Equals(Words(a), Words(b), StringComparison.Ordinal);
 
+    /// <summary>
+    /// The plain form of the look-alikes VRChat is seen to write. The app runs with invariant
+    /// globalization, where <c>Normalize</c> leaves them as they are, so they are folded here.
+    /// </summary>
+    private static Rune Plain(Rune rune) => rune.Value switch
+    {
+        0x2024 => new Rune('.'),
+        >= 0xFF01 and <= 0xFF5E => new Rune(rune.Value - 0xFEE0),
+        _ => rune,
+    };
+
     private static string Words(string? text)
     {
         var words = new StringBuilder();
         var gap = false;
 
-        foreach (var rune in (text ?? string.Empty).Normalize(NormalizationForm.FormKC).EnumerateRunes())
+        foreach (var letter in (text ?? string.Empty).Normalize(NormalizationForm.FormKC).EnumerateRunes())
         {
+            var rune = Plain(letter);
+
             if (Rune.GetUnicodeCategory(rune) == UnicodeCategory.DashPunctuation)
                 continue;
 
