@@ -52,6 +52,7 @@ import {
   type CalendarViewName,
 } from '@/lib/calendarGrid'
 import { makeMissingCoverCopies } from '@/lib/calendarCoverCopies'
+import { droppedFrom, droppedLine } from '@/lib/calendarDropped'
 import { firstView, rememberView } from '@/lib/calendarView'
 import { timeOfDay } from '@/lib/format'
 import { addToGoogleLink } from '@/lib/googleCalendar'
@@ -115,6 +116,7 @@ export function Calendar({ me }: { me: CurrentUser }) {
     quickTyped.current = typed
   }, [])
   const [asking, setAsking] = useState<{ entry: Entry; change: Change } | null>(null)
+  const [dropping, setDropping] = useState<{ entry: Entry; change: Change; lines: string[] } | null>(null)
   // An event drawn at its new time while its save is on the way, so it does not jump back: every
   // date of it, or only `date` when one date is moving on its own.
   const [moving, setMoving] = useState<{ eventId: string; date?: string; startBy: number; endBy: number } | null>(null)
@@ -330,7 +332,7 @@ export function Calendar({ me }: { me: CurrentUser }) {
   }
 
   /** Saves one drag: one request, when the pointer lets go. */
-  const save = async (entry: Entry, change: Change) => {
+  const save = async (entry: Entry, change: Change, agreedToDrop = false) => {
     const before = entry.event
     setMoving({
       eventId: before.id,
@@ -339,11 +341,15 @@ export function Calendar({ me }: { me: CurrentUser }) {
     })
 
     try {
-      await calendarApi.update(before.id, movedInput(inputFrom(before), entry, change))
+      await calendarApi.update(before.id, { ...movedInput(inputFrom(before), entry, change), agreedToDrop })
       await load()
       say({ tone: 'done', text: change.kind === 'move' ? 'Event moved' : 'Event changed', undo: () => undo(before) })
     } catch (e: unknown) {
-      say({ tone: 'problem', text: e instanceof ApiError ? e.message : 'Could not move the event.' })
+      const lost = droppedFrom(e)
+
+      // Dates with changes of their own that cannot follow are said first; nothing was saved.
+      if (lost.length > 0) setDropping({ entry, change, lines: lost.map((d) => droppedLine(d, before.timeZone)) })
+      else say({ tone: 'problem', text: e instanceof ApiError ? e.message : 'Could not move the event.' })
     } finally {
       setMoving(null)
     }
@@ -736,6 +742,39 @@ export function Calendar({ me }: { me: CurrentUser }) {
                 {timeOfDay(asking.change.start.toISOString())} – {timeOfDay(asking.change.end.toISOString())}
               </p>
             </div>
+          </DialogContent>
+        )}
+      </Dialog>
+
+      <Dialog open={dropping !== null} onOpenChange={(open) => !open && setDropping(null)}>
+        {dropping && (
+          <DialogContent
+            title={`These dates of “${dropping.entry.title}” would be lost`}
+            className="max-w-[480px]"
+            foot={
+              <DialogFoot>
+                <Button size="sm" variant="ghost" onClick={() => setDropping(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => {
+                    const { entry, change } = dropping
+                    setDropping(null)
+                    void save(entry, change, true)
+                  }}
+                >
+                  Save anyway
+                </Button>
+              </DialogFoot>
+            }
+          >
+            <ul className="flex flex-col gap-1 font-mono" style={{ fontSize: 'var(--text-small)' }}>
+              {dropping.lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
           </DialogContent>
         )}
       </Dialog>

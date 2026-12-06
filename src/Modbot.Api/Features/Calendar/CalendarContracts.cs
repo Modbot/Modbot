@@ -77,6 +77,10 @@ namespace Modbot.Api.Features.Calendar;
 /// <c>busy</c> or <c>free</c>: whether the event makes the calendar's owner busy on Google Calendar. Null keeps what the
 /// event has; a new event starts with free.
 /// </param>
+/// <param name="AgreedToDrop">
+/// Save even when dates changed on their own (cancelled, or given their own times or words) cannot follow the series to its
+/// new times and are lost. Without it such a save is refused with 409 and droppedDates, and nothing is saved.
+/// </param>
 /// <param name="PublishToBluesky">
 /// Post each date of the event on the Bluesky account in Settings. Null keeps what the event has;
 /// a new event starts with it off.
@@ -165,7 +169,8 @@ public sealed record CalendarEventRequest(
     CalendarBlueskyVideoChoice? BlueskyVideo = null,
     CalendarBlueskyGifChoice? BlueskyGif = null,
     string? GoogleColour = null,
-    string? GoogleShowAs = null);
+    string? GoogleShowAs = null,
+    bool AgreedToDrop = false);
 
 /// <summary>
 /// The GIF of an event's Bluesky post: its address on Klipy's media host as Klipy gave it, and its alt text.

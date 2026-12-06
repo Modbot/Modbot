@@ -190,6 +190,106 @@ public class CalendarDatesTests
     }
 
     [Fact]
+    public void ADayTheRepeatNoLongerHasIsListedAsLost()
+    {
+        var e = Weekly();
+        var zone = CalendarRepeat.ZoneOf(e);
+        var cancelled = Change(e, Oct4);
+        cancelled.Cancelled = true;
+        var reworded = Change(e, Oct11);
+        reworded.Title = "Own title";
+        e.DateChanges.Add(cancelled);
+        e.DateChanges.Add(reworded);
+
+        e.StartsAt += TimeSpan.FromDays(1);
+        e.EndsAt += TimeSpan.FromDays(1);
+        e.RepeatDays = ["MO"];
+        var dropped = CalendarDates.Rematch(e, zone, Sep20);
+
+        Assert.Equal(
+            [new DroppedDate(Oct4, true, false), new DroppedDate(Oct11, false, true)],
+            dropped);
+    }
+
+    [Fact]
+    public void MovingTheSeriesToAnotherWeekdayKeepsEachDatesOwnChanges()
+    {
+        var e = Weekly();
+        var zone = CalendarRepeat.ZoneOf(e);
+        var cancelled = Change(e, Oct4);
+        cancelled.Cancelled = true;
+        var own = Change(e, Oct11);
+        own.Title = "Own title";
+        own.StartsAt = Oct11 + TimeSpan.FromHours(1);
+        own.EndsAt = Oct11 + TimeSpan.FromHours(4);
+        e.DateChanges.Add(cancelled);
+        e.DateChanges.Add(own);
+
+        // Sundays become Mondays: the series moved one day later.
+        var firstBefore = e.StartsAt;
+        e.StartsAt += TimeSpan.FromDays(1);
+        e.EndsAt += TimeSpan.FromDays(1);
+        e.RepeatDays = ["MO"];
+        var shift = CalendarDates.DayShift(e, firstBefore, zone);
+        var dropped = CalendarDates.Rematch(e, zone, Sep20, shift);
+
+        Assert.Equal(1, shift);
+        Assert.Empty(dropped);
+        Assert.Equal(2, e.DateChanges.Count);
+
+        var movedCancelled = e.DateChanges.Single(c => c.Cancelled);
+        Assert.Equal(Oct4 + TimeSpan.FromDays(1), movedCancelled.PlannedStartsAt);
+
+        var movedOwn = e.DateChanges.Single(c => c.Title == "Own title");
+        Assert.Equal(Oct11 + TimeSpan.FromDays(1), movedOwn.PlannedStartsAt);
+        Assert.Equal(Oct11 + TimeSpan.FromDays(1) + TimeSpan.FromHours(1), movedOwn.StartsAt);
+        Assert.Equal(Oct11 + TimeSpan.FromDays(1) + TimeSpan.FromHours(4), movedOwn.EndsAt);
+
+        // The cancelled date stays cancelled: the new Monday is not scheduled again.
+        Assert.DoesNotContain(CalendarRepeat.Between(e, Sep20, Oct11 + TimeSpan.FromDays(2)), o => o.PlannedStartsAt == movedCancelled.PlannedStartsAt);
+    }
+
+    [Fact]
+    public void MovingTheSeriesLeavesDatesThatAreOverAsTheyRan()
+    {
+        var e = Weekly();
+        var zone = CalendarRepeat.ZoneOf(e);
+        var past = Change(e, Sep27);
+        past.Cancelled = true;
+        e.DateChanges.Add(past);
+
+        var firstBefore = e.StartsAt;
+        e.StartsAt += TimeSpan.FromDays(1);
+        e.EndsAt += TimeSpan.FromDays(1);
+        e.RepeatDays = ["MO"];
+        var dropped = CalendarDates.Rematch(e, zone, Oct4, CalendarDates.DayShift(e, firstBefore, zone));
+
+        Assert.Empty(dropped);
+        Assert.Equal(Sep27, Assert.Single(e.DateChanges).PlannedStartsAt);
+    }
+
+    [Fact]
+    public void ADateThatTheMoveWouldPutInThePastIsListedAsLost()
+    {
+        var e = Weekly();
+        var zone = CalendarRepeat.ZoneOf(e);
+        var change = Change(e, Oct4);
+        change.Cancelled = true;
+        e.DateChanges.Add(change);
+
+        // The series moves a day earlier, and now is after the day it would land on.
+        var firstBefore = e.StartsAt;
+        e.StartsAt -= TimeSpan.FromDays(1);
+        e.EndsAt -= TimeSpan.FromDays(1);
+        e.RepeatDays = ["SA"];
+        var now = Oct4 - TimeSpan.FromHours(20);
+        var dropped = CalendarDates.Rematch(e, zone, now, CalendarDates.DayShift(e, firstBefore, zone));
+
+        Assert.Equal(new DroppedDate(Oct4, true, false), Assert.Single(dropped));
+        Assert.Empty(e.DateChanges);
+    }
+
+    [Fact]
     public void ADateThatIsOverIsLeftAsItRan()
     {
         var e = Weekly();

@@ -317,6 +317,7 @@ public static class CalendarEndpoints
                 var before = Describe(calendarEvent);
                 var now = clock.UtcNow;
                 var zoneBefore = CalendarRepeat.ZoneOf(calendarEvent);
+                var firstBefore = calendarEvent.StartsAt;
                 var keptMention = calendarEvent.MentionRoleId;
                 var coverBefore = calendarEvent.CoverPictureId;
                 var videoBefore = calendarEvent.BlueskyVideoId;
@@ -333,8 +334,19 @@ public static class CalendarEndpoints
                     return problems;
 
                 // Dates cancelled or changed on their own follow the series to its new times, by the
-                // day they fall on (calendar design §2.2).
-                CalendarDates.Rematch(calendarEvent, zoneBefore, now);
+                // day they fall on, moved along when the series moved to another day (calendar design
+                // §2.2). A date that cannot follow is said first: nothing is saved until it is agreed.
+                var dropped = CalendarDates.Rematch(
+                    calendarEvent, zoneBefore, now, CalendarDates.DayShift(calendarEvent, firstBefore, zoneBefore));
+
+                if (dropped.Count > 0 && !body.AgreedToDrop)
+                {
+                    return Results.Conflict(new
+                    {
+                        error = "Some dates changed on their own would be lost.",
+                        droppedDates = dropped,
+                    });
+                }
 
                 if (!body.Draft)
                 {

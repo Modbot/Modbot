@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Tabs } from '@/components/ui/tabs'
 import { ApiError } from '@/lib/api'
+import { droppedFrom, droppedLine } from '@/lib/calendarDropped'
 import {
   blankEvent,
   blueskyVideoAddress,
@@ -241,6 +242,8 @@ export function CalendarEventForm({
   const [error, setError] = useState<string[] | null>(null)
   // What a save found worth a second look, one line each. The next save of the same form goes through.
   const [warnings, setWarnings] = useState<string[]>([])
+  // The dates a refused save said it would lose, and the form as it was then: the same form saved again agrees.
+  const [dropped, setDropped] = useState<{ key: string; lines: string[] } | null>(null)
   const [tab, setTab] = useState<CalendarTab>('event')
   // Kept apart from the input, so "On a date" stays picked while its date is still empty.
   const [repeatEnd, setRepeatEnd] = useState<RepeatEnd>(() =>
@@ -533,15 +536,28 @@ export function CalendarEventForm({
       return
     }
 
+    // Dates changed on their own that cannot follow were named by the last save: this save, of the same
+    // form, agrees to lose them.
+    if (agreesToDrop) saving = { ...saving, agreedToDrop: true }
+
     const request = event ? calendarApi.update(event.id, saving) : calendarApi.create(saving)
 
     request
       .then(onSaved)
-      .catch((e: unknown) => setError(e instanceof ApiError ? problemsOf(e) : ['Could not save the event.']))
+      .catch((e: unknown) => {
+        const lost = droppedFrom(e)
+
+        // Nothing was saved; the dates are said, and the next Save goes ahead.
+        if (lost.length > 0) setDropped({ key: JSON.stringify(input), lines: lost.map((d) => droppedLine(d, saving.timeZone)) })
+        else setError(e instanceof ApiError ? problemsOf(e) : ['Could not save the event.'])
+      })
       .finally(() => setBusy(false))
   }
 
   const isDraft = !dated && (!event || event.state === 'draft')
+
+  const agreesToDrop = dropped !== null && dropped.key === JSON.stringify(input)
+  const notices = agreesToDrop ? [...warnings, ...dropped.lines.map((line) => `Lost: ${line}`)] : warnings
 
   // Anything typed or picked since the form opened, a crop not uploaded yet included.
   const unsaved =
@@ -940,9 +956,9 @@ export function CalendarEventForm({
                 ))}
               </span>
             )}
-            {!error && warnings.length > 0 && (
+            {!error && notices.length > 0 && (
               <span role="status" className="mr-auto flex min-w-0 basis-full flex-col text-warn [overflow-wrap:anywhere] sm:basis-auto" style={{ fontSize: 'var(--text-small)' }}>
-                {warnings.map((line) => (
+                {notices.map((line) => (
                   <span key={line}>{line}</span>
                 ))}
               </span>
@@ -957,7 +973,7 @@ export function CalendarEventForm({
             )}
             <Button size="sm" disabled={busy || uploading} onClick={() => void save(false)}>
               {isDraft && !template ? 'Schedule' : 'Save'}
-              {warnings.length > 0 && ' anyway'}
+              {notices.length > 0 && ' anyway'}
             </Button>
           </DialogFoot>
         }

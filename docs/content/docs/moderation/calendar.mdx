@@ -280,7 +280,11 @@ and where it is going:
   [Changing one date of a repeating event](#changing-one-date-of-a-repeating-event).
 - **All dates** moves every date by the same amount, the same as editing the whole event. The days of
   the week and the **Last date** move with it: a Monday and Wednesday event dragged one day later
-  becomes Tuesday and Thursday.
+  becomes Tuesday and Thursday. A date that was cancelled or changed on its own moves with the series
+  and keeps its changes: dragged one day later, the cancelled Sunday is the cancelled Monday. Dates
+  that are over stay as they were. If a cancelled or changed date has no date to move to, or the move
+  would put it in the past, Modbot lists those dates and asks before saving; nothing is saved until
+  you agree.
 
 Close the box to leave the event where it was.
 

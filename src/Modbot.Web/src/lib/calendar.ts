@@ -544,6 +544,8 @@ export type CalendarEventInput = {
   googleColour?: string
   /** Busy or free on Google Calendar. Left out keeps what the event has; a new event starts free. */
   googleShowAs?: GoogleShowAs
+  /** Save although dates changed on their own cannot follow the series and are lost; sent after the 409 that named them. */
+  agreedToDrop?: boolean
   /** Post each date on Bluesky. Left out keeps what the event has; a new event starts off. */
   publishToBluesky?: boolean
   /** How long before a date starts its Bluesky post goes: 60, 1440, 4320 or 10080. */

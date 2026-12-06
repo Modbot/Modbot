@@ -48475,6 +48475,10 @@
               "null",
               "string"
             ]
+          },
+          "agreedToDrop": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
