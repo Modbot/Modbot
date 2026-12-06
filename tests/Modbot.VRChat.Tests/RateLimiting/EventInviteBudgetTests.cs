@@ -29,9 +29,7 @@ public class EventInviteBudgetTests
         Assert.NotEqual(VRChatRateLimits.GroupLane, invites.Lane);
 
         // A timer sends these: the global backstop, not the room kept for moderators.
-        Assert.True(invites.CountsAgainstGlobal);
-        Assert.True(invites.ServiceAccount);
-    }
+        Assert.True(invites.CountsAgainstGlobal);    }
 
     [Fact]
     public async Task InvitesGoOutAtMostOnceEveryThirtySeconds()

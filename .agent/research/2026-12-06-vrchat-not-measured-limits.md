@@ -56,7 +56,7 @@ The file's comments call these a guess or unmeasured without using the marker. L
 |---|---|---|---|
 | `users.groups` | `users.groups` | 0.2 per s, burst of 2 | "Unmeasured (spec 4.3.4)", the most conservative plausible neighbour |
 | `proxy` | `proxy` | 0.3 per s | the bottom of spec 4.3.4's provisional range |
-| `proxy.passthrough` | `proxy.passthrough` | 1 per 2 s | "a guess, kept low" |
+| `proxy.passthrough` | `proxy.passthrough` | 1 per 2 s | "a guess, kept low". Removed 2026-12-06 with the proxy's own-session mode |
 
 ## Not VRChat lanes
 

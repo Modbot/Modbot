@@ -47,7 +47,7 @@ internal static class OpenApiReference
         ("API keys", "Keys that let a program use this API as the person who made them."),
         ("Events", "Every new event as it happens, over a WebSocket or by long polling."),
         ("Webhooks", "Addresses Modbot sends new events to, signed with a secret."),
-        ("VRChat proxy", "Requests forwarded to VRChat's own API, as the service account or with your own VRChat cookie."),
+        ("VRChat proxy", "Requests forwarded to VRChat's own API, as the service account."),
         ("People", "One person's VRChat, Discord and Modbot accounts, from any one of them."),
         ("Members", "The group's member list and ban list, as Modbot last read them."),
         ("VRChat users", "What Modbot has stored about one VRChat user."),
@@ -334,17 +334,15 @@ internal static class OpenApiReference
         }
         else if (operation.OperationId?.StartsWith(Features.Proxy.VRChatProxyEndpoints.OperationPrefix, StringComparison.Ordinal) == true)
         {
-            // Mapped AllowAnonymous because it also takes a VRChat cookie, which no scheme knows;
-            // a Modbot key or the session still signs a caller in, and the empty requirement is
-            // the caller's own VRChat cookie.
+            // Mapped AllowAnonymous because it also takes a Modbot key in the `auth` cookie, where a
+            // VRChat client library puts its sign-in; a Modbot key or the session signs a caller in.
             operation.Security =
             [
                 Requirement(ApiKeyScheme, context.Document),
                 Requirement(SessionScheme, context.Document),
-                new OpenApiSecurityRequirement(),
             ];
 
-            AddResponse(operation, StatusCodes.Status401Unauthorized, "No Modbot key, no session and no VRChat cookie.");
+            AddResponse(operation, StatusCodes.Status401Unauthorized, "No Modbot key and no session.");
         }
         else
         {

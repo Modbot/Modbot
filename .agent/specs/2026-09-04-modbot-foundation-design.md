@@ -1175,9 +1175,7 @@ endpoint classes §4.2 does not schedule:
 | `instances.announce` | **0.1 req/s** | 2026-10-03 — `POST /instances/{location}/announce`, a message to everyone in one group instance; **not measured**, a placeholder the user approved; own lane, scoped to the group, `global` backstop, below moderation. One request per Send, or once at a scheduled time; never retried |
 | `invites.send` | **1 per 30 s** | 2026-10-01 — `POST /invite/{userId}`, inviting a person to an event's instance (calendar auto-invite design §4). Set by the user 2026-10-01, not measured. Own lane; `global` backstop; never retried |
 | `users.lookup` | **1 req/s** | 2026-09-17 — one person read because somebody is waiting; §4.2.5's original users-lane rate, kept under the 3.5 the sync reads run at on the same endpoints (§4.3.5) |
-| `proxy` | **0.3 req/s** | 2026-09-17 — a request forwarded as the service account; the bottom of this table's range, because the limiter cannot see which endpoint it reaches (VRChat proxy design §4) |
-| `proxy.passthrough` | **0.5 req/s** | 2026-09-17 — a request forwarded with a caller's own cookie; a guess kept low, not counted against the service account (VRChat proxy design §4) |
-| `auth` | negligible | login and re-login only; at most 4 counted requests an hour (§4.1.2) |
+| `proxy` | **0.3 req/s** | 2026-09-17 — a request forwarded as the service account; the bottom of this table's range, because the limiter cannot see which endpoint it reaches (VRChat proxy design §4) || `auth` | negligible | login and re-login only; at most 4 counted requests an hour (§4.1.2) |
 | `auth.verify` | **0.1 req/s** | **no data** — `GET /auth`, the session check; a guess to confirm (§4.1.2) |
 
 ##### 4.3.4.1 `users.groups` — an unmeasured endpoint, isolated rather than guessed at
@@ -1293,8 +1291,9 @@ class and lane at §4.2.5's original 1 req/s, deliberately under the 3.5 the two
 on the same endpoints, and is exempt from both backstops for the reason its siblings are: the
 exemption is about the endpoint, not who asked.
 
-**The proxy** has two classes of its own (`proxy`, `proxy.passthrough`), on the global backstop
-and on none respectively — the VRChat proxy design §4 says why.
+**The proxy** has a class of its own (`proxy`), on the global backstop — the VRChat proxy design
+§4 says why. A second class, `proxy.passthrough`, was removed on 2026-12-06 with the forwarding of
+a caller's own VRChat cookie (VRChat proxy design, Decision 2026-12-06).
 
 The settings screen's per-class list and the health page's bucket table show the new buckets by
 name; the room-left figure the settings screen already computed is now also a bucket an operator
@@ -2883,4 +2882,5 @@ Recorded so they are visible rather than buried, and so they are not relitigated
     the levels are still backstop, class, resource, but a class names *which* backstop, and the two
     backstops' caps add up to the ceiling rather than being one bucket everybody races for. A
     person's read of one user gets `users.lookup`, apart from both sync reads. The VRChat proxy
-    (its own design, same date) gets `proxy` on the global backstop and `proxy.passthrough` on none.
+    (its own design, same date) gets `proxy` on the global backstop. (It also had
+    `proxy.passthrough` on none; removed 2026-12-06.)

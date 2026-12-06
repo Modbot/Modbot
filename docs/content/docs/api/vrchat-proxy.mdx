@@ -1,6 +1,6 @@
 ---
 title: VRChat proxy
-description: Send requests to VRChat's own API through your Modbot, as the group's service account or with your own VRChat session, without handing anyone the account's password.
+description: Send requests to VRChat's own API through your Modbot, as the group's service account, without handing anyone the account's password.
 ---
 
 The VRChat proxy forwards a request to VRChat's API and answers with whatever VRChat said. A
@@ -29,7 +29,12 @@ The address is shown on the VRChat proxy tab as **Address**, with a copy button.
 
 ## Signing in
 
-There are three ways a request can be signed in, and Modbot looks for them in this order.
+The proxy works only with a Modbot API key (or your sign-in to the web app, as in the
+[playground](#the-playground)), and the request goes out as the group's service account. Forwarding
+your own VRChat sign-in was removed, because VRChat's rules forbid using an account from somewhere
+other than its owner's device.
+
+A program can send its key in one of two ways.
 
 ### A Modbot API key in the header
 
@@ -55,23 +60,10 @@ Modbot recognises the key by its `mbk_` start and treats it exactly as a key in 
 same permission, the same limits, the same last-used time. Point a library's base address at your
 proxy, give it the key as its auth cookie, and it works as the service account.
 
-### Your own VRChat session
+### Anything else
 
-Anything else in the `auth` cookie is taken to be **your own VRChat session**, and the request
-goes out with your cookies and nothing of Modbot's:
-
-```bash
-curl -b "auth=authcookie_..." https://modbot.example.com/api/proxy/vrchat/api/1/auth/user
-```
-
-Modbot does not read, store or log the cookie; it forwards it. This needs no Modbot key and no
-Modbot account. It exists so a tool that already has a VRChat session can go through the same
-address and the same outgoing proxy (**Outgoing address**) as everything else, which matters on a host whose own network
-VRChat blocks.
-
-### Nothing
-
-A request with no key and no `auth` cookie is answered `401`.
+A request with no key, or with anything but a Modbot key in the `auth` cookie, is answered `401`
+and nothing is sent to VRChat.
 
 ## What is and is not forwarded
 
@@ -80,27 +72,21 @@ body and its content type, and the `Accept`, `Accept-Language`, `If-None-Match` 
 `If-Modified-Since` headers. Everything else is dropped. In particular:
 
 - Your `Authorization` header never goes to VRChat: it is your Modbot key.
-- On the service account, your `Cookie` header never goes to VRChat either. The session comes
-  from Modbot's own store.
+- Your `Cookie` header never goes to VRChat either. The session comes from Modbot's own store.
 - The `User-Agent` is always Modbot's, naming the operator, as on every request Modbot sends.
 
 On the way back you get VRChat's status code and body as they were, with `Content-Type`, `ETag`,
-`Last-Modified`, `Cache-Control`, `Retry-After` and Cloudflare's `CF-Ray`. On the service account
-a `Set-Cookie` from VRChat is kept by Modbot and never returned: it is the service account's
-session. With your own cookie, a `Set-Cookie` is yours and comes back.
+`Last-Modified`, `Cache-Control`, `Retry-After` and Cloudflare's `CF-Ray`. A `Set-Cookie` from
+VRChat is kept by Modbot and never returned: it is the service account's session.
 
-The answer also carries `X-Modbot-Proxy-Account: service` or `own`, so a tool can tell which
-account it was.
+The answer also carries `X-Modbot-Proxy-Account: service`, which an answer from Modbot itself
+does not.
 
 ## Pacing
 
 Every proxied request goes through Modbot's rate limiter, on a budget of its own that never
-queues in front of the member sweeps, the audit log or a moderator's ban:
-
-| Account | Budget | Counted against the account-wide ceiling |
-|---|---|---|
-| Service account | One request every three seconds | Yes |
-| Your own cookie | One request every two seconds | No: it is a different account |
+queues in front of the member sweeps, the audit log or a moderator's ban: one request every three
+seconds, counted against the account-wide ceiling.
 
 When VRChat answers `429` to a proxied request, Modbot stops that budget for a while and never
 retries, the same way it treats a rate limit anywhere else. Until it opens again, requests are
@@ -118,7 +104,7 @@ recorded on the proxy rather than on the sweep. Anything that needs the whole li
 | Status | Meaning |
 |---|---|
 | `404` `{ "error": "The VRChat proxy is off." }` | Turn it on under **Settings → VRChat proxy**. |
-| `401` | No key, no session and no VRChat cookie, or a key Modbot does not accept. |
+| `401` | No key and no session, or a key Modbot does not accept. |
 | `403` | The key or account lacks **Use the VRChat proxy**, or the account has not linked its VRChat account. |
 | `413` | The body is larger than 1 MB. |
 | `429` | Modbot's own pacing has stopped the proxy after a rate limit from VRChat. |
