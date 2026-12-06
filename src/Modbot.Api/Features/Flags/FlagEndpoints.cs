@@ -10,6 +10,7 @@ using Modbot.Analytics.Reviews;
 using Modbot.Api.Auth;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
+using Modbot.Core.Discord;
 using Modbot.Core.Time;
 using Modbot.Moderation;
 
@@ -31,6 +32,7 @@ namespace Modbot.Api.Features.Flags;
 /// <param name="LanguageLabel">That language in words, or "Unknown".</param>
 /// <param name="Picture">Which picture matched, or null when the words did.</param>
 /// <param name="Context">The messages the model was given to understand this one, oldest first.</param>
+/// <param name="Earlier">The flagged message's texts before each edit, oldest first. Set on the list only.</param>
 /// <param name="ReviewId">The review opened for this flag, or null.</param>
 /// <param name="GroupBanned">The rule banned the person from the managed VRChat group (AutoMod design §5).</param>
 /// <param name="GroupRemoved">The rule removed the person from the managed VRChat group.</param>
@@ -80,10 +82,12 @@ public sealed record FlagView(
     string? AiProposedAction = null,
     DateTimeOffset? AiOpinionAt = null,
     Guid? AiOpinionCallId = null,
-    bool Exempt = false);
+    bool Exempt = false,
+    IReadOnlyList<EarlierMessageText>? Earlier = null);
 
 /// <summary>One message the model was shown alongside the flagged one (AI moderation design §16).</summary>
-public sealed record FlagContextMessage(string MessageId, string Author, string Text);
+/// <param name="Earlier">The texts before each edit, oldest first. Empty when it was never edited.</param>
+public sealed record FlagContextMessage(string MessageId, string Author, string Text, IReadOnlyList<EarlierMessageText> Earlier);
 
 /// <param name="Languages">Every language these flags are in, with how many of each.</param>
 /// <param name="AiOpinionAvailable">
@@ -167,6 +171,8 @@ public static class FlagEndpoints
                 var open = await scope.CountAsync(f => f.State == ModerationFlagState.Open, ct);
                 var text = await RuleTextAsync(db, flags, ct);
                 var context = await ContextAsync(db, flags, ct);
+                var earlier = await db.EarlierTextsAsync(
+                    [.. flags.Select(f => f.MessageId).OfType<string>().Distinct(StringComparer.Ordinal)], ct);
 
                 // Counted over every flag in this state, not only the page, so the filter offers a
                 // language the page in front of you happens not to show.
@@ -179,7 +185,7 @@ public static class FlagEndpoints
                 var tools = await AiToolsAsync(db, ct);
 
                 return Results.Ok(new FlagList(
-                    [.. flags.Select(f => View(f, text, context))],
+                    [.. flags.Select(f => View(f, text, context, earlier))],
                     open,
                     [.. counts
                         .OrderByDescending(c => c.Flags)
@@ -392,10 +398,15 @@ public static class FlagEndpoints
 
         var rows = await db.DiscordMessages.AsNoTracking()
             .Where(m => ids.Contains(m.MessageId))
-            .Select(m => new { m.MessageId, m.AuthorName, m.Text })
+            .Select(m => new { m.MessageId, m.AuthorName, m.Text, Edited = m.EditedAt != null })
             .ToListAsync(ct);
 
-        return rows.ToDictionary(r => r.MessageId, r => new FlagContextMessage(r.MessageId, r.AuthorName, r.Text), StringComparer.Ordinal);
+        var earlier = await db.EarlierTextsAsync([.. rows.Where(r => r.Edited).Select(r => r.MessageId)], ct);
+
+        return rows.ToDictionary(
+            r => r.MessageId,
+            r => new FlagContextMessage(r.MessageId, r.AuthorName, r.Text, earlier.GetValueOrDefault(r.MessageId) ?? []),
+            StringComparer.Ordinal);
     }
 
     private static IReadOnlyList<string> ContextIds(string? json)
@@ -445,7 +456,8 @@ public static class FlagEndpoints
     private static FlagView View(
         ModerationFlag f,
         IReadOnlyDictionary<(Guid, int), string>? ruleText = null,
-        IReadOnlyDictionary<string, FlagContextMessage>? context = null) => new(
+        IReadOnlyDictionary<string, FlagContextMessage>? context = null,
+        IReadOnlyDictionary<string, IReadOnlyList<EarlierMessageText>>? earlier = null) => new(
         f.Id,
         f.FlaggedAt,
         f.RuleKind,
@@ -500,5 +512,6 @@ public static class FlagEndpoints
         f.AiProposedAction,
         f.AiOpinionAt,
         f.AiOpinionCallId,
-        f.Exempt);
+        f.Exempt,
+        earlier is not null && f.MessageId is { } flagged && earlier.TryGetValue(flagged, out var before) ? before : []);
 }

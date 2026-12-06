@@ -5,6 +5,7 @@ using Modbot.AI.Chat;
 using Modbot.Api.Features.DiscordMembers;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
+using Modbot.Core.Discord;
 using Modbot.Core.Time;
 
 namespace Modbot.Api.Features.Chat.Tools;
@@ -46,10 +47,16 @@ internal static class DiscordMessageRows
         return (channels, threads);
     }
 
+    /// <summary>The earlier texts of the edited messages among these rows, in one query.</summary>
+    public static Task<IReadOnlyDictionary<string, IReadOnlyList<EarlierMessageText>>> EarlierAsync(
+        ModbotContext db, IReadOnlyList<DiscordMessage> rows, CancellationToken ct)
+        => db.EarlierTextsAsync([.. rows.Where(r => r.EditedAt != null).Select(r => r.MessageId)], ct);
+
     public static object Row(
         DiscordMessage m,
         IReadOnlyDictionary<string, string> channels,
-        IReadOnlyDictionary<string, string> threads) => new
+        IReadOnlyDictionary<string, string> threads,
+        IReadOnlyDictionary<string, IReadOnlyList<EarlierMessageText>> earlier) => new
         {
             messageId = m.MessageId,
             m.SentAt,
@@ -63,6 +70,14 @@ internal static class DiscordMessageRows
             m.EmbedCount,
             m.ReplyToId,
             m.EditedAt,
+            earlier = m.EditedAt is null
+                ? null
+                : (earlier.GetValueOrDefault(m.MessageId) ?? [])
+                    .Select(e => new
+                    {
+                        text = e.Text.Length <= TextLength ? e.Text : string.Concat(e.Text.AsSpan(0, TextLength), "…"),
+                        e.ReplacedAt,
+                    }),
             deleted = m.DeletedAt is not null,
             m.DeletedAt,
         };
@@ -97,7 +112,8 @@ internal sealed class SearchDiscordMessagesTool : ReadTool
     public override string Description =>
         "Search the Discord messages Modbot has stored. Filter by who wrote it (discordUserId), the "
         + "channel or thread it is in (channelId), words in it (text) and a date range. Newest "
-        + "first. Deleted messages come back marked deleted. Searching on words alone looks at the "
+        + "first. Deleted messages come back marked deleted, and an edited one carries the texts "
+        + "before each edit in earlier, oldest first. Searching on words alone looks at the "
         + "last 90 days unless a date range is given.";
 
     protected override string Schema => """
@@ -156,6 +172,7 @@ internal sealed class SearchDiscordMessagesTool : ReadTool
             limit);
 
         var (channels, threads) = await DiscordMessageRows.NamesAsync(db, rows, ct);
+        var earlierTexts = await DiscordMessageRows.EarlierAsync(db, rows, ct);
 
         return ChatToolResult.Json(
             new
@@ -163,7 +180,7 @@ internal sealed class SearchDiscordMessagesTool : ReadTool
                 count = rows.Count,
                 more,
                 searchedFrom = from,
-                messages = rows.Select(m => DiscordMessageRows.Row(m, channels, threads)),
+                messages = rows.Select(m => DiscordMessageRows.Row(m, channels, threads, earlierTexts)),
             },
             DiscordMessageRows.References(rows));
     }
@@ -179,7 +196,7 @@ internal sealed class DiscordMessagesAroundTool : ReadTool
     public override string Description =>
         "The messages sent just before and just after one message, in the same channel or thread, "
         + "oldest first. Use it to read a quoted line in context. Deleted messages come back marked "
-        + "deleted.";
+        + "deleted, and an edited one carries the texts before each edit in earlier, oldest first.";
 
     protected override string Schema => """
         {"type":"object","properties":{"messageId":{"type":"string","description":"The Discord message id."},"before":{"type":"integer","minimum":0,"maximum":25,"description":"How many messages before it. Default 5."},"after":{"type":"integer","minimum":0,"maximum":25,"description":"How many messages after it. Default 5."}},"required":["messageId"]}
@@ -230,13 +247,14 @@ internal sealed class DiscordMessagesAroundTool : ReadTool
         List<DiscordMessage> rows = [.. earlier.AsEnumerable().Reverse(), middle, .. later];
 
         var (channels, threads) = await DiscordMessageRows.NamesAsync(db, rows, ct);
+        var earlierTexts = await DiscordMessageRows.EarlierAsync(db, rows, ct);
 
         return ChatToolResult.Json(
             new
             {
                 asked = messageId,
                 count = rows.Count,
-                messages = rows.Select(m => DiscordMessageRows.Row(m, channels, threads)),
+                messages = rows.Select(m => DiscordMessageRows.Row(m, channels, threads, earlierTexts)),
             },
             DiscordMessageRows.References(rows));
     }
