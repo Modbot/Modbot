@@ -17,6 +17,12 @@ public sealed record RateLimitBucketHealth(
     int RateLimitHits,
     DateTimeOffset? LastRateLimitedAt);
 
+/// <summary>One lane's state, for the Health page: requests are issued one at a time in a lane.</summary>
+/// <param name="Name">The lane's name, as in <see cref="RateLimitClassOptions.Lane"/>.</param>
+/// <param name="Waiting">Requests that have asked for a turn in this lane and have not got an answer yet.</param>
+/// <param name="IsColdStopped">A cold stop on a bucket this lane's requests pass through is in force.</param>
+public sealed record RateLimitLaneHealth(string Name, int Waiting, bool IsColdStopped);
+
 /// <summary>
 /// The hierarchical token buckets: global, endpoint class, and optionally resource.
 /// </summary>
@@ -45,4 +51,11 @@ public interface IRateLimiter
 
     /// <summary>Current state of every bucket that exists, for the UI and for tests.</summary>
     Task<IReadOnlyList<RateLimitBucketHealth>> DescribeAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Every lane with how many requests wait in it and whether it is stopped. Empty for a limiter
+    /// that keeps no lanes.
+    /// </summary>
+    Task<IReadOnlyList<RateLimitLaneHealth>> DescribeLanesAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<RateLimitLaneHealth>>([]);
 }

@@ -67,6 +67,31 @@ public static class GateHealthReader
         return (Describe(signIn?.State ?? gate.State, buckets, signIn), buckets);
     }
 
+    /// <summary>Every lane's waiting count and cold-stop state, stopped lanes first.</summary>
+    public static async Task<IReadOnlyList<LaneHealth>> ReadLanesAsync(
+        IVRChatGate gate,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(gate);
+
+        IReadOnlyList<RateLimitLaneHealth> raw;
+
+        try
+        {
+            raw = await gate.DescribeLanesAsync(ct);
+        }
+        catch (InvalidOperationException)
+        {
+            // Same reasoning as the buckets above.
+            raw = [];
+        }
+
+        return [.. raw
+            .Select(l => new LaneHealth(l.Name, l.Waiting, l.IsColdStopped))
+            .OrderByDescending(l => l.IsColdStopped)
+            .ThenBy(l => l.Name, StringComparer.Ordinal)];
+    }
+
     /// <summary>The status decision, as a pure function of the state, the buckets and signing in.</summary>
     public static GateHealth Describe(
         VRChatSessionState state, IReadOnlyList<BucketHealth> buckets, SignInStatus? signIn = null)

@@ -23,6 +23,17 @@ internal sealed class PriorityGate
     private readonly List<Waiter> _waiters = [];
     private bool _held;
     private long _sequence;
+    private int _pending;
+
+    /// <summary>
+    /// Requests in this lane that have asked for a turn and not yet been answered: queued for the
+    /// gate, or holding it while they wait for a token. Read for the Health page.
+    /// </summary>
+    public int Pending => Volatile.Read(ref _pending);
+
+    public void Join() => Interlocked.Increment(ref _pending);
+
+    public void Leave() => Interlocked.Decrement(ref _pending);
 
     public async Task<IDisposable> EnterAsync(VRChatCallPriority priority, CancellationToken ct)
     {

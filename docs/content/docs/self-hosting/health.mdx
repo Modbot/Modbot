@@ -65,8 +65,8 @@ at that part's card.
 
 The page refreshes itself every 20 seconds. It is a stack of cards. Five are always there —
 **VRChat**, **Database**, **What Modbot reads**, **VRChat request limits** and **Kinds of audit log
-entry Modbot does not know**. The rest appear only when they have something to say, so a Modbot with
-nothing wrong shows a short page. From top to bottom:
+entry Modbot does not know**. The rest, including **VRChat request lanes**, appear only when they
+have something to say, so a Modbot with nothing wrong shows a short page. From top to bottom:
 
 ### Demo data
 
@@ -161,6 +161,13 @@ One row per kind of VRChat request: **Limit** names it, **Requests a second** is
 **Speed** is its pace as a multiple of the normal one (below **1.00×** when Modbot has slowed it
 down), **Times refused** is how many times VRChat has said "too many requests", and **State** is
 **running**, **stopped** (paused until the time shown) or **given up, needs you**.
+
+### VRChat request lanes
+
+Requests to VRChat go out one at a time in a lane, and each kind of request belongs to one. One row
+per lane: **Lane** names it, **Waiting** is how many requests are waiting for their turn or for room
+under the limit, and **State** is **running** or **stopped**, which means VRChat said "too many
+requests" and the lane sends nothing until Modbot tries again. Stopped lanes are listed first.
 
 ### Kinds of audit log entry Modbot does not know
 

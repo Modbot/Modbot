@@ -3165,6 +3165,12 @@ export type BucketHealth = {
   lastRateLimitedAt: string | null
 }
 
+export type LaneHealth = {
+  name: string
+  waiting: number
+  isColdStopped: boolean
+}
+
 export type PollRateReport = {
   intervalSeconds: number
   reason: string
@@ -3341,6 +3347,8 @@ export type SyncHealth = {
   vrChatGroupPermissions?: VRChatGroupPermissionsHealth | null
   /** The join gate's captcha, while it is not set up or its check is failing. */
   captcha?: CaptchaHealth | null
+  /** Every VRChat request lane: how many requests wait in it and whether it has stopped. */
+  lanes?: LaneHealth[] | null
   now: string
 }
 
