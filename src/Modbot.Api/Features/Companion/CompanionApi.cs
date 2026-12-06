@@ -217,6 +217,16 @@ public static class CompanionApi
             .Produces<CompanionError>(StatusCodes.Status401Unauthorized)
             .AllowAnonymous();
 
+        companion.MapGet("/rules", RulesHandler.RulesAsync)
+            .WithName("GetClientRules")
+            .WithSummary("Get the rules")
+            .WithDescription(
+                "Every rule in order, each with its number, title and text: what the web Rules page "
+                + "lists, read for the overlay's Rules page.")
+            .Produces<List<Modbot.Api.Features.TermsAndRules.RuleView>>()
+            .Produces<CompanionError>(StatusCodes.Status401Unauthorized)
+            .AllowAnonymous();
+
         companion.MapGet("/picture/{subjectId}", ContextHandler.PictureAsync)
             .WithName("GetClientPersonPicture")
             .WithSummary("Get person picture")
