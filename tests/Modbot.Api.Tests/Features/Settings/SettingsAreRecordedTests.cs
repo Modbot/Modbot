@@ -209,6 +209,7 @@ public class SettingsAreRecordedTests
             clientSecret = secret,
             removeClientSecret = false,
             promptNewMembers = false,
+            offerGroupInvite = false,
             backupChannelId = (string?)null,
             linkedRoleId = (string?)null,
             eighteenPlusRoleId = (string?)null,

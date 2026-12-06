@@ -11,6 +11,7 @@ Once linked:
 
 - the bot gives them a **linked role** in your Discord server, and an **18+ role** if their VRChat
   account is marked 18+ verified;
+- if you switched it on, Modbot [invites them to your VRChat group](#inviting-to-the-group-after-linking);
 - moderators see the two accounts side by side in the person popups;
 - [event channel](/discord/event-channels) filters that name one of the accounts also match events
   on the other.
@@ -167,6 +168,28 @@ back by unlinking and linking again on the link page.
 If Discord refuses a role change, the **Discord bot** card on **Health** shows
 "Could not change a linked member's role", with Discord's reason, and Modbot tries again a minute
 later.
+
+## Inviting to the group after linking
+
+Switch on **Invite to the group after linking** on the **Account linking** card and press **Save
+account linking**. It is off until you do. When somebody's link is saved, Modbot offers them an
+invite to your VRChat group, and the page adds one of these to its "Linked to" message:
+
+| Message | Meaning |
+|---|---|
+| Invited to the group. | Modbot sent the invite. |
+| Already in the group. | They are a member, so nothing was sent. |
+| Not invited to the group now. | A limit was reached, or VRChat did not take the invite. Nothing is tried again. |
+
+The offer follows the [auto-invite limits](/moderation/auto-invites#limits-on-the-invite-after-linking)
+and never goes round them: at most one invite every thirty seconds for the whole deployment, nobody
+who is banned or was ever removed from the group, nobody invited within **Invite again after**
+days, and never Modbot's own account. A person who links while a limit is reached gets **Not
+invited to the group now.** and is not queued for later. This switch is separate from **Invite
+people automatically** on **Settings → Auto-invites**: it works with that one off, and the rules and
+minutes in an instance set there are not asked, because the person has just proved who they are.
+
+Every invite it sends is recorded as **Invited to the group**, "after they linked their accounts".
 
 ## Asking new joiners to link
 

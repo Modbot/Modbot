@@ -816,6 +816,13 @@ public class Settings
     public bool DiscordLinkPromptNewMembers { get; set; }
 
     /// <summary>
+    /// "Invite to the group after linking". Off by default. When on, a member who links is offered
+    /// an invite to the managed group, inside the auto-invite limits and whether or not auto-invites
+    /// themselves are on.
+    /// </summary>
+    public bool DiscordLinkOfferGroupInvite { get; set; }
+
+    /// <summary>
     /// Where a new member is mentioned when Discord refuses the direct message. Null means the
     /// prompt stops at the failed DM.
     /// </summary>

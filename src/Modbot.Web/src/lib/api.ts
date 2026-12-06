@@ -361,6 +361,7 @@ export type DiscordLinkingSettings = {
   redirectUrl: string | null
   inviteUrl: string | null
   promptNewMembers: boolean
+  offerGroupInvite: boolean
   backupChannelId: string | null
   linkedRoleId: string | null
   eighteenPlusRoleId: string | null
@@ -406,6 +407,7 @@ export type DiscordLinkingSettingsInput = {
   clientSecret: string
   removeClientSecret: boolean
   promptNewMembers: boolean
+  offerGroupInvite: boolean
   backupChannelId: string
   linkedRoleId: string
   eighteenPlusRoleId: string

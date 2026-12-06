@@ -2354,6 +2354,7 @@ const SENTENCES: Record<string, Sentence> = {
     return (
       <>
         Modbot invited {p.subject} to the group
+        {p.entry.data?.['afterLinking'] === true ? ' after they linked their accounts' : null}
         {typeof minutes === 'number' ? (
           <>
             {' '}
