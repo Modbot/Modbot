@@ -9863,6 +9863,11 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("discord_list_roles_on");
 
+                    b.Property<string>("DiscordMessageLogChannelId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("discord_message_log_channel_id");
+
                     b.Property<int>("DiscordMessageRetentionDays")
                         .HasColumnType("integer")
                         .HasColumnName("discord_message_retention_days");

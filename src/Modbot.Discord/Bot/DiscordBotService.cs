@@ -893,12 +893,12 @@ public sealed class DiscordBotService : BackgroundService
 
     private Task OnMessageEditedAsync(DiscordMessageSnapshot message)
         => IsOurServer(message.GuildId)
-            ? MessagesAsync("store an edited Discord message", (handler, ct) => handler.EditedAsync(message, ct))
+            ? MessagesAsync("store an edited Discord message", (handler, ct) => handler.EditedAsync(message, ct, ReadyGateway))
             : Task.CompletedTask;
 
     private Task OnMessagesDeletedAsync(string guildId, string channelId, IReadOnlyList<string> messageIds)
         => IsOurServer(guildId)
-            ? MessagesAsync("mark Discord messages deleted", (handler, ct) => handler.DeletedAsync(messageIds, ct))
+            ? MessagesAsync("mark Discord messages deleted", (handler, ct) => handler.DeletedAsync(messageIds, ct, ReadyGateway))
             : Task.CompletedTask;
 
     private async Task MessagesAsync(string what, Func<DiscordMessageHandler, CancellationToken, Task> work)

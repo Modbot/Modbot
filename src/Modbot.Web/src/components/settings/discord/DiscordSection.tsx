@@ -16,6 +16,7 @@ import { SnapshotsCard } from './SnapshotsCard'
 import { MilestonesCard } from './MilestonesCard'
 import { BirthdaysCard } from './BirthdaysCard'
 import { GalleryPicturesCard } from './GalleryPicturesCard'
+import { MessageLogCard } from './MessageLogCard'
 import { JoinGateCard } from './JoinGateCard'
 import { LinkingCard } from './LinkingCard'
 import { ListRolesCard } from './ListRolesCard'
@@ -66,6 +67,7 @@ export function DiscordSection({
           <JoinGateCard />
           <PermissionWatchCard />
           <ReportRepliesCard />
+          <MessageLogCard />
           <GalleryPicturesCard />
           <BirthdaysCard />
           <EventRecapsCard />

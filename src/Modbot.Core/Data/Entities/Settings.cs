@@ -862,6 +862,14 @@ public class Settings
     /// </summary>
     public string? AgeCheckTicketCategoryId { get; set; }
 
+    // --- Message log ---
+
+    /// <summary>
+    /// The staff channel where Modbot posts a Discord message's edit (old and new text) and delete
+    /// (author, channel, text, and who removed it when Discord says). Null means nothing is posted. Off by default.
+    /// </summary>
+    public string? DiscordMessageLogChannelId { get; set; }
+
     // --- Gallery pictures from Discord ---
 
     /// <summary>

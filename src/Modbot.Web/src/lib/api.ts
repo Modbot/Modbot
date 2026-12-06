@@ -417,6 +417,11 @@ export type DiscordPermissionWatchSettings = {
   removes: boolean
 }
 
+/** Settings → Discord → Message log. */
+export type DiscordMessageLogSettings = {
+  channelId: string | null
+}
+
 /** Settings → Discord → Gallery pictures. */
 export type DiscordGallerySettings = {
   channelId: string | null
@@ -5627,6 +5632,12 @@ export const api = {
 
   setDiscordPermissionWatchSettings: (body: { channelId: string; removes: boolean }) =>
     put<DiscordPermissionWatchSettings>('/api/settings/discord-permission-watch', body),
+
+  discordMessageLogSettings: () =>
+    request<DiscordMessageLogSettings>('/api/settings/discord-message-log'),
+
+  setDiscordMessageLogSettings: (body: { channelId: string }) =>
+    put<DiscordMessageLogSettings>('/api/settings/discord-message-log', body),
 
   discordGallerySettings: () => request<DiscordGallerySettings>('/api/settings/discord-gallery'),
 
