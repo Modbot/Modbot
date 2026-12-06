@@ -106,6 +106,11 @@ namespace Modbot.Api.Features.Calendar;
 /// </param>
 /// <param name="BlueskyQuotesOff">Quote posts of Bluesky's post are not allowed. Null keeps what the event has; a new event allows them.</param>
 /// <param name="BlueskyLanguages">The languages Bluesky's post is written in, up to 3 codes such as <c>en</c>. Null keeps what the event has; an empty list says none.</param>
+/// <param name="PublishToTwitch">
+/// Put the event on the Twitch schedule of the channel in Settings. Null keeps what the event has; for a new
+/// event, null ticks it when Twitch is set up and the event is visible to everyone. An event only the group's
+/// members see never goes, ticked or not.
+/// </param>
 public sealed record CalendarEventRequest(
     string Title,
     string? Description,
@@ -165,7 +170,8 @@ public sealed record CalendarEventRequest(
     CalendarBlueskyVideoChoice? BlueskyVideo = null,
     CalendarBlueskyGifChoice? BlueskyGif = null,
     string? GoogleColour = null,
-    string? GoogleShowAs = null);
+    string? GoogleShowAs = null,
+    bool? PublishToTwitch = null);
 
 /// <summary>
 /// The GIF of an event's Bluesky post: its address on Klipy's media host as Klipy gave it, and its alt text.
@@ -394,6 +400,7 @@ public sealed record CalendarPictureLinkRequest(string? Url);
 /// <param name="PublishToGoogle">Whether the event is ticked for the Google calendar in Settings.</param>
 /// <param name="GoogleColour">The event's colour on Google Calendar as Google's id; null for the calendar's own.</param>
 /// <param name="GoogleShowAs"><c>busy</c> or <c>free</c> on Google Calendar.</param>
+/// <param name="PublishToTwitch">Whether the event is ticked for the Twitch schedule of the channel in Settings.</param>
 /// <param name="PublishToBluesky">Whether each date of the event gets its own post on Bluesky.</param>
 /// <param name="BlueskyPostBeforeMinutes">How long before a date starts its Bluesky post goes.</param>
 /// <param name="PostColour">The channel post's colour while a date is scheduled, <c>0xRRGGBB</c>; null for Modbot's violet.</param>
@@ -491,7 +498,8 @@ public sealed record CalendarEventView(
     CalendarBlueskyVideoChoice? BlueskyVideo = null,
     CalendarBlueskyGifChoice? BlueskyGif = null,
     string? GoogleColour = null,
-    string GoogleShowAs = "free");
+    string GoogleShowAs = "free",
+    bool PublishToTwitch = false);
 
 /// <summary>A time the channel streamed on Twitch while this event was on (Twitch design, step 3).</summary>
 /// <param name="Id">Twitch's stream id. Opaque.</param>

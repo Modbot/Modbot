@@ -39,7 +39,33 @@ public sealed record CalendarTwitchSettings(
     bool ScheduleOn,
     bool Removing,
     CalendarTwitchChannelKind ChannelKind = CalendarTwitchChannelKind.Unknown,
-    string? CategoryId = null);
+    string? CategoryId = null)
+{
+    /// <summary>
+    /// The values read from the settings row: a client id and secret are stored, Check found the channel
+    /// and left no problem, the owner is signed in, and no refusal is held against the sign-in.
+    /// </summary>
+    public static CalendarTwitchSettings Of(Settings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        return new CalendarTwitchSettings(
+            HasClient: !string.IsNullOrWhiteSpace(settings.TwitchClientId) && settings.TwitchClientSecretEncrypted is not null,
+            ChannelChecked: settings.TwitchCheckedAt is not null && settings.TwitchProblem is null,
+            SignedIn: settings.TwitchUserTokenEncrypted is not null,
+            SignInProblem: settings.TwitchScheduleProblem is not null,
+            ScheduleOn: settings.TwitchScheduleOn,
+            Removing: settings.TwitchScheduleRemoving,
+            ChannelKind: settings.TwitchChannelKind switch
+            {
+                "affiliate" => CalendarTwitchChannelKind.Affiliate,
+                "partner" => CalendarTwitchChannelKind.Partner,
+                "none" => CalendarTwitchChannelKind.Neither,
+                _ => CalendarTwitchChannelKind.Unknown,
+            },
+            CategoryId: string.IsNullOrWhiteSpace(settings.TwitchScheduleCategoryId) ? null : settings.TwitchScheduleCategoryId);
+    }
+}
 
 /// <summary>How an event stands towards the Twitch schedule right now.</summary>
 public enum CalendarTwitchWants
@@ -67,6 +93,16 @@ public static class CalendarTwitch
     /// The channel is linked and checked, and its owner signed in with the schedule scope and has not been
     /// refused since. A refused sign-in counts as not set up until the owner signs in again.
     /// </summary>
+    public static bool SetUp(Settings settings) => SetUp(CalendarTwitchSettings.Of(settings));
+
+    /// <summary>Set up, and Keep Twitch schedule updated is on, read from the settings row.</summary>
+    public static bool Ready(Settings settings) => Ready(CalendarTwitchSettings.Of(settings));
+
+    /// <summary>Whether a new event starts ticked, read from the settings row.</summary>
+    public static bool TicksByDefault(Settings settings, CalendarEvent calendarEvent) =>
+        TicksByDefault(CalendarTwitchSettings.Of(settings), calendarEvent);
+
+    /// <inheritdoc cref="SetUp(Settings)"/>
     public static bool SetUp(CalendarTwitchSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
