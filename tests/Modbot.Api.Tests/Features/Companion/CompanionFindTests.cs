@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.TestSupport;
@@ -23,10 +24,22 @@ public class CompanionFindTests(PostgresFixture db)
     private async Task<CompanionApiTestHost> StartAsync()
     {
         await CompanionApiTestHost.ResetAsync(db, Ct);
+
+        // On a fresh database the settings row is made here, before the app starts, so the app's
+        // own start-up and ConfigureGroupAsync do not both try to make it.
+        await using (var first = db.NewContext())
+            await first.GetSettingsAsync(Ct);
+
         var host = await CompanionApiTestHost.StartAsync(db);
         await host.ConfigureGroupAsync(db, Group, Ct);
 
         await using var context = db.NewContext();
+
+        // The database is shared and kept between tests: clear the people this class seeds first.
+        await context.VRChatUsers
+            .Where(u => u.UserId == "usr_1" || u.UserId == "usr_2" || u.UserId == "usr_3" || u.UserId == "usr_4" || u.UserId == "usr_long")
+            .ExecuteDeleteAsync(Ct);
+
         foreach (var (id, name, seen) in new[]
         {
             ("usr_1", "Nightfox", Noon.AddMinutes(-10)),
