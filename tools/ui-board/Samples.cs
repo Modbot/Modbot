@@ -400,6 +400,15 @@ internal static class Samples
             true,
             Elowen.SubjectId),
         new PopUp(
+            "alert:namelike",
+            "Flagged user joined · " + Group,
+            Cosima.DisplayName!,
+            "Name like " + Moderator.DisplayName,
+            PopUpTone.Flagged,
+            Cosima.TrustRank,
+            true,
+            Cosima.SubjectId),
+        new PopUp(
             "problem:sample",
             "Could not reach the group",
             "Cat Lounge",

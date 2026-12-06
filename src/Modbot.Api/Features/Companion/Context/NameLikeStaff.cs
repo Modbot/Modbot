@@ -63,33 +63,37 @@ public static class NameLikeStaff
     }
 
     /// <summary>
-    /// Letters that must change, be added or be taken away to turn one name into the other (the
-    /// Levenshtein distance), or <paramref name="limit"/> plus one once it is past the limit.
+    /// Changes needed to turn one name into the other: a letter changed, added or taken away, or two
+    /// letters next to each other swapped, each counting one. Returns <paramref name="limit"/> plus
+    /// one once it is past the limit.
     /// </summary>
     internal static int Distance(string a, string b, int limit)
     {
         if (Math.Abs(a.Length - b.Length) > limit)
             return limit + 1;
 
-        var previous = new int[b.Length + 1];
-        var current = new int[b.Length + 1];
+        var steps = new int[a.Length + 1, b.Length + 1];
+
+        for (var i = 0; i <= a.Length; i++)
+            steps[i, 0] = i;
 
         for (var j = 0; j <= b.Length; j++)
-            previous[j] = j;
+            steps[0, j] = j;
 
         for (var i = 1; i <= a.Length; i++)
         {
-            current[0] = i;
-
             for (var j = 1; j <= b.Length; j++)
             {
                 var cost = a[i - 1] == b[j - 1] ? 0 : 1;
-                current[j] = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
-            }
+                var best = Math.Min(Math.Min(steps[i - 1, j] + 1, steps[i, j - 1] + 1), steps[i - 1, j - 1] + cost);
 
-            (previous, current) = (current, previous);
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1])
+                    best = Math.Min(best, steps[i - 2, j - 2] + 1);
+
+                steps[i, j] = best;
+            }
         }
 
-        return previous[b.Length];
+        return steps[a.Length, b.Length];
     }
 }
