@@ -219,7 +219,7 @@ internal sealed class Updates
 
             case UpdateInstall.GoBack when record is not null:
                 file.Write(UpdateRecords.Installing(record, running, record.To, back: true));
-                if (manager.Locator.GetLatestLocalFullPackage() is { } older
+                if (VelopackLocator.Current.GetLatestLocalFullPackage() is { } older
                     && UpdateVersion.Same(older.Version.ToString(), record.To))
                 {
                     Log.Information(
@@ -242,6 +242,42 @@ internal sealed class Updates
     }
 
     /// <summary>
+    /// Saves that this version has run for a minute with its window open. Null when the record needs
+    /// no change or this is not an installed copy; otherwise the record that was written.
+    /// </summary>
+    public static UpdateRecord? ConfirmRunning(UpdateRecordFile file, IModbotClock clock)
+    {
+        if (RunningVersion() is not { } running)
+            return null;
+
+        var confirmed = UpdateDecision.Confirm(file.Read(), running, clock.UtcNow);
+        if (confirmed is not null)
+            file.Write(confirmed);
+
+        return confirmed;
+    }
+
+    /// <summary>
+    /// Saves that the client quit on its own, so a version opened and closed again at once is not
+    /// counted as one that did not start.
+    /// </summary>
+    public static void AfterCleanExit(UpdateRecordFile file)
+    {
+        if (RunningVersion() is not { } running)
+            return;
+
+        if (UpdateDecision.AfterCleanExit(file.Read(), running) is { } changed)
+            file.Write(changed);
+    }
+
+    /// <summary>The installed version, or null when this is not an installed copy.</summary>
+    private static string? RunningVersion()
+    {
+        var manager = CreateManager();
+        return manager is { IsInstalled: true, CurrentVersion: { } current } ? current.ToString() : null;
+    }
+
+    /// <summary>
     /// Downloads the update that did not install again, from nothing, and records that it was asked
     /// for. True when the next start will install it: the host restarts the client to do that.
     /// </summary>
@@ -261,7 +297,7 @@ internal sealed class Updates
             }
 
             // The file that came down last time may be the broken part, so it goes first.
-            if (_manager.Locator.PackagesDir is { Length: > 0 } packages)
+            if (VelopackLocator.Current.PackagesDir is { Length: > 0 } packages)
             {
                 var package = Path.Combine(packages, update.TargetFullRelease.FileName);
                 if (File.Exists(package))
@@ -303,7 +339,8 @@ internal sealed class Updates
 
             // The channel the install came with, so a preview goes back to a preview and the
             // normal client to a normal release. GitHub lists every release; Cloud's feed lists one.
-            var channel = _manager.Channel;
+            var locator = VelopackLocator.Current;
+            var channel = locator.Channel ?? VelopackRuntimeInfo.GetOsShortName(VelopackRuntimeInfo.SystemOs);
             var repository = Uri.TryCreate(Feed, UriKind.Absolute, out var uri)
                              && uri.Host.EndsWith("github.com", StringComparison.OrdinalIgnoreCase)
                 ? Feed
@@ -311,9 +348,9 @@ internal sealed class Updates
             var source = new GithubSource(
                 repository,
                 accessToken: null,
-                prerelease: channel?.Contains("preview", StringComparison.OrdinalIgnoreCase) == true);
+                prerelease: channel.Contains("preview", StringComparison.OrdinalIgnoreCase));
 
-            var feed = await source.GetReleaseFeed(_manager.Log, _manager.AppId, channel, null, null);
+            var feed = await source.GetReleaseFeed(locator.Log, _manager.AppId, channel);
             var files = feed.Assets.Select(a => new ReleaseFile(a.Version.ToString(), a.Type == VelopackAssetType.Full)).ToList();
 
             if (GoBack.Choose(files, version, running) is not { } choice)
@@ -325,7 +362,7 @@ internal sealed class Updates
             var asset = feed.Assets.First(a => a.Type == VelopackAssetType.Full
                                                && UpdateVersion.Same(a.Version.ToString(), choice.File.Version));
 
-            await _manager.DownloadUpdatesAsync(new UpdateInfo(asset, choice.IsDowngrade));
+            await _manager.DownloadUpdatesAsync(new UpdateInfo(asset, choice.IsDowngrade, null!, []));
 
             _file.Write(UpdateRecords.Asked(_file.Read(), running, choice.File.Version, back: true));
             Log.Information("Go back: Modbot {Version} is downloaded and will be installed when the client restarts", choice.File.Version);
