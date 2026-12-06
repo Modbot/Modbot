@@ -483,7 +483,8 @@ Each place shows its own text the way that place reads it:
 Each place's words count against the same limits (100 and 1,000 characters; Bluesky's description 300). A date that was given its own
 title or description (see
 [Changing one date of a repeating event](#changing-one-date-of-a-repeating-event)) shows those words
-on every place, instead of the place's own text. Modbot's own pages, the calendar feed, reminders and invites always
+on every place, instead of the place's own text, unless the date was also given words for one place,
+which that place shows. Modbot's own pages, the calendar feed, reminders and invites always
 use the event's title, the one described above.
 
 ### Categories
@@ -774,10 +775,14 @@ nothing is sent.
   sent only the number of times that are left: six times with two over shows as four on VRChat.
 - **One date cancelled or changed on its own** is sent to that one date on VRChat. Modbot reads that
   month of your calendar (up to three pages) before each change to find VRChat's id for the date, then removes it
-  (a cancel) or changes its time, title and description. If Modbot cannot find that date on its own,
+  (a cancel) or changes its time and everything else it says for itself. If Modbot cannot find that date on its own,
   the date shows **VRChat calendar: Failed** when you open it, and the rest of the event is left
   alone; check the date on VRChat yourself. Cancelling an event's last date finishes the event, and
   that date is still taken off VRChat. See
+  [Changing one date of a repeating event](#changing-one-date-of-a-repeating-event).
+- **A change to the event reaches its dates.** VRChat is sent the change to the event's own entry, and
+  Modbot then looks at the dates VRChat lists and writes a date by its own id when it still shows
+  other words or settings. A date with values of its own keeps them. The limits are under
   [Changing one date of a repeating event](#changing-one-date-of-a-repeating-event).
 - **Edits are sent as one.** Modbot waits until an event has gone 20 seconds without a change, then
   sends what it says at that moment. Fixing a typo three times in a row costs one change on VRChat.
@@ -837,7 +842,7 @@ again.
 **What Modbot cannot hold.** Modbot keeps one rule per repeating event, so:
 
 - a change on VRChat to **one date only** of a repeating event is left on VRChat, and Modbot keeps
-  the series as it was;
+  the series as it was; the next change to the event in Modbot writes over it;
 - an event repeating **every year**, or more than 52 days, weeks or months apart, or more than 500
   times, is not brought in.
 
@@ -937,7 +942,8 @@ When the event goes to the **Discord event**, Modbot makes an event in the serve
   back from started to scheduled, so after each time, the old one is ended and a new one is made for
   the next time.
 - **One date cancelled on its own** ends that date's Discord event, and the next date gets its own.
-  **One date moved, or given its own title or description**, has its Discord event changed to match.
+  **One date moved, or given its own words or other values**, has its Discord event and channel post
+  changed to match.
 - If you schedule an event after its start time, Discord refuses a start in the past, so the Discord
   event starts one minute from when Modbot makes it.
 - If someone deletes or ends the Discord event in Discord, Modbot makes it again the next time the
@@ -1217,8 +1223,8 @@ For each one:
 - the title and description;
 - the start and end, in the event's time zone;
 - the repeat and last date, so calendar apps show every time it happens;
-- dates cancelled on their own left out, and dates moved or reworded on their own at their new time
-  and with their own title and description;
+- dates cancelled on their own left out, and dates moved or changed on their own at their new time
+  and with their own title, description and world;
 - the world's name as the location. A repeating event is one entry in the feed, so for one that picks
   from a world list, the location is the world of its next date;
 - a link to the event on your Modbot calendar page, when your **Public address** is set
@@ -1345,7 +1351,7 @@ What happens on Google when you [change one date](#changing-one-date-of-a-repeat
 | Change | On Google |
 |---|---|
 | Cancelled | Left out of the repeat. |
-| Moved or reworded | That date is changed on its own, to the new time and words. |
+| Moved or changed | That date is changed on its own, to the new time, words, colour and **Show as**. |
 | Put back as planned | That date goes back to the repeat's time and the event's own words. |
 
 When you then edit the whole event, Modbot writes the whole repeat again and sends every changed date
@@ -1621,8 +1627,11 @@ changes, Discord on its next check. A place that had failed shows **Sending…**
 and is sent again even if nothing it shows changed.
 
 For a repeating event, **Edit** first asks **This date** or **All dates**. **All dates** opens the form
-for the whole event. **This date** opens a smaller form for the date you clicked; see
-[Changing one date of a repeating event](#changing-one-date-of-a-repeating-event).
+for the whole event. **This date** opens the same form for the date you clicked, filled in with that
+date's values, and saves what you change as that date's own; see
+[Changing one date of a repeating event](#changing-one-date-of-a-repeating-event), which also lists
+what a date cannot change. Changes to the whole event reach every coming date, except the fields a
+date has changed on its own.
 
 - A published event cannot go back to being a draft.
 - A cancelled event cannot be edited.
@@ -1661,14 +1670,16 @@ gives that date's time.
 
 ### Changing one date of a repeating event
 
-You can cancel, move or reword one date of a repeating event and leave every other date as it is:
-for example, skip the week of a holiday, or start one week an hour later.
+You can cancel one date of a repeating event, move it, or change what it says and does, and leave every
+other date as it is: for example, skip the week of a holiday, start one week an hour later, or hold
+one week in another world.
 
 - **Cancel one date:** open the date, click **Cancel event**, then **This date**.
 - **Move one date:** drag it and choose **This date**, or open it, click **Edit**, then **This date**,
   and change **Starts** and **Ends**.
-- **Give one date its own title or description:** open it, click **Edit**, then **This date**. Leave
-  a field as the event's own to keep following the event when you change the event later.
+- **Change anything else on one date:** open it, click **Edit**, then **This date**. The form is the
+  same one **All dates** opens, with the same cards, tabs and labels. It is filled in with the event's
+  values and, over them, the date's own. Change what you want and click **Save**.
 
 These choices show only for a date that has not ended yet, of an event that is **Scheduled** or
 **Open**. A date cannot be moved to start at the same time as another date of the same event. Once a
@@ -1677,27 +1688,72 @@ already started.** For an event on VRChat's calendar, a date cannot move to or p
 or after it: **Can't move a date past the next date on VRChat.** Cancel the date and plan a separate
 event instead.
 
+**What one date can change.** Everything on the event form except the list below: its times, title and
+description, the words each place shows, the world, who can join, the region, the pictures, VRChat's
+category, tags, languages, platforms, who sees it and **Featured**, the Discord channel, the role to
+mention and the colour of the post, Google's colour and **Show as**, the Bluesky post (when it goes
+out, its pictures, video, GIF, who can reply, quotes and languages), whether the instance opens and
+how early, who is invited, and the first-join posts.
+
+**What one date cannot change.** The form leaves these out on a date, because each belongs to the
+whole event:
+
+| Field | Why |
+|---|---|
+| The repeat (**Repeat**, days, **Every**, **Ends**, **Last date**, **Times**) and the **Time zone** | They are the rule that makes the dates. |
+| **Notify group members** | VRChat is told once, when the event is made. |
+| Draft | An event is a draft or it is not; a date is not. |
+| Where it goes (**VRChat calendar**, **Discord event**, **Discord channel post**, **Google Calendar**, **Bluesky**) | A date goes where its event goes. To keep one date out of a place, cancel the date. |
+| **Categories** | They are Modbot's own labels, counted for the whole event. |
+| **Pick from a list** | The [world list](/moderation/world-lists) belongs to the event. A date follows the list's pick. A world typed on a date, other than the pick, is that date's own world and comes from no list; blank, or the same as the pick, follows the list again. |
+
+**What the date keeps as its own.** Save keeps only what differs from the event, as that date's own.
+A field you leave as the event has it, or set back to what the event has, keeps following the event.
+A field you changed on the date stays as you set it, through every later change of the event.
+
+**When you change the whole event.** Changing the event with **All dates** reaches every coming date,
+except the fields a date has changed on its own: if you give one week another world, then change the
+event's description, that week has the new description and keeps its world. This includes dates
+VRChat already lists apart on its calendar. Dates that are over are left as they ran.
+
+For VRChat, Modbot sends the change to the event's own entry, and then checks the dates VRChat
+lists, because VRChat is not known to pass the change on to them. It reads VRChat's calendar one month
+at a time, for the coming months up to 12 ahead, and writes a date on its own when VRChat shows other
+words or settings than the event says: the title, description, category, tags, languages, platforms,
+who sees it, length, picture and so on. Its limits:
+
+- It goes one VRChat calendar write at a time, inside Modbot's
+  [one change a minute](#vrchats-group-calendar), so a long event takes a while: up to about six
+  hours for a year of a daily event. Modbot gives up 24 hours after the change.
+- The dates still to be checked are kept in memory. A restart forgets them, and they keep what VRChat
+  has until the event is next changed.
+- A change made to one date directly on VRChat is overwritten when the event changes.
+- A date VRChat takes or refuses is written once for that change. A rate limit is never retried:
+  Modbot waits until it may send.
+- Not measured against a real group yet: how VRChat treats a change to the event's entry.
+
 What happens to that one date:
 
-| Place | Cancelled | Moved or reworded |
+| Place | Cancelled | Moved or changed |
 |---|---|---|
 | Calendar page | Shown struck through, with a **Cancelled** badge when opened. | Shown at its new time; opening it shows **Moved from …**. |
-| VRChat calendar | That date is removed. | That date is changed. |
-| Discord event | Ended; the next date gets its own. | Changed to the new time and words. |
-| Channel post | Its last word is **Cancelled**. Deleted a day after the date was due to end, with the short **Cancelled** message. | Edited to match. |
-| Opening the instance | No instance opens. | Opens **Minutes early** before the new start. |
-| Calendar feed | Left out. | Shown at the new time, with its own title and description. |
+| VRChat calendar | That date is removed. | That date is changed, to its own time and everything else it says for itself. |
+| Discord event | Ended; the next date gets its own. | Changed to the new time and what the date says. |
+| Channel post | Its last word is **Cancelled**. Deleted a day after the date was due to end, with the short **Cancelled** message. | Edited to match, in the date's own channel and with its own role and colour if it has them. |
+| Opening the instance | No instance opens. | Opens **Minutes early** before the new start, with the date's own world, access and invites. |
+| Calendar feed | Left out. | Shown at the new time, with the date's own words, world and values. |
 | Google Calendar | Left out of the repeat. | That date is changed on its own. |
+| Bluesky | Its post is deleted, and none is made. | Posted at the date's own time, with its own words and pictures. |
 | Past events | Not listed. | Listed at the time it ran. |
 
 **Undo.** After dragging one date, **Date moved · Undo** shows at the bottom of the screen; **Undo**
-puts that date back. A date you move back to exactly its planned time, with the event's own title
-and description, is a normal date again.
+puts that date back. A date you put back to exactly its planned time, with the event's own title,
+description and every other value, is a normal date again.
 
 **Cancelling a date cannot be undone from the page.** Its other dates are not affected.
 
-**Then editing the whole event.** If you later change the whole event's times (with **All dates** or
-**Edit**), each changed date follows the event to the same day: cancel one Sunday, then move the
+**Then changing the whole event's times.** If you later change the whole event's times (with **All
+dates** or **Edit**), each changed date follows the event to the same day: cancel one Sunday, then move the
 event from 8 PM to 9 PM, and that Sunday stays cancelled. A changed date on a day the event no longer
 has (for example, the event moves from Sundays to Mondays) is dropped. Dates that are over are left
 as they ran.
@@ -1749,7 +1805,7 @@ entries (you need **See the operational log** to see them):
 | **Planned event changed** | Someone edited or dragged it. Shows what changed; a change of time alone reads as *moved the event … from … to …*. |
 | **Planned event cancelled** | Someone cancelled it. Says whether it was posted in the channel. |
 | **One date of an event cancelled** | Someone cancelled one date of a repeating event. Shows which date. |
-| **One date of an event changed** | Someone moved one date of a repeating event, or gave it its own title or description. |
+| **One date of an event changed** | Someone moved one date of a repeating event, or changed what it says or does. Shows what changed. |
 | **Planned event deleted** | Someone deleted it. |
 | **Planned event opened** | One of its times started (or its instance opening time came). |
 | **Planned event finished** | Its last time ended. |

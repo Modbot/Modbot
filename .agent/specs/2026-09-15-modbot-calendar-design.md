@@ -92,7 +92,7 @@ the rule is still stored, plus **the dates changed on their own**.
   VRChat) moves each changed date to the rule's date **on the same day** in the event's zone, and
   drops one on a day the rule no longer has. By day rather than exact time, so moving a weekly series
   an hour later keeps the Sunday cancelled in it cancelled. A date that is over is left as it ran.
-- **The API:** `PUT /api/calendar/events/{id}/dates` (times, title, description of one date) and
+- **The API:** `PUT /api/calendar/events/{id}/dates` (times, title, description of one date, and with `values` its own values, §3.1) and
   `POST /api/calendar/events/{id}/dates/cancel`. Only a repeating event that is not cancelled or
   finished, only a date the rule has, only one that has not ended, and never onto another date's
   start (two dates starting together could not be told apart by an opening or the page). A date
@@ -138,6 +138,8 @@ the rule is still stored, plus **the dates changed on their own**.
   `CanForget` holds, so whether VRChat really reset a moved date is never assumed. The row
   keeps where the last update put the date on VRChat (`vrchat_sent_starts_at`), so a date put back
   as planned -- no times of its own any more -- is still looked for at the time VRChat has it.
+- **Values of its own (added 2026-12-05):** a date can also say every other field of the event form
+  for itself, kept as `calendar_date_change.own_values` (§3.1).
 - **The page:** Edit, Cancel and a drag on a repeating event ask **This date / All dates**. A
   cancelled date is drawn struck through; an opened moved date says where it was moved from.
 
@@ -203,7 +205,42 @@ event finishing and cancelling: each changes what the place should say.
   after 15 minutes. A month found as it should be is not read again. Nothing is looked at after 24
   hours, which is enough for a year of a daily series (about 6 hours of writes) but not for several
   such series updated at once. What is still to be looked at is kept in memory, so a restart forgets
-  it until the series is next updated.
+  it until the series is next updated. Whether VRChat really leaves such dates with the old words is
+  not measured against a real group (§10), and a one-date edit made on VRChat is overwritten by the
+  next series update.
+- **A date's own values** (added 2026-12-05; the second half of the same report: "when trying to edit
+  a singular event in the series, you can't change a lot of the fields"). Until then a date could say
+  its own times, title and description (§2.2); now it can say every field the event form has, except
+  those listed below. They are kept on the date's row as **`calendar_date_change.own_values`**
+  (jsonb, `CalendarDateOwnValues`): one `DateValue<T>` member per field, named and typed as the
+  event's own field, holding **only what differs from the series**. The wrapper tells "the date says
+  nothing" (member null: follows the series, read live) from "the date says there is none" (value
+  null: no role, no picture), so a later series edit reaches every date that did not say that field
+  itself.
+  - **Precedence**, lowest first: the series' fields; the series' site words; the date's own
+    all-sites title and description (they take the place of the series' site words); the date's own
+    site words (`VRChatTitle` and the like, which win on their site); the date's other own values.
+    `CalendarDateValues.EventOn(series, change)` builds that copy of the event for a date; `OnDate`
+    returns the series itself for a date with nothing of its own, so such a date is sent exactly as
+    before. Every place that sends or shows one date reads the date's copy: VRChat's date write and
+    its fingerprint, the Discord event and channel post, Google, Bluesky, the feed, instance opening,
+    invites, first-join posts and reminders.
+  - **Saving** (`PUT /api/calendar/events/{id}/dates` with `values`, the shape the event form sends;
+    `GET .../dates?plannedStartsAt=` returns the date in that shape): the values are checked as the
+    event form checks them, laid over the date's copy, and `OwnValuesOf` keeps what differs from the
+    series (compared by what each says written out). A field set back to the series' value follows it
+    again. A date with no difference and its own times and words as planned is a normal date again
+    (§2.2, `CanForget`).
+  - **A date cannot differ in** the repeat (repeat, days, every, until, times) and the time zone:
+    they are the rule that makes the dates; notifying members: VRChat is told once, when the series
+    is made; the draft switch: a date is not a draft of its own; the five publish-to switches (VRChat,
+    Discord event, channel post, Google, Bluesky): a date that should not go to a place is cancelled
+    instead; the categories: Modbot's filing labels, counted per event; the world list (below). The
+    date form hides those controls. Dragging a date to move it is unchanged.
+  - **The world list is the series'.** A date follows the series' list and its current pick. A world
+    typed on a date that differs from the series' pick is the date's own world and comes from no list
+    (`EventOn` clears `WorldListId` for it); a blank or equal one follows the list again. A date
+    does not get a list of its own: the list belongs to the series.
 - **An update carries `accessType`** (added 2026-10-01). The SDK's `UpdateCalendarEventRequest` has
   no such field, so until then every update -- on master too -- went without one and VRChat refused
   it with a 400, "Can't unpublish or change access type once the calendar entry is published".
