@@ -184,6 +184,22 @@ public abstract record OverlayTarget
     /// </summary>
     public sealed record TypeName(Views.OverlayPage List, string Text) : OverlayTarget;
 
+    /// <summary>The Find button on the tab row: opens the Find box, or closes it and what it found.</summary>
+    public sealed record FindToggle : OverlayTarget;
+
+    /// <summary>
+    /// The box holding the name found. In a headset, tapping it brings up the runtime's keyboard
+    /// with <paramref name="Text"/> already in it; on the desktop window, typing goes there while
+    /// it is showing.
+    /// </summary>
+    public sealed record TypeFind(string Text) : OverlayTarget;
+
+    /// <summary>The microphone beside the Find box: what is said fills the box.</summary>
+    public sealed record FindSpeak : OverlayTarget;
+
+    /// <summary>The cross in the Find box: empties it and what it found.</summary>
+    public sealed record FindClear : OverlayTarget;
+
     /// <summary>
     /// The "+" at a roster row's end: start writing a heads-up from that row (heads-ups,
     /// 2026-10-03).

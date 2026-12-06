@@ -43,6 +43,10 @@ internal static partial class Surfaces
             StateBoth("overlay-instance", position, OverlayDraw(screen));
 
         Overlay("overlay-choices", Samples.RosterWithChoices());
+        Overlay("overlay-find-empty", Samples.FindEmpty());
+        Overlay("overlay-find-typing", Samples.FindTyping());
+        Overlay("overlay-find-matches", Samples.FindMatches());
+        Overlay("overlay-find-none", Samples.FindNone());
         Overlay("overlay-two-instances", Samples.RosterTwoInstances());
         Overlay("overlay-four-instances", Samples.RosterFourInstances());
 

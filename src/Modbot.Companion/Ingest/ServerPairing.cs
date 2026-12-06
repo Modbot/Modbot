@@ -136,6 +136,10 @@ public sealed record ServerPairing
     public Uri UserEndpoint(string subjectId)
         => new(BaseUri, $"/api/v{ApiVersion}/companion/user/{Uri.EscapeDataString(subjectId)}");
 
+    /// <summary>The people on record whose name holds <paramref name="query"/>, at most <paramref name="limit"/>.</summary>
+    public Uri FindEndpoint(string query, int limit)
+        => new(BaseUri, $"/api/v{ApiVersion}/companion/find?q={Uri.EscapeDataString(query)}&limit={limit}");
+
     /// <summary>
     /// The address of one person's page in the server's web app: its audit page with that person's
     /// popup open, which is what the links Modbot posts to Discord open.

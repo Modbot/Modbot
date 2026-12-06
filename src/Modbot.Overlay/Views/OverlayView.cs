@@ -285,6 +285,10 @@ public sealed partial class OverlayView
         if (screen.Clips.IsVisible || screen.Talk.IsVisible)
             stack.Children.Add(ClipsAndTalk(screen.Clips, screen.Talk));
 
+        // Find a person by name, on the screens that show people.
+        if (screen.Find is { } find && screen.Page is OverlayPage.Instance or OverlayPage.Events or OverlayPage.Person)
+            stack.Children.Add(FindStrip(screen, find));
+
         // The list's own filters, between the tabs and the list, and the open one's choices under
         // them. Each list keeps its own. Not over an empty list, where they would have nothing to
         // filter, unless something is picked and has to be seen to be cleared.

@@ -95,6 +95,33 @@ internal static class Samples
         RosterFilters = new ListFilters(Ranks: new RankPick(0).Toggle(TrustRank.KnownUser), Open: FilterPart.Rank),
     };
 
+    private static OverlayScreen RosterFinding(FindBox find) => Roster() with { Find = find };
+
+    private static readonly ChatMicScreen FindMic = new(DictateState.Idle);
+
+    /// <summary>The Instance list with the Find box open and nothing typed.</summary>
+    public static OverlayScreen FindEmpty() => RosterFinding(new FindBox(true, "", [], false, FindMic));
+
+    /// <summary>The Find box with a name half typed and the server's records still being asked.</summary>
+    public static OverlayScreen FindTyping() => RosterFinding(new FindBox(true, "gar", [], false, FindMic));
+
+    /// <summary>The Find box with five matches: the people here first, the rest from the server's records.</summary>
+    public static OverlayScreen FindMatches() => RosterFinding(new FindBox(
+        true,
+        "sample",
+        [
+            new FoundPerson(Aldric.SubjectId, Aldric.DisplayName),
+            new FoundPerson(Brindle.SubjectId, Brindle.DisplayName),
+            new FoundPerson(Cosima.SubjectId, Cosima.DisplayName),
+            new FoundPerson("usr_sample_halvard", "Halvard Sample"),
+            new FoundPerson("usr_sample_isolde", "Isolde Sample"),
+        ],
+        true,
+        FindMic));
+
+    /// <summary>The Find box with a name nobody has.</summary>
+    public static OverlayScreen FindNone() => RosterFinding(new FindBox(true, "zzyx", [], true, FindMic));
+
     /// <summary>The Audit Log: joins, leaves and the people who were here before the moderator.</summary>
     public static OverlayScreen AuditLog() => Screen(OverlayPage.Events);
 

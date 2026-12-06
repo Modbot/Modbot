@@ -2345,6 +2345,8 @@ internal sealed partial class CompanionHost : IOverlayListener
             _overlayHost.Tapped += target => _overlay?.Tap(target);
             _overlayHost.NameTyped += (list, name) => _overlay?.SetName(list, name);
             _overlayHost.HeadsUpTyped += words => _overlay?.SetHeadsUpText(words);
+            _overlayHost.FindTyped += words => _overlay?.SetFind(words);
+            _overlayHost.FindSpeakPressed += ToggleFindSpeech;
             _overlayHost.DictatePressed += ToggleDictateFromDesktop;
             _overlayHost.CloseRequested += () =>
             {
@@ -3166,6 +3168,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     {
         ShowDesktopDictate();
         ShowHeadsetDictate();
+        ShowFindMic();
         ShowMainFeedback();
 
         if (_buttonHost is null || _overlayHost is null)
@@ -3611,6 +3614,8 @@ internal sealed partial class CompanionHost : IOverlayListener
             _desktopOverlay.SwitchPressed += SetDesktopOverlay;
             _desktopOverlay.NameTyped += (list, name) => _overlay?.SetName(list, name);
             _desktopOverlay.HeadsUpTyped += words => _overlay?.SetHeadsUpText(words);
+            _desktopOverlay.FindTyped += words => _overlay?.SetFind(words);
+            _desktopOverlay.FindSpeakPressed += ToggleFindSpeech;
 
             _desktopOverlayShortcut = new DesktopOverlayShortcut(ToggleDesktopOverlay);
             _desktopOverlayShortcut.Ask(settings.ShortcutOrDefault);
