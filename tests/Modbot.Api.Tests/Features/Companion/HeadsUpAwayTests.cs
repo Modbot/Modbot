@@ -21,6 +21,14 @@ public class HeadsUpAwayTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    // On a fresh database the settings row is made here, before the app starts, so the app's own
+    // start-up and ConfigureGroupAsync do not both try to make it.
+    private async Task MakeSettingsAsync()
+    {
+        await using var context = _db.NewContext();
+        await context.GetSettingsAsync(Ct);
+    }
+
     private const string Group = "grp_cats";
     private const string World = "wrld_4b34";
 
@@ -66,6 +74,7 @@ public class HeadsUpAwayTests
     public async Task AskForHelp_IsNotSentAtOnceToADeviceAwayForFiveMinutes()
     {
         await CompanionApiTestHost.ResetAsync(_db, Ct);
+        await MakeSettingsAsync();
         await using var host = await CompanionApiTestHost.StartAsync(_db);
         var (_, away, present, signal, place) = await StandingAsync(host, "50101");
 
@@ -79,6 +88,7 @@ public class HeadsUpAwayTests
     public async Task AnyOtherHeadsUp_StillReachesTheAwayDevice()
     {
         await CompanionApiTestHost.ResetAsync(_db, Ct);
+        await MakeSettingsAsync();
         await using var host = await CompanionApiTestHost.StartAsync(_db);
         var (_, away, present, signal, place) = await StandingAsync(host, "50102");
 
