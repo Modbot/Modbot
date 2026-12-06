@@ -7,7 +7,7 @@ namespace Modbot.Core.Captcha;
 /// </summary>
 /// <remarks>
 /// Kept in memory, one for the process. A failure is remembered until a later check works, until the
-/// captcha's settings are saved, or for <see cref="FailureHolds"/> when nobody tries again: otherwise
+/// captcha's keys or step are changed, or for <see cref="FailureHolds"/> when nobody tries again: otherwise
 /// an outage nobody came back after would stop time for good. A refused secret key does not pass by
 /// itself, so that one is not forgotten with time.
 /// </remarks>
@@ -50,7 +50,7 @@ public sealed class CaptchaCheckState
         }
     }
 
-    /// <summary>Forgets a failure: the captcha's settings were saved, so what failed may be gone.</summary>
+    /// <summary>Forgets a failure: the captcha's keys or step were changed, so what failed may be gone.</summary>
     public void Clear()
     {
         lock (_gate)

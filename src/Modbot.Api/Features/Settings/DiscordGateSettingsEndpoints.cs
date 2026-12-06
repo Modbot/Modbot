@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -204,6 +205,11 @@ public static class DiscordGateSettingsEndpoints
 
         var secret = newSecret is null ? secretBefore : protector.Protect(newSecret);
 
+        // Asked before the new values are written over the old. The card may send them as they are.
+        var captchaChanged = needsCaptcha != settings.DiscordGateNeedsCaptcha
+                             || !string.Equals(siteKey, settings.DiscordGateTurnstileSiteKey, StringComparison.Ordinal)
+                             || (newSecret is not null && !IsSavedSecret(protector, secretBefore, newSecret));
+
         // The secret key is a secret: the entry says it changed and never what it was.
         var change = new SettingsChange("discordGate")
             .Field("mode", settings.DiscordGateMode, mode)
@@ -266,12 +272,25 @@ public static class DiscordGateSettingsEndpoints
         await change.RecordAsync(http, ct);
         await transaction.CommitAsync(ct);
 
-        // The keys or the step were saved: what failed before may be put right, and the next answer
+        // The keys or the step changed: what failed before may be put right, and the next answer
         // says whether it is.
-        if (body.NeedsCaptcha is not null || body.TurnstileSiteKey is not null || newSecret is not null)
+        if (captchaChanged)
             captchaCheck.Clear();
 
         return Results.Ok(View(settings));
+    }
+
+    /// <summary>Whether this is the secret already saved. One that cannot be read counts as another.</summary>
+    private static bool IsSavedSecret(ISecretProtector protector, string? saved, string secret)
+    {
+        try
+        {
+            return saved is not null && string.Equals(protector.Unprotect(saved), secret, StringComparison.Ordinal);
+        }
+        catch (Exception e) when (e is CryptographicException or FormatException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

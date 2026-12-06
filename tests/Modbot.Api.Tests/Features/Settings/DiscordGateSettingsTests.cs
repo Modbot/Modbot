@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Modbot.Api.Features.Settings;
+using Modbot.Core.Captcha;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.TestSupport;
@@ -149,6 +150,42 @@ public class DiscordGateSettingsTests
         var cleared = await host.SendJsonAsync(
             HttpMethod.Put, Path, Update(turnstileSiteKey: "", mode: "watch"), cookie, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, cleared.StatusCode);
+    }
+
+    [Fact]
+    public async Task ARememberedCaptchaFailure_GoesOnlyWhenTheKeysOrTheStepChange()
+    {
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await using var host = await ApiTestHost.StartAsync(_db);
+        var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
+        await SetPublicAddressAsync(host, "https://modbot.example.com");
+        var state = host.Services.GetRequiredService<CaptchaCheckState>();
+
+        async Task SaveAsync(object update)
+            => Assert.Equal(HttpStatusCode.OK, (await host.SendJsonAsync(HttpMethod.Put, Path, update, cookie, Ct)).StatusCode);
+
+        void Fail() => state.Report(CaptchaResult.CheckFailed, host.Clock.UtcNow);
+
+        await SaveAsync(Update(true, "site-key", "turnstile-secret"));
+
+        // Saved as they are, with the keys sent again: still failing.
+        Fail();
+        await SaveAsync(Update(true, "site-key", "turnstile-secret"));
+        await SaveAsync(Update(true, "site-key"));
+        await SaveAsync(Update());
+        await SaveAsync(Update(removeAfterMinutes: 60));
+        Assert.True(state.IsFailing(host.Clock.UtcNow));
+
+        await SaveAsync(Update(true, "other-site-key"));
+        Assert.False(state.IsFailing(host.Clock.UtcNow));
+
+        Fail();
+        await SaveAsync(Update(true, "other-site-key", "other-secret"));
+        Assert.False(state.IsFailing(host.Clock.UtcNow));
+
+        Fail();
+        await SaveAsync(Update(false));
+        Assert.False(state.IsFailing(host.Clock.UtcNow));
     }
 
     [Fact]
