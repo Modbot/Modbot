@@ -333,8 +333,7 @@ export function CalendarEventForm({
 
   const body = (draft: boolean): CalendarEventInput => ({
     ...input,
-    // The form has no box for the event's own title and description: each place's words are typed on its
-    // tab, and the server's (which it asks for) come from them.
+    // The event's own title and description are the Shared info boxes; blank, the first place's words stand in.
     ...sharedNow(),
     // What the chip shows is what is saved, a new event's starting tick included.
     publishToGoogle: isNew ? googleTicked(input, roleIds, ready, true) : input.publishToGoogle,
@@ -756,7 +755,7 @@ export function CalendarEventForm({
     const keys = OWN_TEXT[place]
 
     const field = (key: OwnKey, isTitle: boolean): CardField => {
-      // No shared title or description box: each place holds only its own words.
+      // The box holds the place's own words; the Shared info boxes hold the event's.
       const value = input[key] ?? ''
 
       return {
@@ -969,6 +968,30 @@ export function CalendarEventForm({
             <div className="flex min-w-0 flex-col gap-4">
               {template && <Field label="Name" value={templateName} onChange={setTemplateName} />}
               {insertRows}
+
+              <div className="flex min-w-0 flex-col gap-1" style={{ fontSize: 'var(--text-small)' }}>
+                <span className="text-muted-foreground">Title</span>
+                <FillInText
+                  label="Title"
+                  links={false}
+                  value={input.title}
+                  onChange={(v) => set('title', v)}
+                  onActive={(insert) => setPutFillIn({ insert })}
+                />
+              </div>
+              <div className="flex min-w-0 flex-col gap-1" style={{ fontSize: 'var(--text-small)' }}>
+                <span className="text-muted-foreground">Description</span>
+                <FillInText
+                  multiline
+                  label="Description"
+                  value={input.description}
+                  onChange={(v) => set('description', v)}
+                  onActive={(insert) => {
+                    setPutFillIn({ insert })
+                    setPutLink({ insert })
+                  }}
+                />
+              </div>
 
               {!dated && categoryChoices.length > 0 && (
                 <Section title="Categories">

@@ -111,6 +111,10 @@ test('an event with no title is sent the first place’s words, the places switc
   assert.deepEqual(sharedWords(typed, []), { title: 'VRChat night', description: 'Come along' })
 })
 
+test('an event named in Shared info with no place switched on keeps its title and description', () => {
+  assert.deepEqual(sharedWords(event, []), { title: 'Movie night', description: 'Bring snacks' })
+})
+
 test('blank words in a place are not words, and no words anywhere stay blank for the server to refuse', () => {
   assert.deepEqual(sharedWords({ ...blank, vrChatTitle: '   ', googleTitle: 'Google night' }, ['vrchat', 'googleCalendar']), {
     title: 'Google night',

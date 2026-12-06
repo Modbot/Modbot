@@ -45,9 +45,9 @@ export function textShown(input: Pick<CalendarEventInput, OwnKey | 'title' | 'de
 }
 
 /**
- * The event's own title and description, which the form has no box for but the server asks for (an
- * event needs a title, and a place with no words of its own is sent these). They stay what the event
- * has while it has words; else they are the first place's own words, the places switched on first, in
+ * The event's own title and description, the Shared info boxes, which the server asks for (an event
+ * needs a title, and a place with no words of its own is sent these). They stay what the event has
+ * while it has words; else they are the first place's own words, the places switched on first, in
  * the tabs' order. A place that is on and has none gets those words, so no place is left with a blank.
  */
 export function sharedWords(
