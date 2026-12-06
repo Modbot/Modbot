@@ -206,6 +206,7 @@ function EventBody({
                   Open
                 </a>
               )}
+              {row?.note && <span className="text-muted-foreground">{row.note}</span>}
               {row && state === 'failed' && <PlaceProblems place={row} />}
               {row?.canTryAgain && state === 'failed' && manage && (
                 <TryAgainButton send={() => calendarApi.tryAgain(event.id, place)} onDone={manage} />

@@ -67,7 +67,14 @@ public sealed record CalendarGoogleResult(CalendarGoogleOutcome Outcome, int Cal
 /// when no place holds it as changed (<see cref="CalendarDates.CanForget"/>).
 /// </para>
 /// <para>
-/// Changes made on Google are never read back: Modbot's next write replaces them.
+/// <strong>Changes made on Google come back</strong> (see <see cref="CalendarGoogleRead"/>): once a minute
+/// at most the calendar's changes are read, and before every update the one event is read, and each is
+/// compared with what Google held the last time (<see cref="CalendarEventPlace.GoogleSeenTitle"/> and
+/// its neighbours). A new title or time on Google, which Modbot did not also change, is copied onto
+/// the event. Where both changed, and for everything else Modbot sends (description, world, colour,
+/// busy or free, repeat, time zone, one date of a series), Modbot wins and writes its own back, and
+/// the event says so (<see cref="CalendarEventPlace.GoogleNote"/>). An event deleted on Google is made
+/// again.
 /// </para>
 /// </remarks>
 public sealed class CalendarGooglePublisher
@@ -100,6 +107,21 @@ public sealed class CalendarGooglePublisher
     /// until the next good Check, not until the event changes (§3.7).
     /// </summary>
     public const string NotAllowedFingerprint = "not-allowed";
+
+    /// <summary>
+    /// The store marker for an event that Google holds differently from Modbot in a way Modbot does
+    /// not take in: written again, as Modbot has it, at the next update.
+    /// </summary>
+    public const string OverruledFingerprint = "overruled";
+
+    /// <summary>How soon after one read of Google's changes the next may start.</summary>
+    public static readonly TimeSpan ReadEvery = TimeSpan.FromMinutes(1);
+
+    /// <summary>How far before the newest change seen a read starts again, so a late-appearing change is not missed.</summary>
+    public static readonly TimeSpan ReadOverlap = TimeSpan.FromMinutes(2);
+
+    /// <summary>The most pages of changes one pass reads.</summary>
+    public const int MostReadPages = 3;
 
     /// <summary>What a place says when the id Modbot picked is somebody else's event.</summary>
     public const string TakenError = "The calendar already has another event with this id.";
@@ -138,6 +160,15 @@ public sealed class CalendarGooglePublisher
 
     /// <summary>Events made anew with the next id this pass, after Google had deleted them. Once a pass each.</summary>
     private readonly HashSet<Guid> _madeAgain = [];
+
+    /// <summary>Events whose copy on Google was compared with Modbot's this pass, so it is not read again before a write.</summary>
+    private readonly HashSet<Guid> _compared = [];
+
+    /// <summary>Events found deleted on Google this pass, to be made again.</summary>
+    private readonly HashSet<Guid> _deletedOnGoogle = [];
+
+    /// <summary>Events that took a change in from Google this pass, for their facts.</summary>
+    private readonly List<(CalendarEvent Event, JsonObject Data)> _tookIn = [];
 
     /// <summary>Whether the calendar in Settings answered a read this pass: null until asked.</summary>
     private bool? _calendarThere;
@@ -217,6 +248,10 @@ public sealed class CalendarGooglePublisher
 
         // What each place said before this pass, so a change of state writes its fact.
         var was = places.ToDictionary(p => p.Key, p => (p.Value.State, OnGoogle: p.Value.SentFingerprint is not null));
+
+        // What was changed on Google comes first, so what is sent below already counts it.
+        if (!removing)
+            await ReadChangesAsync(events, places, ct).ConfigureAwait(false);
 
         foreach (var calendarEvent in events)
         {
@@ -331,6 +366,13 @@ public sealed class CalendarGooglePublisher
             return;
         }
 
+        // Found deleted on Google while Modbot still wants it there: made again at once.
+        if (wants == CalendarGoogleWants.There && _deletedOnGoogle.Contains(calendarEvent.Id))
+        {
+            await GoneOnGoogleAsync(calendarEvent, place, body, fingerprint, wants, ct).ConfigureAwait(false);
+            return;
+        }
+
         if (place.SentFingerprint == fingerprint)
         {
             // Google has this already. A failure of a later version, cleared by an edit back, is over.
@@ -351,6 +393,16 @@ public sealed class CalendarGooglePublisher
 
         if (place.SentFingerprint != AdoptedFingerprint && Settling(calendarEvent))
             return;
+
+        // Google's copy is looked at just before it is written over, so a change made there a moment
+        // ago is taken in, or overruled knowingly, and never lost unseen.
+        if (wants == CalendarGoogleWants.There
+            && place.SentFingerprint != AdoptedFingerprint
+            && !_compared.Contains(calendarEvent.Id)
+            && await ReadBeforeWriteAsync(calendarEvent, place, body, fingerprint, wants, ct).ConfigureAwait(false))
+        {
+            return;
+        }
 
         await UpdateAsync(calendarEvent, place, body, fingerprint, wants, ct).ConfigureAwait(false);
     }
@@ -374,6 +426,7 @@ public sealed class CalendarGooglePublisher
         place.GoogleCalendarId = _calendarId;
         place.GoogleLink = null;
         place.SentFingerprint = null;
+        new CalendarGoogleSeen(null, null, null, null).WriteTo(place);
         place.State = CalendarPlaceStates.Waiting;
         place.FailedFingerprint = null;
         place.Error = null;
@@ -602,6 +655,9 @@ public sealed class CalendarGooglePublisher
 
         ForgetDates(calendarEvent);
 
+        place.GoogleNote = CalendarGoogleRead.MadeAgain;
+        place.GoogleNoteAt = _now;
+
         _log.Information("Google Calendar event for the event {EventId} was deleted on Google; it is made again", calendarEvent.Id);
         await InsertAsync(calendarEvent, place, body, fingerprint, nextTurn: true, ct).ConfigureAwait(false);
     }
@@ -761,6 +817,324 @@ public sealed class CalendarGooglePublisher
 
     /// <summary>The store marker for a delete from the calendar Modbot used before that is being tried again.</summary>
     public const string OldCalendarFingerprint = "old-calendar";
+
+    // ── Changes made on Google ───────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Reads the calendar's changes since the last read: at most once a minute and
+    /// <see cref="MostReadPages"/> pages a pass, each call counted in the pass's calls. Each change
+    /// that is one of Modbot's events, or one date of one, is compared with Modbot's copy.
+    /// </summary>
+    private async Task ReadChangesAsync(List<CalendarEvent> events, Dictionary<Guid, CalendarEventPlace> places, CancellationToken ct)
+    {
+        if (_settings.GoogleReadAt is { } last && _now - last < ReadEvery)
+            return;
+
+        var ofGoogle = new Dictionary<string, (CalendarEvent Event, CalendarEventPlace Place)>(StringComparer.Ordinal);
+
+        foreach (var calendarEvent in events)
+        {
+            if (places.TryGetValue(calendarEvent.Id, out var place) && CanCompare(calendarEvent, place) && place.ExternalId is { } id)
+                ofGoogle[id] = (calendarEvent, place);
+        }
+
+        if (ofGoogle.Count == 0)
+            return;
+
+        var from = _settings.GoogleReadFrom ?? ofGoogle.Values.Min(v => v.Place.UpdatedAt) - ReadOverlap;
+        var newest = (DateTimeOffset?)null;
+        string? pageToken = null;
+
+        for (var page = 0; page < MostReadPages; page++)
+        {
+            var since = from;
+            var token = pageToken;
+            var answer = await CallAsync(
+                accessToken => _google.ListChangesAsync(accessToken, _calendarId, since, token, ct), ct, laneProblems: false).ConfigureAwait(false);
+
+            // Nothing was asked, or the lane stopped: the read waits for the next pass that may call.
+            if (answer is not { } result)
+                return;
+
+            // A failed first page leaves the cursor where it was, so the changes in that window are read next time.
+            if (result.Value is not { } list)
+            {
+                if (page == 0)
+                    return;
+
+                break;
+            }
+
+            foreach (var item in (list["items"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                if (CalendarGoogleRead.UpdatedOf(item) is { } updated && (newest is not { } was || updated > was))
+                    newest = updated;
+
+                if (CalendarGoogleRead.TextOf(item["id"]) is not { } id)
+                    continue;
+
+                if (ofGoogle.TryGetValue(id, out var own))
+                    CompareWithGoogle(own.Event, own.Place, item);
+                else if (CalendarGoogleRead.TextOf(item["recurringEventId"]) is { } seriesId && ofGoogle.TryGetValue(seriesId, out var series))
+                    CompareDate(series.Event, series.Place, item);
+            }
+
+            pageToken = CalendarGoogleRead.TextOf(list["nextPageToken"]);
+
+            if (string.IsNullOrEmpty(pageToken))
+                break;
+        }
+
+        _settings.GoogleReadAt = _now;
+
+        var next = (newest ?? _now) - ReadOverlap;
+
+        if (next > from)
+            _settings.GoogleReadFrom = next;
+    }
+
+    /// <summary>
+    /// Whether Google's copy of the event is compared with Modbot's: it is on the calendar in
+    /// Settings, confirmed written, and wants to be there now. A finished or cancelled event, kept
+    /// only for history, takes nothing in.
+    /// </summary>
+    private bool CanCompare(CalendarEvent calendarEvent, CalendarEventPlace place) =>
+        place.State != CalendarPlaceStates.Removed
+        && place.ExternalId is not null
+        && place.SentFingerprint is not null
+        && place.SentFingerprint != AdoptedFingerprint
+        && string.Equals(place.GoogleCalendarId, _calendarId, StringComparison.Ordinal)
+        && CalendarGoogle.WantsOf(calendarEvent, _now) == CalendarGoogleWants.There;
+
+    /// <summary>
+    /// Reads the one event from Google before it is written, and compares it. True when the write
+    /// must wait: a change came in (the next pass writes what is still left), or the event was
+    /// found deleted and is made again, or Google gave no answer.
+    /// </summary>
+    private async Task<bool> ReadBeforeWriteAsync(
+        CalendarEvent calendarEvent,
+        CalendarEventPlace place,
+        CalendarGoogleBody body,
+        string fingerprint,
+        CalendarGoogleWants wants,
+        CancellationToken ct)
+    {
+        var id = place.ExternalId!;
+        var answer = await CallAsync(token => _google.GetEventAsync(token, _calendarId, id, ct), ct).ConfigureAwait(false);
+
+        if (answer is not { } result)
+            return true;
+
+        if (result.Value is not { } found)
+        {
+            // Not there, or refused: the update that follows finds out which, and says so.
+            if (result.Failure?.Problem != GoogleProblem.Unavailable)
+                return false;
+
+            NoAnswer(place);
+            return true;
+        }
+
+        if (CalendarGoogleBody.IsCancelled(found))
+        {
+            await GoneOnGoogleAsync(calendarEvent, place, body, fingerprint, wants, ct).ConfigureAwait(false);
+            return true;
+        }
+
+        return CompareWithGoogle(calendarEvent, place, found);
+    }
+
+    /// <summary>
+    /// Compares Google's copy of an event with what Modbot has and last saw (see
+    /// <see cref="CalendarGoogleRead"/>). A new title or time that Modbot did not also change is
+    /// copied onto the event; anything else that differs is written over by Modbot's own, and the
+    /// event says so. True when something came in.
+    /// </summary>
+    private bool CompareWithGoogle(CalendarEvent calendarEvent, CalendarEventPlace place, JsonObject google)
+    {
+        _compared.Add(calendarEvent.Id);
+
+        if (CalendarGoogleBody.IsCancelled(google))
+        {
+            _deletedOnGoogle.Add(calendarEvent.Id);
+            return false;
+        }
+
+        var onGoogle = CalendarGoogleRead.SeenOf(google);
+        var seen = CalendarGoogleSeen.Of(place);
+
+        // Written before reading back began: what Google holds now is where it starts.
+        if (!seen.Known)
+        {
+            onGoogle.WriteTo(place);
+            return false;
+        }
+
+        var differs = CalendarGoogleRead.Compare(seen, onGoogle);
+
+        if (!differs.Any)
+            return false;
+
+        var body = CalendarGoogleBody.For(calendarEvent, _worldNames, _groupName);
+        var fingerprint = body.Fingerprint(_calendarId);
+        var pending = place.SentFingerprint != fingerprint;
+
+        // Modbot changed a field when what it would send now is not what Google last held.
+        var modbotTitle = pending && !string.Equals(body.Summary, seen.Title, StringComparison.Ordinal);
+        var modbotTime = pending && (body.StartsAt != seen.StartsAt || body.EndsAt != seen.EndsAt);
+
+        var overruled = differs.Rest || (differs.Title && modbotTitle) || (differs.Time && modbotTime);
+        var takeTitle = differs.Title && !modbotTitle;
+        var takeTime = differs.Time && !modbotTime;
+        string? newTitle = null;
+
+        if (takeTitle && (newTitle = CalendarGoogleRead.TitleIn(onGoogle.Title!)) is null)
+        {
+            takeTitle = false;
+            overruled = true;
+        }
+
+        if (takeTime && !CalendarGoogleRead.CanKeepTime(onGoogle, CalendarEndpoints.MaxLength))
+        {
+            takeTime = false;
+            overruled = true;
+        }
+
+        var before = CalendarEventFields.Of(calendarEvent);
+        var zoneBefore = CalendarRepeat.ZoneOf(calendarEvent);
+        var tookTitle = false;
+        var tookTime = false;
+
+        if (takeTitle)
+        {
+            var own = CalendarSiteText.OwnTitle(calendarEvent, CalendarSite.Google) is not null;
+            tookTitle = newTitle != (own ? calendarEvent.GoogleTitle : calendarEvent.Title);
+
+            if (own)
+                calendarEvent.GoogleTitle = newTitle;
+            else
+                calendarEvent.Title = newTitle!;
+
+            seen = seen with { Title = onGoogle.Title };
+        }
+
+        if (takeTime)
+        {
+            var starts = onGoogle.StartsAt!.Value.ToUniversalTime();
+            var ends = onGoogle.EndsAt!.Value.ToUniversalTime();
+            tookTime = starts != calendarEvent.StartsAt || ends != calendarEvent.EndsAt;
+
+            calendarEvent.StartsAt = starts;
+            calendarEvent.EndsAt = ends;
+            seen = seen with { StartsAt = onGoogle.StartsAt, EndsAt = onGoogle.EndsAt };
+        }
+
+        seen.WriteTo(place);
+
+        if (tookTitle || tookTime)
+        {
+            // Dates changed on their own in Modbot follow the series by day, as after an edit on the page.
+            if (tookTime)
+            {
+                CalendarDates.Rematch(calendarEvent, zoneBefore, _now);
+                calendarEvent.OccurrenceStartsAt = null;
+                CalendarTimeline.Advance(calendarEvent, _now);
+            }
+
+            calendarEvent.Version++;
+            calendarEvent.UpdatedAt = _now;
+
+            _tookIn.Add((calendarEvent, new JsonObject
+            {
+                ["title"] = calendarEvent.Title,
+                ["on"] = "google",
+                ["before"] = before,
+                ["after"] = CalendarEventFields.Of(calendarEvent),
+            }));
+
+            _log.Information("Took in a change made on Google to the event {EventId}", calendarEvent.Id);
+        }
+
+        if (overruled)
+        {
+            // Written again at the next update, as Modbot has it.
+            place.SentFingerprint = OverruledFingerprint;
+        }
+        else if ((tookTitle || tookTime) && !pending && !(tookTime && calendarEvent.Repeat != CalendarRepeats.None))
+        {
+            // Google already says what the event says now: nothing goes back. A moved repeating event
+            // is written once more, as its repeat rule may differ.
+            place.SentFingerprint = CalendarGoogleBody.For(calendarEvent, _worldNames, _groupName).Fingerprint(_calendarId);
+        }
+
+        if (CalendarGoogleRead.NoteOf(tookTitle, tookTime, overruled) is { } note)
+        {
+            place.GoogleNote = note;
+            place.GoogleNoteAt = _now;
+        }
+
+        return tookTitle || tookTime;
+    }
+
+    /// <summary>
+    /// One date of a series, changed on Google (moved, retitled or cancelled): Modbot's own is put
+    /// back. Only for a series that is written and not waiting to be written again, which sends its
+    /// dates again anyway.
+    /// </summary>
+    private void CompareDate(CalendarEvent calendarEvent, CalendarEventPlace place, JsonObject item)
+    {
+        if (calendarEvent.Repeat == CalendarRepeats.None
+            || place.State != CalendarPlaceStates.Published
+            || place.SentFingerprint != CalendarGoogleBody.For(calendarEvent, _worldNames, _groupName).Fingerprint(_calendarId)
+            || CalendarGoogleRead.TimeOf(item["originalStartTime"]) is not { } planned)
+        {
+            return;
+        }
+
+        var length = CalendarRepeat.LengthOf(calendarEvent);
+        var change = calendarEvent.DateChanges.FirstOrDefault(c => c.PlannedStartsAt == planned);
+
+        var probe = change ?? new CalendarDateChange
+        {
+            Id = Guid.CreateVersion7(),
+            EventId = calendarEvent.Id,
+            PlannedStartsAt = planned,
+            CreatedAt = _now,
+            UpdatedAt = _now,
+        };
+
+        if (IsOver(probe, length))
+            return;
+
+        var expected = CalendarGoogleBody.DateFor(calendarEvent, probe, _worldNames);
+        var cancelled = CalendarGoogleBody.IsCancelled(item);
+        var onGoogle = CalendarGoogleRead.SeenOf(item);
+
+        var same = expected.Kind == CalendarGoogleDateKind.Cancel
+            ? cancelled
+            : !cancelled
+                && onGoogle.Title == expected.Summary
+                && onGoogle.StartsAt == expected.StartsAt
+                && onGoogle.EndsAt == expected.EndsAt;
+
+        if (same)
+            return;
+
+        if (change is null)
+        {
+            calendarEvent.DateChanges.Add(probe);
+            change = probe;
+        }
+
+        // Sent again by the date step that follows, which finds Google's copy of the date and writes over it.
+        change.GoogleSentFingerprint = AgainFingerprint;
+        change.GoogleFailedFingerprint = null;
+        change.GoogleError = null;
+        change.GoogleErrorAt = null;
+
+        place.GoogleNote = CalendarGoogleRead.Replaced;
+        place.GoogleNoteAt = _now;
+    }
 
     // ── One date of a series (§3.5) ──────────────────────────────────────────────────────
 
@@ -961,6 +1335,10 @@ public sealed class CalendarGooglePublisher
         place.UpdatedAt = _now;
         _wrote = true;
 
+        // What Google holds now: the next change on its side is told from this.
+        if (answer is not null)
+            CalendarGoogleRead.SeenOf(answer).WriteTo(place);
+
         var length = CalendarRepeat.LengthOf(calendarEvent);
 
         if (fresh)
@@ -985,6 +1363,9 @@ public sealed class CalendarGooglePublisher
         place.SentFingerprint = null;
         place.GoogleCalendarId = null;
         place.GoogleLink = null;
+        place.GoogleNote = null;
+        place.GoogleNoteAt = null;
+        new CalendarGoogleSeen(null, null, null, null).WriteTo(place);
         place.FailedFingerprint = null;
         place.Error = null;
         place.ErrorAt = null;
@@ -1230,6 +1611,9 @@ public sealed class CalendarGooglePublisher
                     ct: ct).ConfigureAwait(false);
             }
         }
+
+        foreach (var (calendarEvent, data) in _tookIn)
+            await _facts.RecordAsync(FactType.PlannedEventChanged, calendarEvent, data, ct: ct).ConfigureAwait(false);
 
         foreach (var (calendarEvent, data) in _failures)
             await _facts.RecordAsync(FactType.PlannedEventPublishFailed, calendarEvent, data, ct: ct).ConfigureAwait(false);

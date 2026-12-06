@@ -164,6 +164,30 @@ public sealed class GoogleCalendarClient(IHttpClientFactory http)
         return GoogleResult<JsonObject?>.Ok(first);
     }
 
+    /// <summary>The most events one page of <see cref="ListChangesAsync"/> holds.</summary>
+    public const int ChangesPageSize = 100;
+
+    /// <summary>The fields of an event Modbot compares, asked for in <see cref="ListChangesAsync"/>.</summary>
+    private const string ChangeFields =
+        "items(id,status,updated,summary,description,location,colorId,transparency,recurrence,start,end,recurringEventId,originalStartTime),nextPageToken";
+
+    /// <summary>
+    /// <c>events.list</c> for what changed since <paramref name="changedSince"/>, oldest change first,
+    /// deleted events and one-date changes of a series included. The value is Google's answer: an
+    /// <c>items</c> array and, when more is waiting, a <c>nextPageToken</c> to pass back.
+    /// </summary>
+    public Task<GoogleResult<JsonObject>> ListChangesAsync(
+        string accessToken, string calendarId, DateTimeOffset changedSince, string? pageToken, CancellationToken ct)
+    {
+        var path = CalendarPath(calendarId) + "/events?orderBy=updated&showDeleted=true&singleEvents=false&maxResults="
+            + ChangesPageSize
+            + "&updatedMin=" + Uri.EscapeDataString(changedSince.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture))
+            + "&fields=" + Uri.EscapeDataString(ChangeFields)
+            + (pageToken is null ? string.Empty : "&pageToken=" + Uri.EscapeDataString(pageToken));
+
+        return SendAsync(HttpMethod.Get, accessToken, path, null, ct);
+    }
+
     /// <summary><c>calendars/{calendar}/events/{event}</c>, both escaped so each stays one path segment.</summary>
     public static string EventPath(string calendarId, string eventId)
     {

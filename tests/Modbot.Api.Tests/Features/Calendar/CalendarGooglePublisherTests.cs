@@ -38,6 +38,7 @@ public sealed class CalendarGooglePublisherTests(PostgresFixture db) : IDisposab
     private async Task SetUpAsync(Action<Modbot.Core.Data.Entities.Settings>? change = null)
     {
         _signIn = new GoogleSignIn(new OneHandlerClients(_google), _clock);
+        _google.Clock = () => _clock.UtcNow;
 
         var (json, rsa) = FakeGoogle.KeyFile();
         _rsa = rsa;
@@ -118,6 +119,14 @@ public sealed class CalendarGooglePublisherTests(PostgresFixture db) : IDisposab
         return await context.CalendarEventPlaces.AsNoTracking()
             .SingleOrDefaultAsync(p => p.EventId == id && p.Place == CalendarPlaces.Google, Ct);
     }
+
+    private async Task<CalendarEvent> EventAsync(Guid id)
+    {
+        await using var context = db.NewContext();
+        return await context.CalendarEvents.AsNoTracking().SingleAsync(x => x.Id == id, Ct);
+    }
+
+    private static string GoogleIdOf(CalendarEvent e) => GoogleEventIds.For(e.Id, 0);
 
     private async Task<Modbot.Core.Data.Entities.Settings> SettingsAsync()
     {
@@ -737,6 +746,274 @@ public sealed class CalendarGooglePublisherTests(PostgresFixture db) : IDisposab
         Assert.Equal(["POST"], Methods());
         Assert.Null((await SettingsAsync()).GoogleStoppedUntil);
         Assert.Equal(CalendarPlaceStates.Published, (await PlaceAsync(e.Id))!.State);
+    }
+
+    // ── Changes made on Google come back (issue #38) ─────────────────────────────────────
+
+    [Fact]
+    public async Task ATitleEditedOnGoogle_ComesIn_AndNothingIsSentBack()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync();
+        await PassAsync();
+
+        _google.EditOnGoogle(CalendarId, GoogleIdOf(e), g => g["summary"] = "Movie night: Friday cut");
+        _clock.Advance(CalendarGooglePublisher.ReadEvery + TimeSpan.FromSeconds(1));
+
+        await PassAsync();
+
+        Assert.Equal(["POST"], Methods());
+        Assert.Equal("Movie night: Friday cut", (await EventAsync(e.Id)).Title);
+
+        var place = await PlaceAsync(e.Id);
+        Assert.Equal(CalendarGoogleRead.TookTitle, place!.GoogleNote);
+        Assert.Equal("Movie night: Friday cut", place.GoogleSeenTitle);
+        Assert.Equal(CalendarPlaceStates.Published, place.State);
+
+        // Written once the next Modbot edit goes out, with the title that came in.
+        await EditAsync(e.Id, x => x.Description = "Bring snacks and a friend");
+        Settle();
+        await PassAsync();
+
+        Assert.Equal("Movie night: Friday cut", _google.Events[(CalendarId, GoogleIdOf(e))]["summary"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task ATitleChangedOnBothSides_KeepsModbotsAndWritesItBack_AndSaysItWasReplaced()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync();
+        await PassAsync();
+
+        await EditAsync(e.Id, x => x.Title = "Movie night, again");
+        _google.EditOnGoogle(CalendarId, GoogleIdOf(e), g => g["summary"] = "Film night");
+        Settle();
+
+        await PassAsync();
+
+        Assert.Equal(["POST", "PUT"], Methods());
+        Assert.Equal("Movie night, again", _google.Events[(CalendarId, GoogleIdOf(e))]["summary"]!.GetValue<string>());
+        Assert.Equal("Movie night, again", (await EventAsync(e.Id)).Title);
+        Assert.Equal(CalendarGoogleRead.Replaced, (await PlaceAsync(e.Id))!.GoogleNote);
+    }
+
+    [Fact]
+    public async Task ADescriptionEditedOnGoogle_IsWrittenBack_WithTheNote()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync();
+        await PassAsync();
+
+        var sent = _google.Events[(CalendarId, GoogleIdOf(e))]["description"]!.GetValue<string>();
+        _google.EditOnGoogle(CalendarId, GoogleIdOf(e), g => g["description"] = "Changed on Google");
+        _clock.Advance(CalendarGooglePublisher.ReadEvery + TimeSpan.FromSeconds(1));
+
+        await PassAsync();
+
+        Assert.Equal(["POST", "PUT"], Methods());
+        Assert.Equal(sent, _google.Events[(CalendarId, GoogleIdOf(e))]["description"]!.GetValue<string>());
+        Assert.Equal(CalendarGoogleRead.Replaced, (await PlaceAsync(e.Id))!.GoogleNote);
+        Assert.Equal("Movie night", (await EventAsync(e.Id)).Title);
+        Assert.Equal("Bring snacks", (await EventAsync(e.Id)).Description);
+    }
+
+    [Fact]
+    public async Task ATimeChangedOnGoogle_ComesIn_AndNothingIsSentBack()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync();
+        await PassAsync();
+
+        var starts = e.StartsAt.AddHours(1);
+        var ends = e.EndsAt.AddHours(1);
+
+        _google.EditOnGoogle(CalendarId, GoogleIdOf(e), g =>
+        {
+            g["start"]!["dateTime"] = starts.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+            g["end"]!["dateTime"] = ends.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        });
+
+        _clock.Advance(CalendarGooglePublisher.ReadEvery + TimeSpan.FromSeconds(1));
+        await PassAsync();
+
+        Assert.Equal(["POST"], Methods());
+
+        var now = await EventAsync(e.Id);
+        Assert.Equal(starts, now.StartsAt);
+        Assert.Equal(ends, now.EndsAt);
+
+        var place = await PlaceAsync(e.Id);
+        Assert.Equal(CalendarGoogleRead.TookTime, place!.GoogleNote);
+        Assert.Equal(starts, place.GoogleSeenStartsAt);
+    }
+
+    [Fact]
+    public async Task AnEventDeletedOnGoogle_IsMadeAgainAtOnce_WithTheNote()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync();
+        await PassAsync();
+
+        _google.DeleteOnGoogle(CalendarId, GoogleIdOf(e));
+        _clock.Advance(CalendarGooglePublisher.ReadEvery + TimeSpan.FromSeconds(1));
+
+        await PassAsync();
+
+        Assert.Equal(["POST", "POST"], Methods());
+
+        var place = await PlaceAsync(e.Id);
+        Assert.Equal(GoogleEventIds.For(e.Id, 1), place!.ExternalId);
+        Assert.Equal(CalendarPlaceStates.Published, place.State);
+        Assert.Equal(CalendarGoogleRead.MadeAgain, place.GoogleNote);
+        Assert.Equal("confirmed", _google.Events[(CalendarId, GoogleEventIds.For(e.Id, 1))]["status"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task TheCalendarsChangesAreReadOnceAMinuteAtMost()
+    {
+        await SetUpAsync();
+        await AddEventAsync();
+        await PassAsync();
+        Assert.Empty(_google.ChangeLists);
+
+        // Nothing to compare before the first write: the first read is the next pass.
+        await PassAsync();
+        Assert.Single(_google.ChangeLists);
+
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        await PassAsync();
+        Assert.Single(_google.ChangeLists);
+
+        _clock.Advance(TimeSpan.FromSeconds(31));
+        await PassAsync();
+        Assert.Equal(2, _google.ChangeLists.Count);
+
+        var uri = _google.ChangeLists[1].Uri.AbsoluteUri;
+        Assert.Contains("showDeleted=true", uri, StringComparison.Ordinal);
+        Assert.Contains("orderBy=updated", uri, StringComparison.Ordinal);
+        Assert.Contains("updatedMin=", uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnEventIsReadJustBeforeItIsWrittenOver_AndAChangeThatCameInMakesTheWriteWait()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync();
+        await PassAsync();
+        await PassAsync();
+
+        // Changed on Google after the last read, and in Modbot a moment later: the read before the
+        // write finds it, so it is taken in and never written over unseen.
+        _google.EditOnGoogle(CalendarId, GoogleIdOf(e), g => g["summary"] = "Film night");
+        await EditAsync(e.Id, x => x.Description = "Bring snacks and a friend");
+        Settle();
+
+        await PassAsync();
+
+        Assert.Equal(["POST", "GET"], Methods());
+        Assert.Equal("Film night", (await EventAsync(e.Id)).Title);
+        Assert.Equal(CalendarGoogleRead.TookTitle, (await PlaceAsync(e.Id))!.GoogleNote);
+
+        // The next pass sends what is left of Modbot's edit, with the title that came in.
+        Settle();
+        await PassAsync();
+
+        Assert.Equal(["POST", "GET", "GET", "PUT"], Methods());
+
+        var written = _google.Events[(CalendarId, GoogleIdOf(e))];
+        Assert.Equal("Film night", written["summary"]!.GetValue<string>());
+        Assert.Contains("Bring snacks and a friend", written["description"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AFailedListOfChanges_KeepsTheReadPlace_AndTheEditIsTakenInOnTheNextRead()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync();
+        await PassAsync();
+        await PassAsync();
+
+        var before = await SettingsAsync();
+        Assert.NotNull(before.GoogleReadFrom);
+
+        _google.EditOnGoogle(CalendarId, GoogleIdOf(e), g => g["summary"] = "Movie night: Friday cut");
+        _google.Answer = (method, call) =>
+            method == HttpMethod.Get && call.EventId is null ? FakeGoogle.Error(HttpStatusCode.ServiceUnavailable, "backendError") : null;
+
+        _clock.Advance(CalendarGooglePublisher.ReadEvery + TimeSpan.FromSeconds(1));
+        await PassAsync();
+
+        var failed = await SettingsAsync();
+        Assert.Equal(before.GoogleReadFrom, failed.GoogleReadFrom);
+        Assert.Equal(before.GoogleReadAt, failed.GoogleReadAt);
+        Assert.Equal("Movie night", (await EventAsync(e.Id)).Title);
+
+        _google.Answer = null;
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await PassAsync();
+
+        Assert.Equal("Movie night: Friday cut", (await EventAsync(e.Id)).Title);
+        Assert.Equal(CalendarGoogleRead.TookTitle, (await PlaceAsync(e.Id))!.GoogleNote);
+    }
+
+    [Fact]
+    public async Task ALimitOnTheListOfChanges_StopsTheLane_AndNothingIsWritten()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync();
+        await PassAsync();
+
+        _google.Answer = (method, call) =>
+            method == HttpMethod.Get && call.EventId is null ? FakeGoogle.Error((HttpStatusCode)429, "rateLimitExceeded") : null;
+
+        await EditAsync(e.Id, x => x.Title = "Movie night, again");
+        Settle();
+
+        var result = await PassAsync();
+
+        Assert.Equal(CalendarGoogleOutcome.Stopped, result.Outcome);
+        Assert.Single(_google.ChangeLists);
+        Assert.Equal(["POST"], Methods());
+        Assert.Equal(_clock.UtcNow + GoogleErrors.LimitStop, (await SettingsAsync()).GoogleStoppedUntil);
+
+        // Never tried again before the stop ends.
+        var requests = _google.Requests.Count;
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        await PassAsync();
+        Assert.Equal(requests, _google.Requests.Count);
+    }
+
+    [Fact]
+    public async Task OneDateOfASeriesMovedOnGoogle_IsPutBackAsModbotHasIt()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync(x => x.Repeat = CalendarRepeats.Weekly);
+        await PassAsync();
+
+        var second = e.StartsAt.AddDays(7);
+        _google.ChangeDateOnGoogle(CalendarId, GoogleIdOf(e), second, date =>
+        {
+            date["start"] = new JsonObject { ["dateTime"] = second.AddHours(1).ToString("O", System.Globalization.CultureInfo.InvariantCulture) };
+            date["end"] = new JsonObject { ["dateTime"] = second.AddHours(3).ToString("O", System.Globalization.CultureInfo.InvariantCulture) };
+        });
+
+        // Seen in the list; put back by the date step once the row has settled.
+        await PassAsync();
+        Assert.Empty(_google.InstanceWrites);
+        Assert.Equal(CalendarGoogleRead.Replaced, (await PlaceAsync(e.Id))!.GoogleNote);
+
+        Settle();
+        await PassAsync();
+
+        var (_, instanceId, body) = Assert.Single(_google.InstanceWrites);
+        Assert.StartsWith(GoogleIdOf(e) + "_", instanceId, StringComparison.Ordinal);
+        Assert.Equal("Movie night", body["summary"]!.GetValue<string>());
+        Assert.Equal(second, DateTimeOffset.Parse(body["start"]!["dateTime"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(second.AddHours(2), DateTimeOffset.Parse(body["end"]!["dateTime"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture));
+
+        // Nothing of Modbot's own about that date: the row is forgotten once Google has it back.
+        await using var after = db.NewContext();
+        Assert.False(await after.CalendarDateChanges.AnyAsync(c => c.EventId == e.Id, Ct));
     }
 
     private async Task AddDateChangeAsync(Guid id, DateTimeOffset planned, Action<CalendarDateChange> change)
