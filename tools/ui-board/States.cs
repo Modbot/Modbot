@@ -9,8 +9,12 @@ namespace Modbot.UiBoard;
 /// </summary>
 internal sealed record Position(string Id, string Name, string? Was = null, bool Reserve = true);
 
-/// <summary>One thing about a row that can be in several states. <paramref name="Group"/> is the part of the page it changes.</summary>
-internal sealed record Switch(string Id, string Name, string Group, IReadOnlyList<Position> Positions);
+/// <summary>
+/// One thing about a row that can be in several states. <paramref name="Group"/> is the part of the page it changes.
+/// <paramref name="Card"/> is the heading of the card it changes in a whole-page picture, as the layout file names it: in the
+/// enlarged view the switch hangs beside that card. With none, or none by that name in the picture, it stays in the header.
+/// </summary>
+internal sealed record Switch(string Id, string Name, string Group, IReadOnlyList<Position> Positions, string? Card = null);
 
 /// <summary>One position of one switch for one tile. <paramref name="Order"/> is its place among the row's positions.</summary>
 internal sealed record TileState(Tile Tile, Switch Switch, Position Position, int Order)

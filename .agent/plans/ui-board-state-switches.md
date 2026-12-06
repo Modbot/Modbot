@@ -110,6 +110,8 @@ from the layout files of the state's two pictures, the same way as the base pict
 | `Left` / `Right` | same as `[` `]`, in the enlarged view only (arrows scroll the page otherwise) |
 | `B`, `Esc` | as today |
 
+Changed by the owner, 2026-12-05 (set G): in the enlarged view Left and Right keep going from picture to picture; states step with `[` and `]` only, so the `Left` / `Right` row above no longer applies.
+
 No hint text on the screen (CLAUDE.md: controls, not explanations); the keys go in the README.
 
 ## 2. Pre-draw or on demand

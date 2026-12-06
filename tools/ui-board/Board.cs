@@ -45,7 +45,7 @@ internal static class Board
     private sealed record RowPosition(string Key, string Name, bool Removed = false, bool Reserve = true);
 
     /// <summary>One switch on a row's strip. <paramref name="Removed"/>: only the before pictures have it.</summary>
-    private sealed record RowSwitch(string Id, string Name, bool Removed, List<RowPosition> Positions);
+    private sealed record RowSwitch(string Id, string Name, bool Removed, List<RowPosition> Positions, string? Card = null);
 
     /// <summary>A file in the board folder while a draw is under way: left behind, the pictures and the manifest may not match.</summary>
     public const string Unfinished = "drawing.unfinished";
@@ -421,6 +421,7 @@ internal static class Board
                 id = s.Id,
                 name = s.Name,
                 removed = s.Removed,
+                card = s.Card,
                 positions = s.Positions.Select(p =>
                 {
                     var drawnIn = positions.GetValueOrDefault(p.Key) ?? [];
@@ -449,7 +450,7 @@ internal static class Board
     {
         var switches = (row.Switches ?? [])
             .Select(s => new RowSwitch(s.Id, s.Name, false,
-                [.. s.Positions.Select((p, i) => new RowPosition(i == 0 ? "" : $"{s.Id}/{p.Id}", p.Name, Reserve: p.Reserve))]))
+                [.. s.Positions.Select((p, i) => new RowPosition(i == 0 ? "" : $"{s.Id}/{p.Id}", p.Name, Reserve: p.Reserve))], s.Card))
             .ToList();
         var known = (row.Switches ?? []).SelectMany(s => s.Positions.Select(p => $"{s.Id}/{p.Id}")).ToHashSet();
 
@@ -753,9 +754,12 @@ internal static class Board
         #full { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; overflow: auto; background: rgba(0, 0, 0, 0.88); cursor: zoom-out; }
         #full[hidden] { display: none; }
         #full .bar { position: sticky; top: 0; left: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; align-self: flex-start; box-sizing: border-box; max-width: 100%; gap: 8px 24px; padding: 10px 24px; }
-        #full .bar:has(.group) { align-self: stretch; background: #101010; }
+        body:not([data-pull="off"]) #full .bar:has(.group) { align-self: stretch; background: #101010; }
         #full .strip { align-items: center; gap: 6px 20px; }
-        #full .middle { flex: none; margin: auto; padding: 0 80px 24px; }
+        #full .middle { position: relative; flex: none; margin: auto; padding: 0 80px 24px; }
+        /* A switch hung beside its card, on the picture's right edge. The rail takes no room; the picture's own padding does. */
+        #full .rail { position: absolute; top: 0; left: 0; }
+        #full .pin { position: absolute; z-index: 1; }
         #full .name { margin: 0 0 8px; }
         #full img { display: block; max-width: none; }
         /* The arrow buttons stay at the middle of the edges while a tall picture scrolls; the right one keeps clear of the scroll bar. */
@@ -958,7 +962,7 @@ internal static class Board
           const head = holder.parentElement;
           if (list || !head.clientWidth || (head.clientWidth >= NARROW && head.offsetHeight <= TWO_LINES)) return;
           holder.classList.add('folded');
-          holder.replaceChildren(foldedChip(row));
+          holder.replaceChildren(foldedChip(row), toggle);
 
           // Its list stays inside the window.
           const menu = holder.querySelector('.menu');
@@ -1003,18 +1007,96 @@ internal static class Board
           });
         }
 
-        // The enlarged view has room for every position of every switch, so it has no lists to open.
+        // The cards of a whole-page picture by its address: a list, null when it has none, undefined while the file is on its way.
+        const layouts = new Map();
+
+        function cardsOf(src) {
+          const file = src.replace(/\.png(\?|$)/, '.layout.json$1');
+          if (layouts.has(file)) return layouts.get(file);
+          layouts.set(file, undefined);
+          fetch(file).then(r => r.ok ? r.json() : null).catch(() => null).then(cards => {
+            layouts.set(file, Array.isArray(cards) ? cards : null);
+            if (!document.getElementById('full').hidden) fullStrip();
+          });
+          return undefined;
+        }
+
+        // The enlarged view has room for every position of every switch, so it has no lists to open. A switch that names a card
+        // of the picture on show hangs beside that card as its chip; the others stay here, every position in sight.
         function fullStrip() {
-          const holder = document.querySelector('#full .strip');
+          const full = document.getElementById('full');
+          const middle = full.querySelector('.middle');
+          const holder = full.querySelector('.strip');
           const row = figureOf(fullTile)?.closest('.row[data-row]');
+          const img = middle.querySelector(`.pictures .${state.when === 'before' ? 'before' : 'now'} img:not(.space)`);
+          const named = row ? statesOf(row).switches.filter(s => s.card && img) : [];
+          const cards = named.length ? cardsOf(img.getAttribute('src')) : null;
+          const pins = named.flatMap(sw => { const card = cards?.find(c => c.Name === sw.card); return card ? [{ sw, card }] : []; });
+          // Until the layout file is in, those switches wait, so they do not flash in the header.
+          const away = new Set(cards === undefined ? named.map(s => s.id) : pins.map(p => p.sw.id));
+
           holder.dataset.row = row?.dataset.row ?? '';
-          holder.replaceChildren(...(row ? groups(row) : []));
+          holder.replaceChildren(...(row ? groups(row).filter(g => !away.has(g.dataset.switch)) : []));
+          middle.querySelector('.rail')?.remove();
+          middle.style.paddingRight = '';
+          if (!pins.length) return;
+
+          // A picture not yet loaded has no size to place them by.
+          if (!img.naturalHeight) { img.addEventListener('load', fullStrip, { once: true }); return; }
+          const rail = make('div', 'rail');
+          for (const { sw, card } of pins.sort((a, b) => a.card.Y - b.card.Y)) {
+            const pin = make('div', 'pin strip');
+            pin.dataset.row = row.dataset.row;
+            pin.dataset.top = card.Y;
+            pin.dataset.bottom = card.Y + card.Height;
+            pin.append(chip(row, sw));
+            rail.append(pin);
+          }
+          middle.append(rail);
+
+          // The card rectangles are in the picture's pixels; the picture is shown at its own size or near it.
+          const at = middle.getBoundingClientRect();
+          const shown = img.getBoundingClientRect();
+          const scale = shown.height / img.naturalHeight;
+          const left = shown.right - at.left + 10;
+          for (const pin of rail.children) {
+            pin.style.left = left + 'px';
+            pin.dataset.top = shown.top - at.top + pin.dataset.top * scale;
+            pin.dataset.bottom = shown.top - at.top + pin.dataset.bottom * scale;
+          }
+          middle.style.paddingRight = Math.max(80, Math.max(...[...rail.children].map(p => p.offsetWidth)) + 24) + 'px';
+          placePins();
+        }
+
+        // Each switch level with its card's top, held inside the view while its card is, and pushed down from the one above.
+        function placePins() {
+          const full = document.getElementById('full');
+          const rail = full.querySelector('.rail');
+          if (!rail) return;
+          const at = full.querySelector('.middle').getBoundingClientRect();
+          const free = full.querySelector('.bar').getBoundingClientRect().bottom + 6;
+          let floor = -Infinity;
+          for (const pin of rail.children) {
+            const high = at.top + Number(pin.dataset.top);
+            const low = at.top + Number(pin.dataset.bottom) - pin.offsetHeight;
+            const y = Math.max(floor, high, Math.min(Math.max(high, free), low));
+            pin.style.top = (y - at.top) + 'px';
+            floor = y + pin.offsetHeight + 4;
+          }
+        }
+
+        document.getElementById('full').addEventListener('scroll', placePins);
+
+        // A list that opens or closes on a pinned switch is in the enlarged view too.
+        function redraw(row) {
+          strip(row);
+          if (!document.getElementById('full').hidden && figureOf(fullTile)?.closest('.row') === row) fullStrip();
         }
 
         function closeMenu() {
           const row = openMenu && rowOf(openMenu.row);
           openMenu = null;
-          if (row) strip(row);
+          if (row) redraw(row);
         }
 
         function pick(id, key) {
@@ -1037,7 +1119,7 @@ internal static class Board
             state.rowLists[id] = !listOn(row);
             openMenu = null;
             save();
-            strip(row);
+            redraw(row);
             return;
           }
 
@@ -1046,7 +1128,7 @@ internal static class Board
           if (!sw) return;
           if (sw.id === ALL || listed(sw)) {
             openMenu = openMenu?.row === id && openMenu.id === sw.id ? null : { row: id, id: sw.id };
-            strip(row);
+            redraw(row);
             return;
           }
           const other = sw.positions[1];
@@ -1074,7 +1156,8 @@ internal static class Board
           if (e.timeStamp - turned < 80) return; // a touchpad sends a stream of these
           turned = e.timeStamp;
 
-          const row = chip.closest('.row');
+          const row = chip.closest('.row') ?? rowOf(chip.closest('.strip')?.dataset.row);
+          if (!row) return;
           const sw = chip.dataset.switch ? switchOf(row, chip.dataset.switch) : null;
           const keys = sw
             ? [...(sw.removed ? [''] : []), ...sw.positions.filter(p => !p.drawing).map(p => p.key)]
@@ -1092,7 +1175,6 @@ internal static class Board
         function fill() {
           const box = document.querySelector('#full .pictures');
           box.replaceChildren();
-          fullStrip();
           document.querySelector('#full .name').textContent = figureOf(fullTile)?.closest('.slot').dataset.name ?? '';
 
           for (const when of ['before', 'now']) {
@@ -1105,6 +1187,9 @@ internal static class Board
             if (picture) item.append(picture.cloneNode(true));
             box.append(item);
           }
+
+          // After the pictures, which the switches hung beside their cards are placed by.
+          fullStrip();
         }
 
         // The previous (-1) or next (1) picture of the open tab, in the order the tiles show; those the colours choice hides are skipped.
@@ -1247,7 +1332,7 @@ internal static class Board
           }
           else if (pull) { state.pull = !state.pull; save(); show(); }
           else if (keepBefore) saveBefore();
-          else if (picture) { fullTile = picture.closest('figure').dataset.id.replace(/^before\//, ''); fill(); full.hidden = false; }
+          else if (picture) { fullTile = picture.closest('figure').dataset.id.replace(/^before\//, ''); full.hidden = false; fill(); }
         });
 
         document.addEventListener('input', e => {
@@ -1262,7 +1347,7 @@ internal static class Board
           if (holder) preload(holder);
         });
 
-        window.addEventListener('resize', () => { for (const row of document.querySelectorAll('.row[data-row]')) strip(row); });
+        window.addEventListener('resize', () => { for (const row of document.querySelectorAll('.row[data-row]')) strip(row); placePins(); });
 
         document.addEventListener('keydown', e => {
           if (openMenu && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -1277,7 +1362,8 @@ internal static class Board
             e.preventDefault();
             step(e.key === 'ArrowLeft' ? -1 : 1);
           }
-          else if (e.ctrlKey || e.altKey || e.metaKey || typing(e.target)) return;
+          // AltGr types [ and ] on some layouts, and Windows reports it as Ctrl and Alt together.
+          else if (((e.ctrlKey || e.altKey) && !(e.ctrlKey && e.altKey && (e.key === '[' || e.key === ']'))) || e.metaKey || typing(e.target)) return;
           else if ((e.key === 'b' || e.key === 'B') && !e.repeat) {
             state.when = state.when === 'now' ? 'before' : 'now';
             save();
