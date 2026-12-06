@@ -131,8 +131,11 @@ public static class CalendarGoogleRead
 
         var title = googleTitle.Trim();
 
-        if (title.StartsWith(CalendarGoogle.CancelledTitle, StringComparison.Ordinal))
-            title = title[CalendarGoogle.CancelledTitle.Length..].Trim();
+        // The prefix is matched without its space: the trim above took off a title that is only the prefix.
+        var prefix = CalendarGoogle.CancelledTitle.Trim();
+
+        if (title.StartsWith(prefix, StringComparison.Ordinal))
+            title = title[prefix.Length..].Trim();
 
         return title.Length is > 0 and <= CalendarEvent.MaxTitleLength ? title : null;
     }
