@@ -205,10 +205,12 @@ public sealed class JoinGate
             entry.Pending = member.Member?.IsPending ?? false;
 
             // When the server asked Modbot to lock new members itself, the lock role goes on now.
-            if (settings is { Mode: DiscordGateModes.On, PutsOnLockRole: true, LockRoleId: { } lockRole }
-                && member.Member?.RoleIds.Contains(lockRole, StringComparer.Ordinal) != true)
+            if (settings is { Mode: DiscordGateModes.On, PutsOnLockRole: true, LockRoleId: { } lockRole })
             {
-                entry.Problem = await PutOnLockRoleAsync(gateway, settings, member.UserId, lockRole, ct).ConfigureAwait(false);
+                if (member.Member?.RoleIds.Contains(lockRole, StringComparer.Ordinal) == true)
+                    _state.LockRoleWentOn(entry.Id, _clock.UtcNow);
+                else
+                    await PutOnLockRoleAsync(gateway, settings, entry, ct).ConfigureAwait(false);
             }
 
             await _db.SaveChangesAsync(ct).ConfigureAwait(false);
@@ -271,12 +273,17 @@ public sealed class JoinGate
         var lockRole = System.Text.Json.JsonSerializer.Serialize(new[] { settings.LockRoleId });
         var lockOnly = settings.MemberRoleId is null;
         var settled = now - LockRoleSettle;
+
+        // A row whose lock role never went on is not let in for lacking it (see LockRoleWaitingToGoOn);
+        // its problem says so, and that is all a query can see of it.
+        var putsOn = settings.PutsOnLockRole;
         var waiting = await _db.DiscordGateEntries.AsNoTracking()
             .Where(e => e.GuildId == guildId && e.ClosedAt == null && !e.WatchOnly && e.WelcomedAt == null
                         && !_db.DiscordMembers.Any(m => m.GuildId == guildId && m.UserId == e.DiscordUserId
                                                         && (m.LeftAt != null
                                                             || (!lockOnly && EF.Functions.JsonContains(m.Roles, memberRole))
-                                                            || (lockOnly && e.JoinedAt <= settled && !EF.Functions.JsonContains(m.Roles, lockRole)))))
+                                                            || (lockOnly && e.JoinedAt <= settled && !EF.Functions.JsonContains(m.Roles, lockRole)
+                                                                && !(putsOn && e.Problem != null && e.Problem.StartsWith(PutOnProblem))))))
             .OrderBy(e => e.JoinedAt)
             .Select(e => new { e.Id, e.DiscordUserId })
             .FirstOrDefaultAsync(ct)
@@ -391,7 +398,18 @@ public sealed class JoinGate
                 continue;
             }
 
-            if (member is not null && LetInAlready(settings, member.Roles, entry.JoinedAt, now))
+            // A lock role that never went on says nothing about the person: try it again, spaced by
+            // the hold for refused role changes, and until it is on do not count them as let in for
+            // lacking it. The row's problem stays in the list meanwhile.
+            if (LockRoleWaitingToGoOn(settings, entry)
+                && !await PutOnLockRoleAgainAsync(gateway, settings, entry, member?.Roles ?? "[]", now, ct).ConfigureAwait(false)
+                && IsPutOnProblem(entry.Problem))
+            {
+                problem ??= entry.Problem;
+                roleBlocked = true;
+            }
+
+            if (member is not null && LetInAlready(settings, entry, member.Roles, now))
             {
                 await LetInInDiscordAsync(entry, ct).ConfigureAwait(false);
                 inDiscord++;
@@ -485,15 +503,17 @@ public sealed class JoinGate
 
             removalsThisHour--;
 
+            var lockNotOn = LockRoleWaitingToGoOn(settings, entry);
+
             // Read live, at the moment of removal: a member role given a second ago, staff, a bot
             // or the server's owner is never removed, whatever the stored list says.
             var removal = await gateway
-                .RemoveCheckedAsync(guildId, entry.DiscordUserId, RemovedReason, live => MayRemove(live, settings.MemberRoleId, settings.LockRoleId, exempt, done), ct)
+                .RemoveCheckedAsync(guildId, entry.DiscordUserId, RemovedReason, live => MayRemove(live, settings.MemberRoleId, settings.LockRoleId, exempt, done, lockNotOn), ct)
                 .ConfigureAwait(false);
 
             if (removal.Kept)
             {
-                if (removal.Member is { } live && IsLetIn(settings.MemberRoleId, settings.LockRoleId, live.RoleIds))
+                if (removal.Member is { } live && !lockNotOn && IsLetIn(settings.MemberRoleId, settings.LockRoleId, live.RoleIds))
                 {
                     await LetInInDiscordAsync(entry, ct).ConfigureAwait(false);
                     inDiscord++;
@@ -590,14 +610,22 @@ public sealed class JoinGate
             if (member?.LeftAt is not null)
                 return DiscordReply.Say(NotInServer);
 
-            if (member is not null && IsLetIn(settings.MemberRoleId, settings.LockRoleId, StoredRoles(member.Roles)))
+            var entry = await OpenEntryAsync(settings.GuildId, press.DiscordUserId, ct).ConfigureAwait(false);
+
+            // The gate's own rule for "already in": somebody the lock role never went on for, or went
+            // on for a moment ago, is not in for lacking it, so they do the steps.
+            if (member is not null
+                && (entry is null
+                    ? IsLetIn(settings.MemberRoleId, settings.LockRoleId, StoredRoles(member.Roles))
+                    : LetInAlready(settings, entry, member.Roles, _clock.UtcNow)))
+            {
                 return DiscordReply.Say(YoureIn);
+            }
 
             // Only somebody the gate saw join is at the gate. Anybody else -- in the server before it
             // went on, or whose member role a moderator took away -- gets in only when staff let them
             // in: Get in must never hand back a role that was taken away on purpose, and no clock
             // ever starts for somebody already in the server.
-            var entry = await OpenEntryAsync(settings.GuildId, press.DiscordUserId, ct).ConfigureAwait(false);
             if (entry is null)
                 return DiscordReply.Say(AskStaff);
 
@@ -987,6 +1015,7 @@ public sealed class JoinGate
         entry.Outcome = outcome;
         entry.ClosedByUserId = by;
         entry.Problem = null;
+        _state.ForgetLockRole(entry.Id);
     }
 
     /// <summary>
@@ -1168,22 +1197,85 @@ public sealed class JoinGate
         return false;
     }
 
-    /// <summary>Puts the lock role on a new member. The row's problem to keep when it did not go on, or null.</summary>
-    private async Task<string?> PutOnLockRoleAsync(IDiscordGateway gateway, GateSettings settings, string userId, string roleId, CancellationToken ct)
+    /// <summary>
+    /// Whether this row is waiting for the lock role to go on: the server asked Modbot to put it on,
+    /// there is no member role to look for instead, and it has not gone on yet. While it is, not
+    /// having the lock role says nothing about the person (it never went on), so they are not counted
+    /// as let in for lacking it.
+    /// </summary>
+    private bool LockRoleWaitingToGoOn(GateSettings settings, DiscordGateEntry entry)
+        => settings is { Mode: DiscordGateModes.On, PutsOnLockRole: true, LockRoleId: not null, MemberRoleId: null }
+           && !entry.WatchOnly
+           && _state.LockRoleOnSince(entry.Id) is null;
+
+    /// <summary>
+    /// Puts the lock role on a new member. True when it is on (or the person is gone). When not, the
+    /// row's problem says why and, but for the per-minute cap, the pass tries again after
+    /// <see cref="RoleRefusalHolds"/>; a Discord refusal also stops time counting against everybody,
+    /// as a refused member role does, because nobody can be held to a gate that never closed on them.
+    /// </summary>
+    private async Task<bool> PutOnLockRoleAsync(IDiscordGateway gateway, GateSettings settings, DiscordGateEntry entry, CancellationToken ct)
     {
-        if (!_state.TryRoleChange(_clock.UtcNow))
-            return "Could not put on the join gate's lock role: too many role changes this minute.";
+        var now = _clock.UtcNow;
+
+        if (!_state.TryRoleChange(now))
+        {
+            entry.Problem = PutOnProblem + ": too many role changes this minute.";
+            return false;
+        }
 
         var outcome = await gateway
-            .ChangeRoleAsync(settings.GuildId!, userId, roleId, add: true, LockedReason, ct)
+            .ChangeRoleAsync(settings.GuildId!, entry.DiscordUserId, settings.LockRoleId!, add: true, LockedReason, ct)
             .ConfigureAwait(false);
 
         if (outcome.Done || outcome.NotInServer)
-            return null;
+        {
+            _state.LockRoleWentOn(entry.Id, now);
 
-        return outcome.RoleGone
-            ? "The join gate's lock role does not exist any more."
-            : "Could not put on the join gate's lock role: " + (outcome.Error ?? "Discord refused.");
+            if (IsPutOnProblem(entry.Problem))
+                entry.Problem = null;
+
+            return true;
+        }
+
+        var why = outcome.RoleGone
+            ? PutOnProblem + ": it does not exist any more."
+            : PutOnProblem + ": " + (outcome.Error ?? "Discord refused.");
+
+        entry.Problem = why;
+        _state.LockRoleRefused(entry.Id, now);
+        _state.RoleRefused(why, now);
+        return false;
+    }
+
+    /// <summary>How a problem putting the lock role on starts, so the row's problem can be told from others.</summary>
+    private const string PutOnProblem = "Could not put on the join gate's lock role";
+
+    private static bool IsPutOnProblem(string? problem)
+        => problem is not null && problem.StartsWith(PutOnProblem, StringComparison.Ordinal);
+
+    /// <summary>
+    /// A pass finds a row whose lock role has not gone on. When the member list shows it on them, it
+    /// is; otherwise it is put on again, but no sooner than <see cref="RoleRefusalHolds"/> after
+    /// Discord refused it. True when the lock role is on now.
+    /// </summary>
+    private async Task<bool> PutOnLockRoleAgainAsync(
+        IDiscordGateway gateway, GateSettings settings, DiscordGateEntry entry, string storedRoles, DateTimeOffset now, CancellationToken ct)
+    {
+        if (StoredRoles(storedRoles).Contains(settings.LockRoleId!, StringComparer.Ordinal))
+        {
+            _state.LockRoleWentOn(entry.Id, now);
+
+            if (IsPutOnProblem(entry.Problem))
+                entry.Problem = null;
+
+            return true;
+        }
+
+        if (_state.LockRoleRefusedAt(entry.Id) is { } refused && now - refused < RoleRefusalHolds)
+            return false;
+
+        return await PutOnLockRoleAsync(gateway, settings, entry, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1276,12 +1368,14 @@ public sealed class JoinGate
     /// Somebody who still holds the lock role is not let in, so they count as people who never passed.
     /// </summary>
     /// <param name="stepsDone">They have done every step the gate asks for (a moderator's Remove passes false).</param>
-    public static bool MayRemove(DiscordMemberSnapshot live, string? memberRoleId, string? lockRoleId, Exemptions exempt, bool stepsDone = false)
+    /// <param name="lockRoleNotOn">The lock role Modbot was to put on never went on, so lacking it is not being let in.</param>
+    public static bool MayRemove(
+        DiscordMemberSnapshot live, string? memberRoleId, string? lockRoleId, Exemptions exempt, bool stepsDone = false, bool lockRoleNotOn = false)
     {
         ArgumentNullException.ThrowIfNull(live);
         ArgumentNullException.ThrowIfNull(exempt);
 
-        return !IsLetIn(memberRoleId, lockRoleId, live.RoleIds)
+        return !(IsLetIn(memberRoleId, lockRoleId, live.RoleIds) && !lockRoleNotOn)
                && !exempt.Covers(live.UserId, live.RoleIds, live.IsBot)
                && !(stepsDone && !live.IsPending);
     }
@@ -1301,12 +1395,33 @@ public sealed class JoinGate
     }
 
     /// <summary>
-    /// <see cref="IsLetIn"/> for a stored member, who joined at this time. With no member role to
-    /// look for, having no lock role counts only once <see cref="LockRoleSettle"/> has passed.
+    /// <see cref="IsLetIn"/> for a member as the stored list has them, counted from this time (the
+    /// join, or when the lock role last went on). With no member role to look for, having no lock
+    /// role counts only once <see cref="LockRoleSettle"/> has passed since. This is the one rule for
+    /// "already in", for the gate's own pass and for the welcome that waits for it.
     /// </summary>
-    private static bool LetInAlready(GateSettings settings, string storedRoles, DateTimeOffset joinedAt, DateTimeOffset now)
-        => IsLetIn(settings.MemberRoleId, settings.LockRoleId, StoredRoles(storedRoles))
-           && (settings.MemberRoleId is not null || now - joinedAt >= LockRoleSettle);
+    public static bool LetInAlready(
+        string? memberRoleId, string? lockRoleId, IReadOnlyCollection<string> roleIds, DateTimeOffset since, DateTimeOffset now)
+        => IsLetIn(memberRoleId, lockRoleId, roleIds)
+           && (memberRoleId is not null || now - since >= LockRoleSettle);
+
+    /// <summary>
+    /// <see cref="LetInAlready(string?, string?, IReadOnlyCollection{string}, DateTimeOffset, DateTimeOffset)"/>
+    /// for a gate row. Where the server has Modbot put the lock role on, a row it has not gone on for
+    /// is never let in for lacking it, and one it went on for only counts from then.
+    /// </summary>
+    private bool LetInAlready(GateSettings settings, DiscordGateEntry entry, string storedRoles, DateTimeOffset now)
+    {
+        // Only lock-only rows wait for the lock role, and for them missing is all "let in" would mean.
+        if (LockRoleWaitingToGoOn(settings, entry))
+            return false;
+
+        var since = entry.JoinedAt;
+        if (settings is { PutsOnLockRole: true } && _state.LockRoleOnSince(entry.Id) is { } on && on > since)
+            since = on;
+
+        return LetInAlready(settings.MemberRoleId, settings.LockRoleId, StoredRoles(storedRoles), since, now);
+    }
 
     private async Task LetInInDiscordAsync(DiscordGateEntry entry, CancellationToken ct)
     {

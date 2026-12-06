@@ -1380,6 +1380,140 @@ public class JoinGateTests
         Assert.Empty(gateway.RoleChanges);
     }
 
+    private static void LockRoleOnlyPutOn(Settings s)
+    {
+        LockRoleOnly(s);
+        s.DiscordGatePutsOnLockRole = true;
+    }
+
+    /// <summary>The stored member list's row for somebody, with these role ids (a JSON list).</summary>
+    private static async Task StoreMemberAsync(TestServices services, string userId, string roles)
+    {
+        await using var db = services.Database.NewContext();
+        var now = services.Clock.UtcNow;
+        var member = await db.DiscordMembers.FirstOrDefaultAsync(m => m.GuildId == Guild && m.UserId == userId, Ct);
+
+        if (member is null)
+        {
+            db.DiscordMembers.Add(new DiscordMember
+            {
+                GuildId = Guild,
+                UserId = userId,
+                Username = "newcomer",
+                DisplayName = "newcomer",
+                Roles = roles,
+                FirstSeenAt = now,
+                JoinedAt = now,
+                UpdatedAt = now,
+            });
+        }
+        else
+        {
+            member.Roles = roles;
+            member.UpdatedAt = now;
+        }
+
+        await db.SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task WithTheSwitchOn_ALockRoleThatCouldNotBePutOn_IsNotAPass_AndIsTriedAgainAfterTheHold()
+    {
+        await using var services = await SetUpAsync(_db, more: LockRoleOnlyPutOn);
+        var gateway = new FakeGateway { RoleError = "Missing Permissions" };
+        await JoinAsync(services, gateway, "3011");
+        await StoreMemberAsync(services, "3011", "[]");
+        Assert.Equal(1, gateway.RoleReasons.Count(r => r == JoinGate.LockedReason));
+
+        // Well past the settling time: no lock role on them, but it never went on, so not let in.
+        await MinutesAsync(services, gateway, 5);
+
+        var entry = await EntryAsync(services, "3011");
+        Assert.Null(entry.ClosedAt);
+        Assert.Null(entry.Outcome);
+        Assert.Contains("lock role", entry.Problem);
+        Assert.Contains("Missing Permissions", entry.Problem);
+        Assert.Empty(await services.FactsOfTypeAsync(FactType.DiscordGateLetIn, Ct));
+
+        // Not asked again inside the hold for refused role changes, asked once it has passed.
+        Assert.Equal(1, gateway.RoleReasons.Count(r => r == JoinGate.LockedReason));
+        await MinutesAsync(services, gateway, 6);
+        Assert.Equal(2, gateway.RoleReasons.Count(r => r == JoinGate.LockedReason));
+        Assert.Null((await EntryAsync(services, "3011")).ClosedAt);
+    }
+
+    [Fact]
+    public async Task WithTheSwitchOn_ALockRoleThatGoesOnAtALaterPass_ThenLetsTheGateWorkNormally()
+    {
+        await using var services = await SetUpAsync(_db, more: LockRoleOnlyPutOn);
+        var gateway = new FakeGateway { RoleError = "Missing Permissions" };
+        await JoinAsync(services, gateway, "3012");
+        await StoreMemberAsync(services, "3012", "[]");
+
+        await MinutesAsync(services, gateway, 9);
+        gateway.RoleError = null;
+        await MinutesAsync(services, gateway, 1);
+
+        // The retry put it on. The stored list has not caught up yet: that is not a pass either.
+        var change = Assert.Single(gateway.RoleChanges);
+        Assert.True(change.Added);
+        Assert.Equal(Lock, change.RoleId);
+        await MinutesAsync(services, gateway, 1);
+        var entry = await EntryAsync(services, "3012");
+        Assert.Null(entry.ClosedAt);
+        Assert.Null(entry.Problem);
+
+        // The list catches up, they press the buttons, and the gate takes the lock role away.
+        await StoreMemberAsync(services, "3012", $"[\"{Lock}\"]");
+        await PressAsync(services, gateway, "3012", JoinGateButtons.GetIn);
+        await PressAsync(services, gateway, "3012", JoinGateButtons.Agree);
+
+        Assert.Contains(gateway.RoleChanges, c => !c.Added && c.RoleId == Lock);
+        Assert.Equal(DiscordGateOutcomes.Passed, (await EntryAsync(services, "3012")).Outcome);
+    }
+
+    [Fact]
+    public async Task WithTheSwitchOff_ANewMemberWithNoLockRole_IsLetInOnceTheSettlingTimeHasPassed()
+    {
+        await using var services = await SetUpAsync(_db, more: LockRoleOnly);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "3013");
+        await StoreMemberAsync(services, "3013", "[]");
+
+        await MinutesAsync(services, gateway, 1);
+        Assert.Null((await EntryAsync(services, "3013")).ClosedAt);
+
+        await MinutesAsync(services, gateway, 2);
+
+        Assert.Empty(gateway.RoleChanges);
+        Assert.Equal(DiscordGateOutcomes.LetInInDiscord, (await EntryAsync(services, "3013")).Outcome);
+    }
+
+    [Fact]
+    public async Task WithTheSwitchOn_ALockRoleThatWentOn_ThenTakenAwayByAnotherBot_IsLetIn()
+    {
+        await using var services = await SetUpAsync(_db, more: LockRoleOnlyPutOn);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "3014");
+        await StoreMemberAsync(services, "3014", "[]");
+
+        await MinutesAsync(services, gateway, 3);
+
+        Assert.Equal(DiscordGateOutcomes.LetInInDiscord, (await EntryAsync(services, "3014")).Outcome);
+    }
+
+    [Fact]
+    public void ThePassAndTheWelcomeShareOneRuleForAlreadyIn()
+    {
+        var joined = new DateTimeOffset(2026, 9, 13, 12, 0, 0, TimeSpan.Zero);
+
+        // A member role is looked for at once; no lock role counts only after the settling time.
+        Assert.True(JoinGate.LetInAlready(Role, null, [Role], joined, joined));
+        Assert.False(JoinGate.LetInAlready(null, Lock, [], joined, joined.AddMinutes(1)));
+        Assert.True(JoinGate.LetInAlready(null, Lock, [], joined, joined + JoinGate.LockRoleSettle));
+        Assert.False(JoinGate.LetInAlready(null, Lock, [Lock], joined, joined.AddHours(1)));
+    }
+
     [Theory]
     [InlineData(Role, null, new[] { Role }, true)]
     [InlineData(Role, null, new string[0], false)]
