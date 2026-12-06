@@ -13215,7 +13215,7 @@
           "Discord"
         ],
         "summary": "List Discord member messages",
-        "description": "Messages in the server in settings, newest first. A deleted message is returned with `deletedAt` set and an edited one with `editedAt`; `text` is the text as it reads now. Pass `at` with a message id instead of `page` to get the page that message is on, which is what a link to one message opens. Needs Read Discord messages.\n\nNeeds the `ReadDiscordMessages` permission.",
+        "description": "Messages in the server in settings, newest first. A deleted message is returned with `deletedAt` set and an edited one with `editedAt` and the texts before each edit in `earlier`; `text` is the text as it reads now. Pass `at` with a message id instead of `page` to get the page that message is on, which is what a link to one message opens. Needs Read Discord messages.\n\nNeeds the `ReadDiscordMessages` permission.",
         "operationId": "GetDiscordMemberMessages",
         "parameters": [
           {
@@ -53964,6 +53964,7 @@
           "embedCount",
           "replyToId",
           "editedAt",
+          "earlier",
           "deletedAt"
         ],
         "type": "object",
@@ -54021,6 +54022,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "earlier": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EarlierMessageText"
+            }
           },
           "deletedAt": {
             "type": [
@@ -56020,6 +56027,22 @@
           }
         }
       },
+      "EarlierMessageText": {
+        "required": [
+          "text",
+          "replacedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "replacedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "EmailQueueRow": {
         "required": [
           "id",
@@ -57470,7 +57493,8 @@
         "required": [
           "messageId",
           "author",
-          "text"
+          "text",
+          "earlier"
         ],
         "type": "object",
         "properties": {
@@ -57482,6 +57506,12 @@
           },
           "text": {
             "type": "string"
+          },
+          "earlier": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EarlierMessageText"
+            }
           }
         }
       },
@@ -57880,6 +57910,15 @@
           "exempt": {
             "type": "boolean",
             "default": false
+          },
+          "earlier": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EarlierMessageText"
+            }
           }
         }
       },
@@ -69126,7 +69165,8 @@
           "sentAt",
           "text",
           "attachments",
-          "url"
+          "url",
+          "earlier"
         ],
         "type": "object",
         "properties": {
@@ -69166,6 +69206,12 @@
               "null",
               "string"
             ]
+          },
+          "earlier": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EarlierMessageText"
+            }
           }
         }
       },
