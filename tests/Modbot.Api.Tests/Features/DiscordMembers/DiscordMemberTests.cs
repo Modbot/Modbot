@@ -409,6 +409,31 @@ public class DiscordMemberTests
     }
 
     [Fact]
+    public async Task Messages_ShowTheEarlierTextsOfAnEditedOne_AndNoneOnTheRest()
+    {
+        await using var host = await StartAsync(_db);
+        await MessagesAsync(host);
+
+        var sent = host.Clock.UtcNow.AddDays(-2);
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+            db.DiscordMessageEdits.AddRange(
+                new DiscordMessageEdit { MessageId = "11", SentAt = sent, Text = "message 11 as typed", ReplacedAt = sent.AddMinutes(2) },
+                new DiscordMessageEdit { MessageId = "11", SentAt = sent, Text = "message 11 again", ReplacedAt = sent.AddMinutes(5) });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var cookie = await host.SignedInAsync(ModbotPermissions.ReadDiscordMessages, Ct);
+        var body = await host.GetJsonAsync<DiscordMemberMessagesResponse>("/api/discord/members/1/messages", cookie, Ct);
+
+        var edited = Assert.Single(body.Messages, m => m.MessageId == "11");
+        Assert.Equal("message 11", edited.Text);
+        Assert.Equal(["message 11 as typed", "message 11 again"], edited.Earlier.Select(e => e.Text));
+        Assert.All(body.Messages.Where(m => m.MessageId != "11"), m => Assert.Empty(m.Earlier));
+    }
+
+    [Fact]
     public async Task Messages_NeedReadDiscordMessages()
     {
         await using var host = await StartAsync(_db);
