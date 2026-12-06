@@ -37,7 +37,7 @@ owner's; they already have `ClientAddress` and are out of scope.
 | 39-41 | MCP well-known | GET /.well-known/oauth-authorization-server, oauth-protected-resource, oauth-protected-resource/mcp | McpOAuthEndpoints.cs:94,98,102 | nobody (switch) | 404 when off (McpSwitch.cs); no limit |
 | 42-45 | MCP sign-in | POST /mcp/register, GET /mcp/authorize, POST /mcp/token, POST /mcp/revoke | McpOAuthEndpoints.cs:108,112,116,120 | register: nobody; others: code/secret | register: redirect and name caps, old unused clients swept (line 230); no limit, no body cap, a DB write per call |
 | 46-53 | Setup wizard (8 routes) | GET /api/onboarding/status; POST administrator, integrations, vrchat, connection-test, group, complete; GET groups | StatusEndpoint.cs:39; CreateAdminEndpoint.cs:13; IntegrationsEndpoint.cs:13; VerifyVRChatEndpoint.cs:13; TestConnectionEndpoint.cs:13; SelectGroupEndpoint.cs:13,34; CompleteEndpoint.cs:31 | setup code, then a signed-in owner (OnboardingAccess.cs:111) | the access filter; NO slowdown on wrong setup codes; no size cap. The connection test and VRChat step call out to other services |
-| 54-57 | VRChat proxy (4 methods, one path) | GET/POST/PUT/DELETE /api/proxy/vrchat/{**path} | VRChatProxyEndpoints.cs:55-60 | API key, or any VRChat cookie of the caller's own | 404 when off; 401 before the body is read; body cap 1 MiB (line 51); the VRChat gate's own pacing (global, not per visitor). A visitor with their own cookie is a free relay to VRChat |
+| 54-57 | VRChat proxy (4 methods, one path) | GET/POST/PUT/DELETE /api/proxy/vrchat/{**path} | VRChatProxyEndpoints.cs:55-60 | API key only (own VRChat cookie removed 2026-12-06) | 404 when off; 401 before the body is read; body cap 1 MiB (line 51); the VRChat gate's own pacing (global, not per visitor). |
 | 58-59 | Server info | GET and OPTIONS /api/server | ServerEndpoint.cs:102,116 | nobody | nothing |
 | 60-61 | Bluesky sign-in | GET metadata, GET callback | BlueskyOAuthEndpoints.cs:70,143 | state checked | nothing |
 | 62-63 | Supporter webhooks | POST Ko-fi, POST Patreon | KofiWebhookEndpoint.cs:102; PatreonWebhookEndpoint.cs:105 | secret in the message | size cap (MostBytes, lines 64-65); secret check; 404 when off; no limit |
@@ -145,7 +145,7 @@ changed in one place. A visitor whose address is unknown shares one bucket.
 | Ko-fi, Patreon | count only FAILED secret checks: 10 a minute per visitor; plus 300/min per route in total | keep the existing cap | a good webhook is never refused (see Risks) |
 | MCP register | 10 an hour | 8 KB | plus at most 200 unused registered apps at once (the table cannot be filled) |
 | MCP authorize, token, revoke, well-known | 30/min (well-known 60) | 8 KB | |
-| VRChat proxy | no key: 20/min; with a key: 120/min per key; with own cookie: 60/min per visitor | keep 1 MiB | the VRChat gate's pacing stays the real limit on VRChat |
+| VRChat proxy | no key: 20/min; with a key: 120/min per key | keep 1 MiB | the VRChat gate's pacing stays the real limit on VRChat |
 | Companion (after pairing) | 600/min per visitor; bad tokens: 20 a minute then refused | events 256 KB, chat 16 KB, feedback 64 KB, heads-ups 8 KB, clip upload keeps its own | long waits and sockets: at most 20 open per visitor (shared counter with `EventConnections`) |
 | Setup wizard | 20/min; wrong setup codes slow down like sign-in (new `SetupCodeSlowdown`, no lockout) | 16 KB | the wizard has no wrong-code slowdown today |
 | Bluesky sign-in | 20/min | none | |
@@ -291,9 +291,6 @@ Steps 1-5 can ship before any owner answer. Steps 6-10 wait for the answers to t
   like one address" check is the only signal.
 - **Privacy.** The captcha page promises its address is not kept; limiter memory only, no log line with an address for
   that group. The owner's page shows addresses only in the "refused" rows, to Administrators.
-- **Open relay.** An anonymous visitor with their own VRChat cookie can use the proxy as a relay while it is on (by
-  design; the gate paces it). Step 4's per-visitor limit narrows it; ending it entirely is a product choice, not in
-  this plan.
 - The owner's page is the first page that lists staff and keys together; Administrator only, and no secret value is ever
   returned (tested).
 

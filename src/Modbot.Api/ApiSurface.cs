@@ -548,8 +548,8 @@ public static class ApiSurface
         // through the same authorisation a session goes through.
         app.MapApiKeys();
 
-        // Requests forwarded to VRChat's own API, as the service account or with the caller's own
-        // cookie, and the switch that turns the route on (VRChat proxy design).
+        // Requests forwarded to VRChat's own API, as the service account, and the switch that turns
+        // the route on (VRChat proxy design).
         app.MapVRChatProxy();
         app.MapVRChatProxySettings();
 

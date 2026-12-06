@@ -214,7 +214,7 @@ function Answer({ answer }: { answer: VRChatProxyAnswer }) {
         {answer.account && (
           <>
             <span className="text-muted-foreground">Account</span>
-            <span className="font-medium">{answer.account === 'own' ? 'Own' : 'Service'}</span>
+            <span className="font-medium">Service</span>
           </>
         )}
       </div>

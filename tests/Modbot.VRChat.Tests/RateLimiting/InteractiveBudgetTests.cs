@@ -143,7 +143,6 @@ public class InteractiveBudgetTests
 
         // Exempt from the backstops for the reason its siblings are: the endpoint, not the caller.
         Assert.Null(lookup.Backstop);
-        Assert.True(lookup.ServiceAccount);
         Assert.DoesNotContain(VRChatEndpointClass.UsersLookup, VRChatRateLimits.Scheduled);
     }
 

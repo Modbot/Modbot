@@ -178,7 +178,6 @@ public class VRChatPictureUploadsTests
         public Task<VRChatResult<Modbot.VRChat.Proxy.VRChatProxyResponse>> ForwardAsync(
             VRChatEndpoint endpoint,
             Modbot.VRChat.Proxy.VRChatProxyRequest request,
-            Modbot.VRChat.Proxy.VRChatProxyAccount account,
             VRChatCallPriority priority = VRChatCallPriority.Interactive,
             CancellationToken ct = default) =>
             throw new NotSupportedException();

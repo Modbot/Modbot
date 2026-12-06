@@ -23,11 +23,6 @@ namespace Modbot.VRChat.RateLimiting;
 /// <c>interactive</c>, so they never wait for a token the sweeps just took (spec 4.3.5); the
 /// user reads spec 4.2.5 exempts on evidence pass through nothing.
 /// </param>
-/// <param name="ServiceAccount">
-/// Whether calls in this class go out as Modbot's own VRChat account. False only for the proxy's
-/// pass-through, which carries a caller's cookie: a 429 there says nothing about the service
-/// account, so it halves nothing but its own bucket.
-/// </param>
 /// <param name="ResourceScoped">
 /// Whether a third, per-resource bucket applies. Some VRChat limits key on a group or user id
 /// rather than the account, and in a single-group appliance this dimension usually collapses to
@@ -45,8 +40,7 @@ public sealed record RateLimitClassOptions(
     double DefaultCeilingPerSecond,
     string? Backstop = VRChatEndpointClass.Global,
     bool ResourceScoped = false,
-    int BurstTokens = 1,
-    bool ServiceAccount = true)
+    int BurstTokens = 1)
 {
     /// <summary>Whether the global backstop bucket also has to grant a token.</summary>
     public bool CountsAgainstGlobal => Backstop == VRChatEndpointClass.Global;
@@ -294,9 +288,6 @@ public static class VRChatRateLimits
 
     /// <summary>Requests forwarded as the service account, one at a time, apart from everything Modbot does itself.</summary>
     public const string ProxyLane = "proxy";
-
-    /// <summary>Requests forwarded with a caller's own cookie: a different account, a different queue.</summary>
-    public const string ProxyPassthroughLane = "proxy.passthrough";
 
     /// <summary>
     /// The classes spec 4.2's table schedules as background sync, in its order.
@@ -555,15 +546,6 @@ public static class VRChatRateLimits
             [VRChatEndpointClass.Proxy] = new(
                 VRChatEndpointClass.Proxy, ProxyLane,
                 HardMaxPerSecond: 0.3, DefaultCeilingPerSecond: CeilingFor(0.3)),
-
-            // The same, with the caller's own VRChat cookie. A different account, so not counted
-            // against the service account's backstop and not evidence about it (ServiceAccount:
-            // false) -- but still paced, because it leaves from this host's address and Cloudflare
-            // does not know whose cookie it was. One per two seconds; a guess, kept low.
-            [VRChatEndpointClass.ProxyPassthrough] = new(
-                VRChatEndpointClass.ProxyPassthrough, ProxyPassthroughLane,
-                HardMaxPerSecond: PerSeconds(2), DefaultCeilingPerSecond: CeilingFor(PerSeconds(2)),
-                Backstop: null, ServiceAccount: false),
 
             // Exempt from the global ceiling, deliberately and on evidence (spec 4.2.5). If 429s
             // start appearing on other classes shortly after user-sync bursts, that is the

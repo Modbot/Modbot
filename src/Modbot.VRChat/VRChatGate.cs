@@ -54,11 +54,11 @@ public sealed class VRChatGate : IVRChatGate, IDisposable
     /// </summary>
     private static readonly TimeSpan LostGroupStandsFor = TimeSpan.FromMinutes(15);
 
-    /// <summary>Where VRChat's API lives, for a forwarded request that has no session client to ask.</summary>
+    /// <summary>VRChat's API host, the one host a file fetch sends the session cookie to.</summary>
     public static readonly Uri DefaultApiHost = new("https://api.vrchat.cloud");
 
-    /// <summary>How long a forwarded request on a caller's own cookie may take. The SDK's own default.</summary>
-    private static readonly TimeSpan PassthroughTimeout = TimeSpan.FromSeconds(30);
+    /// <summary>How long a request on the client without cookies may take. The SDK's own default.</summary>
+    private static readonly TimeSpan WithoutCookiesTimeout = TimeSpan.FromSeconds(30);
 
     private readonly IVRChatClientFactory _clients;
     private readonly IVRChatConnectionStore _connections;
@@ -69,16 +69,14 @@ public sealed class VRChatGate : IVRChatGate, IDisposable
     private readonly IVRChatSignInStore _signIns;
     private readonly int _signInLimit;
     private readonly Uri _apiHost;
-    private readonly string _passthroughUserAgent;
 
     /// <summary>One check or sign-in at a time.</summary>
     private readonly SemaphoreSlim _session = new(1, 1);
 
     /// <summary>
-    /// The client for everything that must not carry the service account's cookies: a request
-    /// forwarded on a caller's own cookie, and a file fetch. No jar, no credentials, no redirect
-    /// followed for it, and the same egress proxy as the session client. Rebuilt when the proxy
-    /// changes.
+    /// The client for a file fetch, which must not carry the service account's cookie jar. No
+    /// jar, no credentials, no redirect followed for it, and the same egress proxy as the session
+    /// client. Rebuilt when the proxy changes.
     /// </summary>
     private readonly Lock _withoutCookiesLock = new();
     private (string ProxyKey, HttpClient Client)? _withoutCookies;
@@ -142,7 +140,6 @@ public sealed class VRChatGate : IVRChatGate, IDisposable
         IVRChatSignInStore? signIns = null,
         RateLimitOptions? rateLimits = null,
         Uri? apiHost = null,
-        VRChatClientOptions? clientOptions = null,
         Func<HttpMessageHandler>? handlerWithoutCookies = null,
         Session.SignInFriends? signInFriends = null)
     {
@@ -162,9 +159,6 @@ public sealed class VRChatGate : IVRChatGate, IDisposable
         _apiHost = apiHost ?? DefaultApiHost;
         _handlerWithoutCookies = handlerWithoutCookies;
         _signInFriends = signInFriends;
-
-        var options = clientOptions ?? new VRChatClientOptions();
-        _passthroughUserAgent = $"{options.ApplicationName}/{options.ApplicationVersion} {options.DeveloperContactEmail}";
     }
 
     public VRChatSessionState State => _wait is not null ? VRChatSessionState.SignInWaiting : _state;
@@ -291,30 +285,21 @@ public sealed class VRChatGate : IVRChatGate, IDisposable
         return VRChatResult<CurrentUserLoginResponse>.Ok(user, 200);
     }
 
-    public Task<VRChatResult<VRChatProxyResponse>> ForwardAsync(
-        VRChatEndpoint endpoint,
-        VRChatProxyRequest request,
-        VRChatProxyAccount account,
-        VRChatCallPriority priority = VRChatCallPriority.Interactive,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        return account == VRChatProxyAccount.Caller
-            ? ForwardAsCallerAsync(endpoint, request, priority, ct)
-            : ForwardAsServiceAccountAsync(endpoint, request, priority, ct);
-    }
-
     /// <summary>
-    /// A forwarded request on the service account is an ordinary gated call whose "SDK call" is
+    /// A forwarded request is an ordinary gated call on the service account whose "SDK call" is
     /// the session client's own <c>HttpClient</c>: same session, same jar, same limiter, same
     /// 401 renewal, same cold stop. VRChat's answer is kept aside on the way through, because
     /// <see cref="Interpret{T}"/> keeps only a 2xx's body and the proxy returns every status as
     /// it came.
     /// </summary>
-    private async Task<VRChatResult<VRChatProxyResponse>> ForwardAsServiceAccountAsync(
-        VRChatEndpoint endpoint, VRChatProxyRequest request, VRChatCallPriority priority, CancellationToken ct)
+    public async Task<VRChatResult<VRChatProxyResponse>> ForwardAsync(
+        VRChatEndpoint endpoint,
+        VRChatProxyRequest request,
+        VRChatCallPriority priority = VRChatCallPriority.Interactive,
+        CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(request);
+
         VRChatProxyResponse? answered = null;
 
         var result = await ExecuteAsync<VRChatProxyResponse>(
@@ -324,15 +309,13 @@ public sealed class VRChatGate : IVRChatGate, IDisposable
                     var host = new Uri(new Uri(vrchat.Configuration.BasePath).GetLeftPart(UriPartial.Authority));
 
                     using var message = VRChatProxyCall.Build(
-                        host, request, vrchat.Configuration.UserAgent, vrchat.Configuration.DefaultHeaders,
-                        VRChatProxyAccount.Service);
+                        host, request, vrchat.Configuration.UserAgent, vrchat.Configuration.DefaultHeaders);
 
                     using var response = await vrchat.HttpClient
                         .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, token)
                         .ConfigureAwait(false);
 
-                    answered = await VRChatProxyCall.ReadAsync(response, VRChatProxyAccount.Service, token)
-                        .ConfigureAwait(false);
+                    answered = await VRChatProxyCall.ReadAsync(response, token).ConfigureAwait(false);
 
                     // The body as text, so a Cloudflare block on a forwarded request is
                     // classified and shown the way one on any other call is.
@@ -350,69 +333,6 @@ public sealed class VRChatGate : IVRChatGate, IDisposable
             return VRChatResult<VRChatProxyResponse>.Ok(answered, answered.StatusCode);
 
         return VRChatResult<VRChatProxyResponse>.From(result);
-    }
-
-    /// <summary>
-    /// A forwarded request on the caller's own cookie needs no session and must not have one:
-    /// it is paced through the limiter on its own class and sent through the same egress proxy,
-    /// and that is all the gate does for it. It never touches the gate's state, because a
-    /// stranger's 429 says nothing about the service account.
-    /// </summary>
-    private async Task<VRChatResult<VRChatProxyResponse>> ForwardAsCallerAsync(
-        VRChatEndpoint endpoint, VRChatProxyRequest request, VRChatCallPriority priority, CancellationToken ct)
-    {
-        var connection = await _connections.ReadAsync(ct).ConfigureAwait(false);
-        var client = ClientWithoutCookies(connection);
-
-        var lease = await _limiter.AcquireAsync(endpoint, priority, ct).ConfigureAwait(false);
-        await using (lease)
-        {
-            if (!lease.IsAcquired)
-            {
-                var denial = lease.Denial!;
-                return VRChatResult<VRChatProxyResponse>.Failure(
-                    0,
-                    $"{denial.Bucket} is rate limited ({denial.Reason}); " +
-                    $"nothing will be sent on it for another {denial.RetryAfter:g}.",
-                    kind: VRChatFailureKind.RateLimited);
-            }
-
-            var operation = endpoint.Operation ?? "forward";
-            var started = _elapsed.Elapsed;
-
-            try
-            {
-                using var message = VRChatProxyCall.Build(
-                    _apiHost, request, _passthroughUserAgent, defaultHeaders: null, VRChatProxyAccount.Caller);
-
-                using var response = await client
-                    .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, ct)
-                    .ConfigureAwait(false);
-
-                var answered = await VRChatProxyCall.ReadAsync(response, VRChatProxyAccount.Caller, ct)
-                    .ConfigureAwait(false);
-
-                HttpLog.Completed(
-                    _logger, ServiceName, endpoint.Class, operation,
-                    answered.StatusCode, _elapsed.Elapsed - started, lease.Tokens);
-
-                await lease.ReportAsync(answered.StatusCode, ct).ConfigureAwait(false);
-
-                return VRChatResult<VRChatProxyResponse>.Ok(answered, answered.StatusCode);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                HttpLog.Failed(_logger, ServiceName, endpoint.Class, operation, exception, _elapsed.Elapsed - started);
-                await lease.ReportAsync(0, ct).ConfigureAwait(false);
-
-                return VRChatResult<VRChatProxyResponse>.Failure(
-                    0, exception.Message, kind: VRChatTransportFailure.Classify(exception));
-            }
-        }
     }
 
     /// <summary>
@@ -621,12 +541,12 @@ public sealed class VRChatGate : IVRChatGate, IDisposable
     }
 
     /// <summary>
-    /// The client with no cookie jar, so nothing of the service account's can ride along and
-    /// nothing of anybody else's is kept; the operator's egress proxy, because the reason for one
-    /// (spec 2.3.1) is this host's network, which whose cookie is on the request does not change.
+    /// The client with no cookie jar, so nothing of the service account's can ride along by
+    /// itself; the operator's egress proxy, because the reason for one (spec 2.3.1) is this
+    /// host's network, which what is on the request does not change.
     /// </summary>
     /// <remarks>
-    /// It follows no redirect by itself either. Both callers check every hop against VRChat's own
+    /// It follows no redirect by itself either. Its caller checks every hop against VRChat's own
     /// hosts before sending it, and a handler that follows a <c>Location</c> on its own sends a
     /// hop nobody checked -- with whatever headers were on the request.
     /// </remarks>
@@ -644,8 +564,8 @@ public sealed class VRChatGate : IVRChatGate, IDisposable
                 _retired.Add(old.Client);
 
             var client = _handlerWithoutCookies is null
-                ? new HttpClient(Handler(connection), disposeHandler: true) { Timeout = PassthroughTimeout }
-                : new HttpClient(_handlerWithoutCookies(), disposeHandler: false) { Timeout = PassthroughTimeout };
+                ? new HttpClient(Handler(connection), disposeHandler: true) { Timeout = WithoutCookiesTimeout }
+                : new HttpClient(_handlerWithoutCookies(), disposeHandler: false) { Timeout = WithoutCookiesTimeout };
             _withoutCookies = (key, client);
             return client;
         }

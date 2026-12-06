@@ -282,6 +282,11 @@ public sealed record CalendarInviteChoicesView(
 /// it. Null for every other place, and before Google has answered a write (Google Calendar design
 /// step 3, 2026-10-03).
 /// </param>
+/// <param name="Note">
+/// Google Calendar only: the one short line about the last time Google and Modbot differed ("Took in
+/// a new title from Google", "Replaced a change made on Google"). Null when nothing has (Google
+/// Calendar read-back, 2026-12-06).
+/// </param>
 public sealed record CalendarPlaceView(
     string Place,
     string State,
@@ -291,7 +296,8 @@ public sealed record CalendarPlaceView(
     MissingGroupPermission? MissingGroupPermission = null,
     bool CanTryAgain = false,
     IReadOnlyList<string>? Problems = null,
-    string? Link = null);
+    string? Link = null,
+    string? Note = null);
 
 /// <param name="PlannedStartsAt">
 /// One date of a repeating event, by its planned start, whose own VRChat or Google write failed.

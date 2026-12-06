@@ -478,19 +478,6 @@ public static class VRChatEndpointClass
     /// </remarks>
     public const string Proxy = "proxy";
 
-    /// <summary>
-    /// A request forwarded to VRChat with the caller's own VRChat cookie, not the service
-    /// account's. A different account, paced apart so that its 429s and Modbot's never mix.
-    /// </summary>
-    /// <remarks>
-    /// Still paced, because it leaves from this host's address and a burst from one caller could
-    /// have Cloudflare block the host for the service account too. Not counted against
-    /// <see cref="Global"/> -- that backstop is about the service account's own allowance -- and a
-    /// 429 here is not evidence about the service account either, so it halves nothing but its
-    /// own bucket.
-    /// </remarks>
-    public const string ProxyPassthrough = "proxy.passthrough";
-
     /// <summary>Login and re-login only.</summary>
     public const string Auth = "auth";
 
