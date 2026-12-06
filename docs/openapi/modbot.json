@@ -28599,6 +28599,186 @@
         ]
       }
     },
+    "/api/cases/needs-reason": {
+      "get": {
+        "tags": [
+          "Case files"
+        ],
+        "summary": "List copied bans that need a reason",
+        "description": "Bans copied from Discord into the group in the last N days that have no case file, newest first. The ban sync makes these bans, so nobody picked a reason from the list for them. Each carries what the moderator typed in Discord, when they typed anything. A case file that stands, written for the same person on or after the copy, takes it off the list; a withdrawn one does not.\n\nNeeds the `ViewProfile` permission.",
+        "operationId": "ListCopiedBansNeedingReason",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeedsReasonListResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/cases/needs-reason/{factId}": {
+      "post": {
+        "tags": [
+          "Case files"
+        ],
+        "summary": "Pick a reason for a copied ban",
+        "description": "Writes the case file for a ban copied from Discord, with the reasons picked from the ban reason list, in one step. `factId` is the id the needs-reason list gave. The same write as adding any case file: one per ban, a second is refused with 409 naming the first, and a reason that needs a written reason is refused without one. Recorded as a fact against your account.\n\nNeeds the `Ban` permission.",
+        "operationId": "PickReasonForCopiedBan",
+        "parameters": [
+          {
+            "name": "factId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickReasonForCopiedBanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseFileCreatedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
     "/api/cases/evidence-delivery": {
       "get": {
         "tags": [
@@ -51664,6 +51844,48 @@
           }
         }
       },
+      "CopiedBanNeedingReason": {
+        "required": [
+          "factId",
+          "userId",
+          "displayName",
+          "copiedAt",
+          "discordUserId",
+          "discordReason"
+        ],
+        "type": "object",
+        "properties": {
+          "factId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "copiedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "discordUserId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "discordReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CoverPeopleView": {
         "required": [
           "people"
@@ -64520,6 +64742,40 @@
           }
         }
       },
+      "NeedsReasonListResponse": {
+        "required": [
+          "bans",
+          "total",
+          "days",
+          "since",
+          "now"
+        ],
+        "type": "object",
+        "properties": {
+          "bans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CopiedBanNeedingReason"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "now": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "NewMembersStayed": {
         "required": [
           "days",
@@ -66316,6 +66572,28 @@
           "now": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "PickReasonForCopiedBanRequest": {
+        "required": [
+          "reasonIds",
+          "writtenReason"
+        ],
+        "type": "object",
+        "properties": {
+          "reasonIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "writtenReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

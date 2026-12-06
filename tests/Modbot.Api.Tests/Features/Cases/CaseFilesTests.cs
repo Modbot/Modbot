@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Modbot.Api.Features.Cases;
 using Modbot.Api.Features.Evidence;
+using Modbot.Analytics.Facts;
 using Modbot.Api.Tests.Features.Audit;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
