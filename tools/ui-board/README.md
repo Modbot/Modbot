@@ -41,7 +41,7 @@ One tab per area, across the top:
 
 | Tab | What | Where it is drawn |
 |---|---|---|
-| Overlay | The main panel: Instance list, Audit Log, Rank choices open, and the desktop window with Edit mode on (the lock and hand bar below the list) | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
+| Overlay | The main panel: Instance list (its other states are switches, below), Rank choices open, one to four instances, and the desktop window with Edit mode on (the lock and hand bar below the list) | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Button panel | The Hide and Show panel (headset), the desktop's show and hide button, and the Dictate button's states | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Notifications | The pop-ups | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Chat | The chat pop-up | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
@@ -141,6 +141,23 @@ When a tile's states are folded into a switch, the new position can say `Was: "<
 the before set has a picture of its own for that position, it is compared with the old tile's before picture, and the
 old tile is not shown as Removed. Only a position that is not its switch's first takes a `Was`.
 
+A row with headset and desktop pictures names the old row's id without the ending (`overlay-between-worlds`, not
+`overlay-between-worlds-vr`): each picture of the new row adds its own ending (`-vr`, `-desktop`, and `-vrchat` after
+it in VRChat colours) to find its old picture, which is `Tile.WasId`.
+
+## Switches by row
+
+| Row | Switch: positions (the first is the usual one) |
+|---|---|
+| Overlay: Instance list | Banner: none, flagged join, possible crash, device rejected, cannot reach (old list). List: fresh, old, no list loaded, nobody here, nobody matches the filter. Group: in a group instance, another group's, not in one. Page: Instance list, Audit Log (also empty, nothing matches), Person, Wrist. Save a clip: Clips off, ready, saved, not saved, and the six reasons it is stopped. Talk in Discord or VRChat: off, Talking in Discord, Talking in VRChat, Discord Muted, Discord Deafened, VRChat Muted, a problem line. Nothing to list: not idle, idle, idle card, idle with Clip and Talk, between worlds with others in instances. Person card: not open and each line it can carry. Heads-up: none, the standing list, and the draft with each problem line |
+| Button panel: Hide, Show (headset) | Stick held: not held, 5, 3 and 1 seconds left ("Hide in 3", "Show in 3"). Shortcut line: shown, off |
+| Desktop button | Dictate button: with it, none (AI Chat off) |
+| Dictate button | Ready, Starting, Listening, Writing, Sending, Getting ready, short notice |
+| Chat pop-up | No messages, conversation, answer failed |
+| Notifications | Pop-ups: flagged join, problem and action; update ready; update asks to confirm; update could not restart; possible crash; heads-up placed |
+
+The companion app's rows have their own switches, listed in `States.cs`.
+
 ## Real size
 
 Pictures are shown at their size relative to each other, not at their texture's pixels. The rule is
@@ -180,12 +197,14 @@ an id is used twice or has characters other than a to z, 0 to 9 and `-`.
 - The data is made up. Nothing here reads a server, a log or VRChat.
 - Moving Dictate states: the VR tiles are drawn part-way round (step 2 of 8); the desktop tiles show the window's own picture at its first step, so a moving state can differ between the two only by that step.
 - The desktop Dictate tiles are the overlay window's title strip, cut where the strip ends.
+- The desktop window draws every idle screen as the idle card, so its Idle and Idle card positions look the same there (the headset draws Idle as the Dictate button alone). The Wrist page is never on the desktop window, so its desktop picture is the usual list and the board draws no picture for it.
+- A Dictate-off Hide or Show button is the same as the usual one, so it is not a position.
 - A switch changes one thing at a time: there are no pictures of two switches together.
 - A state picture is drawn after the tile's own pictures, so it comes up a few seconds later than the usual ones.
 - A draw removes the pictures and layout files in its folder that no tile or state names any more, but only in a folder
   that already holds its `manifest.json`.
 - The companion's pop-ups, tray menu and command palette are not on the board.
 - The headset's size on the page is a choice (1000 pixels per metre); only the sizes relative to each other are true.
-- The Alerts, Overlay, Settings and Debug windows have a fixed height (1830, 1490, 1420 and 660 pixels), so a page that grows past it is cut off, and so are its card marks.
+- The Alerts, Overlay, Settings and Debug windows have a fixed height (1830, 1620, 1480 and 660 pixels), so a page that grows past it is cut off, and so are its card marks.
 - Card marks cover cards with a heading. A change elsewhere on a page (the sidebar, a section heading) shows only as the caption's **Changed**.
 - Text times in the companion tiles use this PC's time zone.
