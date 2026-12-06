@@ -19,6 +19,7 @@ using Modbot.Companion.Ingest;
 using Modbot.Companion.Instances;
 using Modbot.Companion.Journal;
 using Modbot.Companion.Listening;
+using Modbot.Companion.Overlay;
 using Modbot.Companion.Pairing;
 using Modbot.Companion.Pipeline;
 using Modbot.Companion.Presentation;
@@ -305,6 +306,32 @@ internal static partial class Surfaces
         SoundIs("nofile", SoundPath("bell.wav"), $"There is no file at {SoundPath("bell.wav")}.");
         SoundIs("notwav", SoundPath("bell.mp3"), "bell.mp3 is not a WAV file.");
         SoundIs("toobig", SoundPath("long-song.wav"), "long-song.wav is too big to use as a sound.");
+
+        // The Pop-ups card's pill, which says how the headset's pop-ups stand (MainWindow.SteamVrStatus.cs StatePill). The states are the
+        // words Program.cs DescribeNotifyOverlay gives; the sentence under the switch shows only for Could not start, and is the
+        // retry counter's own (PanelRetries.Status, with one of the short reasons PanelRetries.ShortReason gives).
+        void PopUpsAre(string position, bool on, string state, string detail = "")
+            => OnWholePage($"companion-alerts/popups/{position}", "Alerts", AlertsPageHeight, s => s with
+            {
+                NotifyOverlay = NotifyOverlayStatus.None with
+                {
+                    State = state,
+                    Detail = detail,
+                    Settings = NotifyOverlaySettings.Default with { On = on },
+                },
+            });
+
+        PopUpsAre("off", false, "attached");
+        PopUpsAre("notrunning", true, "SteamVR not running");
+        PopUpsAre("nosteamvr", true, "SteamVR not installed");
+        PopUpsAre("refused", true, "refused");
+        PopUpsAre("couldnotstart", true, OverlayStatus.CouldNotStartState, "Could not start: the graphics card ran out of memory.");
+
+        // A pop-up panel somebody moved by hand is on no spot, so none of the six is lit.
+        OnWholePage("companion-alerts/spots/notlit", "Alerts", AlertsPageHeight, s => s with
+        {
+            NotifyOverlay = s.NotifyOverlayOrNone with { Settings = NotifyOverlaySettings.Default with { Placed = new OverlayPose(0.2f, -0.1f, -1f) } },
+        });
 
         // The Audit Log's rows: with none, and with a filter that lets none through (the page's own two lines).
         OnPage("companion-audit-log/rows/empty", "Audit Log", s => s with { Events = [] });

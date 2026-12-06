@@ -193,6 +193,17 @@ internal static class States
             new("toobig", "Too big"),
         ],
         Card: "Sound"),
+        new("popups", "Headset pop-ups", "Pop-ups",
+        [
+            new("attached", "Attached"),
+            new("off", "Off"),
+            new("notrunning", "SteamVR not running"),
+            new("nosteamvr", "No SteamVR"),
+            new("refused", "Refused"),
+            new("couldnotstart", "Could not start"),
+        ],
+        Card: "Pop-ups"),
+        new("spots", "Where pop-ups appear", "Pop-ups", [new("lit", "A spot is lit"), new("notlit", "No spot is lit")], Card: "Pop-ups"),
     ];
 
     public static Switch[] Log { get; } =
