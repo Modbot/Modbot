@@ -760,6 +760,7 @@ internal static class Board
         /* A switch hung beside its card, on the picture's right edge. The rail takes no room; the picture's own padding does. */
         #full .rail { position: absolute; top: 0; left: 0; }
         #full .pin { position: absolute; z-index: 1; }
+        #full .pin:has(.chip.open) { z-index: 2; }
         #full .name { margin: 0 0 8px; }
         #full img { display: block; max-width: none; }
         /* The arrow buttons stay at the middle of the edges while a tall picture scrolls; the right one keeps clear of the scroll bar. */
