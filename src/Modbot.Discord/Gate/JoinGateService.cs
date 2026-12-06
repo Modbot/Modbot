@@ -170,6 +170,8 @@ public sealed class JoinGateActions : IJoinGateActions
         return result;
     }
 
+    public void Wake() => _state.Wake();
+
     public Task<JoinGateOutcome> LetInAsync(string discordUserId, Guid by, CancellationToken ct = default)
         => WithBotAsync((gate, gateway) => gate.LetInAsync(gateway, discordUserId, by, ct));
 

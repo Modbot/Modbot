@@ -17680,6 +17680,92 @@
         ]
       }
     },
+    "/api/captcha/ticket": {
+      "post": {
+        "tags": [
+          "Discord"
+        ],
+        "summary": "Read a captcha ticket",
+        "description": "What the captcha page shows for one person's link.",
+        "operationId": "ReadCaptchaTicket",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptchaTicketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptchaPageView"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [ ]
+      }
+    },
+    "/api/captcha/answer": {
+      "post": {
+        "tags": [
+          "Discord"
+        ],
+        "summary": "Answer a captcha",
+        "description": "Check the captcha widget's token for one person's link.",
+        "operationId": "AnswerCaptcha",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptchaAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptchaPageView"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [ ]
+      }
+    },
     "/api/settings/discord-welcome": {
       "get": {
         "tags": [
@@ -50296,6 +50382,70 @@
             ]
           },
           "thumbnailUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CaptchaAnswerRequest": {
+        "required": [
+          "ticket",
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "token": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CaptchaPageView": {
+        "required": [
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "serverName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "discordUsername": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "siteKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CaptchaTicketRequest": {
+        "required": [
+          "ticket"
+        ],
+        "type": "object",
+        "properties": {
+          "ticket": {
             "type": [
               "null",
               "string"

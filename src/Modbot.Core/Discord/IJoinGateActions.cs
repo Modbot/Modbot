@@ -44,6 +44,12 @@ public interface IJoinGateActions
     /// settings save, so a pass never acts on settings that changed under it (join gate design §6).
     /// </summary>
     Task<T> RunAloneAsync<T>(Func<Task<T>> work, CancellationToken ct = default);
+
+    /// <summary>
+    /// Asks for a pass of the gate now, rather than at its next turn: somebody just did a step on a
+    /// web page, such as the captcha.
+    /// </summary>
+    void Wake();
 }
 
 /// <summary>A process with no Discord bot. Every action answers that the bot is not connected.</summary>
@@ -63,6 +69,11 @@ public sealed class NoJoinGateActions : IJoinGateActions
 
     public Task<JoinGateOutcome> PauseInvitesAsync(Guid by, CancellationToken ct = default)
         => Task.FromResult(JoinGateOutcome.Offline);
+
+    /// <summary>No bot, so no pass to ask for.</summary>
+    public void Wake()
+    {
+    }
 
     /// <summary>No bot, so no pass to wait for.</summary>
     public Task<T> RunAloneAsync<T>(Func<Task<T>> work, CancellationToken ct = default)

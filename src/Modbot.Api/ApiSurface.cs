@@ -165,6 +165,7 @@ public static class ApiSurface
         // The join gate's captcha check (captcha-on-join research §5), on the named client
         // "turnstile" with no redirects or proxy.
         Core.Captcha.CaptchaServices.AddCaptcha(services);
+        services.TryAddSingleton<Features.DiscordGate.CaptchaPageLimit>();
 
         // The weekly spotlight (spotlight design): its pass is scoped; its timer is the host's, with
         // AddSpotlight, so a test host runs the pass itself.
@@ -664,6 +665,9 @@ public static class ApiSurface
         // The join gate: its settings, who is waiting, and what staff do there (join gate design).
         app.MapDiscordGateSettings();
         app.MapDiscordGate();
+
+        // The captcha page's two endpoints, open to anybody holding a ticket.
+        app.MapCaptchaPage();
 
         // The next steps a new member is sent, picked by rules on their roles (smart welcome design).
         app.MapDiscordWelcomeSettings();
