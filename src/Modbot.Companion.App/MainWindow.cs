@@ -1433,7 +1433,7 @@ public sealed partial class MainWindow : Window
             showTitle: false));
 
         _body.Children.Add(SectionHeading("Clips"));
-        _body.Children.Add(Ui.Card(ClipsCard(), "Clips", PillAndSwitch(_clipsPill, _clipsOn), showTitle: false));
+        _body.Children.Add(Ui.Card(ClipsCard(), "Clips", PillAndSwitch(_clipsPill, _clipsOn)));
 
         _body.Children.Add(SectionHeading("Microphone"));
         _body.Children.Add(Ui.Card(ListeningCard(), "Listening", PillAndSwitch(_listeningPill, _listeningOn)));

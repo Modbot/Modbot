@@ -374,10 +374,8 @@ public sealed class SettingsPageTests
         });
     }
 
-    [Theory]
-    [InlineData("General")]
-    [InlineData("Clips")]
-    public void ASectionOfOneCardDoesNotSayItsNameTwice(string title)
+    [Fact]
+    public void TheGeneralCardDoesNotSayItsSectionsNameAgain()
     {
         AvaloniaTestHost.Run(() =>
         {
@@ -387,8 +385,27 @@ public sealed class SettingsPageTests
             harness.Press("Settings");
 
             Assert.DoesNotContain(
-                harness.Card(title).GetLogicalDescendants().OfType<TextBlock>(),
-                text => text.Text == title);
+                harness.Card("General").GetLogicalDescendants().OfType<TextBlock>(),
+                text => text.Text == "General");
+        });
+    }
+
+    [Fact]
+    public void TheClipsCardsHeaderSaysClipsOnTheLeft()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+
+            harness.Press("Settings");
+
+            var body = Assert.IsType<StackPanel>(harness.Card("Clips").Child);
+            var header = Assert.IsType<DockPanel>(Assert.IsType<Border>(body.Children[0]).Child);
+            var title = Assert.IsType<TextBlock>(header.Children[0]);
+            Assert.Equal("Clips", title.Text);
+            Assert.Equal(Dock.Left, DockPanel.GetDock(title));
+            Assert.Equal(Dock.Right, DockPanel.GetDock(header.Children[1]));
         });
     }
 
