@@ -63,6 +63,25 @@ public sealed class HealthAlertService : BackgroundService
                     run.Raised);
             }
 
+            // Its own try, so a fault in one never stops the other from running next pass.
+            try
+            {
+                var companions = await scope.ServiceProvider.GetRequiredService<CompanionQuietChecker>()
+                    .RunOnceAsync(ct).ConfigureAwait(false);
+
+                if (companions.Quiet.Count > 0 || companions.Back.Count > 0)
+                {
+                    _log.Information(
+                        "Companion alerts: {Quiet} went quiet, {Back} came back",
+                        companions.Quiet,
+                        companions.Back);
+                }
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                _log.Warning(e, "Checking the companions failed");
+            }
+
             return true;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

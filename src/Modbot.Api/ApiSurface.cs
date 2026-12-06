@@ -460,6 +460,7 @@ public static class ApiSurface
     public static IServiceCollection AddHealthAlerts(this IServiceCollection services)
     {
         services.AddScoped<Features.Health.Alerts.HealthAlertChecker>();
+        services.AddScoped<Features.Health.Alerts.CompanionQuietChecker>();
         services.AddHostedService<Features.Health.Alerts.HealthAlertService>();
         return services;
     }
@@ -710,6 +711,7 @@ public static class ApiSurface
         app.MapPersonMilestones();
         app.MapAnalytics();
         app.MapSyncHealth();
+        app.MapCompanionHealth();
 
         // How hard the machine itself is working, for the bottom of Host & Database (machine usage
         // design). Resolves its sampler optionally, so a host without the background services

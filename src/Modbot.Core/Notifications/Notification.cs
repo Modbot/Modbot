@@ -35,6 +35,12 @@ public static class NotificationKinds
     /// <summary>One of Modbot's own health checks started working again.</summary>
     public const string HealthRecovered = "modbot.health.recovered";
 
+    /// <summary>A paired companion stopped reporting while an event was on.</summary>
+    public const string CompanionQuiet = "modbot.companion.quiet";
+
+    /// <summary>A companion that had gone quiet reported again.</summary>
+    public const string CompanionBack = "modbot.companion.back";
+
     /// <summary>The evidence store is not where it should be (evidence storage design §8.4).</summary>
     public const string EvidenceStoreMissing = "modbot.evidence.store-missing";
 

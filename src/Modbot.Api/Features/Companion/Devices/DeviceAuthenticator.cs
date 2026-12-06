@@ -32,7 +32,9 @@ public readonly record struct DeviceAuthentication(
 /// problem avatar list as the owner, who must hold Manage settings, and nothing else of the list. See
 /// <c>CompanionProblemAvatarEndpoints</c>. The third narrowing, 2026-12-06: Find on the panel looks up
 /// people by name for the owner, who must hold See members, and nothing else of the member list. See
-/// <c>FindHandler</c>.</para>
+/// <c>FindHandler</c>.
+/// The fourth narrowing, 2026-12-06: the token can write its own health report and nothing else of
+/// anyone's, and it reads nothing back. See <c>CompanionHealthEndpoint</c>.</para>
 /// <para><strong>Revoked and unknown are the same answer.</strong> Revocation is server-side and
 /// immediate; a client that could tell "revoked" from "never existed" would learn that its token
 /// had once been valid.</para>
