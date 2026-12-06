@@ -361,6 +361,37 @@ there is no control at all.
 
 While [Dictate](/companion/dictate#when-the-button-is-there) is offered, its button, a microphone with **AI**, sits at the top of the headset panel, the same one the small button panel has. While a list is showing it is in the title strip, on the right. While the panel is blank it is at the top left. The wrist card has no Dictate button. Pressing it starts and stops Dictate. When Dictate is not offered there is no button.
 
+### Find a person
+
+A **Find** button sits under the tabs on the Instance list, the Audit Log and the person card, on the
+headset panel and the desktop overlay alike. Pressing it opens a box with a microphone beside it;
+pressing **Find** again shuts the box and drops what it found. The box is not on the wrist card.
+
+Type part of a name and up to five people appear at once, one row each, drawn as the Instance list
+draws them. The people seen tonight come first: whoever is in the instance, whoever just left, and
+whoever the Audit Log has heard of. After them come people from your server's own records, anyone
+Modbot has ever seen, so somebody a member named a minute ago is found too. Inside each group the
+better the name matches the higher it sits: the whole name, then the start of the name, then the start
+of a word in it, then anywhere in it. Nobody is listed twice. While the server is still being asked
+the box says **Searching**; with nobody to show it says **No matches**. The cross, **Clear**, empties
+the box and its rows.
+
+Tapping a row opens the usual [person card](#the-person-card), with **Back** returning to where you
+were.
+
+- **In the headset**, tapping the box, or opening it, brings up SteamVR's keyboard. What you type fills
+  the box as you go.
+- **On the desktop overlay**, while the box is open, type with the overlay in front; the letters go into
+  the box.
+- **By voice**, press the microphone, say a name, and press it again to stop. The words fill
+  the box and search as typed words do. It listens with the same speech model as
+  [Dictate](/companion/dictate#the-first-time), turned into words on your PC, and what you say goes only
+  into the box, never to AI Chat.
+
+The server's records are only read for a moderator who has
+[**See members**](/accounts/roles-and-permissions#see-members) on that server; without it only the people seen
+tonight are listed. Going to another instance starts with the box shut and empty.
+
 ### The person card
 
 Tapping a person opens their card, on the desktop overlay and on the headset panel alike. It has four
@@ -765,6 +796,8 @@ shown belongs to one of your paired groups, only to that group's server:
   [live updates](/api/live-updates) for the rules and the timings.
 - a [heads-up](/companion/heads-ups), only when you press **Place** or **Clear** on one;
 - one request for a person's card, only when you tap their row. It names that person.
+- one request to find a person, only while the Find box has text in it, each time the text changes. It
+  carries the token and the text typed or spoken, nothing else.
 - from the headset panel and the desktop overlay, one request for each person's picture, to that same
   server and only for the people the roster named a picture for. It names that person and carries
   the token. The server answers from its own saved copy and asks VRChat for nothing. The pictures are
