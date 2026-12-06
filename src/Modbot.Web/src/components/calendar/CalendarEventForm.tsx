@@ -51,7 +51,7 @@ import { dateRequest } from '@/lib/calendarDate'
 import { calendarTemplateApi } from '@/lib/calendarTemplateApi'
 import { useCanManageSettings } from '@/lib/manageSettings'
 import { AUTO_LINKS, autoLinkOf, cleanFillInName, FILL_IN_TEXTS, fillInKey, fillInMarker, fillInsIn } from '@/lib/calendarFillIns'
-import { endsAfterStart, repeatDaysAfterStart } from '@/lib/calendarGrid'
+import { endsAfterStart, repeatDaysAfterStart, weeklyDays } from '@/lib/calendarGrid'
 import { addMinutes, fieldsFromInput, joinLength, splitLength } from '@/lib/calendarTemplates'
 import { around as aroundOf, countOf, followedBy, OWN_KEYS, OWN_TEXT, ownKeysWithText, placeholderOf, postAround, sharedWords, textShown, type OwnKey } from '@/lib/calendarOwnText'
 import { saveWarnings } from '@/lib/calendarWarnings'
@@ -1068,7 +1068,17 @@ export function CalendarEventForm({
                   )}
                   {!dated && (
                     <Labelled label="Repeat">
-                      <Select value={input.repeat} onChange={(v) => set('repeat', v as CalendarRepeat)} aria-label="Repeat">
+                      <Select
+                        value={input.repeat}
+                        onChange={(v) =>
+                          setInput((current) => ({
+                            ...current,
+                            repeat: v as CalendarRepeat,
+                            repeatDays: v === 'weekly' ? weeklyDays(current.repeatDays, current.startsAt) : current.repeatDays,
+                          }))
+                        }
+                        aria-label="Repeat"
+                      >
                         <option value="none">Does not repeat</option>
                         <option value="daily">Daily</option>
                         <option value="weekly">Weekly</option>

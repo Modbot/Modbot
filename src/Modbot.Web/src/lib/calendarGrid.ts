@@ -421,6 +421,17 @@ export function endsAfterStart(was: string, now: string, ends: string): string {
   return shiftLocal(now, NEW_EVENT_MINUTES)
 }
 
+/**
+ * The weekday boxes when Weekly is chosen: the ones already ticked, or with none the weekday of the
+ * start, which the server would add anyway. A start that is not a whole date and time ticks none.
+ */
+export function weeklyDays(days: string[], startsAt: string): string[] {
+  if (days.length > 0 || !FORM_TIME.test(startsAt)) return days
+
+  // 0 is Sunday for Date; the week here starts on Monday.
+  return [WEEK_DAYS[(new Date(naiveMinutes(startsAt) * MINUTE_MS).getUTCDay() + 6) % 7]]
+}
+
 /** A `yyyy-MM-dd` date moved by so many days. */
 export function shiftDate(date: string, by: number): string {
   return shiftLocal(`${date}T00:00`, by * MINUTES_PER_DAY).slice(0, 10)

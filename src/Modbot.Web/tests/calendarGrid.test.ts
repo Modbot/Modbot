@@ -38,6 +38,7 @@ import {
   viewRange,
   viewTitle,
   wallClockIn,
+  weeklyDays,
 } from '../src/lib/calendarGrid.ts'
 
 const HOUR = 3_600_000
@@ -488,6 +489,18 @@ test('Ends with no length to keep stays when it is after the new start, else is 
 
 test('Ends is left as it is when the new Starts is not a whole date and time', () => {
   assert.equal(endsAfterStart('2026-12-06T00:00', '', '2026-12-06T02:00'), '2026-12-06T02:00')
+})
+
+test('choosing Weekly ticks the start\'s weekday when none is ticked', () => {
+  // Tuesday 22 December 2026, then the Sunday and the Monday around the week's edge.
+  assert.deepEqual(weeklyDays([], '2026-12-22T20:00'), ['TU'])
+  assert.deepEqual(weeklyDays([], '2026-12-20T20:00'), ['SU'])
+  assert.deepEqual(weeklyDays([], '2026-12-21T00:00'), ['MO'])
+})
+
+test('choosing Weekly keeps the weekdays already ticked, and ticks none for an unfinished start', () => {
+  assert.deepEqual(weeklyDays(['MO', 'TH'], '2026-12-22T20:00'), ['MO', 'TH'])
+  assert.deepEqual(weeklyDays([], ''), [])
 })
 
 test('a point in the grid and back again is the same minute on the same day', () => {
