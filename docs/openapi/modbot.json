@@ -53798,6 +53798,7 @@
           "redirectUrl",
           "inviteUrl",
           "promptNewMembers",
+          "offerGroupInvite",
           "backupChannelId",
           "linkedRoleId",
           "eighteenPlusRoleId",
@@ -53829,6 +53830,9 @@
           "promptNewMembers": {
             "type": "boolean"
           },
+          "offerGroupInvite": {
+            "type": "boolean"
+          },
           "backupChannelId": {
             "type": [
               "null",
@@ -53858,6 +53862,7 @@
           "clientSecret",
           "removeClientSecret",
           "promptNewMembers",
+          "offerGroupInvite",
           "backupChannelId",
           "linkedRoleId",
           "eighteenPlusRoleId"
@@ -53880,6 +53885,9 @@
             "type": "boolean"
           },
           "promptNewMembers": {
+            "type": "boolean"
+          },
+          "offerGroupInvite": {
             "type": "boolean"
           },
           "backupChannelId": {

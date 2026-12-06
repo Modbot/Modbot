@@ -31,6 +31,19 @@ public readonly record struct InviteResult(InviteOutcome Outcome, string? Proble
     public bool Worked => Outcome == InviteOutcome.Sent;
 }
 
+/// <summary>What the offer made after somebody links their accounts came to.</summary>
+public enum LinkInviteResult
+{
+    /// <summary>An invite to the group was sent.</summary>
+    Invited,
+
+    /// <summary>They are in the group already.</summary>
+    AlreadyInGroup,
+
+    /// <summary>A limit was reached, or VRChat did not take it. Nothing more is tried.</summary>
+    NotNow,
+}
+
 /// <summary>
 /// Sends one group invite, no faster than one every thirty seconds (auto-invites design §5).
 /// </summary>

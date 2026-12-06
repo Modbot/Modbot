@@ -108,6 +108,19 @@ Some checks are not rules and cannot be switched off:
 - **Anybody invited recently** — see below.
 - **Modbot's own VRChat account.**
 
+## Limits on the invite after linking
+
+**Invite to the group after linking** on the **Account linking** card (see
+[Account linking](/discord/account-linking#inviting-to-the-group-after-linking)) sends an invite
+to somebody the moment they link their Discord and VRChat accounts. It does not wait for them to
+stand in an instance, and it works whether or not **Invite people automatically** is on.
+
+It keeps every limit on this page. It shares the thirty seconds with auto-invites, so an invite
+from either one holds the other back. It skips anybody in the group, on your ban list, ever removed
+from the group, invited within **Invite again after** days, or Modbot's own account. When a limit is
+reached the offer is skipped, not queued, and the person is told **Not invited to the group now.**
+The rules and **Minutes in the instance** are not asked.
+
 ## How long an invite is remembered
 
 Forever. Modbot keeps a row per person saying when it last invited them, and **Invite again after**

@@ -9859,6 +9859,10 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("discord_link_nudge_started_at");
 
+                    b.Property<bool>("DiscordLinkOfferGroupInvite")
+                        .HasColumnType("boolean")
+                        .HasColumnName("discord_link_offer_group_invite");
+
                     b.Property<bool>("DiscordLinkPromptNewMembers")
                         .HasColumnType("boolean")
                         .HasColumnName("discord_link_prompt_new_members");
