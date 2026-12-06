@@ -1012,6 +1012,29 @@ public class JoinGateTests
         Assert.Equal(5, (await EntryAsync(services, "4006")).MinutesCounted);
     }
 
+    [Fact]
+    public async Task SomebodyWhoSolvesItWhileThePassIsRemoving_IsNotRemoved()
+    {
+        await using var services = await SetUpAsync(_db, removeAfter: 30, more: AsksForCaptcha);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "4008");
+        await JoinAsync(services, gateway, "4009");
+
+        // While the first of them is being removed, the other solves the captcha on the page.
+        gateway.BeforeCheckedRemoval = async removed =>
+        {
+            await using var db = services.Database.NewContext();
+            await db.DiscordGateEntries
+                .Where(e => e.ClosedAt == null && e.DiscordUserId != removed)
+                .ExecuteUpdateAsync(s => s.SetProperty(e => e.CaptchaPassedAt, services.Clock.UtcNow), Ct);
+        };
+
+        for (var minute = 0; minute < 60 && gateway.Moderation.Count == 0; minute++)
+            await MinutesAsync(services, gateway, 1);
+
+        Assert.Single(gateway.Moderation);
+    }
+
     // ── The captcha link ─────────────────────────────────────────────────────────────────────
 
     private const string CaptchaPage = "https://modbot.example/verify#";

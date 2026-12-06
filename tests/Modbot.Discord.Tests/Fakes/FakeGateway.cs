@@ -420,9 +420,15 @@ public sealed class FakeGateway : IDiscordGateway
     /// <summary>Members as a live read sees them, by id, for <see cref="RemoveCheckedAsync"/>. Missing: no roles.</summary>
     public Dictionary<string, DiscordMemberSnapshot> LiveMembers { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Awaited as a checked removal starts, with the id of the member it is for.</summary>
+    public Func<string, Task>? BeforeCheckedRemoval { get; set; }
+
     public async Task<DiscordCheckedRemoval> RemoveCheckedAsync(
         string guildId, string userId, string reason, Func<DiscordMemberSnapshot, bool> mayRemove, CancellationToken ct)
     {
+        if (BeforeCheckedRemoval is not null)
+            await BeforeCheckedRemoval(userId);
+
         if (NotInServer.Contains(userId))
             return new DiscordCheckedRemoval(DiscordModerationOutcome.Already);
 
