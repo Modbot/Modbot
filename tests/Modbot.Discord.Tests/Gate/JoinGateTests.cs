@@ -1,5 +1,7 @@
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Modbot.Core.Captcha;
 using Modbot.Core.Data.Entities;
 using Modbot.Discord.Gate;
 using Modbot.Discord.Gateway;
@@ -824,6 +826,169 @@ public class JoinGateTests
         Assert.Equal(DiscordGateOutcomes.CannotRemove, entry.Outcome);
         Assert.Single(await services.FactsOfTypeAsync(FactType.DiscordGateRemoveRefused, Ct));
         Assert.Empty(await services.FactsOfTypeAsync(FactType.DiscordGateRemoved, Ct));
+    }
+
+    // ── The captcha step ─────────────────────────────────────────────────────────────────────
+
+    /// <summary>A gate that asks for the captcha, with everything it needs to be checked.</summary>
+    private static void AsksForCaptcha(Settings s)
+    {
+        s.DiscordGateNeedsCaptcha = true;
+        s.DiscordGateTurnstileSiteKey = "site-key";
+        s.DiscordGateTurnstileSecretEncrypted = "protected-secret";
+        s.PublicAddress = "https://modbot.example";
+    }
+
+    /// <summary>Solves the captcha for their open row, as the page does.</summary>
+    private static async Task SolveAsync(TestServices services, string userId)
+    {
+        var entry = await EntryAsync(services, userId);
+
+        using var scope = services.Scope();
+        var tickets = scope.ServiceProvider.GetRequiredService<CaptchaTickets>();
+        var ticket = await tickets.IssueAsync(entry.Id, Ct);
+
+        Assert.NotNull(ticket);
+        Assert.True(await tickets.PassAsync(ticket, Ct));
+    }
+
+    private static string CaptchaLine(DiscordReply reply)
+        => Assert.Single(Assert.Single(reply.Embeds).Fields, f => f.Name == "Captcha").Value;
+
+    [Fact]
+    public async Task TheCaptcha_IsAStep_AndNobodyPassesBeforeIt()
+    {
+        await using var services = await SetUpAsync(_db, more: AsksForCaptcha);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "4001");
+
+        var reply = await PressAsync(services, gateway, "4001", JoinGateButtons.Agree);
+        await PassAsync(services, gateway);
+
+        Assert.Equal("Not done", CaptchaLine(reply));
+        Assert.Equal(JoinGate.AskStaff, Assert.Single(reply.Embeds).Description);
+        Assert.Empty(gateway.RoleChanges);
+        Assert.Null((await EntryAsync(services, "4001")).ClosedAt);
+
+        await SolveAsync(services, "4001");
+        await PassAsync(services, gateway);
+
+        Assert.Single(gateway.RoleChanges);
+        Assert.Equal(DiscordGateOutcomes.Passed, (await EntryAsync(services, "4001")).Outcome);
+
+        var fact = Assert.Single(await services.FactsOfTypeAsync(FactType.DiscordGatePassed, Ct));
+        var steps = JsonNode.Parse(fact.Data)!["steps"]!.AsArray().Select(step => step!.GetValue<string>());
+        Assert.Contains("captcha", steps);
+    }
+
+    [Fact]
+    public async Task TheCaptchaSolved_StillNeedsIAgree()
+    {
+        await using var services = await SetUpAsync(_db, more: AsksForCaptcha);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "4002");
+
+        await SolveAsync(services, "4002");
+        await PassAsync(services, gateway);
+        var reply = await PressAsync(services, gateway, "4002", JoinGateButtons.GetIn);
+
+        Assert.Equal("Done", CaptchaLine(reply));
+        Assert.Contains(reply.Actions ?? [], a => DiscordActionButton.Plain(a.Id) == JoinGateButtons.Agree);
+        Assert.Empty(gateway.RoleChanges);
+
+        var agreed = await PressAsync(services, gateway, "4002", JoinGateButtons.Agree);
+
+        Assert.Equal(JoinGate.YoureIn, agreed.Text);
+        Assert.Single(gateway.RoleChanges);
+    }
+
+    [Fact]
+    public async Task SomebodyWhoComesBack_SolvesTheCaptchaAgain()
+    {
+        await using var services = await SetUpAsync(_db, more: AsksForCaptcha);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "4003");
+        await SolveAsync(services, "4003");
+        await PressAsync(services, gateway, "4003", JoinGateButtons.Agree);
+        Assert.Single(gateway.RoleChanges);
+
+        services.Clock.Advance(TimeSpan.FromMinutes(5));
+        await JoinAsync(services, gateway, "4003");
+        await PassAsync(services, gateway);
+
+        var entry = await EntryAsync(services, "4003");
+        Assert.NotNull(entry.AgreedAt);
+        Assert.Null(entry.CaptchaPassedAt);
+        Assert.Null(entry.ClosedAt);
+        Assert.Single(gateway.RoleChanges);
+
+        await SolveAsync(services, "4003");
+        await PassAsync(services, gateway);
+
+        Assert.Equal(2, gateway.RoleChanges.Count);
+    }
+
+    [Theory]
+    [InlineData("nothing", 10)]
+    [InlineData("site key", 0)]
+    [InlineData("secret", 0)]
+    [InlineData("public address", 0)]
+    public async Task WhileTheCaptchaIsNotSetUp_TimeDoesNotCount(string missing, int counted)
+    {
+        await using var services = await SetUpAsync(_db, removeAfter: 30, more: s =>
+        {
+            AsksForCaptcha(s);
+            if (missing == "site key")
+                s.DiscordGateTurnstileSiteKey = null;
+            if (missing == "secret")
+                s.DiscordGateTurnstileSecretEncrypted = null;
+            if (missing == "public address")
+                s.PublicAddress = null;
+        });
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "4004");
+
+        await MinutesAsync(services, gateway, 10);
+
+        Assert.Equal(counted, (await EntryAsync(services, "4004")).MinutesCounted);
+    }
+
+    [Fact]
+    public async Task WhileTheCaptchaCheckFails_TimeDoesNotCount_ForAnHour()
+    {
+        await using var services = await SetUpAsync(_db, removeAfter: 30, more: AsksForCaptcha);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "4005");
+        services.Provider.GetRequiredService<CaptchaCheckState>().Report(CaptchaResult.CheckFailed, services.Clock.UtcNow);
+
+        await MinutesAsync(services, gateway, 10);
+        services.Clock.Advance(TimeSpan.FromMinutes(49));
+        await PassAsync(services, gateway);
+
+        Assert.Equal(0, (await EntryAsync(services, "4005")).MinutesCounted);
+
+        // An hour after the failure, with nobody having tried again.
+        await MinutesAsync(services, gateway, 5);
+
+        Assert.Equal(5, (await EntryAsync(services, "4005")).MinutesCounted);
+    }
+
+    [Theory]
+    [InlineData(CaptchaResult.Passed)]
+    [InlineData(CaptchaResult.BadToken)]
+    public async Task ALaterCheckThatWorks_LetsTimeCountAgain(CaptchaResult later)
+    {
+        await using var services = await SetUpAsync(_db, removeAfter: 30, more: AsksForCaptcha);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "4006");
+        var check = services.Provider.GetRequiredService<CaptchaCheckState>();
+        check.Report(CaptchaResult.CheckFailed, services.Clock.UtcNow);
+        await MinutesAsync(services, gateway, 10);
+
+        check.Report(later, services.Clock.UtcNow);
+        await MinutesAsync(services, gateway, 5);
+
+        Assert.Equal(5, (await EntryAsync(services, "4006")).MinutesCounted);
     }
 
     [Theory]
