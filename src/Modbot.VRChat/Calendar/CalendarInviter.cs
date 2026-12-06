@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Modbot.Analytics.Calendar;
 using Modbot.Analytics.Giveaways;
+using Modbot.Core.Calendar;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Giveaways;
@@ -133,8 +134,11 @@ public sealed class CalendarInviter
 
         foreach (var opening in openings)
         {
-            var calendarEvent = await _db.CalendarEvents.AsNoTracking()
+            var series = await _db.CalendarEvents.AsNoTracking()
                 .FirstOrDefaultAsync(e => e.Id == opening.EventId, ct).ConfigureAwait(false);
+
+            // The date's own host, staff and list, when it has them.
+            var calendarEvent = series is null ? null : CalendarDateValues.OnDateAt(series, opening.OccurrenceStartsAt);
 
             // An event that invites nobody is asked again next pass, so ticking a host while the
             // instance is still open still invites them.
@@ -387,8 +391,10 @@ public sealed class CalendarInviter
                 .FirstOrDefaultAsync(o => o.EventId == row.EventId && o.OccurrenceStartsAt == row.OccurrenceStartsAt, ct)
                 .ConfigureAwait(false);
 
-            var calendarEvent = await _db.CalendarEvents.AsNoTracking()
+            var series = await _db.CalendarEvents.AsNoTracking()
                 .FirstOrDefaultAsync(e => e.Id == row.EventId, ct).ConfigureAwait(false);
+
+            var calendarEvent = series is null ? null : CalendarDateValues.OnDateAt(series, row.OccurrenceStartsAt);
 
             var why = await _invites.WhyStoppedAsync(row.EventId, row.OccurrenceStartsAt, now, ct).ConfigureAwait(false);
 
