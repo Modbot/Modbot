@@ -4,6 +4,9 @@ using Modbot.Core.Data.Entities;
 using Modbot.TestSupport;
 using Modbot.VRChat.Calendar;
 using Modbot.VRChat.Tests.Fakes;
+using VRChatAccess = VRChat.API.Model.CalendarEventAccess;
+using VRChatCategory = VRChat.API.Model.CalendarEventCategory;
+using VRChatEvent = VRChat.API.Model.CalendarEvent;
 using VRChatKind = VRChat.API.Model.CalendarEventOccurrenceKind;
 
 namespace Modbot.VRChat.Tests.Calendar;
@@ -415,15 +418,39 @@ public class CalendarVRChatDatesTests(PostgresFixture fixture) : CalendarTestBas
     private async Task UpdateSeriesAsync(Guid id)
     {
         await EditAsync(id, x => x.Description = NewWords);
+        await PublishSeriesUpdateAsync();
+    }
+
+    /// <summary>The pass that sends an edit of the series to the series' id.</summary>
+    private async Task PublishSeriesUpdateAsync()
+    {
         Clock.Advance(Settle + TimeSpan.FromMinutes(1));
         Assert.Equal("update", (await PublishAsync()).Action);
         Assert.Equal("cal_1", VRChat.Calendar.Updates[^1].Id);
+    }
+
+    /// <summary>
+    /// The date <paramref name="week"/> weeks on, listed as VRChat would hold it after a write of
+    /// what the event says now.
+    /// </summary>
+    private async Task<VRChatEvent> AsWrittenAsync(string dateId, Guid id, int week)
+    {
+        var e = (await EventsAsync()).Single(x => x.Id == id);
+        var starts = e.StartsAt + TimeSpan.FromDays(7 * week);
+        var body = CalendarVRChatRequests.UpdateDate(e, new CalendarDateChange { EventId = id, PlannedStartsAt = starts });
+
+        var row = FakeCalendar.Made(dateId, body.Title, starts, TimeSpan.FromHours(2), Clock.UtcNow, VRChatKind.Occurrence, "cal_1");
+        row.Description = body.Description;
+        row.AccessType = VRChatAccess.Group;
+        row.Category = VRChatCategory.Hangout;
+        return row;
     }
 
     [Fact]
     public async Task AfterASeriesUpdate_EachDateStillWithTheOldWordsIsWrittenOnce()
     {
         var e = await PublishedWeeklyAsync();
+        VRChat.Calendar.ListByMonth = true;
         await UpdateSeriesAsync(e.Id);
 
         // VRChat is given a moment first.
@@ -440,7 +467,10 @@ public class CalendarVRChatDatesTests(PostgresFixture fixture) : CalendarTestBas
         Assert.Equal("date", (await PublishAsync()).Action);
         Assert.Equal("occ_2", VRChat.Calendar.Updates[^1].Id);
 
-        // The fake keeps listing the old words, and neither date is written to again.
+        // The fake keeps listing the old words, and neither date is written to again. Then July,
+        // where VRChat lists no date of the series, ends the check.
+        Clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(CalendarPublishOutcome.NothingToDo, (await PublishAsync()).Outcome);
         Clock.Advance(TimeSpan.FromMinutes(2));
         Assert.Equal(CalendarPublishOutcome.NothingToDo, (await PublishAsync()).Outcome);
 
@@ -488,11 +518,14 @@ public class CalendarVRChatDatesTests(PostgresFixture fixture) : CalendarTestBas
     public async Task ADateThatSaysTheSameAfterVRChatsPunctuationRewriteIsNotWritten()
     {
         var e = await PublishedWeeklyAsync();
-        var first = VRChat.Calendar.OnVRChat.Single(r => r.Id == "occ_1");
-        first.Title = "Movie night.";
-        first.Description = "Bring snacks, and a blanket!";
+        await EditAsync(e.Id, x => x.Description = "Bring snacks - and a blanket.\nSee you there");
+        await PublishSeriesUpdateAsync();
 
-        await UpdateSeriesAsync(e.Id);
+        // The first date as VRChat rewrites a write of it: the dash dropped, a look-alike dot for
+        // ".", other line endings. The second keeps what it had.
+        var first = await AsWrittenAsync("occ_1", e.Id, 0);
+        first.Description = "Bring snacks  and a blanket․\r\nSee you there";
+        VRChat.Calendar.OnVRChat[0] = first;
 
         for (var i = 0; i < 3; i++)
         {
@@ -523,6 +556,157 @@ public class CalendarVRChatDatesTests(PostgresFixture fixture) : CalendarTestBas
         Clock.Advance(new global::Modbot.VRChat.RateLimiting.RateLimitOptions().ColdStopBase + TimeSpan.FromSeconds(1));
         Assert.Equal(CalendarPublishOutcome.Written, (await PublishAsync()).Outcome);
         Assert.Equal("occ_1", VRChat.Calendar.Updates[^1].Id);
+    }
+
+    [Theory]
+    [InlineData("category")]
+    [InlineData("picture")]
+    [InlineData("emoji")]
+    public async Task AnEditOfOnlyOneThingReachesAListedDate(string edited)
+    {
+        var e = await PublishedWeeklyAsync();
+
+        // Both dates say all a write would, so only the edit can set them apart.
+        VRChat.Calendar.OnVRChat[0] = await AsWrittenAsync("occ_1", e.Id, 0);
+        VRChat.Calendar.OnVRChat[1] = await AsWrittenAsync("occ_2", e.Id, 1);
+
+        await EditAsync(e.Id, x =>
+        {
+            switch (edited)
+            {
+                case "category": x.Category = "gaming"; break;
+                case "picture": x.VRChatImageId = "file_new"; break;
+                default: x.Description = "Bring snacks \U0001F37F"; break;
+            }
+        });
+        await PublishSeriesUpdateAsync();
+
+        Clock.Advance(Settle);
+        Assert.Equal("date", (await PublishAsync()).Action);
+
+        var (id, body) = VRChat.Calendar.Updates[^1];
+        Assert.Equal("occ_1", id);
+
+        switch (edited)
+        {
+            case "category": Assert.Equal("gaming", body.Category); break;
+            case "picture": Assert.Equal("file_new", Assert.IsType<CalendarUpdateBody>(body).ImageId); break;
+            default: Assert.Equal("Bring snacks \U0001F37F", body.Description); break;
+        }
+    }
+
+    [Fact]
+    public async Task ADateTwoMonthsAheadIsReached_ReadingOneMonthAPass()
+    {
+        var e = await PublishedWeeklyAsync(); // 17 June
+        VRChat.Calendar.ListByMonth = true;
+        await UpdateSeriesAsync(e.Id);
+
+        // June and July already say the new words; 5 August still has the old ones.
+        var june = await AsWrittenAsync("occ_1", e.Id, 0);
+        var july = await AsWrittenAsync("occ_3", e.Id, 2);
+        var august = FakeCalendar.Made("occ_8", e.Title, e.StartsAt + TimeSpan.FromDays(49), TimeSpan.FromHours(2), Clock.UtcNow, VRChatKind.Occurrence, "cal_1");
+        VRChat.Calendar.OnVRChat.Clear();
+        VRChat.Calendar.OnVRChat.AddRange([june, july, august]);
+        VRChat.Calendar.ListedMonths.Clear();
+
+        Clock.Advance(Settle);
+        Assert.Equal(CalendarPublishOutcome.NothingToDo, (await PublishAsync()).Outcome);
+        Clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(CalendarPublishOutcome.NothingToDo, (await PublishAsync()).Outcome);
+        Clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal("date", (await PublishAsync()).Action);
+        Assert.Equal(["cal_1", "occ_8"], VRChat.Calendar.Updates.Select(u => u.Id));
+
+        // August once more, then September, where VRChat lists none, ends the check.
+        for (var i = 0; i < 3; i++)
+        {
+            Clock.Advance(TimeSpan.FromMinutes(2));
+            Assert.Equal(CalendarPublishOutcome.NothingToDo, (await PublishAsync()).Outcome);
+        }
+
+        // The months before August are not read again.
+        Assert.Equal([6, 7, 8, 8, 9], VRChat.Calendar.ListedMonths.Select(m => m!.Value.Month));
+        Assert.Equal(2, VRChat.Calendar.Updates.Count);
+    }
+
+    [Fact]
+    public async Task ARefusedSeriesDateIsNotSentAgain_AndTheNextOneStillIs()
+    {
+        var e = await PublishedWeeklyAsync();
+        await UpdateSeriesAsync(e.Id);
+
+        var calls = VRChat.Calendar.Calls;
+        VRChat.Calendar.Refuse(HttpStatusCode.BadRequest, "no");
+        Clock.Advance(Settle);
+        var refused = await PublishAsync();
+        Assert.Equal(CalendarPublishOutcome.Failed, refused.Outcome);
+        Assert.Equal("date", refused.Action);
+
+        for (var i = 0; i < 3; i++)
+        {
+            Clock.Advance(TimeSpan.FromMinutes(2));
+            await PublishAsync();
+        }
+
+        // One refused write of the first date, one of the second.
+        Assert.Equal(calls + 2, VRChat.Calendar.Calls);
+        Assert.Equal(["cal_1", "occ_2"], VRChat.Calendar.Updates.Select(u => u.Id));
+    }
+
+    [Fact]
+    public async Task ASeriesDateWriteVRChatFailedAtIsTriedAgainLater()
+    {
+        var e = await PublishedWeeklyAsync();
+        await UpdateSeriesAsync(e.Id);
+
+        VRChat.Calendar.Answer(HttpStatusCode.InternalServerError);
+        Clock.Advance(Settle);
+        Assert.Equal(CalendarPublishOutcome.Failed, (await PublishAsync()).Outcome);
+
+        var calls = VRChat.Calendar.Calls;
+        Clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(CalendarPublishOutcome.NothingToDo, (await PublishAsync()).Outcome);
+        Assert.Equal(calls, VRChat.Calendar.Calls);
+
+        Clock.Advance(CalendarVRChatPublisher.RetryUnansweredAfter);
+        Assert.Equal(CalendarPublishOutcome.Written, (await PublishAsync()).Outcome);
+        Assert.Equal("occ_1", VRChat.Calendar.Updates[^1].Id);
+    }
+
+    [Fact]
+    public async Task AMonthThatCouldNotBeReadIsReadAgainLater()
+    {
+        var e = await PublishedWeeklyAsync();
+        await UpdateSeriesAsync(e.Id);
+
+        VRChat.Calendar.ListStatus = HttpStatusCode.InternalServerError;
+        Clock.Advance(Settle);
+        Assert.Equal(CalendarPublishOutcome.Failed, (await PublishAsync()).Outcome);
+
+        VRChat.Calendar.ListStatus = HttpStatusCode.OK;
+        var lists = VRChat.Calendar.Lists;
+        Clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(CalendarPublishOutcome.NothingToDo, (await PublishAsync()).Outcome);
+        Assert.Equal(lists, VRChat.Calendar.Lists);
+
+        Clock.Advance(CalendarVRChatPublisher.RetryUnansweredAfter);
+        Assert.Equal(CalendarPublishOutcome.Written, (await PublishAsync()).Outcome);
+        Assert.Equal("occ_1", VRChat.Calendar.Updates[^1].Id);
+    }
+
+    [Fact]
+    public async Task TheSeriesDateCheckIsGivenUpAfterADay()
+    {
+        var e = await PublishedWeeklyAsync();
+        await UpdateSeriesAsync(e.Id);
+
+        var lists = VRChat.Calendar.Lists;
+        Clock.Advance(CalendarVRChatSeriesChecks.GiveUpAfter + TimeSpan.FromMinutes(1));
+        Assert.Equal(CalendarPublishOutcome.NothingToDo, (await PublishAsync()).Outcome);
+
+        Assert.Equal(lists, VRChat.Calendar.Lists);
+        Assert.Equal("cal_1", Assert.Single(VRChat.Calendar.Updates).Id);
     }
 
     [Fact]

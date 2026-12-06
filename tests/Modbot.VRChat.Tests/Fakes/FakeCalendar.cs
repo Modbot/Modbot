@@ -38,6 +38,12 @@ public sealed class FakeCalendar
     /// <summary>When set, the list answers this many rows a page, by offset, saying when more follow.</summary>
     public int? PageSize { get; set; }
 
+    /// <summary>When set, the list answers only the events that start in the month asked for.</summary>
+    public bool ListByMonth { get; set; }
+
+    /// <summary>The month each read of the list asked for, in order.</summary>
+    public List<DateTime?> ListedMonths { get; } = [];
+
     /// <summary>Every create body, in order.</summary>
     public List<CreateCalendarEventRequest> Creates { get; } = [];
 
@@ -139,20 +145,26 @@ public sealed class FakeCalendar
             .Returns(call =>
             {
                 Lists++;
+                var date = call.ArgAt<DateTime?>(1);
+                ListedMonths.Add(date);
+
                 if (ListStatus != HttpStatusCode.OK)
                     return Task.FromResult(Failure<PaginatedCalendarEventList>(ListStatus));
 
                 var page = (PaginatedCalendarEventList)RuntimeHelpers.GetUninitializedObject(typeof(PaginatedCalendarEventList));
+                List<CalendarEvent> rows = ListByMonth && date is { } month
+                    ? [.. OnVRChat.Where(e => e.StartsAt.Year == month.Year && e.StartsAt.Month == month.Month)]
+                    : OnVRChat;
 
                 if (PageSize is { } size)
                 {
                     var offset = call.ArgAt<int?>(3) ?? 0;
-                    page.Results = [.. OnVRChat.Skip(offset).Take(size)];
-                    page.HasNext = offset + size < OnVRChat.Count;
+                    page.Results = [.. rows.Skip(offset).Take(size)];
+                    page.HasNext = offset + size < rows.Count;
                 }
                 else
                 {
-                    page.Results = [.. OnVRChat];
+                    page.Results = [.. rows];
                 }
                 return Task.FromResult(new ApiResponse<PaginatedCalendarEventList>(HttpStatusCode.OK, new Multimap<string, string>(), page, "{}"));
             });
