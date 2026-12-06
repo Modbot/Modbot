@@ -1523,12 +1523,27 @@ public static class CalendarEndpoints
     /// </remarks>
     /// <param name="keptMention">The role already on the event, before this save changes it.</param>
     /// <param name="keptCover">The Discord picture already on the event, before this save changes it.</param>
+    /// <param name="series">
+    /// Set when the request is one date's values, checked on a copy of the event as it is on that date: what the
+    /// series already has is kept as well (a date may keep the series' role, picture or video too), and the world
+    /// list and categories, which a date cannot change, are not asked about.
+    /// </param>
     private static async Task<IResult?> RefusedAsync(
-        ModbotContext db, CalendarEventRequest body, CalendarEvent target, string? keptMention, Guid? keptCover, CancellationToken ct)
+        ModbotContext db, CalendarEventRequest body, CalendarEvent target, string? keptMention, Guid? keptCover, CancellationToken ct,
+        CalendarEvent? series = null)
     {
         // Read before the change is applied: the pictures the event already has are not asked for again.
         List<Guid> keptBlueskyPictures = [.. target.BlueskyPictureIds ?? []];
         var keptBlueskyVideo = target.BlueskyVideoId;
+
+        if (series is not null)
+        {
+            keptBlueskyPictures.AddRange(series.BlueskyPictureIds ?? []);
+
+            if (body.BlueskyVideo?.VideoId is { } askedVideo && askedVideo == series.BlueskyVideoId)
+                keptBlueskyVideo = series.BlueskyVideoId;
+        }
+
         var problems = ApplyAll(body, target);
 
         if (await BlueskyPicturesProblemAsync(db, body, keptBlueskyPictures, ct) is { } picturesProblem)
@@ -1537,7 +1552,7 @@ public static class CalendarEndpoints
         if (await BlueskyVideoProblemAsync(db, body.BlueskyVideo, keptBlueskyVideo, ct) is { } videoProblem)
             problems.Add(videoProblem);
 
-        if (await ListProblemAsync(db, body, ct) is { } listProblem)
+        if (series is null && await ListProblemAsync(db, body, ct) is { } listProblem)
             problems.Add(listProblem);
 
         if (await MentionProblemAsync(db, body, keptMention, ct) is { } mentionProblem)
@@ -2649,6 +2664,6 @@ public static class CalendarEndpoints
         o.Change?.VRChatError,
         o.Change?.GoogleError);
 
-    private static string LocalText(DateTimeOffset at, DateTimeZone zone) =>
+    internal static string LocalText(DateTimeOffset at, DateTimeZone zone) =>
         LocalPattern.Format(Instant.FromDateTimeOffset(at).InZone(zone).LocalDateTime);
 }
