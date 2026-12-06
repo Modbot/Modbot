@@ -902,6 +902,14 @@ public class OverlayReadTests
         using var scope = host.Services.CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<ModbotContext>();
 
+        // The database is shared and the reset leaves these tables alone, so clear what an earlier
+        // test of the card wrote under the same ids.
+        await database.MemberReports.Where(r => r.ReportedVRChatUserId == "usr_card").ExecuteDeleteAsync(ct);
+        await database.DiscordAccountLinks.Where(l => l.VRChatUserId == "usr_card" || l.DiscordUserId == "7001").ExecuteDeleteAsync(ct);
+        await database.VRChatUsers.Where(u => u.UserId == "usr_card").ExecuteDeleteAsync(ct);
+        await database.Users.Where(u => u.DiscordUserId == "7001").ExecuteUpdateAsync(
+            s => s.SetProperty(u => u.DiscordUserId, (string?)null), ct);
+
         database.VRChatUsers.Add(new VRChatUser
         {
             UserId = "usr_card",
