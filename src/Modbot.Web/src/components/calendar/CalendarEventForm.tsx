@@ -51,7 +51,7 @@ import { dateRequest } from '@/lib/calendarDate'
 import { calendarTemplateApi } from '@/lib/calendarTemplateApi'
 import { useCanManageSettings } from '@/lib/manageSettings'
 import { AUTO_LINKS, autoLinkOf, cleanFillInName, FILL_IN_TEXTS, fillInKey, fillInMarker, fillInsIn } from '@/lib/calendarFillIns'
-import { repeatDaysAfterStart } from '@/lib/calendarGrid'
+import { endsAfterStart, repeatDaysAfterStart } from '@/lib/calendarGrid'
 import { addMinutes, fieldsFromInput, joinLength, splitLength } from '@/lib/calendarTemplates'
 import { around as aroundOf, countOf, followedBy, OWN_KEYS, OWN_TEXT, ownKeysWithText, placeholderOf, postAround, sharedWords, textShown, type OwnKey } from '@/lib/calendarOwnText'
 import { saveWarnings } from '@/lib/calendarWarnings'
@@ -306,11 +306,13 @@ export function CalendarEventForm({
   const set = <K extends keyof CalendarEventInput>(key: K, value: CalendarEventInput[K]) =>
     setInput((current) => ({ ...current, [key]: value }))
 
-  // A weekly event's weekdays move with the start; a date's own start leaves its series' repeat alone.
+  // Ends keeps its length, and a weekly event's weekdays move with the start; a date's own start leaves
+  // its series' repeat alone.
   const changeStart = (startsAt: string) =>
     setInput((current) => ({
       ...current,
       startsAt,
+      endsAt: endsAfterStart(current.startsAt, startsAt, current.endsAt),
       repeatDays: !dated && current.repeat === 'weekly' ? repeatDaysAfterStart(current.repeatDays, current.startsAt, startsAt) : current.repeatDays,
     }))
 

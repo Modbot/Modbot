@@ -402,6 +402,25 @@ export function repeatDaysAfterStart(days: string[], was: string, now: string): 
   return byDays % 7 === 0 ? days : shiftDays(days, byDays)
 }
 
+/** How long a new event lasts: what a blank form starts with, and what an end with nothing sensible to keep gets. */
+const NEW_EVENT_MINUTES = 120
+
+/**
+ * Ends after Starts is changed in the form: it moves with the start and keeps the length the event had,
+ * so it is never before the start. With no length to keep (the end was not after the old start, or a
+ * time is not a whole date and time) the end stays if it is still after the new start, else it is two
+ * hours after it.
+ */
+export function endsAfterStart(was: string, now: string, ends: string): string {
+  if (!FORM_TIME.test(now)) return ends
+
+  const length = FORM_TIME.test(was) && FORM_TIME.test(ends) ? naiveMinutes(ends) - naiveMinutes(was) : 0
+  if (length > 0) return shiftLocal(now, length)
+  if (FORM_TIME.test(ends) && naiveMinutes(ends) > naiveMinutes(now)) return ends
+
+  return shiftLocal(now, NEW_EVENT_MINUTES)
+}
+
 /** A `yyyy-MM-dd` date moved by so many days. */
 export function shiftDate(date: string, by: number): string {
   return shiftLocal(`${date}T00:00`, by * MINUTES_PER_DAY).slice(0, 10)

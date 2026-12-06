@@ -14,6 +14,7 @@ import {
   daysBetween,
   daysTouched,
   drawnRange,
+  endsAfterStart,
   eventTone,
   firstHour,
   isAllDay,
@@ -468,6 +469,25 @@ test('Starts moved a whole number of weeks, or only in time, leaves the weekday 
 test('a Starts that is not a whole date and time leaves the weekday boxes as they are', () => {
   assert.deepEqual(repeatDaysAfterStart(['TU'], '2026-12-22T20:00', ''), ['TU'])
   assert.deepEqual(repeatDaysAfterStart(['TU'], '', '2026-12-23T20:00'), ['TU'])
+})
+
+test('Ends moves with Starts and keeps the length', () => {
+  assert.equal(endsAfterStart('2026-12-06T00:00', '2026-12-20T00:00', '2026-12-06T02:00'), '2026-12-20T02:00')
+  assert.equal(endsAfterStart('2026-12-06T20:00', '2026-12-06T18:30', '2026-12-06T22:00'), '2026-12-06T20:30')
+  // Across midnight, and into a later month.
+  assert.equal(endsAfterStart('2026-12-06T22:00', '2027-01-31T23:00', '2026-12-07T01:00'), '2027-02-01T02:00')
+})
+
+test('Ends with no length to keep stays when it is after the new start, else is two hours after it', () => {
+  // The end was before the start already.
+  assert.equal(endsAfterStart('2026-12-20T00:00', '2026-12-21T00:00', '2026-12-06T00:00'), '2026-12-21T02:00')
+  assert.equal(endsAfterStart('2026-12-20T00:00', '2026-12-06T00:00', '2026-12-10T00:00'), '2026-12-10T00:00')
+  // The old start was not a whole date and time.
+  assert.equal(endsAfterStart('', '2026-12-20T20:00', '2026-12-06T22:00'), '2026-12-20T22:00')
+})
+
+test('Ends is left as it is when the new Starts is not a whole date and time', () => {
+  assert.equal(endsAfterStart('2026-12-06T00:00', '', '2026-12-06T02:00'), '2026-12-06T02:00')
 })
 
 test('a point in the grid and back again is the same minute on the same day', () => {
