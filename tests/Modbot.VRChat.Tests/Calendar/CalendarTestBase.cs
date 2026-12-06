@@ -25,8 +25,11 @@ public abstract class CalendarTestBase(PostgresFixture fixture) : SyncTestBase(f
     protected async Task<CalendarPublishResult> PublishAsync()
     {
         await using var context = Database.NewContext();
-        return await new CalendarVRChatPublisher(Gate, context, Clock, Facts(context)).RunOnceAsync(Ct);
+        return await new CalendarVRChatPublisher(Gate, context, Clock, Facts(context), SeriesChecks).RunOnceAsync(Ct);
     }
+
+    /// <summary>The series updates whose dates are still to be looked at, shared across passes the way the app shares it.</summary>
+    protected CalendarVRChatSeriesChecks SeriesChecks { get; } = new();
 
     /// <summary>What was read of VRChat's calendar and when, shared across reads the way the app shares it.</summary>
     protected CalendarVRChatReadMemory ReadMemory { get; } = new();

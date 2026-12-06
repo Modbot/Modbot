@@ -419,11 +419,13 @@ public static class VRChatServiceCollectionExtensions
             provider.GetRequiredService<IVRChatGate>(),
             provider.GetRequiredService<Core.Data.ModbotContext>(),
             provider.GetRequiredService<Core.Time.IModbotClock>()));
+        services.AddSingleton<Calendar.CalendarVRChatSeriesChecks>();
         services.AddScoped<Calendar.CalendarVRChatPublisher>(provider => new Calendar.CalendarVRChatPublisher(
             provider.GetRequiredService<IVRChatGate>(),
             provider.GetRequiredService<Core.Data.ModbotContext>(),
             provider.GetRequiredService<Core.Time.IModbotClock>(),
-            provider.GetRequiredService<Calendar.CalendarFacts>()));
+            provider.GetRequiredService<Calendar.CalendarFacts>(),
+            provider.GetRequiredService<Calendar.CalendarVRChatSeriesChecks>()));
         services.AddScoped<Calendar.CalendarInterestRecorder>(provider => new Calendar.CalendarInterestRecorder(
             provider.GetRequiredService<IVRChatGate>(),
             provider.GetRequiredService<Core.Data.ModbotContext>(),

@@ -188,6 +188,15 @@ event finishing and cancelling: each changes what the place should say.
   `CalendarDates.CanForget`). A finished event's dates are still sent: an event finishes when its
   last date is cancelled, and that date's delete has to go out. Settling (20 s), one write a pass,
   and the rules for refusals and no answers are the series' own.
+- **After the series is updated, its listed dates are looked at** (added 2026-12-05). The update
+  goes to the series' id, and whether VRChat gives the new words to the dates it already lists apart
+  is not measured; a moderator reported a new VRChat description that did not reach them. So after
+  an update of a repeating series, the month of the next date and the one after it (a third at a
+  month's edge) are read on `calendar.read`, and each coming date with no change of its own whose
+  title or description differ (letters and digits compared, since VRChat rewrites punctuation) is
+  updated by its own id: one write a pass on `calendar.write`, at most once per date for each series
+  update, never after 24 hours. Dates in later months are not looked at. What is still to be looked
+  at is kept in memory, so a restart forgets it until the series is next updated.
 - **An update carries `accessType`** (added 2026-10-01). The SDK's `UpdateCalendarEventRequest` has
   no such field, so until then every update -- on master too -- went without one and VRChat refused
   it with a 400, "Can't unpublish or change access type once the calendar entry is published".

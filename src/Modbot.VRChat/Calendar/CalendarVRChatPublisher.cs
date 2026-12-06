@@ -126,6 +126,7 @@ public sealed class CalendarVRChatPublisher
     private readonly ModbotContext _db;
     private readonly IModbotClock _clock;
     private readonly CalendarFacts _facts;
+    private readonly CalendarVRChatSeriesChecks _seriesChecks;
     private readonly ILogger _log;
 
     /// <summary>
@@ -144,17 +145,20 @@ public sealed class CalendarVRChatPublisher
     private bool _readAccount;
 
     public CalendarVRChatPublisher(
-        IVRChatGate gate, ModbotContext db, IModbotClock clock, CalendarFacts facts, ILogger? log = null)
+        IVRChatGate gate, ModbotContext db, IModbotClock clock, CalendarFacts facts,
+        CalendarVRChatSeriesChecks seriesChecks, ILogger? log = null)
     {
         ArgumentNullException.ThrowIfNull(gate);
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(facts);
+        ArgumentNullException.ThrowIfNull(seriesChecks);
 
         _gate = gate;
         _db = db;
         _clock = clock;
         _facts = facts;
+        _seriesChecks = seriesChecks;
         _log = (log ?? Log.Logger).ForContext(LogArea.Name, LogArea.Sync);
     }
 
@@ -349,9 +353,12 @@ public sealed class CalendarVRChatPublisher
                 return new CalendarPublishResult(dateOutcome, date.Event.Id, "date");
             }
 
+            // Then the dates VRChat lists for a series that was just updated (§3.1).
+            var seriesDate = await CheckSeriesDatesAsync(events, places, groupId, settings, now, ct).ConfigureAwait(false);
+
             await _db.SaveChangesAsync(ct).ConfigureAwait(false);
             await RecordChangesAsync(events, places, was, ct).ConfigureAwait(false);
-            return new CalendarPublishResult(CalendarPublishOutcome.NothingToDo);
+            return seriesDate ?? new CalendarPublishResult(CalendarPublishOutcome.NothingToDo);
         }
 
         var outcome = await WriteAsync(work.Event, work.Place, work.Action, work.Fingerprint, groupId, settings, now, ct)
@@ -606,22 +613,7 @@ public sealed class CalendarVRChatPublisher
         }
         else
         {
-            var request = CalendarVRChatRequests.UpdateDate(calendarEvent, change, CalendarVRChatRequests.CanFeature(settings, now));
-            var dateEndpoint = new VRChatEndpoint(VRChatEndpointClass.CalendarWrite, groupId, "UpdateGroupCalendarEvent");
-            var result = await _gate.ExecuteAsync(
-                dateEndpoint,
-                (client, token) => client.Calendar.UpdateGroupCalendarEventWithHttpInfoAsync(groupId, dateId, request, token),
-                VRChatCallPriority.Background,
-                ct).ConfigureAwait(false);
-
-            result = await WithoutFeaturedIfRefusedAsync(
-                result, request.Featured, settings, calendarEvent, now,
-                () => _gate.ExecuteAsync(
-                    dateEndpoint,
-                    (client, token) => client.Calendar.UpdateGroupCalendarEventWithHttpInfoAsync(
-                        groupId, dateId, CalendarVRChatRequests.UpdateDate(calendarEvent, change, canFeature: false), token),
-                    VRChatCallPriority.Background,
-                    ct)).ConfigureAwait(false);
+            var result = await SendDateAsync(calendarEvent, change, dateId, groupId, settings, now, ct).ConfigureAwait(false);
 
             (status, success, error, body, kind) = (result.StatusCode, result.Success, result.ErrorMessage, result.RawResponse, result.Kind);
             answeredUpdatedAt = CalendarVRChatCopy.UpdatedAt(result.Value);
@@ -692,13 +684,7 @@ public sealed class CalendarVRChatPublisher
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(change);
 
-        var dates = rows
-            .Where(r => r.Id is { Length: > 0 }
-                && r.DeletedAt is null
-                && r.OccurrenceKind == CalendarEventOccurrenceKind.Occurrence
-                && string.Equals(r.SeriesId, seriesId, StringComparison.Ordinal)
-                && !string.Equals(r.Id, seriesId, StringComparison.Ordinal))
-            .ToList();
+        var dates = DatesOfSeries(rows, seriesId).ToList();
 
         if (change.VRChatId is { Length: > 0 } known && dates.FirstOrDefault(r => r.Id == known) is { } listed)
             return listed.Id;
@@ -716,6 +702,237 @@ public sealed class CalendarVRChatPublisher
         }
 
         return null;
+    }
+
+    /// <summary>The dates VRChat lists apart for one series: never the series' own id.</summary>
+    private static IEnumerable<VRChatCalendarEvent> DatesOfSeries(IEnumerable<VRChatCalendarEvent> rows, string seriesId) =>
+        rows.Where(r => r.Id is { Length: > 0 }
+            && r.DeletedAt is null
+            && r.OccurrenceKind == CalendarEventOccurrenceKind.Occurrence
+            && string.Equals(r.SeriesId, seriesId, StringComparison.Ordinal)
+            && !string.Equals(r.Id, seriesId, StringComparison.Ordinal));
+
+    /// <summary>The update of one date, sent to that date's own id (never the series').</summary>
+    private async Task<VRChatResult<VRChatCalendarEvent>> SendDateAsync(
+        CalendarEvent calendarEvent,
+        CalendarDateChange change,
+        string dateId,
+        string groupId,
+        Settings settings,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        var request = CalendarVRChatRequests.UpdateDate(calendarEvent, change, CalendarVRChatRequests.CanFeature(settings, now));
+        var endpoint = new VRChatEndpoint(VRChatEndpointClass.CalendarWrite, groupId, "UpdateGroupCalendarEvent");
+        var result = await _gate.ExecuteAsync(
+            endpoint,
+            (client, token) => client.Calendar.UpdateGroupCalendarEventWithHttpInfoAsync(groupId, dateId, request, token),
+            VRChatCallPriority.Background,
+            ct).ConfigureAwait(false);
+
+        return await WithoutFeaturedIfRefusedAsync(
+            result, request.Featured, settings, calendarEvent, now,
+            () => _gate.ExecuteAsync(
+                endpoint,
+                (client, token) => client.Calendar.UpdateGroupCalendarEventWithHttpInfoAsync(
+                    groupId, dateId, CalendarVRChatRequests.UpdateDate(calendarEvent, change, canFeature: false), token),
+                VRChatCallPriority.Background,
+                ct)).ConfigureAwait(false);
+    }
+
+    // ── The dates of a series just updated (§3.1) ────────────────────────────────────────
+    //
+    // An update of the series goes to the series' id. Whether VRChat then gives the new words to
+    // the dates it already lists apart is not measured, so they are looked at: each one to come
+    // that does not say what it should is updated by its own id, one write a pass, and at most
+    // once for each update of the series. A date changed on its own is left to the code above.
+
+    /// <summary>
+    /// One look, and at most one write, for the first series update whose dates are still waiting.
+    /// Null when there was nothing to write.
+    /// </summary>
+    private async Task<CalendarPublishResult?> CheckSeriesDatesAsync(
+        List<CalendarEvent> events,
+        Dictionary<Guid, CalendarEventPlace> places,
+        string groupId,
+        Settings settings,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        foreach (var calendarEvent in events)
+        {
+            if (_seriesChecks.For(calendarEvent.Id) is not { } check)
+                continue;
+
+            if (!Wants(calendarEvent)
+                || calendarEvent.Repeat == CalendarRepeats.None
+                || now - check.WrittenAt > CalendarVRChatSeriesChecks.GiveUpAfter)
+            {
+                _seriesChecks.Done(calendarEvent.Id);
+                continue;
+            }
+
+            // An edit still to go out as a series update waits for it, which starts a new check.
+            if (!places.TryGetValue(calendarEvent.Id, out var place)
+                || place.ExternalId is null
+                || place.State != CalendarPlaceStates.Published
+                || place.SentFingerprint != check.Fingerprint
+                || check.Fingerprint != CalendarVRChatRequests.Fingerprint(calendarEvent)
+                || now < check.NotBefore)
+            {
+                continue;
+            }
+
+            return await CheckDatesAsync(calendarEvent, place, check, groupId, settings, now, ct).ConfigureAwait(false);
+        }
+
+        return null;
+    }
+
+    /// <remarks>
+    /// Reads the month of the next date and the one after it (a third when that date is at a month's
+    /// edge), each as <see cref="CalendarVRChatReader.ReadMonthPagesAsync"/> reads one. Dates later
+    /// than that are not looked at. The id written to is the one found by this very read.
+    /// </remarks>
+    private async Task<CalendarPublishResult?> CheckDatesAsync(
+        CalendarEvent calendarEvent,
+        CalendarEventPlace place,
+        CalendarVRChatSeriesCheck check,
+        string groupId,
+        Settings settings,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        if (CalendarRepeat.PlannedBetween(calendarEvent, now).Select(o => (DateTimeOffset?)o.StartsAt).FirstOrDefault()
+            is not { } next)
+        {
+            _seriesChecks.Done(calendarEvent.Id);
+            return null;
+        }
+
+        var months = CalendarVRChatReader.MonthsListing(next)
+            .Append(CalendarVRChatReader.MonthOf(next).AddMonths(1))
+            .Distinct()
+            .Order()
+            .ToList();
+
+        foreach (var month in months)
+        {
+            var look = await CalendarVRChatReader
+                .ReadMonthPagesAsync(_gate, groupId, month, VRChatCallPriority.Background, ct)
+                .ConfigureAwait(false);
+
+            if (look.Failed is { } failed)
+            {
+                // A rate limit is never retried here: the limiter decides when anything is sent again.
+                if (failed.Kind is VRChatFailureKind.RateLimited or VRChatFailureKind.SignInWaiting)
+                    return new CalendarPublishResult(CalendarPublishOutcome.RateLimited, calendarEvent.Id, "date");
+
+                check.NotBefore = now + RetryUnansweredAfter;
+
+                _log.Warning(
+                    "Could not read VRChat's calendar for the dates of the event {EventId}: {Status} {Reason}",
+                    calendarEvent.Id, failed.StatusCode, Reason(failed.Kind, failed.RawResponse, failed.ErrorMessage, failed.StatusCode));
+
+                return new CalendarPublishResult(CalendarPublishOutcome.Failed, calendarEvent.Id, "date");
+            }
+
+            foreach (var row in DatesOfSeries(look.Rows, place.ExternalId!).OrderBy(r => r.StartsAt))
+            {
+                // A date with a change of its own keeps it, and is sent by the date's own path.
+                if (HasOwnChange(calendarEvent, row))
+                    continue;
+
+                // Only a date the repeat has too, so no time is ever made up from VRChat's row.
+                if (CalendarRepeat.PlannedBetween(calendarEvent, now, AsUtc(row.StartsAt) + TimeSpan.FromSeconds(1))
+                        .Where(o => SameTime(row.StartsAt, o.StartsAt))
+                        .Select(o => (DateTimeOffset?)o.StartsAt)
+                        .FirstOrDefault() is not { } planned
+                    || check.Sent.Contains(planned))
+                {
+                    continue;
+                }
+
+                // Not a row of the database: only what UpdateDate needs to build the date's words.
+                var change = new CalendarDateChange { EventId = calendarEvent.Id, PlannedStartsAt = planned };
+
+                if (SaysTheSame(row, calendarEvent, change))
+                    continue;
+
+                var result = await SendDateAsync(calendarEvent, change, row.Id, groupId, settings, now, ct).ConfigureAwait(false);
+
+                if (result.Kind is VRChatFailureKind.RateLimited or VRChatFailureKind.SignInWaiting)
+                    return new CalendarPublishResult(CalendarPublishOutcome.RateLimited, calendarEvent.Id, "date");
+
+                check.Sent.Add(planned);
+
+                if (result.Success)
+                {
+                    // As for a date's own change: a read of the calendar should not take this write
+                    // for a change made on VRChat.
+                    if (CalendarVRChatCopy.UpdatedAt(result.Value) is { } updatedAt
+                        && (place.VRChatUpdatedAt is null || updatedAt > place.VRChatUpdatedAt))
+                    {
+                        place.VRChatUpdatedAt = updatedAt;
+                    }
+
+                    _log.Information("VRChat calendar update for one date of the series {EventId}", calendarEvent.Id);
+                    return new CalendarPublishResult(CalendarPublishOutcome.Written, calendarEvent.Id, "date");
+                }
+
+                var error = Trim(Reason(result.Kind, result.RawResponse, result.ErrorMessage, result.StatusCode));
+
+                _log.Warning(
+                    "VRChat calendar write for one date of the series {EventId} failed: {Status} {Reason}",
+                    calendarEvent.Id, result.StatusCode, error);
+
+                await _facts.RecordAsync(
+                    FactType.PlannedEventPublishFailed,
+                    calendarEvent,
+                    new JsonObject
+                    {
+                        ["place"] = CalendarPlaces.VRChat,
+                        ["action"] = "date",
+                        ["date"] = planned.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                        ["error"] = error,
+                    },
+                    ct: ct).ConfigureAwait(false);
+
+                return new CalendarPublishResult(CalendarPublishOutcome.Failed, calendarEvent.Id, "date");
+            }
+
+            if (!look.Whole)
+            {
+                _log.Warning(
+                    "Not every date of the series {EventId} was looked at: that month has more events than Modbot reads at once",
+                    calendarEvent.Id);
+            }
+        }
+
+        _seriesChecks.Done(calendarEvent.Id);
+        return null;
+    }
+
+    /// <summary>Whether a row VRChat lists is a date that has a change of its own in Modbot.</summary>
+    private static bool HasOwnChange(CalendarEvent calendarEvent, VRChatCalendarEvent row) =>
+        calendarEvent.DateChanges.Any(c => c.VRChatId == row.Id
+            || SameTime(row.StartsAt, c.PlannedStartsAt)
+            || (c.StartsAt is { } movedTo && SameTime(row.StartsAt, movedTo))
+            || (c.VRChatSentStartsAt is { } sentTo && SameTime(row.StartsAt, sentTo)));
+
+    /// <summary>
+    /// Whether a listed date already has the title and description it should, as VRChat may have
+    /// rewritten them: only letters and digits are compared (<see cref="CalendarVRChatMatch.PlainTitle"/>).
+    /// A description with the Discord event's address counts both with it, as the series has it, and
+    /// without it, as a date sent on its own has it.
+    /// </summary>
+    private static bool SaysTheSame(VRChatCalendarEvent row, CalendarEvent calendarEvent, CalendarDateChange change)
+    {
+        var date = CalendarRepeat.Changed(change, CalendarRepeat.LengthOf(calendarEvent));
+
+        return CalendarVRChatMatch.SameTitle(row.Title, CalendarRepeat.TitleOf(calendarEvent, date, CalendarSite.VRChat))
+            && (CalendarVRChatMatch.SameTitle(row.Description, CalendarSiteText.Description(calendarEvent, CalendarSite.VRChat))
+                || CalendarVRChatMatch.SameTitle(row.Description, CalendarRepeat.DescriptionOf(calendarEvent, date, CalendarSite.VRChat)));
     }
 
     private static bool SameTime(DateTime vrchat, DateTimeOffset modbot) =>
@@ -1278,6 +1495,11 @@ public sealed class CalendarVRChatPublisher
                     change.VRChatError = null;
                     change.VRChatErrorAt = null;
                 }
+
+                // The dates with no change of their own are looked at too, once VRChat has had a
+                // moment (§3.1). A create makes every date afresh, so only an update needs it.
+                if (action == "update" && calendarEvent.Repeat != CalendarRepeats.None)
+                    _seriesChecks.Start(calendarEvent.Id, fingerprint, now);
             }
 
             place.FailedFingerprint = null;
