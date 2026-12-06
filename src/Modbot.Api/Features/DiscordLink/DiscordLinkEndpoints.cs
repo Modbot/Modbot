@@ -239,6 +239,7 @@ public static class DiscordLinkEndpoints
                 [FromServices] VRChatBioCheck bioCheck,
                 [FromServices] DiscordAccountLinks links,
                 [FromServices] GroupAutoInvites invites,
+                [FromServices] ILoggerFactory loggers,
                 [FromServices] IModbotClock clock,
                 HttpContext http,
                 CancellationToken ct) =>
@@ -309,7 +310,18 @@ public static class DiscordLinkEndpoints
                 await db.SaveChangesAsync(ct);
 
                 // Inside the auto-invite limits: a limit that is reached shows as "not now".
-                var offer = await invites.OfferAfterLinkAsync(vrchatUserId, ct);
+                // The link is already saved, so a failed offer must not turn into a 500 for the person.
+                LinkInviteResult? offer;
+                try
+                {
+                    offer = await invites.OfferAfterLinkAsync(vrchatUserId, ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    loggers.CreateLogger("Modbot.DiscordLink").LogError(
+                        ex, "The account was linked, but the group invite offer after linking failed.");
+                    offer = LinkInviteResult.NotNow;
+                }
 
                 return Results.Ok(new LinkPageCheckResult(
                     true,
