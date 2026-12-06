@@ -233,6 +233,24 @@ internal static class States
             new("right", "Right hand"),
         ],
         Card: "Headset"),
+        new("place", "Button place", "Headset", [new("corner", "Corner"), new("wrist", "Wrist")], Card: "Headset"),
+        new("stick", "Button shortcut", "Headset", [new("right", "Right stick"), new("off", "Off"), new("left", "Left stick")], Card: "Headset"),
+        new("way", "Shortcut direction", "Headset",
+        [
+            new("back", "Back"),
+            new("forward", "Forward"),
+            new("left", "Left"),
+            new("right", "Right"),
+        ],
+        Card: "Headset"),
+        new("fixed", "Panel fixed to", "Headset",
+        [
+            new("head", "Head"),
+            new("leftwrist", "Left wrist"),
+            new("rightwrist", "Right wrist"),
+            new("room", "Room"),
+        ],
+        Card: "Headset"),
     ];
 
     public static Switch[] Log { get; } =

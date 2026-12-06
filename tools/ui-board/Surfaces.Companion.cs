@@ -363,6 +363,27 @@ internal static partial class Surfaces
         HeadsetIs("held/left", o => o with { Holding = "left hand" });
         HeadsetIs("held/right", o => o with { Holding = "right hand" });
 
+        // The Headset card's button and where the panel is fixed (MainWindow.cs ButtonPlaceChoices, ShortcutChoices, DirectionChoices,
+        // PlacementControls). The choices are the settings the host reads, put in the snapshot as it reports them.
+        OverlayIs("place/wrist", s => s with { OverlayButtonPlace = ButtonPlace.Wrist });
+        OverlayIs("stick/off", s => s with { OverlayButtonShortcut = ButtonShortcut.Default with { Stick = ShortcutStick.Off } });
+        OverlayIs("stick/left", s => s with { OverlayButtonShortcut = ButtonShortcut.Default with { Stick = ShortcutStick.Left } });
+        OverlayIs("way/forward", s => s with { OverlayButtonShortcut = ButtonShortcut.Default with { Direction = StickDirection.Forward } });
+        OverlayIs("way/left", s => s with { OverlayButtonShortcut = ButtonShortcut.Default with { Direction = StickDirection.Left } });
+        OverlayIs("way/right", s => s with { OverlayButtonShortcut = ButtonShortcut.Default with { Direction = StickDirection.Right } });
+
+        // Fixed to a wrist, the panel is the size and spot a wrist starts at (Program.cs AnchorOverlay); fixed to the room it is
+        // left at a spot in the room, which its line gives in metres.
+        OverlayPlacement OnWrist(OverlayAnchor hand)
+            => OverlayPlacement.MainPanelDefault with { Anchor = hand, Offset = OverlayPlacement.WristOffset, Width = OverlayPlacement.WristWidth, Tall = 1f };
+
+        HeadsetIs("fixed/leftwrist", o => o with { Placement = OnWrist(OverlayAnchor.LeftHand) });
+        HeadsetIs("fixed/rightwrist", o => o with { Placement = OnWrist(OverlayAnchor.RightHand) });
+        HeadsetIs("fixed/room", o => o with
+        {
+            Placement = OverlayPlacement.MainPanelDefault with { Anchor = OverlayAnchor.World, Offset = new OverlayPose(0.40f, 1.30f, -1.50f) },
+        });
+
         // The Audit Log's rows: with none, and with a filter that lets none through (the page's own two lines).
         OnPage("companion-audit-log/rows/empty", "Audit Log", s => s with { Events = [] });
         OnPage("companion-audit-log/rows/nothing", "Audit Log", s => s with { EventsFilters = Filters(EventFilters.Text, EventFilterOperator.Contains, "zebra") });
