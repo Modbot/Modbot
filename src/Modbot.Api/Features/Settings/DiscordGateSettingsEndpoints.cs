@@ -131,7 +131,8 @@ public static class DiscordGateSettingsEndpoints
                 + "`removeChoices`, or null for never; changing it, or the steps, starts everybody "
                 + "waiting no later than halfway again, with a new warning. `needsEighteenPlus` "
                 + "needs `needsLink`, and `needsLink` needs account linking to be set up. `needsCaptcha` "
-                + "needs a Turnstile site key, a Turnstile secret key and the public address. Left out, "
+                + "needs a Turnstile site key, a Turnstile secret key and the public address unless "
+                + "`mode` is off. Left out, "
                 + "`needsCaptcha`, `turnstileSiteKey` and `turnstileSecret` keep what is saved. The secret "
                 + "key is never returned.")
             .Produces<DiscordGateSettingsResponse>()
@@ -182,7 +183,8 @@ public static class DiscordGateSettingsEndpoints
         var newSecret = Blank(body.TurnstileSecret);
         var secretBefore = settings.DiscordGateTurnstileSecretEncrypted;
 
-        if (needsCaptcha
+        if (mode != DiscordGateModes.Off
+            && needsCaptcha
             && (siteKey is null
                 || (newSecret is null && secretBefore is null)
                 || string.IsNullOrWhiteSpace(settings.PublicAddress)))

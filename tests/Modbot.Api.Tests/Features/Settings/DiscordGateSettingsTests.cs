@@ -56,10 +56,12 @@ public class DiscordGateSettingsTests
         bool? needsCaptcha = null,
         string? turnstileSiteKey = null,
         string? turnstileSecret = null,
-        int? removeAfterMinutes = null)
+        int? removeAfterMinutes = null,
+        string mode = "off")
         => new
         {
-            mode = "off",
+            mode,
+            memberRoleId = mode == "off" ? null : "800",
             needsLink = false,
             needsEighteenPlus = false,
             removeAfterMinutes,
@@ -90,12 +92,30 @@ public class DiscordGateSettingsTests
         var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
         await SetPublicAddressAsync(host, publicAddress);
 
-        var response = await host.SendJsonAsync(HttpMethod.Put, Path, Update(true, siteKey, secret), cookie, Ct);
+        var response = await host.SendJsonAsync(
+            HttpMethod.Put, Path, Update(true, siteKey, secret, mode: "watch"), cookie, Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var body = await ApiTestHost.BodyOf(await host.SendJsonAsync(HttpMethod.Get, Path, null, cookie, Ct), Ct);
         Assert.False(body.GetProperty("needsCaptcha").GetBoolean());
         Assert.False(body.GetProperty("turnstileSecretStored").GetBoolean());
+    }
+
+    [Fact]
+    public async Task AGateThatIsOff_SavesTheCaptchaStepWithoutKeys_AndCannotThenBeTurnedOn()
+    {
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await using var host = await ApiTestHost.StartAsync(_db);
+        var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
+        await SetPublicAddressAsync(host, null);
+
+        var saved = await host.SendJsonAsync(HttpMethod.Put, Path, Update(true), cookie, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+
+        var watched = await host.SendJsonAsync(HttpMethod.Put, Path, Update(mode: "watch"), cookie, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, watched.StatusCode);
     }
 
     [Fact]
@@ -126,7 +146,8 @@ public class DiscordGateSettingsTests
         Assert.NotEqual("turnstile-secret", stored.DiscordGateTurnstileSecretEncrypted);
 
         // Clearing the site key while the step is on is refused.
-        var cleared = await host.SendJsonAsync(HttpMethod.Put, Path, Update(turnstileSiteKey: ""), cookie, Ct);
+        var cleared = await host.SendJsonAsync(
+            HttpMethod.Put, Path, Update(turnstileSiteKey: "", mode: "watch"), cookie, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, cleared.StatusCode);
     }
 
