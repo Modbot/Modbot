@@ -58,7 +58,7 @@ internal sealed class ListLiveInstancesTool : ReadTool
                     r.OpenedAt,
                     r.HeadCount,
                     r.HeadCountUnsure,
-                    watching = r.Watching.Select(w => new { w.UserId, w.DisplayName, w.Since }),
+                    watching = r.Watching.Select(w => new { w.UserId, w.DisplayName, w.Since, w.Away }),
                     people = r.People.Select(Person),
                     r.LastWatchedAt,
                     lastSeen = r.LastSeen.Select(Person),

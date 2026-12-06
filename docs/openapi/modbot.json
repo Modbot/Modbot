@@ -63560,7 +63560,8 @@
         "required": [
           "userId",
           "displayName",
-          "since"
+          "since",
+          "away"
         ],
         "type": "object",
         "properties": {
@@ -63576,6 +63577,9 @@
           "since": {
             "type": "string",
             "format": "date-time"
+          },
+          "away": {
+            "type": "boolean"
           }
         }
       },

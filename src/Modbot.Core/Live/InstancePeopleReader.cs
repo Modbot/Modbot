@@ -32,6 +32,8 @@ public sealed class InstancePeopleReader
         FactType.InstanceLeft,
         FactType.InstanceLogStopped,
         FactType.InstanceClientHere,
+        FactType.InstanceAway,
+        FactType.InstanceBack,
     ];
 
     private readonly ModbotContext _db;
@@ -42,9 +44,14 @@ public sealed class InstancePeopleReader
         _db = db;
     }
 
-    /// <summary>Who is watching and who is in each of these instances, keyed on Modbot's instance id.</summary>
+    /// <summary>
+    /// Who is watching and who is in each of these instances, keyed on Modbot's instance id.
+    /// <paramref name="now"/> is the time asked at, from the caller's clock, so a moderator who has
+    /// been away long enough stops counting as watching; null for none.
+    /// </summary>
     public async Task<IReadOnlyDictionary<Guid, InstancePeople>> ForInstancesAsync(
         IReadOnlyCollection<VRChatInstance> instances,
+        DateTimeOffset? now,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(instances);
@@ -91,7 +98,7 @@ public sealed class InstancePeopleReader
             var combined = inInstance.Concat(elsewhere.Where(m =>
                 m.At >= start && !key.Holds(m) && theirs.Contains(m.SubjectId)));
 
-            result[instance.Id] = InstanceWatching.Work(key, combined, owners, instance.ClosedAt);
+            result[instance.Id] = InstanceWatching.Work(key, combined, owners, instance.ClosedAt, now);
         }
 
         return result;
@@ -100,12 +107,14 @@ public sealed class InstancePeopleReader
     /// <summary>
     /// Who is watching and who is in the instance with this instance number, from facts since
     /// <paramref name="from"/>. For callers that know the number but not Modbot's instance.
+    /// <paramref name="now"/> is as for <see cref="ForInstancesAsync"/>.
     /// </summary>
     public async Task<InstancePeople> ForNumberAsync(
         string instanceId,
         string? worldId,
         DateTimeOffset from,
         DateTimeOffset? closedAt,
+        DateTimeOffset? now,
         CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(instanceId);
@@ -122,7 +131,7 @@ public sealed class InstancePeopleReader
         var watchers = InstanceWatching.PossibleWatchers(key, inInstance, owners);
         var elsewhere = await ElsewhereAsync(watchers, from, ct).ConfigureAwait(false);
 
-        return InstanceWatching.Work(key, inInstance.Concat(elsewhere.Where(m => !key.Holds(m))), owners, closedAt);
+        return InstanceWatching.Work(key, inInstance.Concat(elsewhere.Where(m => !key.Holds(m))), owners, closedAt, now);
     }
 
     /// <summary>
