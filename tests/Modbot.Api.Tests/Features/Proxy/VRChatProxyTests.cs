@@ -16,8 +16,8 @@ namespace Modbot.Api.Tests.Features.Proxy;
 /// <summary>
 /// The VRChat proxy (VRChat proxy design): off is 404; a Modbot key in the header or in the
 /// <c>auth</c> cookie goes out as the service account, with the permission; anything else in the
-/// <c>auth</c> cookie goes out as the caller; nothing at all is 401; VRChat's answer comes back as
-/// it was; and the switch has its settings endpoints.
+/// <c>auth</c> cookie is refused with a 401 and nothing is sent; nothing at all is 401; VRChat's
+/// answer comes back as it was; and the switch has its settings endpoints.
 /// </summary>
 [Collection(nameof(PostgresCollection))]
 public class VRChatProxyTests
@@ -111,8 +111,7 @@ public class VRChatProxyTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("service", response.Headers.GetValues(VRChatProxyEndpoints.AccountHeader).Single());
 
-        var (endpoint, request, account) = Assert.Single(host.VRChat.Forwarded);
-        Assert.Equal(VRChatProxyAccount.Service, account);
+        var (endpoint, request) = Assert.Single(host.VRChat.Forwarded);
         Assert.Equal(VRChatEndpointClass.Proxy, endpoint.Class);
         Assert.Equal("api/1/users/usr_test", request.Path);
         Assert.Equal("?n=1", request.Query);
@@ -132,7 +131,7 @@ public class VRChatProxyTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("service", response.Headers.GetValues(VRChatProxyEndpoints.AccountHeader).Single());
-        Assert.Equal(VRChatProxyAccount.Service, Assert.Single(host.VRChat.Forwarded).Account);
+        Assert.Single(host.VRChat.Forwarded);
 
         // Used, and so stamped, like a key in the header.
         await using var db = _db.NewContext();
@@ -186,7 +185,7 @@ public class VRChatProxyTests
     }
 
     [Fact]
-    public async Task SomebodysOwnVRChatCookie_GoesOutAsThem_UntouchedAndUnread()
+    public async Task SomebodysOwnVRChatCookie_Is401_AndNothingIsSent()
     {
         await ApiTestHost.ResetDeploymentAsync(_db, Ct);
         await TurnOnAsync();
@@ -194,16 +193,8 @@ public class VRChatProxyTests
 
         var response = await SendAsync(host, HttpMethod.Get, Path, cookie: "auth=authcookie_theirs; twoFactorAuth=abc");
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("own", response.Headers.GetValues(VRChatProxyEndpoints.AccountHeader).Single());
-
-        var (endpoint, request, account) = Assert.Single(host.VRChat.Forwarded);
-        Assert.Equal(VRChatProxyAccount.Caller, account);
-        Assert.Equal(VRChatEndpointClass.ProxyPassthrough, endpoint.Class);
-
-        // The cookie header reaches the gate as it was sent; the gate is what forwards it.
-        var cookieHeader = Assert.Single(request.Headers, h => h.Key.Equals("Cookie", StringComparison.OrdinalIgnoreCase));
-        Assert.Equal("auth=authcookie_theirs; twoFactorAuth=abc", cookieHeader.Value);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Empty(host.VRChat.Forwarded);
     }
 
     [Fact]
@@ -216,7 +207,7 @@ public class VRChatProxyTests
         var (_, allowed) = await host.SignedInAsync(ModbotPermissions.ManageSettings | ModbotPermissions.UseVRChatProxy, Ct);
         var ok = await host.SendJsonAsync(HttpMethod.Get, Path, null, allowed, Ct);
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
-        Assert.Equal(VRChatProxyAccount.Service, Assert.Single(host.VRChat.Forwarded).Account);
+        Assert.Single(host.VRChat.Forwarded);
 
         var (_, refused) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
         var forbidden = await host.SendJsonAsync(HttpMethod.Get, Path, null, refused, Ct);
@@ -282,7 +273,7 @@ public class VRChatProxyTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var (_, request, _) = Assert.Single(host.VRChat.Forwarded);
+        var (_, request) = Assert.Single(host.VRChat.Forwarded);
         Assert.Equal("POST", request.Method);
         Assert.Equal("""{"userId":"usr_test"}""", Encoding.UTF8.GetString(request.Body!));
         Assert.StartsWith("application/json", request.ContentType, StringComparison.Ordinal);

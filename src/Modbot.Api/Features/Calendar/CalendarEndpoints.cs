@@ -2799,7 +2799,8 @@ public static class CalendarEndpoints
                                 : null,
                             p.State == CalendarPlaceStates.Failed,
                             problems,
-                            p.Place == CalendarPlaces.Google && p.State == CalendarPlaceStates.Published ? p.GoogleLink : null);
+                            p.Place == CalendarPlaces.Google && p.State == CalendarPlaceStates.Published ? p.GoogleLink : null,
+                            p.Place == CalendarPlaces.Google ? p.GoogleNote : null);
                     })],
                 opening is null
                     ? null

@@ -33,6 +33,8 @@ export type CalendarPlace = {
   problems?: string[] | null
   /** Google Calendar only, while published: the event's address on Google, for **Open**. */
   link?: string | null
+  /** Google Calendar only: one line on the last change brought in from Google or overruled. */
+  note?: string | null
 }
 
 export type CalendarOpening = {

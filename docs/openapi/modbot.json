@@ -4891,7 +4891,7 @@
           "VRChat proxy"
         ],
         "summary": "Forward a GET to VRChat",
-        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. With anything else in the `auth` cookie it goes out with your own cookies, as you. Needs the `UseVRChatProxy` permission for the service account. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
+        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. Anything else in the `auth` cookie is refused with a 401 and nothing is sent. Needs the `UseVRChatProxy` permission. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
         "operationId": "VRChatProxyGet",
         "parameters": [
           {
@@ -4984,8 +4984,7 @@
           },
           {
             "session": [ ]
-          },
-          { }
+          }
         ]
       },
       "post": {
@@ -4993,7 +4992,7 @@
           "VRChat proxy"
         ],
         "summary": "Forward a POST to VRChat",
-        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. With anything else in the `auth` cookie it goes out with your own cookies, as you. Needs the `UseVRChatProxy` permission for the service account. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
+        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. Anything else in the `auth` cookie is refused with a 401 and nothing is sent. Needs the `UseVRChatProxy` permission. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
         "operationId": "VRChatProxyPost",
         "parameters": [
           {
@@ -5086,8 +5085,7 @@
           },
           {
             "session": [ ]
-          },
-          { }
+          }
         ]
       },
       "put": {
@@ -5095,7 +5093,7 @@
           "VRChat proxy"
         ],
         "summary": "Forward a PUT to VRChat",
-        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. With anything else in the `auth` cookie it goes out with your own cookies, as you. Needs the `UseVRChatProxy` permission for the service account. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
+        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. Anything else in the `auth` cookie is refused with a 401 and nothing is sent. Needs the `UseVRChatProxy` permission. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
         "operationId": "VRChatProxyPut",
         "parameters": [
           {
@@ -5188,8 +5186,7 @@
           },
           {
             "session": [ ]
-          },
-          { }
+          }
         ]
       },
       "delete": {
@@ -5197,7 +5194,7 @@
           "VRChat proxy"
         ],
         "summary": "Forward a DELETE to VRChat",
-        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. With anything else in the `auth` cookie it goes out with your own cookies, as you. Needs the `UseVRChatProxy` permission for the service account. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
+        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. Anything else in the `auth` cookie is refused with a 401 and nothing is sent. Needs the `UseVRChatProxy` permission. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
         "operationId": "VRChatProxyDelete",
         "parameters": [
           {
@@ -5290,8 +5287,7 @@
           },
           {
             "session": [ ]
-          },
-          { }
+          }
         ]
       }
     },
@@ -49761,6 +49757,12 @@
               "null",
               "string"
             ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -76844,7 +76846,7 @@
     },
     {
       "name": "VRChat proxy",
-      "description": "Requests forwarded to VRChat's own API, as the service account or with your own VRChat cookie.",
+      "description": "Requests forwarded to VRChat's own API, as the service account.",
       "x-displayName": "VRChat proxy"
     },
     {

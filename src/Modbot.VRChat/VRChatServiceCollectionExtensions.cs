@@ -79,7 +79,6 @@ public static class VRChatServiceCollectionExtensions
             provider.GetRequiredService<IMonotonicClock>(),
             signIns: provider.GetRequiredService<IVRChatSignInStore>(),
             rateLimits: rateLimits,
-            clientOptions: clientOptions,
             signInFriends: provider.GetRequiredService<SignInFriends>()));
 
         // The bytes behind a picture address, for anything that cannot follow a VRChat address

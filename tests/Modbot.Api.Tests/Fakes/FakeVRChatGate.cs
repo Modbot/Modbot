@@ -111,8 +111,8 @@ public sealed class FakeVRChatGate : IVRChatGate
 
     public Task ResumeAfterWaitAsync(CancellationToken ct = default) => Task.CompletedTask;
 
-    /// <summary>Every forwarded request, with the account it was to go out on.</summary>
-    public List<(VRChatEndpoint Endpoint, VRChatProxyRequest Request, VRChatProxyAccount Account)> Forwarded { get; } = [];
+    /// <summary>Every forwarded request.</summary>
+    public List<(VRChatEndpoint Endpoint, VRChatProxyRequest Request)> Forwarded { get; } = [];
 
     /// <summary>What <see cref="ForwardAsync"/> answers. Defaults to a 200 with an empty JSON object.</summary>
     public VRChatResult<VRChatProxyResponse> Forward { get; set; } =
@@ -127,11 +127,10 @@ public sealed class FakeVRChatGate : IVRChatGate
     public Task<VRChatResult<VRChatProxyResponse>> ForwardAsync(
         VRChatEndpoint endpoint,
         VRChatProxyRequest request,
-        VRChatProxyAccount account,
         VRChatCallPriority priority = VRChatCallPriority.Interactive,
         CancellationToken ct = default)
     {
-        Forwarded.Add((endpoint, request, account));
+        Forwarded.Add((endpoint, request));
         return Task.FromResult(Forward);
     }
 

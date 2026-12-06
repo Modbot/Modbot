@@ -319,13 +319,6 @@ public sealed class InProcessRateLimiter : IRateLimiter
 
         // Including the global backstop for classes that do not otherwise pass through it. Spec
         // 4.2.5 is explicit: users.read is exempt from the ceiling but not from the evidence.
-        //
-        // Unless the request went out as somebody else's account. A 429 the proxy's pass-through
-        // earned with a caller's own cookie says nothing about the service account's allowance,
-        // and halving Modbot's own backstop for it would let a stranger slow every sweep.
-        if (!mostSpecific.Limits.ServiceAccount)
-            return;
-
         var global = BackstopBucket(VRChatEndpointClass.Global, now);
         if (!chain.Contains(global))
             global.ApplyMultiplicativeDecrease(now);

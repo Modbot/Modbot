@@ -1460,6 +1460,14 @@ const SENTENCES: Record<string, Sentence> = {
         </>
       )
 
+    if (p.text('on') === 'google')
+      return (
+        <>
+          The event<QuotedEvent value={p.text('title')} /> was changed on Google Calendar
+          {fields.length > 0 ? <>: {fields.join('; ')}</> : null}.
+        </>
+      )
+
     if (retimed && fields.length === 1 && !published) {
       return retimed.moved ? (
         <>

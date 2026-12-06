@@ -59,8 +59,7 @@ public class VRChatProxyCallTests
 
         using var message = VRChatProxyCall.Build(
             Host, request, "Modbot/1.0 test@example.com",
-            new Dictionary<string, string> { ["X-Modbot-Developer-Contact-Email"] = "me@bin.moe" },
-            VRChatProxyAccount.Service);
+            new Dictionary<string, string> { ["X-Modbot-Developer-Contact-Email"] = "me@bin.moe" });
 
         Assert.Null(message.Headers.Authorization);
         Assert.False(message.Headers.Contains("Cookie"));
@@ -73,27 +72,12 @@ public class VRChatProxyCallTests
     }
 
     [Fact]
-    public void OnTheCallersOwnCookie_TheirCookiesGoOutAndTheirKeyStillDoesNot()
-    {
-        var request = Request(headers:
-        [
-            ("Authorization", "Bearer mbk_secret"),
-            ("Cookie", "auth=authcookie_theirs; twoFactorAuth=abc"),
-        ]);
-
-        using var message = VRChatProxyCall.Build(Host, request, "Modbot/1.0", null, VRChatProxyAccount.Caller);
-
-        Assert.Equal("auth=authcookie_theirs; twoFactorAuth=abc", message.Headers.GetValues("Cookie").Single());
-        Assert.Null(message.Headers.Authorization);
-    }
-
-    [Fact]
     public async Task ABodyGoesOutWithItsContentType()
     {
         var body = Encoding.UTF8.GetBytes("""{"userId":"usr_test"}""");
         var request = Request("post", "api/1/groups/grp_test/bans", body: body, contentType: "application/json; charset=utf-8");
 
-        using var message = VRChatProxyCall.Build(Host, request, "Modbot/1.0", null, VRChatProxyAccount.Service);
+        using var message = VRChatProxyCall.Build(Host, request, "Modbot/1.0", null);
 
         Assert.Equal(HttpMethod.Post, message.Method);
         Assert.NotNull(message.Content);
@@ -113,7 +97,7 @@ public class VRChatProxyCallTests
         response.Headers.TryAddWithoutValidation("CF-Ray", "1234-LHR");
         response.Headers.TryAddWithoutValidation("X-Powered-By", "Express");
 
-        var answer = await VRChatProxyCall.ReadAsync(response, VRChatProxyAccount.Service, Ct);
+        var answer = await VRChatProxyCall.ReadAsync(response, Ct);
 
         // VRChat's own status and body, as they came.
         Assert.Equal(404, answer.StatusCode);
@@ -125,17 +109,6 @@ public class VRChatProxyCallTests
         Assert.DoesNotContain("X-Powered-By", names, StringComparer.OrdinalIgnoreCase);
         Assert.Contains("ETag", names, StringComparer.OrdinalIgnoreCase);
         Assert.Contains("CF-Ray", names, StringComparer.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task OnTheCallersOwnCookie_ASetCookieIsTheirsAndComesBack()
-    {
-        using var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") };
-        response.Headers.TryAddWithoutValidation("Set-Cookie", "auth=authcookie_theirs; Path=/");
-
-        var answer = await VRChatProxyCall.ReadAsync(response, VRChatProxyAccount.Caller, Ct);
-
-        Assert.Contains(answer.Headers, h => h.Key.Equals("Set-Cookie", StringComparison.OrdinalIgnoreCase) && h.Value.StartsWith("auth=authcookie_theirs", StringComparison.Ordinal));
     }
 
     [Fact]

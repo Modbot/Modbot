@@ -221,7 +221,7 @@ due place, ExternalId null
 - **Edits:** `PUT events/{id}` with the full body (fact 9). 404 or 410 on a PUT means it was deleted on Google; the place goes back to insert with the next turn.
 - **Removal** (chip off, Delete, Sending's **Remove Modbot's events**, cancel under decision 3 A, calendar id changed): `DELETE events/{id}`. 404 or 410 counts as done → Removed, fact `publish.remove`.
 - **Try again** uses the existing route `POST /api/calendar/events/{id}/googleCalendar/try-again` with `plannedStartsAt` for one date. It clears the failure. An insert whose outcome is unknown is still read back first.
-- **Changes made on Google aren't read back.** Modbot's next write replaces them. The docs say: edit in Modbot.
+- **Changes made on Google aren't read back.** Modbot's next write replaces them. The docs say: edit in Modbot. *Reversed 2026-12-06: title, start and end now come back and Modbot wins where both changed; see `.agent/plans/2026-12-06-google-calendar-read-back.md`.*
 
 ### 3.5 One-date changes
 

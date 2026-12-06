@@ -26,9 +26,21 @@ queue behind calls a timer started.**
    user gets a class of its own, apart from the profile sync's.
 2. A proxy. `GET/POST/PUT/DELETE /api/proxy/vrchat/{path}` forwards a request to
    `https://api.vrchat.cloud/{path}` and answers with whatever VRChat said — as the group's
-   service account for a caller with a Modbot key, or as the caller for one with their own VRChat
-   cookie. So a script, a tool or a VRChat client library can use the account without holding its
-   password, on the same session and the same pacing Modbot uses for itself.
+   service account, for a caller with a Modbot key. So a script, a tool or a VRChat client library
+   can use the account without holding its password, on the same session and the same pacing Modbot
+   uses for itself.
+
+## Decision 2026-12-06: no forwarding of a caller's own VRChat sign-in
+
+As first built, the proxy also forwarded a request that carried the caller's own VRChat cookie, as
+that person. That mode is removed, with its `proxy.passthrough` class. VRChat's API rules say:
+
+> "Do not act on behalf of another user. If a user account is interacting with our API, we assume
+> that the interaction comes from the user's device and IP. Breaking that assumption will prompt
+> moderation actions."
+
+A forwarded request leaves from the Modbot server, not from that person's device, so it must not
+come back. The service-account mode stays. Details: `.agent/research/2026-12-vrchat-api-rules-check.md`.
 
 ## 2. The contention, and what changed
 
@@ -62,9 +74,9 @@ counts against the global one:
 
 | Backstop | Cap | Who draws from it |
 |---|---|---|
-| `global` | 2 req/s (§4.2) | the scheduled classes, worlds and instances, the calendar, `users.groups`, `groups.invites`, the proxy on the service account |
+| `global` | 2 req/s (§4.2) | the scheduled classes, worlds and instances, the calendar, `users.groups`, `groups.invites`, the proxy |
 | `interactive` | 2 − 1.425 = **0.575 req/s** | `groups.moderate`, `moderation.write` |
-| *none* | — | `users.read`, `users.profile`, `users.lookup`, `users.search`, `auth`, `auth.verify`, the proxy on a caller's own cookie |
+| *none* | — | `users.read`, `users.profile`, `users.lookup`, `users.search`, `auth`, `auth.verify` |
 
 `interactive`'s cap is *defined* as the ceiling minus the scheduled sum (`VRChatRateLimits.
 InteractiveRoomPerSecond`), and `BudgetCoverageTests` asserts the three add up, so a change to one
@@ -87,7 +99,6 @@ only real consumers are now the scheduled classes, and the room left it displays
 - On a class under `global`: `global` is halved; `interactive` is not touched. A cold members
   bucket must not slow a ban, which is the whole point, and a rate limit on the sweeps' backstop
   says nothing about the moderator's.
-- On `proxy.passthrough` — a caller's own account — nothing but that bucket is touched (§4).
 
 `moderation.write` moves with `groups.moderate`: it is unused, but the day it is used it should be
 paced with the rest of what a moderator presses. `users.groups` and `groups.invites` stay on
@@ -112,8 +123,8 @@ about the endpoint, not about who asked.
 ## 3. The proxy: who is calling
 
 `/api/proxy/vrchat/{**path}`, mapped for `GET`, `POST`, `PUT` and `DELETE`, allows anonymous
-callers at the pipeline level because one of its credentials is something no authentication scheme
-knows. Authentication still runs — a Modbot key in the header or the session cookie arrives as
+callers at the pipeline level because one of its credentials, a Modbot key in a cookie named
+`auth`, is something no authentication scheme reads. Authentication still runs — a Modbot key in the header or the session cookie arrives as
 `http.User` — and the endpoint decides in this order (`VRChatProxyCallers`):
 
 1. **The switch.** `settings.vr_chat_proxy_enabled`, off by default. While off, everything
@@ -129,9 +140,10 @@ knows. Authentication still runs — a Modbot key in the header or the session c
    `ApiKeySecrets.LooksLikeKey` recognises is a Modbot key, resolved by `ApiCallers.ForKeyAsync`
    exactly as a header key is — same cap by the account, same last-used stamp, same one-sentence
    refusal — and the request goes out as the service account with the same permission check.
-5. **Anything else in the `auth` cookie** is somebody's own VRChat session. The request goes out
-   with the caller's `Cookie` header as they sent it and nothing of Modbot's; the cookie is never
-   read, stored or logged. No Modbot account is involved, so no permission applies.
+5. ~~Anything else in the `auth` cookie is somebody's own VRChat session and goes out as them.~~
+   **Removed 2026-12-06** (Decision above): VRChat's rules forbid using an account from somewhere
+   other than its owner's device (`.agent/research/2026-12-vrchat-api-rules-check.md`). Anything
+   else in the `auth` cookie is now `401`, and nothing is sent.
 6. **Nothing** is `401` with `WWW-Authenticate: Bearer`.
 
 Why the permission is its own bit: a proxied request can reach any endpoint the service account
@@ -147,13 +159,13 @@ an SDK call — and the reason it is on the gate at all. Nothing outside the gat
 cookie, so nothing outside the gate can send it; the request goes out on the same client, through
 the same limiter, with the same User-Agent, and a 429 cold stops its bucket like any other.
 
-| | `proxy` — service account | `proxy.passthrough` — caller's own cookie |
-|---|---|---|
-| Session | the gate's one session; a 401 is renewed once, like any call | none: no jar, no credentials, the caller's cookies only |
-| Egress proxy (§2.3.1) | the session client's | the same, on a client of its own — the reason for one is this host's network |
-| Cap | **0.3 req/s**, own lane | **0.5 req/s**, own lane |
-| Backstop | `global` | none |
-| A 429 halves | the class and `global` | the class only (`ServiceAccount: false`) |
+| | `proxy` — service account |
+|---|---|
+| Session | the gate's one session; a 401 is renewed once, like any call |
+| Egress proxy (§2.3.1) | the session client's |
+| Cap | **0.3 req/s**, own lane |
+| Backstop | `global` |
+| A 429 halves | the class and `global` |
 
 **Why 0.3.** The limiter cannot see which VRChat endpoint a forwarded request reaches. A proxied
 read of the member list spends the proxy's bucket beside the sweep that already reads that
@@ -163,39 +175,23 @@ is for trying an endpoint and for one-off scripts, not for sweeping. It counts a
 because it goes out as the service account, and the account-wide limit the backstop stands for
 applies to it like anything else.
 
-**Why pass-through is paced at all.** It is a different VRChat account, so VRChat's per-account
-limits are the caller's problem — but the request leaves from this host's address, and Cloudflare
-does not know whose cookie it was. A burst from one caller could have the host blocked for the
-service account too (§2.3.1 exists because that block is real). So it is paced, on a bucket of its
-own, at a guess kept low. It is not counted against `global` and a 429 on it halves nothing else,
-because a stranger's rate limit is not evidence about Modbot's account and must not be able to
-slow every sweep. A cold stop on it is answered `429` like the other, and the health page shows
-it as `proxy.passthrough`.
-
-Pass-through never touches the gate's state. A Modbot with no service account configured still
-forwards a caller's own requests; that is what makes it useful to a tool that already has a
-session.
-
 ## 5. What is and is not forwarded
 
 Headers are **allowed by name, not refused by name** (`VRChatProxyCall`). A denylist of hop-by-hop
 headers would still have forwarded whatever a caller's client library adds next year — a tracing
-header, a second credential — under Modbot's name and, on the service account, with Modbot's
-session. What a caller may say to VRChat is what an API call says.
+header, a second credential — under Modbot's name, with Modbot's session. What a caller may say
+to VRChat is what an API call says.
 
 Forwarded: the method, the path, the query string, the body with its `Content-Type`, and
-`Accept`, `Accept-Language`, `If-None-Match`, `If-Modified-Since`. On the caller's own cookie,
-`Cookie` too. Set by the gate: `User-Agent` (always Modbot's, naming the operator) and the
-developer-contact headers.
+`Accept`, `Accept-Language`, `If-None-Match`, `If-Modified-Since`. Set by the gate: `User-Agent`
+(always Modbot's, naming the operator) and the developer-contact headers.
 
-Never forwarded, whatever the list says: `Authorization` (on this route it is a Modbot key), and
-on the service account `Cookie` (which is where a client library puts the Modbot key it was given
-as an `auth` cookie).
+Never forwarded, whatever the list says: `Authorization` (on this route it is a Modbot key) and
+`Cookie` (which is where a client library puts the Modbot key it was given as an `auth` cookie).
 
 Returned: VRChat's status and body as they came, `Content-Type`, `ETag`, `Last-Modified`,
-`Cache-Control`, `Retry-After`, `CF-Ray`, and `X-Modbot-Proxy-Account: service | own`. On the
-service account, a `Set-Cookie` from VRChat is kept in the gate's jar and never returned — it is
-the service account's session. On the caller's own cookie it is theirs and comes back.
+`Cache-Control`, `Retry-After`, `CF-Ray`, and `X-Modbot-Proxy-Account: service`. A `Set-Cookie`
+from VRChat is kept in the gate's jar and never returned — it is the service account's session.
 
 The destination is built with `UriBuilder`, so a path beginning `//other.host/` stays a path on
 VRChat's host. Bodies are capped at 1 MB in and 4 MB out; VRChat's API takes JSON, not uploads.
