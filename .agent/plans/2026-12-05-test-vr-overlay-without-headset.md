@@ -226,3 +226,15 @@ Answer with a letter each; recommendation first.
    - B. A later separate chip.
 
 Still open: none else.
+
+## Owner's answers (2026-12-05)
+
+The answers are the go-ahead to build.
+
+1. **Q1: C.** The **Test the panel** button is on both the Overlay page (Headset card) and the Debug page.
+   This changes: Step 7 (add the button and result rows to the Debug page as well; both call the same `self-test` command).
+2. **Q2: B.** The self-test also asks the person to squeeze a real controller once ("Grab the test panel"), with a time limit.
+   This changes: design section 5 and Step 6 (`OverlaySelfTest` gets a real-grip row that waits for one squeeze and times out; the row is Skipped, not failed, when the time runs out); Step 7 (result rows show it; the button tells the person to squeeze); the stand-in tests in Step 6 script a squeeze for it and a time-out case; Step 9 hand check covers it.
+3. **Q3: A.** Yes, the tests may carry a copy of Valve's `openvr_capi.h` (as recommended). Add it to `THIRD-PARTY-NOTICES.md` if not already covered.
+4. **Q4: A.** SteamVR (OpenVR) only now. (As recommended.)
+5. **Q5:** Tidying the 16 repeated test stand-ins into one is a separate issue, not part of this plan. The new tests use the stand-in; the old copies stay.

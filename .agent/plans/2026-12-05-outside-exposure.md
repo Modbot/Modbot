@@ -380,3 +380,14 @@ Per CLAUDE.md, every feature gets a page or an update, plus one line on the sect
    Recommendation: A, because pairing is the way 20 routes become useful to other computers.
 
 Still open after these: nothing the plan depends on.
+
+## Owner's answers (2026-12-05)
+
+The answers are the go-ahead to build. All four are as recommended; nothing in the Design or Steps changes.
+
+1. **Q1: A.** One acceptance for all features, asked again only when a new kind of feature is added.
+2. **Q2: A.** Features already on stay on. "Not yet accepted" shows on every settings page and on the owner's page until accepted. Once turned off, a feature cannot be turned back on without the acceptance.
+3. **Q3: A.** Administrators only (accept, take back, see the owner's page).
+4. **Q4: A.** The first companion pairing code needs the acceptance (once; later codes do not).
+
+Which steps belong to which issue: steps 1 to 5 are #18 (limits and caps); steps 6, 7 and 8 are #6 (the risk warning); steps 9 and 10 are #19 (the owner's page). Step 11 (docs and rule) and step 12 (testing pass) close each part.

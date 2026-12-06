@@ -391,3 +391,13 @@ no user sign-in today (TwitchSignIn.cs, twitch.mdx:11-12); a per-date store of e
 custom id (reference lists none). **Not checked:** anything against real Twitch; `broadcaster_type` in Get Users and the
 token validation address (pages not fetched); schedule endpoint rate cost; DST on weekly entries; Twitch's help-centre
 rules (page 404).
+
+## Owner's answers (2026-12-05)
+
+The answers are the go-ahead to build.
+
+- **Q1: B.** Build weekly and one-off entries now. One-off entries stay untried until the channel is an Affiliate, and say so if they fail. (As recommended.)
+- **Q2: A.** A cancelled date of a weekly event waits until it is the next date, then is cancelled; the event shows "Waiting for Twitch" until then. (As recommended.)
+- **Q3: A.** New events are ticked for Twitch by default, like Google. Not the recommended unticked.
+  This changes: section 4.3 and Step 2 (`TicksByDefault` is true for Twitch when set up and not members-only, as in `CalendarGoogle.cs:89`); Step 6 (the form chip starts ticked in the same cases); the tests for these; the docs say it starts ticked. Members-only events still never go.
+- **Q4: A.** An event shorter than 30 minutes is sent as 30 minutes. (As recommended.)

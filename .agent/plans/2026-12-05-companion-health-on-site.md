@@ -259,3 +259,13 @@ Today pause means "nothing is transmitted" (`ServerConnection.cs:49`), written s
 ## 9. Assumptions checked
 
 Assumptions checked: the companion has no health or error upload today (read `IIngestTransport.cs:70-72`, `ServerPairing.cs:85-137`, `CompanionLog.cs:15-18`); the server already has per-device version and last-seen (`CompanionDeviceStore.cs:28-37`, `DeviceAuthenticator.cs:80`); health alert recipients, quiet time and `INotifier` exist and can take new kinds (`HealthAlertChecker.cs:225-232`, `Notification.cs:33-36`); the Health page is gated by `ViewOperationalLog` (`SyncHealthEndpoints.cs:181`); the calendar has event start and end per occurrence (`CalendarEvent.cs:176-182`, `:407`). **Not checked:** the name of the calendar's occurrence reader (step 2 finds it); the retention job's name (step 1 finds it); whether `ModbotContext` has a convention for new tables beyond the latest migration; the exact permission `HealthAlertEndpoints.cs` uses for its writes (step 2 copies it); that Serilog message templates survive in the companion's log calls (the sink must be tested against real calls); the issue text was read through the public API without sign-in and has the one comment quoted in the header.
+
+## Owner's answers (2026-12-05)
+
+The answers are the go-ahead to build.
+
+1. **Q1: B.** On by default, with a switch on the companion's settings page. Switching it off sends one last "turned off" note, so admins see "Turned off by the moderator" instead of an alarm. (As recommended.)
+2. **Q2: A.** Every companion heard from in the last 7 days gets the "gone quiet" alert. Not the recommended tick-to-watch.
+   This changes: section 3.7 and Step 2 (the expected companions are every non-revoked, owner-allowed companion heard from in the last 7 days, not those marked Watch); Step 1 (no `watched` flag in the store); Step 4 (no Watch column or tick, no `PUT /api/health/companions/{deviceId}/watch`); Step 5 (tests for the watch write are dropped; a test that a companion last heard 8 days ago is not alerted is added); the Risks line about alert noise (the 7-day window is now the guard); Docs (no Watch tick in `alerts.mdx`).
+3. **Q3: A.** Pause stops everything, health included. A paused companion is shown as "Paused" from its last report, with no alert.
+   This changes: Step 3 (no report goes while paused; the line "Paused server: report still goes with `paused: true`" is dropped); the `paused` field of section 3.1 (not sent while paused); the docs for pause stay as they are. Step 2 must not alert a companion whose last report said it was paused.
