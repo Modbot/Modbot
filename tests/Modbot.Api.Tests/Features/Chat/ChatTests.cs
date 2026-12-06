@@ -1096,9 +1096,10 @@ public class ChatTests
         var earlier = Assert.Single(edit.GetProperty("earlier").EnumerateArray());
         Assert.Equal(401, earlier.GetProperty("text").GetString()!.Length);
 
-        // A message that was never edited carries no earlier list.
+        // A message that was never edited carries no earlier list. The tool result leaves out empty
+        // fields, so the field is absent, not null.
         var untouched = Assert.Single(messages, m => m.GetProperty("messageId").GetString() == $"{author}_m1");
-        Assert.Equal(JsonValueKind.Null, untouched.GetProperty("earlier").ValueKind);
+        Assert.False(untouched.TryGetProperty("earlier", out _));
     }
 
     [Fact]
