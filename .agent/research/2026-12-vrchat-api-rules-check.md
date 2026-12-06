@@ -1,5 +1,6 @@
 # Modbot against VRChat's API rules of 6 October 2026
-n**Outcome (2026-12-06):** the own-session proxy mode was removed (commits `dc82ec0fa`, `c590e1b4a`).
+
+**Outcome (2026-12-06):** the own-session proxy mode was removed (commits `dc82ec0fa`, `c590e1b4a`).
 The service-account mode is kept; how the rules apply to it is still unclear.
 
 Checked 2026-12-06 against `origin/staging` at `43b8bc65f`. Research only: no behaviour changed. The
