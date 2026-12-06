@@ -177,20 +177,7 @@ internal static class Samples
             problem is null ? PopUpTone.Plain : PopUpTone.Problem,
             Ask: new PopUpAsk(armed ? UpdatePrompt.RestartNowWords : UpdatePrompt.UpdateWords, UpdatePrompt.LaterWords));
 
-        var crash = new FlaggedJoinAlert(
-            "sample-crash",
-            string.Empty,
-            null,
-            Instance,
-            "5 people left within 20 seconds",
-            0,
-            Now,
-            Kind: FlaggedJoinAlert.CrashKind,
-            People:
-            [
-                new CrashPerson(Cosima.SubjectId, Cosima.DisplayName, "joined"),
-                new CrashPerson(Brindle.SubjectId, Brindle.DisplayName, "changed avatar"),
-            ]);
+        var crash = CrashAlert();
 
         yield return ("update", new([Update(false, null)]));
         yield return ("armed", new([Update(true, null)]));
@@ -201,6 +188,146 @@ internal static class Samples
             PopUp.HeadsUp("sample-heads-up", HeadsUpKind.KeepAnEye, Aldric.DisplayName!, Fennick.DisplayName, "Was loud near the stage", new PersonInfo(Fennick.TrustRank, true)),
         ]));
     }
+
+    /// <summary>What AlertHub.ForPossibleCrash sends: no subject, the two people just before it.</summary>
+    private static FlaggedJoinAlert CrashAlert() => new(
+        "sample-crash",
+        string.Empty,
+        null,
+        Instance,
+        "5 people left within 20 seconds",
+        0,
+        Now,
+        Kind: FlaggedJoinAlert.CrashKind,
+        People:
+        [
+            new CrashPerson(Cosima.SubjectId, Cosima.DisplayName, "joined"),
+            new CrashPerson(Brindle.SubjectId, Brindle.DisplayName, "changed avatar"),
+        ]);
+
+    /// <summary>
+    /// The main panel in each state other than its first, one thing changed at a time, by "switch id/position id"
+    /// (<see cref="States.OverlayPanel"/>).
+    /// </summary>
+    public static IEnumerable<(string Position, OverlayScreen Screen)> OverlayStates()
+    {
+        var roster = Roster();
+        var events = AuditLog();
+        var person = PersonCard();
+        var filter = new ListFilters(Name: "Zed", Shown: true);
+        var open = roster with { Page = OverlayPage.Person };
+        const string Unreachable = "Cannot reach " + Group + ". Showing what was last known.";
+
+        // The banner over the list.
+        yield return ("banner/alert", roster with
+        {
+            Alert = new FlaggedJoinAlert("sample-alert", Elowen.SubjectId, Elowen.DisplayName, Instance, "2 kicks or bans · 5 warns", 2, Now, Elowen.TrustRank),
+        });
+        yield return ("banner/crash", roster with { Alert = CrashAlert() });
+        yield return ("banner/rejected", roster with
+        {
+            Health = $"{Group} rejected this device. Reporting and lookups have stopped; if you were removed from that group's staff, this is expected.",
+        });
+        yield return ("banner/unreachable", roster with
+        {
+            Roster = Aged(roster.Roster, Freshness.Stale),
+            Freshness = Freshness.Stale,
+            Health = Unreachable,
+        });
+
+        // How much of the list there is.
+        yield return ("freshness/stale", roster with { Roster = Aged(roster.Roster, Freshness.Stale), Freshness = Freshness.Stale });
+        yield return ("freshness/never", roster with { Roster = new Cached<InstanceContext>(null, Freshness.Never, TimeSpan.Zero), Freshness = Freshness.Never, Left = null });
+        yield return ("freshness/nobody", roster with { Roster = new Cached<InstanceContext>(new InstanceContext(Instance, []), Freshness.Fresh, TimeSpan.Zero), Left = null });
+        yield return ("freshness/nomatch", roster with { RosterFilters = filter });
+
+        // Not in a group instance this server manages: the list comes from this PC's own copy of VRChat's log.
+        yield return ("sync/other", NotSynced(roster, true));
+        yield return ("sync/none", NotSynced(roster, false));
+
+        // The page.
+        yield return ("page/events", events);
+        yield return ("page/events-empty", events with { Events = [] });
+        yield return ("page/events-filtered", events with { EventFilters = filter });
+        yield return ("page/person", open with { Person = person });
+        yield return ("page/wrist", roster with { Page = OverlayPage.Wrist });
+
+        // The person card, each part of it that comes and goes.
+        yield return ("person/plain", open with { Person = person });
+        yield return ("person/avatar-problem", open with
+        {
+            Person = person with { AvatarName = "Sample Cat", AvatarListed = null },
+            AvatarProblem = "Cannot reach " + Group + ". Not marked.",
+        });
+        yield return ("person/mark", open with { Person = person with { AvatarName = "Sample Cat" }, CanMarkAvatar = true });
+        yield return ("person/problem-avatar", open with { Person = person with { AvatarName = "Sample Cat", AvatarListed = true }, CanMarkAvatar = true });
+        yield return ("person/notes", open with { Person = person with { NoteCount = 2, Watched = true } });
+        yield return ("person/last-action", open with { Person = person with { LastAction = "Ban", LastActionAt = Now.AddDays(-30) } });
+        yield return ("person/invited", open with { Person = person with { Standing = RosterStanding.Ordinary, Invitation = Invitation.Invited } });
+        yield return ("person/asked", open with { Person = person with { Standing = RosterStanding.Ordinary, Invitation = Invitation.AskedToJoin } });
+
+        // Heads-ups: the ones standing, and the one being written.
+        var draft = new HeadsUpDraft(Fennick.SubjectId, Fennick.DisplayName, HeadsUpKind.Message, Text: "Watch the stage");
+        var help = new HeadsUpDraft(Fennick.SubjectId, Fennick.DisplayName, HeadsUpKind.AskForHelp, "Stage");
+
+        yield return ("headsup/list", roster with
+        {
+            HeadsUps =
+            [
+                new HeadsUp("h1", "keep_an_eye", Fennick.SubjectId, Fennick.DisplayName, "Was loud near the entrance", null, Aldric.DisplayName!, Now.AddMinutes(-9)),
+                new HeadsUp("h2", "pin", Brindle.SubjectId, Brindle.DisplayName, null, null, Aldric.DisplayName!, Now.AddMinutes(-7)),
+                new HeadsUp("h3", "message", Cosima.SubjectId, Cosima.DisplayName, "Asked to be left alone", null, Dorian.DisplayName!, Now.AddMinutes(-5)),
+                new HeadsUp("h4", "ask_for_help", null, null, null, "Back room", Dorian.DisplayName!, Now.AddMinutes(-2)),
+            ],
+        });
+        yield return ("headsup/draft", roster with { Draft = draft });
+        yield return ("headsup/draft-place", roster with { Draft = help });
+        yield return ("headsup/draft-problem", roster with { Draft = draft with { Problem = "Cannot reach " + Group + ". Not placed." } });
+        yield return ("headsup/draft-empty", roster with { Draft = draft with { Text = string.Empty, Problem = "Write something." } });
+        yield return ("headsup/draft-link", roster with { Draft = draft with { Text = "Watch the stage", Problem = "Links are not allowed." } });
+        yield return ("headsup/draft-no-place", roster with { Draft = help with { Place = null, Problem = "Pick a place." } });
+        yield return ("headsup/draft-sending", roster with { Draft = draft with { Sending = true } });
+    }
+
+    /// <summary>The same list, as old as the Freshness says: twenty minutes.</summary>
+    private static Cached<InstanceContext> Aged(Cached<InstanceContext> was, Freshness freshness)
+        => new(was.Value, freshness, TimeSpan.FromMinutes(20));
+
+    /// <summary>
+    /// The screen as OverlayDriver.BuildNotSynced makes it: the people are only names (no standing, rank or flags,
+    /// those come from a server), nobody can place a heads-up, and the heading says why there is no group.
+    /// </summary>
+    private static OverlayScreen NotSynced(OverlayScreen screen, bool otherGroup)
+    {
+        static RosterMember Plain(RosterMember m) => new(m.SubjectId, m.DisplayName, RosterStanding.Ordinary, 0, []);
+
+        var context = new InstanceContext(Instance, [.. screen.Roster.Value!.Members.Select(Plain)]);
+
+        return screen with
+        {
+            GroupLabel = null,
+            Roster = new Cached<InstanceContext>(context, Freshness.Fresh, TimeSpan.Zero),
+            Freshness = Freshness.Fresh,
+            HeadsUps = null,
+            CanPlaceHeadsUps = false,
+            Left = [new RecentLeaver(Plain(Garrick), Now.AddSeconds(-20))],
+            NotSynced = true,
+            OtherGroup = otherGroup,
+        };
+    }
+
+    /// <summary>One person's card, with what the server always sends and nothing it may leave out.</summary>
+    private static UserSummary PersonCard() => new(
+        Fennick.SubjectId,
+        Fennick.DisplayName,
+        RosterStanding.Member,
+        0,
+        Now.AddDays(-90),
+        [],
+        ["Greeter"],
+        Fennick.TrustRank,
+        TimesSeen: 12,
+        FirstSeenAt: Now.AddDays(-80));
 
     /// <summary>A flagged person walking in, then a problem and an ordinary arrival, as the notification overlay shows them.</summary>
     public static NotificationScreen Notification() => new(

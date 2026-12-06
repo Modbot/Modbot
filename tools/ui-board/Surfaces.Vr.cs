@@ -32,11 +32,16 @@ internal static partial class Surfaces
         // AI Chat is on in the made-up state, so the panel carries its Dictate button, as OverlayHost.SetDictate gives it.
         var ready = ButtonScreen.Shown with { Dictate = DictateState.Idle };
 
-        void Overlay(string id, OverlayScreen screen)
-            => Both(id, look => Drawing.Draw(HeadsetPanel(screen with { Dictate = ready }, look), OverlayHost.DefaultResolution, OverlayHost.DefaultResolution));
+        Func<OverlayLook, RenderTargetBitmap> OverlayDraw(OverlayScreen screen)
+            => look => Drawing.Draw(HeadsetPanel(screen with { Dictate = ready }, look), OverlayHost.DefaultResolution, OverlayHost.DefaultResolution);
+
+        void Overlay(string id, OverlayScreen screen) => Both(id, OverlayDraw(screen));
 
         Overlay("overlay-instance", Samples.Roster());
-        Overlay("overlay-auditlog", Samples.AuditLog());
+
+        foreach (var (position, screen) in Samples.OverlayStates())
+            StateBoth("overlay-instance", position, OverlayDraw(screen));
+
         Overlay("overlay-choices", Samples.RosterWithChoices());
         Overlay("overlay-two-instances", Samples.RosterTwoInstances());
         Overlay("overlay-four-instances", Samples.RosterFourInstances());

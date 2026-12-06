@@ -452,6 +452,65 @@ internal static class States
         ]),
     ];
 
+    public static Switch[] OverlayPanel { get; } =
+    [
+        new("banner", "Banner", "Top",
+        [
+            new("none", "None"),
+            new("alert", "Flagged join"),
+            new("crash", "Possible crash"),
+            new("rejected", "Device rejected"),
+            new("unreachable", "Cannot reach, old list"),
+        ]),
+        new("freshness", "List", "List",
+        [
+            new("fresh", "Fresh"),
+            new("stale", "Old"),
+            new("never", "No list loaded"),
+            new("nobody", "Nobody here"),
+            new("nomatch", "Nobody matches the filter"),
+        ]),
+        new("sync", "Group", "List",
+        [
+            new("synced", "In a group instance"),
+            new("other", "Another group's instance"),
+            new("none", "Not in a group instance"),
+        ]),
+        new("page", "Page", "Page",
+        [
+            new("roster", "Instance list"),
+            new("events", "Audit Log", Was: "overlay-auditlog"),
+            new("events-empty", "Audit Log, nothing yet"),
+            new("events-filtered", "Audit Log, nothing matches"),
+            new("person", "Person"),
+            new("wrist", "Wrist"),
+        ]),
+        new("person", "Person card", "Page",
+        [
+            new("closed", "Not open"),
+            new("plain", "Plain"),
+            new("avatar-problem", "Avatar problem"),
+            new("mark", "Mark avatar button"),
+            new("problem-avatar", "Problem avatar"),
+            new("notes", "Notes and watched"),
+            new("last-action", "Last action"),
+            new("invited", "Invited"),
+            new("asked", "Asked to join"),
+        ]),
+        new("headsup", "Heads-up", "Heads-up",
+        [
+            new("none", "None"),
+            new("list", "Standing heads-ups"),
+            new("draft", "Writing one"),
+            new("draft-place", "Asking for help, places"),
+            new("draft-problem", "Writing one, cannot reach"),
+            new("draft-empty", "Writing one, nothing written"),
+            new("draft-link", "Writing one, link"),
+            new("draft-no-place", "Asking for help, no place"),
+            new("draft-sending", "Placing"),
+        ]),
+    ];
+
     /// <summary>Every position of every tile of <paramref name="tab"/>, the first ones too, row by row.</summary>
     public static IEnumerable<TileState> Of(Tab tab)
         => from row in tab.Rows

@@ -113,8 +113,7 @@ internal static class Names
     [
         new Tab(Overlay, Panel.Main, 60,
         [
-            Both("overlay-instance", Overlay + ": Instance list"),
-            Both("overlay-auditlog", Overlay + ": Audit Log"),
+            Both("overlay-instance", Overlay + ": Instance list", States.OverlayPanel),
             Both("overlay-choices", Overlay + ": Instance list, Rank choices open"),
             Both("overlay-two-instances", Overlay + ": two instances"),
             Both("overlay-four-instances", Overlay + ": four instances, two in one world"),

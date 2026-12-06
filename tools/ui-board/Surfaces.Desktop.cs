@@ -35,11 +35,17 @@ internal static partial class Surfaces
         // AI Chat is on in the made-up state, so the strip carries its Dictate button.
         var ready = ButtonScreen.Shown with { Dictate = DictateState.Idle };
 
-        void Overlay(string id, OverlayScreen screen)
-            => Both(id, look => Drawing.OfWindow(OverlayWindow(screen, ready, look)));
+        Func<OverlayLook, RenderTargetBitmap> OverlayDraw(OverlayScreen screen)
+            => look => Drawing.OfWindow(OverlayWindow(screen, ready, look));
+
+        void Overlay(string id, OverlayScreen screen) => Both(id, OverlayDraw(screen));
 
         Overlay("overlay-instance", Samples.Roster());
-        Overlay("overlay-auditlog", Samples.AuditLog());
+
+        // The Wrist page is for a panel worn on a hand: the desktop window is never on it, so it draws the list as it always does.
+        foreach (var (position, screen) in Samples.OverlayStates())
+            StateBoth("overlay-instance", position, OverlayDraw(position == "page/wrist" ? Samples.Roster() : screen));
+
         Overlay("overlay-choices", Samples.RosterWithChoices());
         Overlay("overlay-two-instances", Samples.RosterTwoInstances());
         Overlay("overlay-four-instances", Samples.RosterFourInstances());
