@@ -24,6 +24,7 @@ import {
   movedTo,
   offsetToMinutes,
   PHONE_WEEK_LENGTH,
+  repeatDaysAfterStart,
   resizedTo,
   segmentOn,
   shiftDate,
@@ -451,6 +452,22 @@ test('a monthly event moved a day earlier moves its last date too, across a mont
   assert.equal(moved.startsAt, '2026-09-30T20:00')
   assert.equal(moved.repeatUntil, '2027-02-28')
   assert.deepEqual(moved.repeatDays, [])
+})
+
+test('Starts moved to another weekday moves the weekday boxes with it, not adds to them', () => {
+  // Tuesday 22 December 2026 to Wednesday 23 December.
+  assert.deepEqual(repeatDaysAfterStart(['TU'], '2026-12-22T20:00', '2026-12-23T20:00'), ['WE'])
+  assert.deepEqual(repeatDaysAfterStart(['MO', 'WE'], '2026-12-21T20:00', '2026-12-22T20:00'), ['TU', 'TH'])
+})
+
+test('Starts moved a whole number of weeks, or only in time, leaves the weekday boxes as they are', () => {
+  assert.deepEqual(repeatDaysAfterStart(['TU'], '2026-12-22T20:00', '2026-12-29T20:00'), ['TU'])
+  assert.deepEqual(repeatDaysAfterStart(['TU'], '2026-12-22T20:00', '2026-12-22T21:30'), ['TU'])
+})
+
+test('a Starts that is not a whole date and time leaves the weekday boxes as they are', () => {
+  assert.deepEqual(repeatDaysAfterStart(['TU'], '2026-12-22T20:00', ''), ['TU'])
+  assert.deepEqual(repeatDaysAfterStart(['TU'], '', '2026-12-23T20:00'), ['TU'])
 })
 
 test('a point in the grid and back again is the same minute on the same day', () => {

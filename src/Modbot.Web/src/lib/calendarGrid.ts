@@ -388,6 +388,20 @@ export function shiftDays(days: string[], by: number): string[] {
   return WEEK_DAYS.filter((d) => moved.includes(d))
 }
 
+const FORM_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
+
+/**
+ * The weekday boxes after Starts is changed in the form: they move with the start's weekday, as a drag
+ * on the grid moves them, so a Tuesday event started on a Wednesday is on Wednesdays, not on both.
+ * A start that is not a whole date and time leaves them as they are.
+ */
+export function repeatDaysAfterStart(days: string[], was: string, now: string): string[] {
+  if (!FORM_TIME.test(was) || !FORM_TIME.test(now)) return days
+
+  const byDays = Math.round((naiveMinutes(now.slice(0, 10) + 'T00:00') - naiveMinutes(was.slice(0, 10) + 'T00:00')) / MINUTES_PER_DAY)
+  return byDays % 7 === 0 ? days : shiftDays(days, byDays)
+}
+
 /** A `yyyy-MM-dd` date moved by so many days. */
 export function shiftDate(date: string, by: number): string {
   return shiftLocal(`${date}T00:00`, by * MINUTES_PER_DAY).slice(0, 10)

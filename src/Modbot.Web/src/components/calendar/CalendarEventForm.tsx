@@ -51,6 +51,7 @@ import { dateRequest } from '@/lib/calendarDate'
 import { calendarTemplateApi } from '@/lib/calendarTemplateApi'
 import { useCanManageSettings } from '@/lib/manageSettings'
 import { AUTO_LINKS, autoLinkOf, cleanFillInName, FILL_IN_TEXTS, fillInKey, fillInMarker, fillInsIn } from '@/lib/calendarFillIns'
+import { repeatDaysAfterStart } from '@/lib/calendarGrid'
 import { addMinutes, fieldsFromInput, joinLength, splitLength } from '@/lib/calendarTemplates'
 import { around as aroundOf, countOf, followedBy, OWN_KEYS, OWN_TEXT, ownKeysWithText, placeholderOf, postAround, sharedWords, textShown, type OwnKey } from '@/lib/calendarOwnText'
 import { saveWarnings } from '@/lib/calendarWarnings'
@@ -304,6 +305,14 @@ export function CalendarEventForm({
 
   const set = <K extends keyof CalendarEventInput>(key: K, value: CalendarEventInput[K]) =>
     setInput((current) => ({ ...current, [key]: value }))
+
+  // A weekly event's weekdays move with the start; a date's own start leaves its series' repeat alone.
+  const changeStart = (startsAt: string) =>
+    setInput((current) => ({
+      ...current,
+      startsAt,
+      repeatDays: !dated && current.repeat === 'weekly' ? repeatDaysAfterStart(current.repeatDays, current.startsAt, startsAt) : current.repeatDays,
+    }))
 
   const toggle = (key: 'repeatDays' | 'platforms' | 'categoryIds', value: string) =>
     setInput((current) => ({
@@ -1036,7 +1045,7 @@ export function CalendarEventForm({
                   ) : (
                     <>
                       <Labelled label="Starts">
-                        <Input type="datetime-local" value={input.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
+                        <Input type="datetime-local" value={input.startsAt} onChange={(e) => changeStart(e.target.value)} />
                       </Labelled>
                       <Labelled label="Ends">
                         <Input type="datetime-local" value={input.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
