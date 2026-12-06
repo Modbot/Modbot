@@ -249,6 +249,31 @@ public class CalendarDatesTests
         Assert.DoesNotContain(CalendarRepeat.Between(e, Sep20, Oct11 + TimeSpan.FromDays(2)), o => o.PlannedStartsAt == movedCancelled.PlannedStartsAt);
     }
 
+    [Theory]
+    [InlineData(CalendarRepeats.Weekly, 1, 7, 0)]
+    [InlineData(CalendarRepeats.Weekly, 1, 14, 0)]
+    [InlineData(CalendarRepeats.Weekly, 1, 2, 2)]
+    [InlineData(CalendarRepeats.Weekly, 1, 6, -1)]
+    [InlineData(CalendarRepeats.Weekly, 1, -7, 0)]
+    [InlineData(CalendarRepeats.Weekly, 2, 14, 0)]
+    [InlineData(CalendarRepeats.Weekly, 2, 7, 7)]
+    [InlineData(CalendarRepeats.Daily, 1, 1, 0)]
+    [InlineData(CalendarRepeats.Daily, 3, 3, 0)]
+    [InlineData(CalendarRepeats.Daily, 3, 1, 1)]
+    [InlineData(CalendarRepeats.Daily, 3, 2, -1)]
+    public void MovingTheSeriesByWholeRepeatsShiftsNothing(string repeat, int every, int moveDays, int expected)
+    {
+        var e = CalendarRepeatTests.Event(Sep20, Two, repeat, "Europe/London", null, repeat == CalendarRepeats.Weekly ? ["SU"] : []);
+        e.RepeatEvery = every;
+        var zone = CalendarRepeat.ZoneOf(e);
+
+        var firstBefore = e.StartsAt;
+        e.StartsAt += TimeSpan.FromDays(moveDays);
+        e.EndsAt += TimeSpan.FromDays(moveDays);
+
+        Assert.Equal(expected, CalendarDates.DayShift(e, firstBefore, zone));
+    }
+
     [Fact]
     public void MovingTheSeriesLeavesDatesThatAreOverAsTheyRan()
     {

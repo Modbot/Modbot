@@ -109,8 +109,10 @@ public static class CalendarDates
     /// <summary>
     /// How many days the series moved when its first start went from <paramref name="firstBefore"/> (in
     /// <paramref name="zoneBefore"/>) to where the event has it now: the difference of the two days; for a
-    /// monthly repeat, the difference of the day of the month, so a date stays in its own month. 0 when
-    /// the event does not repeat.
+    /// monthly repeat, the difference of the day of the month, so a date stays in its own month. A daily or
+    /// weekly series that moved by whole repeats (a week for weekly, a day for daily, times Every) has the
+    /// same dates, so that gives 0; any other move is the shortest way round the repeat, and half a repeat
+    /// counts forward. 0 when the event does not repeat.
     /// </summary>
     public static int DayShift(CalendarEvent calendarEvent, DateTimeOffset firstBefore, DateTimeZone zoneBefore)
     {
@@ -123,9 +125,13 @@ public static class CalendarDates
         var was = Instant.FromDateTimeOffset(firstBefore).InZone(zoneBefore).Date;
         var now = Instant.FromDateTimeOffset(calendarEvent.StartsAt).InZone(CalendarRepeat.ZoneOf(calendarEvent)).Date;
 
-        return calendarEvent.Repeat == CalendarRepeats.Monthly
-            ? now.Day - was.Day
-            : Period.DaysBetween(was, now);
+        if (calendarEvent.Repeat == CalendarRepeats.Monthly)
+            return now.Day - was.Day;
+
+        var days = Period.DaysBetween(was, now);
+        var length = (calendarEvent.Repeat == CalendarRepeats.Weekly ? 7 : 1) * CalendarRepeat.EveryOf(calendarEvent);
+        var rest = ((days % length) + length) % length;
+        return rest * 2 > length ? rest - length : rest;
     }
 
     private static DateTimeOffset? MovedByDays(DateTimeOffset? at, DateTimeZone zone, int days) =>
