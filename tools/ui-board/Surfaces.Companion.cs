@@ -5,8 +5,10 @@ using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Modbot.Companion.App;
+using Modbot.Companion.App.Feedback;
 using Modbot.Companion.Clips;
 using Modbot.Companion.Credits;
+using Modbot.Companion.Feedback;
 using Modbot.Companion.Ingest;
 using Modbot.Companion.Journal;
 using Modbot.Companion.Listening;
@@ -19,13 +21,16 @@ namespace Modbot.UiBoard;
 internal static partial class Surfaces
 {
     /// <summary>How tall the main window is made for the whole Alerts tile: the page, with little left under it.</summary>
-    private const double AlertsPageHeight = 1800;
+    private const double AlertsPageHeight = 1830;
 
     /// <summary>How tall the main window is made for the whole Settings tile: the page, with little left under it.</summary>
-    private const double SettingsPageHeight = 1380;
+    private const double SettingsPageHeight = 1420;
 
     /// <summary>How tall the main window is made for the Overlay page, which scrolls at the usual height.</summary>
-    private const double OverlayWindowHeight = 1460;
+    private const double OverlayWindowHeight = 1490;
+
+    /// <summary>How tall the main window is made for the whole Debug tile: the usual height, which the page fits.</summary>
+    private const double DebugPageHeight = 660;
 
     /// <summary>Where each card was in the last draw of a whole-page picture, by tile id; the board writes it beside the picture.</summary>
     public static Dictionary<string, IReadOnlyList<CardSpot>> PageCards { get; } = [];
@@ -33,7 +38,7 @@ internal static partial class Surfaces
     /// <summary>
     /// Adds what draws the companion app's tiles of <see cref="Names"/>: the real main window, shown
     /// offscreen on a made-up snapshot with every action doing nothing, and photographed. A page is
-    /// the window as it opens (900 by 660); Alerts, Overlay and Settings are made tall enough to show the whole page.
+    /// the window as it opens (900 by 660); Alerts, Overlay, Settings and Debug show the whole page, with its card marks.
     /// </summary>
     private static void AddCompanion(Dictionary<string, Func<RenderTargetBitmap>> draws)
     {
@@ -46,22 +51,20 @@ internal static partial class Surfaces
         draws["companion-alerts"] = () => WholePage("companion-alerts", "Alerts", AlertsPageHeight);
         // The Overlay page scrolls, so its window is made tall enough to show the whole page.
         draws["companion-overlay"] = () => WholePage("companion-overlay", "Overlay", OverlayWindowHeight);
-        draws["companion-steamvr"] = () => Drawing.OfWindow(MainWindowOn("SteamVR"));
-        draws["companion-steamvr-off"] = () => Drawing.OfWindow(MainWindowOn("SteamVR", snapshot: MadeUpSnapshot() with { Overlay = OverlayStatus.Off }));
         draws["companion-log"] = () => Drawing.OfWindow(MainWindowOn("VRChat log"));
         // The whole Settings page in one piece, so its section headings show.
         draws["companion-settings"] = () => WholePage("companion-settings", "Settings", SettingsPageHeight);
         // The Debug page is in the sidebar only while its switch is on.
-        draws["companion-debug"] = () => Drawing.OfWindow(MainWindowOn("Debug", snapshot: MadeUpSnapshot() with { DebugPage = true }));
+        draws["companion-debug"] = () => WholePage("companion-debug", "Debug", DebugPageHeight, MadeUpSnapshot() with { DebugPage = true });
         draws["companion-credits"] = () => Drawing.OfWindow(MainWindowOn("Credits"));
     }
 
     /// <summary>A whole page in one picture, and where its cards are in it (<see cref="PageCards"/>).</summary>
-    private static RenderTargetBitmap WholePage(string id, string page, double height)
+    private static RenderTargetBitmap WholePage(string id, string page, double height, CompanionAppSnapshot? snapshot = null)
     {
         List<(string Name, Rect Area)> areas = [];
 
-        var picture = Drawing.OfWindowPart(MainWindowOn(page, height: height), window =>
+        var picture = Drawing.OfWindowPart(MainWindowOn(page, height, snapshot), window =>
         {
             areas = CardAreas((MainWindow)window);
             return null;
@@ -81,6 +84,8 @@ internal static partial class Surfaces
 
         window.Show();
         window.Render(snapshot ?? MadeUpSnapshot(), MainWindowActions.None);
+        // As on a client whose paired server lets this device's owner send feedback. After Render, which builds the button hidden.
+        window.SetFeedback(new FeedbackCard(FeedbackState.Idle));
         Dispatcher.UIThread.RunJobs();
 
         if (sidebarRow is not null)
@@ -135,7 +140,15 @@ internal static partial class Surfaces
         LinesRead = 48213,
         BehaviourLines = 9120,
         RecognisedEvents = 1731,
-        Warnings = [new CompanionWarning(WarningSeverity.Warning, "Book Club has 12 events waiting to be sent.")],
+        // The app's own words for a downloaded update (CompanionAppState.Warnings), a warning every client gets.
+        Warnings =
+        [
+            new CompanionWarning(
+                WarningSeverity.Info,
+                "Modbot 2026.12.0 has been downloaded and will be installed the next time Modbot "
+                + "starts. Quit from the tray icon and open Modbot again whenever suits you; "
+                + "nothing changes while it is running, and your pairings are kept."),
+        ],
         Startup = new StartupState(true, false, false),
         LogFolder = "C:\\Users\\Sample\\AppData\\LocalLow\\VRChat\\VRChat",
         Overlay = new OverlayStatus(

@@ -194,7 +194,7 @@ internal static class Board
                             beforeMarks = MarksOver(Layouts.Compare(oldCards, cards, "Removed", "New", old!.Height), old);
                         }
 
-                        body.Append("<div class=\"slot\">");
+                        body.Append("<div class=\"slot\" data-name=\"").Append(Html(tile.Name)).Append("\">");
                         BeforeFigure(body, tile, tab.Panel, old, now, changed, beforeMarks);
                         Figure(body, tile, tab.Panel, now, old, changed, nowMarks);
                         body.Append("</div>");
@@ -400,8 +400,13 @@ internal static class Board
         #full { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; overflow: auto; background: rgba(0, 0, 0, 0.88); cursor: zoom-out; }
         #full[hidden] { display: none; }
         #full .when { position: sticky; top: 0; left: 0; align-self: flex-start; padding: 10px 24px; }
-        #full .pictures { flex: none; margin: auto; padding: 0 24px 24px; }
+        #full .middle { flex: none; margin: auto; padding: 0 80px 24px; }
+        #full .name { margin: 0 0 8px; }
         #full img { display: block; max-width: none; }
+        /* The arrow buttons stay at the middle of the edges while a tall picture scrolls; the right one keeps clear of the scroll bar. */
+        #full .step { position: fixed; top: 50%; transform: translateY(-50%); padding: 20px 14px; font-size: 28px; line-height: 1; }
+        #full .step[data-by="-1"] { left: 12px; }
+        #full .step[data-by="1"] { right: 28px; }
         </style>
         </head>
         <body data-version="%VERSION%" data-page="%PAGE%">
@@ -409,7 +414,9 @@ internal static class Board
         %BODY%</div>
         <div id="full" hidden>
         <nav class="when"><button type="button" data-when="before">Before</button><button type="button" data-when="now">Now</button><button type="button" data-when="both">Both</button></nav>
-        <div class="pictures slot"></div>
+        <button type="button" class="step" data-by="-1" aria-label="Previous">&#8249;</button>
+        <button type="button" class="step" data-by="1" aria-label="Next">&#8250;</button>
+        <div class="middle"><h3 class="name"></h3><div class="pictures slot"></div></div>
         </div>
         <script>
         let version = document.body.dataset.version;
@@ -462,6 +469,7 @@ internal static class Board
         function fill() {
           const box = document.querySelector('#full .pictures');
           box.replaceChildren();
+          document.querySelector('#full .name').textContent = figureOf(fullTile)?.closest('.slot').dataset.name ?? '';
 
           for (const when of ['before', 'now']) {
             const figure = figureOf(when === 'before' ? 'before/' + fullTile : fullTile);
@@ -475,6 +483,18 @@ internal static class Board
           }
         }
 
+        // The previous (-1) or next (1) picture of the open tab, in the order the tiles show; those the colours choice hides are skipped.
+        function step(by) {
+          const tiles = [...document.querySelectorAll('.page:not([hidden]) .slot')]
+            .filter(slot => slot.getClientRects().length > 0)
+            .map(slot => slot.querySelector('figure.now').dataset.id);
+          const at = tiles.indexOf(fullTile);
+          if (at < 0) return;
+          fullTile = tiles[(at + by + tiles.length) % tiles.length];
+          fill();
+          document.getElementById('full').scrollTo(0, 0);
+        }
+
         document.addEventListener('click', e => {
           const from = e.target instanceof Element ? e.target : null;
           const tab = from?.closest('.tabs button');
@@ -484,9 +504,11 @@ internal static class Board
           const marks = from?.closest('#marks');
           const picture = from?.closest('.tile img');
           const full = document.getElementById('full');
+          const arrow = from?.closest('#full .step');
 
           if (!full.hidden) {
             if (when) { state.when = when.dataset.when; save(); show(); fill(); }
+            else if (arrow) step(Number(arrow.dataset.by));
             else full.hidden = true;
           }
           else if (tab) { state.tab = tab.dataset.tab; save(); show(); window.scrollTo(0, 0); }
@@ -506,6 +528,11 @@ internal static class Board
 
         document.addEventListener('keydown', e => {
           if (e.key === 'Escape') document.getElementById('full').hidden = true;
+          else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !document.getElementById('full').hidden
+            && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            e.preventDefault();
+            step(e.key === 'ArrowLeft' ? -1 : 1);
+          }
           else if ((e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat
             && !(e.target instanceof Element && e.target.closest('input:not([type=range]), textarea, select, [contenteditable]'))) {
             state.when = state.when === 'now' ? 'before' : 'now';

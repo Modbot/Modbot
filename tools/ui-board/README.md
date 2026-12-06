@@ -40,7 +40,7 @@ One tab per area, across the top:
 | Button panel | The Hide and Show panel (headset), the desktop's show and hide button, and the Dictate button's states | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Notifications | The pop-ups | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Chat | The chat pop-up | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
-| Companion app | The main window's pages and the sidebar's section list; Alerts, Overlay and Settings as whole pages | `Surfaces.Companion.cs` |
+| Companion app | The main window's pages and the sidebar's section list; Alerts, Overlay, Settings and Debug as whole pages | `Surfaces.Companion.cs` |
 
 The desktop tiles are the real windows (`DesktopOverlayWindow` and the others), shown offscreen and
 photographed, so their own top strip and frame are there. The companion tiles are the real
@@ -59,7 +59,7 @@ photographed, so their own top strip and frame are there. The companion tiles ar
 - **Same size**: a tile's before and now boxes are as wide as the wider picture and as tall as the taller one, so a
   flip moves nothing, also with a picture enlarged.
 - **Changed** in a caption marks a tile whose before and now pictures differ, new and removed ones included.
-- **Marks** (on at the start) shows the card marks on the Alerts, Overlay and Settings pictures: an outline and a
+- **Marks** (on at the start) shows the card marks on the Alerts, Overlay, Settings and Debug pictures: an outline and a
   label on each card that is **New** (only in now), **Changed** (in both, its own pixels differ; a card that only
   moved is not) or **Removed** (only in before). Where a side does not have the card, a dashed box marks the gap:
   **Removed** on the Now side, **New** on the Before side. Cards match by their heading. A before set saved without
@@ -70,7 +70,9 @@ photographed, so their own top strip and frame are there. The companion tiles ar
 - **Size** scales the whole tab. Each tab starts at the share that fits it on one screen (`DefaultPercent`
   in `Names.cs`) and remembers where it was left.
 - A surface's headset picture and desktop picture are side by side in one row, under the surface's name.
-- Click a picture to see it at its own size; Escape or a click closes it.
+- Click a picture to see it at its own size, with its name above it; Escape or a click closes it. The **Left** and
+  **Right** keys, or the arrow buttons at the edges, go to the previous and next picture of the tab, in the order the
+  tiles show, and round from the last to the first.
 - The tab, the colours choice, the before choice, the marks switch and each tab's size are kept in the browser and stay through the live refresh.
 
 ## Before pictures
@@ -127,6 +129,6 @@ A tile that throws shows its error on the board and the others still draw.
 - The desktop Dictate tiles are the overlay window's title strip, cut where the strip ends.
 - The companion's pop-ups, tray menu and command palette are not on the board.
 - The headset's size on the page is a choice (1000 pixels per metre); only the sizes relative to each other are true.
-- The Alerts, Overlay and Settings windows have a fixed height (1800, 1460 and 1380 pixels), so a page that grows past it is cut off, and so are its card marks.
+- The Alerts, Overlay, Settings and Debug windows have a fixed height (1830, 1490, 1420 and 660 pixels), so a page that grows past it is cut off, and so are its card marks.
 - Card marks cover cards with a heading. A change elsewhere on a page (the sidebar, a section heading) shows only as the caption's **Changed**.
 - Text times in the companion tiles use this PC's time zone.

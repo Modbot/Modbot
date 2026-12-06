@@ -146,7 +146,7 @@ internal static class Names
             Both("chat-error", ChatPopUp + ": answer failed"),
         ]),
 
-        // The companion app's own window: its pages as it opens, with Alerts, Overlay and Settings as whole pages.
+        // The companion app's own window: its pages as it opens, with Alerts, Overlay, Settings and Debug as whole pages.
         new Tab(CompanionApp, Panel.Window, 40,
         [
             One("companion-servers", "Servers"),
@@ -156,10 +156,8 @@ internal static class Names
             One("companion-alerts", "Alerts: whole page"),
             One("companion-overlay", "Overlay: whole page"),
             One("companion-settings", "Settings: whole page"),
-            One("companion-steamvr", "SteamVR"),
-            One("companion-steamvr-off", "SteamVR: headset overlay off"),
             One("companion-log", "VRChat log"),
-            One("companion-debug", "Debug"),
+            One("companion-debug", "Debug: whole page"),
             One("companion-credits", "Credits"),
         ]),
     ];
