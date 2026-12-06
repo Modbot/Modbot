@@ -56,6 +56,8 @@ public class PresenceEventMapperTests
     [InlineData(PresenceKind.PresenceObserved, CompanionEventType.InstancePresenceObserved)]
     [InlineData(PresenceKind.Left, CompanionEventType.InstanceLeft)]
     [InlineData(PresenceKind.AvatarChanged, CompanionEventType.AvatarChanged)]
+    [InlineData(PresenceKind.Away, CompanionEventType.Away)]
+    [InlineData(PresenceKind.Back, CompanionEventType.Back)]
     public void MapsEachKindOntoItsProtocolType(PresenceKind kind, CompanionEventType expected)
     {
         Assert.Equal(expected, Mapper().Map(Observation(kind))!.Type);
@@ -205,5 +207,15 @@ public class PresenceEventMapperTests
         var mapped = Mapper().Map(Observation(PresenceKind.PresenceObserved))!;
 
         Assert.Contains("\"InstancePresenceObserved\"", JsonSerializer.Serialize(mapped));
+    }
+
+    [Theory]
+    [InlineData(PresenceKind.Away, "\"Away\"")]
+    [InlineData(PresenceKind.Back, "\"Back\"")]
+    public void AwayAndBackGoOnTheWireByName(PresenceKind kind, string wireName)
+    {
+        var mapped = Mapper().Map(Observation(kind))!;
+
+        Assert.Contains(wireName, JsonSerializer.Serialize(mapped));
     }
 }
