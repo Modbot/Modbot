@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Modbot.Core.Calendar;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 
@@ -24,9 +25,10 @@ public static class CalendarJoinLink
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
 
+        // The open date's own Who can join, when it has one.
         return calendarEvent.State == CalendarEventStates.Open
             && calendarEvent.OccurrenceStartsAt == startsAt
-            && calendarEvent.AccessType == AnyoneCanJoin
+            && CalendarDateValues.OnDate(calendarEvent, CalendarRepeat.Current(calendarEvent)).AccessType == AnyoneCanJoin
                 ? await OpenAsync(db, calendarEvent, ct).ConfigureAwait(false)
                 : null;
     }

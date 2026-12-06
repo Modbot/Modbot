@@ -125,7 +125,7 @@ public sealed class EventsCommand
             return DiscordReply.Say(NoEventsMessage);
 
         var worldIds = next
-            .Select(d => d.Event.WorldId)
+            .Select(d => CalendarDateValues.OnDate(d.Event, d.Date).WorldId)
             .OfType<string>()
             .Distinct(StringComparer.Ordinal)
             .ToList();
@@ -145,7 +145,10 @@ public sealed class EventsCommand
             var title = CalendarRepeat.TitleOf(calendarEvent, date);
             var open = calendarEvent.State == CalendarEventStates.Open && calendarEvent.OccurrenceStartsAt == date.StartsAt;
 
-            lines.Add(Line(title, date, calendarEvent.WorldId is { } id ? worlds.GetValueOrDefault(id) : null, open));
+            // The date's own world, when it has one.
+            var worldId = CalendarDateValues.OnDate(calendarEvent, date).WorldId;
+
+            lines.Add(Line(title, date, worldId is { } id ? worlds.GetValueOrDefault(id) : null, open));
 
             // Anyone-can-join, and the instance is open now: a link straight to it.
             if (open

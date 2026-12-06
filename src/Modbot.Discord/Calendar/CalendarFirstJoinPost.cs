@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Modbot.Core.Calendar;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Logging;
@@ -61,8 +62,11 @@ public sealed class CalendarFirstJoinPost
 
         foreach (var opening in openings)
         {
-            var calendarEvent = await _db.CalendarEvents.AsNoTracking()
+            var series = await _db.CalendarEvents.AsNoTracking()
                 .FirstOrDefaultAsync(e => e.Id == opening.EventId, ct).ConfigureAwait(false);
+
+            // The date's own switch, channel and title, when it has them.
+            var calendarEvent = series is null ? null : CalendarDateValues.OnDateAt(series, opening.OccurrenceStartsAt);
 
             if (calendarEvent is null
                 || !calendarEvent.AnnounceFirstJoinInDiscord
