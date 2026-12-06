@@ -243,6 +243,53 @@ public sealed class MembersAndStaff
     }
 
     /// <summary>
+    /// Everybody on the team: the group's owner and every member of the list holding a role that can
+    /// kick, remove or ban. The same rule <see cref="ReadAsync"/> marks Staff with, asked of everyone
+    /// instead of of some people.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> StaffIdsAsync(ModbotContext database, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+
+        var settings = await database.Settings
+            .AsNoTracking()
+            .Where(s => s.Id == 1)
+            .Select(s => new { s.ManagedGroupId, s.GroupInfoSnapshot })
+            .FirstOrDefaultAsync(ct);
+
+        var groupId = settings?.ManagedGroupId ?? string.Empty;
+        var snapshot = GroupInfoSnapshot.Parse(settings?.GroupInfoSnapshot);
+
+        var staff = new HashSet<string>(StringComparer.Ordinal);
+
+        if (snapshot?.OwnerId is { Length: > 0 } owner)
+            staff.Add(owner);
+
+        var moderationRoles = (snapshot?.Roles ?? [])
+            .Where(ModerationRoles.IsModerationRole)
+            .Select(r => r.Id)
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var roleId in moderationRoles)
+        {
+            // The text search only narrows the list; HoldsAny reads the roles properly.
+            var holders = await database.GroupMembers
+                .AsNoTracking()
+                .Where(m => m.GroupId == groupId && m.LeftAt == null && m.Roles.Contains(roleId))
+                .Select(m => new { m.UserId, m.MembershipStatus, m.Roles })
+                .ToListAsync(ct);
+
+            foreach (var holder in holders)
+            {
+                if (IsMemberStatus(holder.MembershipStatus) && HoldsAny(holder.Roles, moderationRoles))
+                    staff.Add(holder.UserId);
+            }
+        }
+
+        return [.. staff];
+    }
+
+    /// <summary>
     /// Where somebody who is not in the group stands with it. The member list's word for them
     /// (<c>invited</c>, <c>requested</c>) counts as of the sweep that listed them; a fact newer than
     /// that wins, and with no list word the newest fact decides. With neither, they are not invited.
