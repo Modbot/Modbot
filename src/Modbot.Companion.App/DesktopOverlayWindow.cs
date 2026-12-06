@@ -107,7 +107,7 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
 
     private OverlayScreen? _drawn;
 
-    // Which page and person the body drawn now is, so a redraw of the same one keeps where its own scroll
+    // Which page and person (or open rule) the body drawn now is, so a redraw of the same one keeps where its own scroll
     // (the person card's) stood instead of going back to the top.
     private (OverlayPage Page, string? Person, bool Idle)? _bodyKey;
 
@@ -709,7 +709,7 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         // A page with no list scrolled by pixels scrolls in the frame's own viewer, which a new tree
         // starts at the top: its place is read from the tree being replaced when it is the same body.
         Vector? kept = null;
-        var bodyKey = (screen.Page, screen.Person?.SubjectId, screen.IsIdle);
+        var bodyKey = (screen.Page, screen.Page is OverlayPage.Rule ? screen.OpenRule?.Id.ToString() : screen.Person?.SubjectId, screen.IsIdle);
 
         if (shown is null && _bodyKey == bodyKey && _panel.Content is Control old)
             kept = old.GetLogicalDescendants().OfType<ScrollViewer>().FirstOrDefault()?.Offset;
