@@ -354,6 +354,33 @@ internal static class States
             new("notconnected", "Chosen one not connected"),
         ],
         Card: "Listening"),
+        new("talk", "Talk in Discord or VRChat", "Talk", [new("off", "Off"), new("on", "On")], Card: "Talk in Discord or VRChat"),
+        new("talkcapture", "Waiting for keys", "Talk",
+        [
+            new("none", "Not waiting"),
+            new("discordmute", "Toggle mute (Discord)"),
+            new("discorddeafen", "Toggle deafen (Discord)"),
+            new("swap", "Switch between Discord and VRChat"),
+            new("mute", "Mute Discord"),
+            new("deafen", "Deafen Discord"),
+        ],
+        Card: "Talk in Discord or VRChat"),
+        new("talkkeys", "Keys set", "Talk",
+        [
+            new("none", "No keys set"),
+            new("all", "All five set"),
+            new("discord", "Only the Discord keys"),
+        ],
+        Card: "Talk in Discord or VRChat"),
+        new("talkrefusal", "Hotkey refused", "Talk", [new("none", "None"), new("refused", "A letter on its own")], Card: "Talk in Discord or VRChat"),
+        new("talkproblem", "Talk problem line", "Talk",
+        [
+            new("none", "None"),
+            new("notwindows", "Only works on Windows"),
+            new("osc", "Could not listen for VRChat"),
+            new("taken", "Another program has the hotkey"),
+        ],
+        Card: "Talk in Discord or VRChat"),
     ];
 
     public static Switch[] Log { get; } =

@@ -25,6 +25,7 @@ using Modbot.Companion.Pipeline;
 using Modbot.Companion.Presentation;
 using Modbot.Companion.Sounds;
 using Modbot.Companion.Startup;
+using Modbot.Companion.Talk;
 using Modbot.Companion.Voice;
 
 namespace Modbot.UiBoard;
@@ -35,7 +36,7 @@ internal static partial class Surfaces
     private const double AlertsPageHeight = 1830;
 
     /// <summary>How tall the main window is made for the whole Settings tile: the page, with little left under it.</summary>
-    private const double SettingsPageHeight = 1420;
+    private const double SettingsPageHeight = 1480;
 
     /// <summary>How tall the main window is made for the Overlay page, which scrolls at the usual height: the page, with room for the
     /// Headset card's longest status and problem lines.</summary>
@@ -501,6 +502,44 @@ internal static partial class Surfaces
             MicrophoneMissing = true,
         });
 
+        // The Talk in Discord or VRChat card (MainWindow.Talk.cs): off, its buttons are greyed; on, they can be pressed.
+        void TalkIs(string key, Func<TalkSettings, TalkSettings> change, Action<MainWindow>? act = null, string? problem = null)
+            => SettingsAre(key, s => s with { Talk = change(s.Talk), TalkProblem = problem }, act);
+
+        TalkIs("talk/on", t => t with { On = true });
+
+        // A button that is pressed waits for the keys; each of the five is its own picture.
+        string[] talkSlots = ["discordmute", "discorddeafen", "swap", "mute", "deafen"];
+        for (var slot = 0; slot < talkSlots.Length; slot++)
+        {
+            var nth = slot + 1;
+            TalkIs($"talkcapture/{talkSlots[slot]}", t => t with { On = true }, window => PressNth(window, "Set keys", nth));
+        }
+
+        // Keys recorded: all five, and only the two Discord keys. Each then has Clear beside it.
+        TalkIs("talkkeys/all", t => t with
+        {
+            On = true,
+            DiscordMuteKey = "f13",
+            DiscordDeafenKey = "f14",
+            SwapHotkey = "mod+alt+t",
+            MuteHotkey = "mod+alt+m",
+            DeafenHotkey = "mod+alt+d",
+        });
+        TalkIs("talkkeys/discord", t => t with { On = true, DiscordMuteKey = "f13", DiscordDeafenKey = "f14" });
+
+        // A letter on its own is refused for a hotkey (the third button is one) and the button keeps waiting.
+        TalkIs("talkrefusal/refused", t => t with { On = true }, window =>
+        {
+            PressNth(window, "Set keys", 3);
+            PressKey(window, Key.A);
+        });
+
+        // The line at the bottom (CompanionHost.Talk.cs and VRChatOsc.cs word these).
+        TalkIs("talkproblem/notwindows", t => t with { On = true }, problem: "Only works on Windows.");
+        TalkIs("talkproblem/osc", t => t with { On = true }, problem: VRChatOsc.StartProblem);
+        TalkIs("talkproblem/taken", t => t with { On = true, SwapHotkey = "mod+alt+t" }, problem: $"Another program has {TalkKeys.Describe("mod+alt+t")}.");
+
         // The Audit Log's rows: with none, and with a filter that lets none through (the page's own two lines).
         OnPage("companion-audit-log/rows/empty", "Audit Log", s => s with { Events = [] });
         OnPage("companion-audit-log/rows/nothing", "Audit Log", s => s with { EventsFilters = Filters(EventFilters.Text, EventFilterOperator.Contains, "zebra") });
@@ -744,7 +783,20 @@ internal static partial class Surfaces
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Presses the <paramref name="n"/>th button (counting from 1, top to bottom) that says <paramref name="label"/>.</summary>
+    private static void PressNth(MainWindow window, string label, int n)
+    {
+        var button = window.GetLogicalDescendants()
+            .OfType<Button>()
+            .Where(b => b.Content as string == label || b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == label))
+            .ElementAt(n - 1);
+
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
     /// <summary>The titled cards showing in the window, top to bottom, each with its heading and where it is.</summary>
+
     private static List<(string Name, Rect Area)> CardAreas(MainWindow window)
         => [.. window.GetLogicalDescendants()
             .OfType<Border>()
