@@ -320,6 +320,8 @@ public sealed partial class OverlayView
         stack.Children.Add(screen.Page switch
         {
             OverlayPage.Events => EventsPanel(screen),
+            OverlayPage.Rules => RulesPanel(screen),
+            OverlayPage.Rule when screen.OpenRule is { } rule => RulePanel(screen, rule),
             OverlayPage.Person when screen.Person is { } person => PersonPanel(screen, person),
             _ => RosterPanel(screen),
         });
@@ -343,6 +345,119 @@ public sealed partial class OverlayView
                 Child = new ScrollingList(card, V.Heading, _scrollOffset ?? 0),
             }
             : card;
+    }
+
+    /// <summary>
+    /// The group's rules by number and title, one row for each; a tap opens that rule's text. Where the panel
+    /// scrolls by pixels the whole of the list is drawn in a window that moves it.
+    /// </summary>
+    private Control RulesPanel(OverlayScreen screen)
+    {
+        var rows = new StackPanel { Spacing = CardGap };
+        Control body = rows;
+
+        if (screen.RulesProblem is { Length: > 0 } problem)
+        {
+            var why = Text(problem, T.Density.TextSmall, T.DangerBrush);
+            why.TextWrapping = TextWrapping.Wrap;
+            why.MaxLines = 3;
+            rows.Children.Add(why);
+        }
+
+        var rules = screen.RulesOrNone;
+
+        if (rules.Count == 0)
+        {
+            rows.Children.Add(InfoCard("Nothing yet."));
+        }
+        else if (Scrolled)
+        {
+            var list = new StackPanel { Spacing = CardGap };
+
+            foreach (var rule in rules)
+                list.Children.Add(RuleRow(rule));
+
+            body = Scrolling(rows, list, OverlayPage.Rules);
+        }
+        else
+        {
+            foreach (var rule in rules)
+                rows.Children.Add(RuleRow(rule));
+        }
+
+        return new Border { Tag = new OverlayTarget.Rules(), Background = Brushes.Transparent, Child = body };
+    }
+
+    /// <summary>One rule in the list: its number and title on one line, cut with an ellipsis when the title is long.</summary>
+    private Control RuleRow(RuleItem rule)
+    {
+        var v = V!;
+        var words = Text(rule.Number + "  " + rule.Title, T.Density.TextBase, v.Text, FontWeight.Bold);
+        words.VerticalAlignment = VerticalAlignment.Center;
+
+        return new Border
+        {
+            Tag = new OverlayTarget.Rule(rule.Id.ToString()),
+            Height = CardHeight,
+            Padding = new Thickness(14, 0),
+            CornerRadius = new CornerRadius(VRChatLook.CardRadius),
+            Background = T.Surface3Brush,
+            BorderBrush = v.RaisedEdge,
+            BorderThickness = new Thickness(VRChatLook.EdgeWidth),
+            BoxShadow = v.CardShadow,
+            Child = words,
+        };
+    }
+
+    /// <summary>
+    /// The open rule: its number and title, the whole of its text, and Back and Put in chat under it. A rule
+    /// longer than the room left scrolls where the panel scrolls by pixels, as a person card does; it is never cut.
+    /// </summary>
+    private Control RulePanel(OverlayScreen screen, RuleItem rule)
+    {
+        var lines = new StackPanel { Spacing = 10 };
+
+        var title = Text(rule.Number + "  " + rule.Title, T.Density.TextBase * 1.4, T.TextBrush, FontWeight.SemiBold);
+        title.TextWrapping = TextWrapping.Wrap;
+        title.MaxLines = 0;
+        title.TextTrimming = TextTrimming.None;
+        lines.Children.Add(title);
+
+        var text = Text(rule.Text, T.Density.TextBase, T.TextBrush);
+        text.TextWrapping = TextWrapping.Wrap;
+        text.MaxLines = 0;
+        text.TextTrimming = TextTrimming.None;
+        lines.Children.Add(text);
+
+        lines.Children.Add(new WrapPanel
+        {
+            Orientation = Orientation.Horizontal,
+            ItemSpacing = 10,
+            LineSpacing = 10,
+            Margin = new Thickness(0, 8, 0, 0),
+            Children =
+            {
+                Press("Back", new OverlayTarget.BackFromRule()),
+                Press("Put in chat", new OverlayTarget.PutRuleInChat()),
+            },
+        });
+
+        var card = new Border
+        {
+            Background = T.SurfaceBrush,
+            BorderBrush = T.AccentForegroundBrush,
+            BorderThickness = new Thickness(6, T.Density.Hairline, T.Density.Hairline, T.Density.Hairline),
+            CornerRadius = T.CornerRadius,
+            Padding = new Thickness(18, 14),
+            Child = lines,
+        };
+
+        return new Border
+        {
+            Tag = new OverlayTarget.RuleCard(),
+            Background = Brushes.Transparent,
+            Child = Scrolled ? new ScrollingList(card, V.Heading, _scrollOffset ?? 0) : card,
+        };
     }
 
     /// <summary>
@@ -649,6 +764,9 @@ public sealed partial class OverlayView
     /// <summary>A sheet of paper with a folded corner, on the mock's 24-unit square.</summary>
     private const string PageIcon = "F1 M6 3h9l5 5v13H6zM14 4v5h5M8 12h8v2H8zm0 4h8v2H8z";
 
+    /// <summary>Three short lines, each with a bullet, on the mock's 24-unit square.</summary>
+    private const string RulesIcon = "F1 M4 6h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zM4 16h2v2H4zm4 0h12v2H8z";
+
     /// <summary>
     /// The tabs as the mock has them: equal rounded buttons, each with an icon and a bold label,
     /// and the one showing in the highlights colour. The Person tab is there only while a person is
@@ -660,6 +778,9 @@ public sealed partial class OverlayView
         {
             VRChatTab(v, "Instance", PersonIcon, OverlayPage.Instance, screen.Page),
             VRChatTab(v, "Audit Log", PageIcon, OverlayPage.Events, screen.Page),
+
+            // Chosen while a rule is open too: the open rule is a part of the Rules list, as the Person tab's card is not.
+            VRChatTab(v, "Rules", RulesIcon, OverlayPage.Rules, screen.Page is OverlayPage.Rule ? OverlayPage.Rules : screen.Page),
         };
 
         if (screen.Person is { } person)
