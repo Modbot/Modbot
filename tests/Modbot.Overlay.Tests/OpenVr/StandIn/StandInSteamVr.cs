@@ -35,6 +35,9 @@ internal sealed unsafe partial class StandInSteamVr : IOpenVrApi, IDisposable
     /// </summary>
     internal const int OverlaySlots = 100;
 
+    /// <summary>Slots in the system table, above the highest slot <c>OpenVrSystem</c> uses (37).</summary>
+    internal const int SystemSlots = 64;
+
     private static StandInSteamVr? s_live;
     private static int s_unexpected;
 
@@ -43,6 +46,7 @@ internal sealed unsafe partial class StandInSteamVr : IOpenVrApi, IDisposable
     private readonly List<string> _problems = [];
     private readonly List<StandInOverlay> _overlays = [];
     private readonly nint* _overlayTable;
+    private readonly nint* _systemTable;
     private ulong _nextHandle = 1000;
     private bool _initialised;
 
@@ -55,6 +59,8 @@ internal sealed unsafe partial class StandInSteamVr : IOpenVrApi, IDisposable
         s_unexpected = 0;
         _overlayTable = (nint*)NativeMemory.AllocZeroed((nuint)(OverlaySlots * sizeof(nint)));
         FillOverlayTable();
+        _systemTable = (nint*)NativeMemory.AllocZeroed((nuint)(SystemSlots * sizeof(nint)));
+        FillSystemTable();
     }
 
     /// <summary>Whether <c>VR_IsRuntimeInstalled</c> says yes.</summary>
@@ -229,6 +235,9 @@ internal sealed unsafe partial class StandInSteamVr : IOpenVrApi, IDisposable
             if (interfaceVersion == OpenVrInterop.OverlayInterfaceVersion)
                 return (nint)_overlayTable;
 
+            if (interfaceVersion == OpenVrSystem.InterfaceVersion)
+                return (nint)_systemTable;
+
             // Init_InterfaceNotFound: SteamVR knows no such version. IVRInput lands here too, so
             // the legacy controller read is the one that runs.
             error = (VrInitError)105;
@@ -240,6 +249,7 @@ internal sealed unsafe partial class StandInSteamVr : IOpenVrApi, IDisposable
     {
         Interlocked.CompareExchange(ref s_live, null, this);
         NativeMemory.Free(_overlayTable);
+        NativeMemory.Free(_systemTable);
     }
 
     private void Record(string call)
