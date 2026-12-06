@@ -132,7 +132,23 @@ internal static class States
             new("failed", "Could not restart"),
         ]),
         new("debug", "Debug row", "Sidebar", [new("hidden", "Hidden"), new("shown", "Shown")]),
-        new("window", "Window", "Windows", [new("none", "None"), new("quit", "Quit confirm")]),
+        new("window", "Window", "Windows",
+        [
+            new("none", "None"),
+            new("quit", "Quit confirm"),
+            new("draftnokind", "Feedback draft, no kind chosen"),
+            new("draftbug", "Feedback draft, Bug"),
+            new("draftidea", "Feedback draft, Idea"),
+            new("draftchange", "Feedback draft, Change"),
+            new("draftnodetails", "Feedback draft, nothing written"),
+            new("draftproblem", "Feedback draft, could not send"),
+            new("draftsending", "Feedback draft, sending"),
+            new("palette", "Search (Ctrl K)"),
+            new("typed", "Search, a word typed"),
+            new("nothing", "Search, nothing matches"),
+            new("thispage", "Search, this page's actions"),
+            new("shortcuts", "Keyboard shortcuts"),
+        ]),
     ];
 
     public static Switch[] AuditLog { get; } =
@@ -165,6 +181,13 @@ internal static class States
             new("none", "None picked"),
             new("selected", "Picked"),
             new("opened", "Opened"),
+        ]),
+        new("window", "Search and shortcuts", "Windows",
+        [
+            new("none", "None"),
+            new("thispage", "Search, this page's actions"),
+            new("thispagefilters", "Search, this page's actions, filters set"),
+            new("shortcuts", "Keyboard shortcuts"),
         ]),
     ];
 
@@ -204,6 +227,7 @@ internal static class States
         ],
         Card: "Pop-ups"),
         new("spots", "Where pop-ups appear", "Pop-ups", [new("lit", "A spot is lit"), new("notlit", "No spot is lit")], Card: "Pop-ups"),
+        new("window", "Search", "Windows", [new("none", "None"), new("thispage", "Search, this page's actions")]),
     ];
 
     public static Switch[] Overlay { get; } =
@@ -281,6 +305,12 @@ internal static class States
             new("off", "Off"),
         ],
         Card: "Desktop"),
+        new("window", "Search", "Windows",
+        [
+            new("none", "None"),
+            new("thispage", "Search, this page's actions"),
+            new("thispagenotattached", "Search, this page's actions, headset not attached"),
+        ]),
     ];
 
     public static Switch[] Settings { get; } =
@@ -402,6 +432,12 @@ internal static class States
             new("pinned", "A sample is pinned"),
         ],
         Card: "Sample screens"),
+        new("window", "Search and shortcuts", "Windows",
+        [
+            new("none", "None"),
+            new("thispage", "Search, this page's actions"),
+            new("shortcuts", "Keyboard shortcuts"),
+        ]),
     ];
 
     public static Switch[] Credits { get; } =

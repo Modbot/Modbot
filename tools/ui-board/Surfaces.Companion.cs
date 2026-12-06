@@ -71,10 +71,10 @@ internal static partial class Surfaces
         }
 
         // A position that is a window the page opens, which holds the page up until it is closed.
-        void Opened(string key, Func<Window> open)
+        void Opened(string key, Func<Window> open, bool modal = true)
         {
             var page = PageOf(key);
-            states.Add(key, () => Drawing.Over(page(MadeUpSnapshot()), open, modal: true));
+            states.Add(key, () => Drawing.Over(page(MadeUpSnapshot()), open, modal));
         }
 
         // A position that is the Servers page after something is done in its window: a button pressed, a line said.
@@ -242,6 +242,39 @@ internal static partial class Surfaces
 
         State("companion-servers/debug/shown", s => s with { DebugPage = true });
         Opened("companion-servers/window/quit", () => new QuitWindow());
+
+        // The feedback draft: a window of its own that does not hold the page up. Its words are made up; the problem line is the one
+        // the app says when a send fails (HttpFeedbackClient.CouldNotSend).
+        FeedbackDraftWindow Draft(string? kind, string details, string? problem = null, bool sending = false)
+        {
+            var window = new FeedbackDraftWindow(new FeedbackDraft(kind, kind is null ? null : "Sample title", details, Tidied: false), () => { }, (_, _, _) => { });
+            window.ShowProblem(problem);
+            window.SetSending(sending);
+
+            // The app centres it on the screen. Headless, the screen is bigger than the page picture, so it is put in the middle of the
+            // page instead (460 wide, 900 across).
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Position = new PixelPoint(220, 110);
+            return window;
+        }
+
+        const string SampleDetails = "Sample details of what was said out loud.";
+        Opened("companion-servers/window/draftnokind", () => Draft(null, ""), modal: false);
+        Opened("companion-servers/window/draftbug", () => Draft(FeedbackKinds.Bug, SampleDetails), modal: false);
+        Opened("companion-servers/window/draftidea", () => Draft(FeedbackKinds.Idea, SampleDetails), modal: false);
+        Opened("companion-servers/window/draftchange", () => Draft(FeedbackKinds.Change, SampleDetails), modal: false);
+        Opened("companion-servers/window/draftnodetails", () => Draft(FeedbackKinds.Bug, ""), modal: false);
+        Opened("companion-servers/window/draftproblem", () => Draft(FeedbackKinds.Bug, SampleDetails, HttpFeedbackClient.CouldNotSend), modal: false);
+        Opened("companion-servers/window/draftsending", () => Draft(FeedbackKinds.Bug, SampleDetails, sending: true), modal: false);
+
+        // The palette and the sheet of keys are not windows but a layer of the main window (MainWindow.Keyboard.cs), so they are
+        // drawn after the keys that open them. "this page" lists only the palette's own group for the page (PageActions) and the keys
+        // listed for it. The words "zebra" and "audit" are whatever a person might type.
+        Done("companion-servers/window/palette", s => s, window => OpenPalette(window));
+        Done("companion-servers/window/typed", s => s, window => OpenPalette(window, "audit"));
+        Done("companion-servers/window/nothing", s => s, window => OpenPalette(window, "zebra"));
+        Done("companion-servers/window/thispage", s => s, window => OpenPalette(window, "this page"));
+        Done("companion-servers/window/shortcuts", s => s, OpenSheet);
 
         draws["companion-audit-log"] = () => Drawing.OfWindow(MainWindowOn("Audit Log"));
         // The window as it opens, on a page that lists its sections in the sidebar.
@@ -638,17 +671,66 @@ internal static partial class Surfaces
         OnPage("companion-debug/pin/pinned", "Debug",
             s => s with { DebugPage = true, Overlay = s.OverlayOrNone with { PinnedSample = OverlaySamples.Name(OverlaySample.Idle) } },
             height: DebugPageHeight);
+
+        // The palette's "On this page" group on each page that has more than Restart there, and the sheet where it lists more than
+        // the base's keys (the Audit Log's own keys; the Debug page's go-to key). Settings, Log and Credits have only Restart, so
+        // they have no picture of their own.
+        OnPage("companion-audit-log/window/thispage", "Audit Log", s => s, window => OpenPalette(window, "this page"));
+        OnPage("companion-audit-log/window/thispagefilters", "Audit Log",
+            s => s with { EventsFilters = Filters(EventFilters.Text, EventFilterOperator.Contains, "avatar") },
+            window => OpenPalette(window, "this page"));
+        OnPage("companion-audit-log/window/shortcuts", "Audit Log", s => s, OpenSheet);
+
+        OnWholePage("companion-alerts/window/thispage", "Alerts", AlertsPageHeight, s => s, window => OpenPalette(window, "this page"));
+
+        OnWholePage("companion-overlay/window/thispage", "Overlay", OverlayWindowHeight, s => s, window => OpenPalette(window, "this page"));
+        OnWholePage("companion-overlay/window/thispagenotattached", "Overlay", OverlayWindowHeight,
+            s => s with { Overlay = s.OverlayOrNone with { Attached = false, State = "SteamVR not running", Detail = "SteamVR is not running." } },
+            window => OpenPalette(window, "this page"));
+
+        OnWholePage("companion-debug/window/thispage", "Debug", DebugPageHeight, s => s with { DebugPage = true }, window => OpenPalette(window, "this page"));
+        OnWholePage("companion-debug/window/shortcuts", "Debug", DebugPageHeight, s => s with { DebugPage = true }, OpenSheet);
     }
 
     /// <summary>The filters a person would have saved: one chip.</summary>
     private static EventFilterSet Filters(string property, EventFilterOperator @operator, string value)
         => new([new EventFilterChip(property, @operator, [value])]);
 
-    /// <summary>One press of a key on the window, which goes through the window's own key handler.</summary>
-    private static void PressKey(MainWindow window, Key key)
+    /// <summary>
+    /// One press of a key on the window, which goes through the window's own key handler. A key that is not a letter or a digit
+    /// is read from what it types (<paramref name="symbol"/>), as the handler does.
+    /// </summary>
+    private static void PressKey(MainWindow window, Key key, KeyModifiers modifiers = KeyModifiers.None, string? symbol = null)
     {
-        window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+        window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = modifiers, KeySymbol = symbol });
         Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>
+    /// Ctrl and K on the window, which opens the palette, then (with <paramref name="typed"/>) the letters typed into its search box.
+    /// The palette focuses its box a moment later, so a box that never got focus is an error: typing would go nowhere, and a picture
+    /// of "nothing matches" would be of nothing typed.
+    /// </summary>
+    private static void OpenPalette(MainWindow window, string? typed = null)
+    {
+        PressKey(window, Key.K, KeyModifiers.Control);
+        Settle(window);
+
+        if (TopLevel.GetTopLevel(window)?.FocusManager?.GetFocusedElement() is not TextBox)
+            throw new InvalidOperationException("Ctrl K did not put the cursor in the palette's search box.");
+
+        if (typed is not null)
+        {
+            window.KeyTextInput(typed);
+            Settle(window);
+        }
+    }
+
+    /// <summary>The question mark, which opens the sheet of keys.</summary>
+    private static void OpenSheet(MainWindow window)
+    {
+        PressKey(window, Key.OemQuestion, KeyModifiers.Shift, "?");
+        Settle(window);
     }
 
     /// <summary>A whole page in one picture, and where its cards are in it (<see cref="PageCards"/>).</summary>
