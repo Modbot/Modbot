@@ -288,8 +288,8 @@ public static class CompanionApi
                 "The same events as the WebSocket, for the same `instanceId` and optional `worldId`: "
                 + "those after `after`, at once when there are any, "
                 + "otherwise after waiting up to `wait` seconds for one. Send the returned `cursor` "
-                + "back as `after`. `clipsOn`, `clipsRecording`, `clipsMinutes`, `clipsSendForActions` and `clipsDiscordSound` "
-                + "tell the server the device's Clips settings, the first four or none; a missing `clipsDiscordSound` counts as off.")
+                + "back as `after`. `clipsOn`, `clipsRecording`, `clipsMinutes`, `clipsSendForActions`, `clipsDiscordSound` and `clipsTestClip` "
+                + "tell the server the device's Clips settings, the first four or none; a missing `clipsDiscordSound` or `clipsTestClip` counts as off.")
             .Produces<LivePollResponse>()
             .Produces<CompanionError>(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status429TooManyRequests)
