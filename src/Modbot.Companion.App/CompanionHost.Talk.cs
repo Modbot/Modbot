@@ -36,6 +36,9 @@ internal sealed partial class CompanionHost
     /// <summary>The one OSC service: reads the away value always, the microphone and chat box for Talk.</summary>
     private VRChatOsc? _osc;
 
+    /// <summary>The observer currently fed VRChat's away value, kept so its handler can be removed.</summary>
+    private PresenceObserver? _awayObserver;
+
     private Action? _talkProblemCleared;
     private TalkController? _talk;
 
@@ -100,6 +103,13 @@ internal sealed partial class CompanionHost
     private void ReadAway(PresenceObserver observer)
     {
         var osc = EnsureOsc();
+
+        // The observer is rebuilt when the engine restarts while the OSC service keeps running,
+        // so the old observer's handler goes before the new one's arrives.
+        if (_awayObserver is not null)
+            osc.AwayChanged -= _awayObserver.SetAway;
+
+        _awayObserver = observer;
         osc.AwayChanged += observer.SetAway;
 
         if (osc.Away is { } away)
@@ -109,6 +119,10 @@ internal sealed partial class CompanionHost
     /// <summary>Stops the OSC service and withdraws the announcement. Safe to call when it never started.</summary>
     private void StopOsc()
     {
+        if (_osc is not null && _awayObserver is not null)
+            _osc.AwayChanged -= _awayObserver.SetAway;
+
+        _awayObserver = null;
         _osc?.Dispose();
         _osc = null;
     }
