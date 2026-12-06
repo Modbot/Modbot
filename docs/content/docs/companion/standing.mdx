@@ -1,0 +1,44 @@
+---
+title: Where you stand
+description: Why you cannot ban, in the companion. A tick or a cross for each condition of the automatic roles that are for you, in the main window and in the headset, a button on each cross for the fix, and a pop-up when a role is taken.
+---
+
+A moderator in VR is not on the website, so the ticks and crosses of
+[**Where you stand**](/moderation/automatic-roles#where-you-stand) come to the companion. The companion
+asks each paired server about once a minute, for the moderator whose PC it is.
+
+## In the main window
+
+The **Settings** page has a **Where you stand** section above **Clips**. It is there only while a paired
+server has an automatic role rule that is for you. Each rule is listed by name, with one line for each
+condition it switches on: a tick when you meet it, a cross when you do not, and on a cross what failed.
+
+A button on a cross does the fix:
+
+| Button | What it does |
+|---|---|
+| **Open Clips** | Takes you to the [**Clips**](/companion/clips) card. |
+| **Test clip** | Records and plays back a short test clip now. |
+
+A cross with no button is one that comes right by itself, such as a count of warnings that falls as
+the days pass.
+
+## Test clip
+
+**Clips ready** needs a clip that was recorded and played back, not only the Clips boxes ticked. The
+companion tests this by itself once it is recording and no test has passed, and tries again every five
+minutes after a failure. The **Test clip** button on the **Clips** card runs one at once. It needs
+something recorded: with Clips off it does nothing.
+
+## In the headset
+
+The main panel has a **Standing** tab with the same rows. The same page is in the desktop overlay window.
+
+## When a role is taken
+
+When Modbot takes an automatic role from you, a pop-up names the role and the condition that failed, in
+the words of the audit log. It shows once for each take. It is a pop-up like the others, so it has the
+bar with **Lock** and the hand, and can be grabbed and moved
+([Overlay](/companion/overlay)).
+
+A server the companion cannot reach keeps the last standing it read.
