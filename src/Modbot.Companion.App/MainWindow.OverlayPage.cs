@@ -126,10 +126,31 @@ public sealed partial class MainWindow
                 _headsetWords.Children.Add(Ui.Text(overlay.Detail, Ui.T.Density.TextSmall, Ui.T.TextBrush));
 
             if (overlay.Problem is { } problem)
-                _headsetWords.Children.Add(Line("Problem", problem));
+                _headsetWords.Children.Add(SentenceLine("Problem", problem));
         }
 
         // Hidden while empty, so it leaves no gap of its own.
         _headsetWords.IsVisible = _headsetWords.Children.Count > 0;
+    }
+
+    /// <summary>
+    /// A labelled sentence that wraps in the room beside its label. A row stacked sideways gives
+    /// its words endless width, so they would run off the card instead.
+    /// </summary>
+    private static Control SentenceLine(string label, string sentence)
+    {
+        var caption = Ui.Label(label);
+        caption.Width = 120;
+        caption.VerticalAlignment = VerticalAlignment.Center;
+
+        var words = Ui.Text(sentence, Ui.T.Density.TextSmall, Ui.T.TextBrush);
+        Grid.SetColumn(words, 1);
+
+        return new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            ColumnSpacing = 8,
+            Children = { caption, words },
+        };
     }
 }

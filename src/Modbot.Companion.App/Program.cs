@@ -449,7 +449,8 @@ internal sealed partial class CompanionHost : IOverlayListener
 
     // The headset panels' numbers go to the log this often while attached; no page shows them.
     private static readonly TimeSpan PanelNumbersEvery = TimeSpan.FromMinutes(5);
-    private DateTimeOffset _panelNumbersAt;
+    private DateTimeOffset _overlayNumbersAt;
+    private DateTimeOffset _notifyNumbersAt;
     private DateTimeOffset? _notifyLastDrewAt;
     private int _notifyFramesSeen;
 
@@ -3866,7 +3867,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             case OverlayRuntimeState.Running:
                 _overlayAttachedAt = _clock.UtcNow;
                 Log.Information("The overlay is attached: {Detail}", status.Detail);
-                _panelNumbersAt = _clock.UtcNow;
+                _overlayNumbersAt = _clock.UtcNow;
                 LogHeadsetNumbers("attached");
                 break;
             case OverlayRuntimeState.NoRuntime:
@@ -3917,7 +3918,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         {
             _notifyAttachedAt = _clock.UtcNow;
             Log.Information("The notification overlay is attached: {Detail}", status.Detail);
-            _panelNumbersAt = _clock.UtcNow;
+            _notifyNumbersAt = _clock.UtcNow;
             LogPopUpNumbers("attached");
         }
         else
@@ -4050,26 +4051,29 @@ internal sealed partial class CompanionHost : IOverlayListener
             Log.Information("No SteamVR dashboard tab: {Detail}", status.Detail);
     }
 
-    /// <summary>The headset panel's numbers, into the log. Nothing while it is not attached.</summary>
-    private void LogHeadsetNumbers(string moment)
+    /// <summary>
+    /// The headset panel's numbers, into the log. Nothing while it is not attached. A panel that
+    /// has just let go has lost its numbers, so what was read before is handed in.
+    /// </summary>
+    private void LogHeadsetNumbers(string moment, int? framesBefore = null, OverlayScreen? screenBefore = null)
     {
         if (_overlayHost is null || _overlayAttachedAt is not { } since)
             return;
 
-        var screen = _overlayHost.Showing;
+        var screen = screenBefore ?? _overlayHost.Showing;
 
         // A count of the people, never who they are.
         Log.Information(
             "Headset panel numbers ({Moment}): attached since {AttachedAt:u}, frames drawn {FramesDrawn}, screen {Screen}, people {People}",
             moment,
             since,
-            _overlayHost.FramesDrawn,
+            framesBefore ?? _overlayHost.FramesDrawn,
             screen.GroupLabel ?? screen.NoGroupWords,
             screen.HereCount);
     }
 
     /// <summary>The pop-ups' headset numbers, into the log. Nothing while their panel is not attached.</summary>
-    private void LogPopUpNumbers(string moment)
+    private void LogPopUpNumbers(string moment, int? framesBefore = null)
     {
         if (_notifyHost is null || _notifyAttachedAt is not { } since)
             return;
@@ -4078,7 +4082,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             "Pop-up panel numbers ({Moment}): attached since {AttachedAt:u}, frames drawn {FramesDrawn}, pop-ups up {PopUps}",
             moment,
             since,
-            _notifyHost.FramesDrawn,
+            framesBefore ?? _notifyHost.FramesDrawn,
             _popUps?.Current().Count ?? 0);
     }
 
@@ -4110,10 +4114,12 @@ internal sealed partial class CompanionHost : IOverlayListener
             if (_overlayHost is not null)
             {
                 var wasRunning = _overlayHost.Status.State is OverlayRuntimeState.Running;
+                var framesBefore = _overlayHost.FramesDrawn;
+                var screenBefore = _overlayHost.Showing;
                 _overlayHost.Poll();
                 if (wasRunning && _overlayHost.Status.State is not OverlayRuntimeState.Running)
                 {
-                    LogHeadsetNumbers("detached");
+                    LogHeadsetNumbers("detached", framesBefore, screenBefore);
                     _overlayAttachedAt = null;
                     Log.Information("The VR runtime closed; the overlay has let go and will attach again when it is back: {Detail}", _overlayHost.Status.Detail);
                 }
@@ -4147,10 +4153,11 @@ internal sealed partial class CompanionHost : IOverlayListener
             if (_notifyHost is not null)
             {
                 var wasRunning = _notifyHost.Status.State is OverlayRuntimeState.Running;
+                var framesBefore = _notifyHost.FramesDrawn;
                 _notifyHost.Poll();
                 if (wasRunning && _notifyHost.Status.State is not OverlayRuntimeState.Running)
                 {
-                    LogPopUpNumbers("detached");
+                    LogPopUpNumbers("detached", framesBefore);
                     _notifyAttachedAt = null;
                 }
 
@@ -4161,10 +4168,16 @@ internal sealed partial class CompanionHost : IOverlayListener
                 }
             }
 
-            if (_clock.UtcNow - _panelNumbersAt >= PanelNumbersEvery)
+            // Each panel has its own time, so one attaching does not put off the other's line.
+            if (_clock.UtcNow - _overlayNumbersAt >= PanelNumbersEvery)
             {
-                _panelNumbersAt = _clock.UtcNow;
+                _overlayNumbersAt = _clock.UtcNow;
                 LogHeadsetNumbers("still attached");
+            }
+
+            if (_clock.UtcNow - _notifyNumbersAt >= PanelNumbersEvery)
+            {
+                _notifyNumbersAt = _clock.UtcNow;
                 LogPopUpNumbers("still attached");
             }
 
