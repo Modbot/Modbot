@@ -23,9 +23,10 @@ namespace Modbot.Companion.App;
 /// name a capture API.</para>
 /// <para><strong>What it records: VRChat's window, and VRChat's sound.</strong> Not the monitor and
 /// not the machine's sound. It gets VRChat's own window by name from <c>VRChatWindow.cs</c> (the one
-/// file that asks Windows about another program's window), takes the part
-/// of the screen that window is drawn in, and records that, shrunk to at most 1280 pixels wide, at
-/// 15 frames a second. It also has that one window say which process VRChat is, which is how
+/// file that asks Windows about another program's window), asks Windows for that one window's own
+/// picture, takes the part of it inside the title bar and borders, and records that, shrunk to at
+/// most 1280 pixels wide, at 15 frames a second. It also has that one window say which process
+/// VRChat is, which is how
 /// <see cref="ClipSound"/> can be handed one program rather than the speakers. It does not ask
 /// Windows for a list of the programs that are running or a list of their windows, and it never
 /// has.</para>
@@ -37,17 +38,19 @@ namespace Modbot.Companion.App;
 /// black. A window that changes size changes the scale. <see cref="ClipWindowRule.Fit"/> decides
 /// where it goes and <see cref="ClipPicture"/> draws it, and both are arithmetic that can be
 /// checked without a screen.</para>
-
-/// <para><strong>What can still end up in a clip.</strong> Windows hands this file a copy of what
-/// the desktop already drew, and what the desktop drew inside VRChat's rectangle is whatever is on
-/// top of it — a chat program's in-game overlay, a notification, Modbot's own panel over the game.
-/// Those are in the clip. What is not is everything outside that rectangle, and everything on the
-/// screen while VRChat is behind another program: while a moderator is working in something else,
-/// the last picture of VRChat is written again rather than what they have moved to. So a clip is
-/// VRChat and what was drawn over VRChat, and it is never the rest of their screen.</para>
+/// <para><strong>What can still end up in a clip.</strong> The way a clip is normally made is
+/// Windows' own picture of VRChat's window (<c>WindowCapture</c>, below), which is what VRChat drew
+/// in it and nothing else. A chat program's window, a notification or Modbot's own panel over the
+/// game is not in that picture, however much of VRChat it covers, and VRChat can be on any screen
+/// and behind anything. A window that is minimised has no picture to hand over, so the last one is
+/// written again. Only when Windows will not do this (a version of Windows older than 1903, or a PC
+/// that refuses) is the older way used: a copy of the screen VRChat is on, cut down to VRChat's
+/// rectangle, with the rule that nothing is copied unless VRChat is the window in front. That way
+/// is what the client always did, and it is the only way anything drawn over VRChat can end up in a
+/// clip. In both ways a clip is never the rest of the screen.</para>
 /// <para><strong>It never hands over a file with nothing in it.</strong> Having a window, a
 /// graphics device and an encoder does not mean a picture has been captured — the rule while
-/// VRChat is not the window in front is to write the last picture of it again, and before the
+/// VRChat has no picture to give is to write the last picture of it again, and before the
 /// first one there is no last picture. Writing then would give a file that opens, runs for the
 /// right number of minutes and is black, which a moderator would find out about at the moment they
 /// needed it. So no encoder is opened and no frame written until the first real picture lands
