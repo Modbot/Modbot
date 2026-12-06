@@ -31,6 +31,10 @@ public class CompanionStandingTests(PostgresFixture db)
         {
             await context.AutomaticRoleGrants.ExecuteDeleteAsync(Ct);
             await context.AutomaticRoles.ExecuteDeleteAsync(Ct);
+
+            // The settings row is made on first read; made here, the host's own start-up work and the
+            // first request cannot both try to make it.
+            await context.GetSettingsAsync(Ct);
         }
 
         return await CompanionApiTestHost.StartAsync(db);
