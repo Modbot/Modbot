@@ -73,7 +73,16 @@ photographed, so their own top strip and frame are there. The companion tiles ar
 - Click a picture to see it at its own size, with its name above it; Escape or a click closes it. The **Left** and
   **Right** keys, or the arrow buttons at the edges, go to the previous and next picture of the tab, in the order the
   tiles show, and round from the last to the first.
-- The tab, the colours choice, the before choice, the marks switch and each tab's size are kept in the browser and stay through the live refresh.
+- **State switches** stand on the heading line of a row that has states. A row narrower than 320 pixels, or one whose
+  switches would take more than two lines, shows one **States** switch instead. The mouse wheel over a switch steps
+  through its positions.
+- **List** shows every position of every switch in sight: on one row, or with the header button on the whole tab.
+  **Pull tabs** (on at the start) hides all switches when off.
+- State keys, for the row under the pointer (marked by a bar beside its name) or the row of the enlarged picture:
+  **]** and **[** go to the next and previous state (past the last, on to the next row), **0** goes back to the first.
+  **N** and **Shift+N** jump to the next and previous state on the tab that differs from the before pictures.
+- The tab, the colours choice, the before choice, the marks, Pull tabs and List switches, each tab's size and each
+  row's switch position are kept in the browser and stay through the live refresh.
 
 ## Before pictures
 

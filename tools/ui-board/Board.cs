@@ -276,6 +276,8 @@ internal static class Board
             .Append("<button type=\"button\" data-when=\"now\">Now</button>")
             .Append("<button type=\"button\" data-when=\"both\">Both</button></nav>\n")
             .Append("<button type=\"button\" id=\"marks\">Marks</button>\n")
+            .Append("<button type=\"button\" id=\"list\">List</button>\n")
+            .Append("<button type=\"button\" id=\"pull\">Pull tabs</button>\n")
             .Append("<button type=\"button\" id=\"save-before\">Save as before</button>\n")
             .Append("<label class=\"size\">Size <input id=\"size\" type=\"range\" min=\"20\" max=\"200\" step=\"5\"> <output id=\"percent\"></output></label></header>\n");
 
@@ -709,6 +711,8 @@ internal static class Board
         .head { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2px 12px; width: 0; min-width: 100%; margin: 12px 0 6px; }
         .head h3 { margin: 0; }
         .head .strip { flex: 1 1 140px; min-width: 0; }
+        .head .strip.folded { flex: 0 0 auto; }
+        body[data-pull="off"] .strip { display: none; }
         .strip { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px; cursor: default; }
         .strip button { font-size: 12px; line-height: 16px; padding: 1px 8px; }
         /* A switch is a tab shape. Every position's name is in it, one on top of another, so a flip keeps its width. */
@@ -741,12 +745,16 @@ internal static class Board
         .strip .option.failed { color: #ff7a7a; }
         .option .number, .option .tag { color: #888; }
         .option .tag { margin-left: auto; font-size: 11px; }
+        /* Every position of a switch in sight: in the enlarged view, in a listed row and in a folded row's list. */
+        .group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; }
+        .menu.all { width: max-content; max-width: min(460px, 90vw); max-height: 60vh; overflow: auto; gap: 6px; padding: 8px; }
+        .menu.all .option { border-color: #333; }
+        .menu.all .option.on { border-color: #4a6fb0; }
         #full { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; overflow: auto; background: rgba(0, 0, 0, 0.88); cursor: zoom-out; }
         #full[hidden] { display: none; }
         #full .bar { position: sticky; top: 0; left: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; align-self: flex-start; box-sizing: border-box; max-width: 100%; gap: 8px 24px; padding: 10px 24px; }
         #full .bar:has(.group) { align-self: stretch; background: #101010; }
         #full .strip { align-items: center; gap: 6px 20px; }
-        #full .group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; }
         #full .middle { flex: none; margin: auto; padding: 0 80px 24px; }
         #full .name { margin: 0 0 8px; }
         #full img { display: block; max-width: none; }
@@ -768,11 +776,11 @@ internal static class Board
         <script>
         let version = document.body.dataset.version;
 
-        // The tab, the colours choice, the before choice, the marks switch, each tab's size and each row's switch position are kept in the browser; the live refresh swaps #board only, and show() puts them back on it.
+        // The tab, the colours choice, the before choice, the marks, Pull tabs and List switches, each tab's size and each row's switch position are kept in the browser; the live refresh swaps #board only, and show() puts them back on it.
         const KEY = 'modbot-ui-board';
         const LOOKS = ['modbot', 'vrchat', 'both'];
         const WHENS = ['before', 'now', 'both'];
-        const state = { tab: '', look: 'vrchat', when: 'now', marks: true, sizes: {}, flips: {} };
+        const state = { tab: '', look: 'vrchat', when: 'now', marks: true, pull: true, lists: {}, rowLists: {}, sizes: {}, flips: {} };
         // The keys' row, set below and marked by show().
         let cursor = '';
 
@@ -784,6 +792,9 @@ internal static class Board
           if (typeof saved.marks === 'boolean') state.marks = saved.marks;
           if (saved.sizes && typeof saved.sizes === 'object') state.sizes = saved.sizes;
           if (saved.flips && typeof saved.flips === 'object') state.flips = saved.flips;
+          if (typeof saved.pull === 'boolean') state.pull = saved.pull;
+          if (saved.lists && typeof saved.lists === 'object') state.lists = saved.lists;
+          if (saved.rowLists && typeof saved.rowLists === 'object') state.rowLists = saved.rowLists;
         } catch (e) { /* no storage, or something else is in it: start from the defaults */ }
 
         function save() {
@@ -805,6 +816,9 @@ internal static class Board
           document.body.dataset.when = state.when;
           document.getElementById('marks').classList.toggle('on', state.marks);
           document.body.dataset.marks = state.marks ? 'on' : 'off';
+          document.getElementById('list').classList.toggle('on', !!state.lists[state.tab]);
+          document.getElementById('pull').classList.toggle('on', state.pull);
+          document.body.dataset.pull = state.pull ? 'on' : 'off';
           document.body.style.setProperty('--scale', percent / 100);
           document.getElementById('size').value = percent;
           document.getElementById('percent').textContent = percent + '%';
@@ -815,6 +829,7 @@ internal static class Board
         // Switches. A row with switches carries their positions and what each figure holds in each, and shows one position
         // at a time: state.flips has its key, none for the usual one.
         let openMenu = null; // the switch whose list is down: { row, id }
+        const ALL = '*'; // the id of the folded strip's one switch
 
         function statesOf(row) { return row.states ??= JSON.parse(row.querySelector('script.states').textContent); }
         function rowOf(id) { return [...document.querySelectorAll('.row[data-row]')].find(r => r.dataset.row === id); }
@@ -924,7 +939,56 @@ internal static class Board
           return chip;
         }
 
-        function strip(row) { row.querySelector('.strip').replaceChildren(...statesOf(row).switches.map(sw => chip(row, sw))); }
+        // A row lists every position when its own List says so, else when the tab's does.
+        function listOn(row) { return state.rowLists[row.dataset.row] ?? !!state.lists[row.closest('.page').dataset.tab]; }
+
+        // A row narrower than this, or a strip that would take more than two lines, folds into one switch.
+        const NARROW = 320;
+        const TWO_LINES = 46;
+
+        function strip(row) {
+          const holder = row.querySelector('.strip');
+          const list = listOn(row);
+          const toggle = make('button', 'as-list', 'List');
+          toggle.classList.toggle('on', list);
+          holder.classList.remove('folded');
+          holder.replaceChildren(...(list ? groups(row) : statesOf(row).switches.map(sw => chip(row, sw))), toggle);
+
+          // A hidden page has no sizes to go by; show() comes back to it.
+          const head = holder.parentElement;
+          if (list || !head.clientWidth || (head.clientWidth >= NARROW && head.offsetHeight <= TWO_LINES)) return;
+          holder.classList.add('folded');
+          holder.replaceChildren(foldedChip(row));
+
+          // Its list stays inside the window.
+          const menu = holder.querySelector('.menu');
+          const over = menu ? menu.getBoundingClientRect().right - (document.documentElement.clientWidth - 8) : 0;
+          if (over > 0) menu.style.left = -(over + 1) + 'px';
+        }
+
+        // The whole strip as one switch, which opens every position of every switch.
+        function foldedChip(row) {
+          const key = wanted(row);
+          const current = key ? positionOf(row, key) : null;
+          const open = openMenu?.row === row.dataset.row && openMenu.id === ALL;
+          const chip = make('span', 'chip');
+          for (const [name, on] of [['lit', key], ['waiting', current?.drawing], ['failed', current?.error], ['open', open]])
+            chip.classList.toggle(name, !!on);
+
+          const flip = make('button', 'flip');
+          const count = 1 + statesOf(row).switches.flatMap(s => s.positions).filter(p => p.key).length;
+          flip.append(make('span', 'of', 'States'), make('span', '', count), make('span', 'caret'));
+          chip.append(flip, cross());
+          if (current?.differs) chip.append(make('span', 'dot'));
+          if (current?.drawing) chip.append(make('span', 'drawing', 'drawing'));
+
+          if (open) {
+            const menu = make('div', 'menu all');
+            menu.append(...groups(row));
+            chip.append(menu);
+          }
+          return chip;
+        }
 
         // Every position of every switch, in sight.
         function groups(row) {
@@ -969,10 +1033,18 @@ internal static class Board
           if (!button || !row) return;
           if (button.classList.contains('option')) { pick(id, button.dataset.key); return; }
           if (button.classList.contains('x')) { pick(id, ''); return; }
+          if (button.classList.contains('as-list')) {
+            state.rowLists[id] = !listOn(row);
+            openMenu = null;
+            save();
+            strip(row);
+            return;
+          }
 
-          const sw = switchOf(row, button.dataset.switch);
+          // The folded strip's switch names none.
+          const sw = button.dataset.switch ? switchOf(row, button.dataset.switch) : { id: ALL };
           if (!sw) return;
-          if (listed(sw)) {
+          if (sw.id === ALL || listed(sw)) {
             openMenu = openMenu?.row === id && openMenu.id === sw.id ? null : { row: id, id: sw.id };
             strip(row);
             return;
@@ -986,11 +1058,30 @@ internal static class Board
         function preload(holder) {
           const strip = holder.closest('.strip');
           const row = rowOf(strip.closest('.row')?.dataset.row ?? strip.dataset.row);
-          const sw = row && switchOf(row, holder.dataset.switch);
-          if (!sw) return;
-          for (const position of sw.positions.filter(p => !p.drawing))
+          if (!row) return;
+          const switches = holder.dataset.switch ? [switchOf(row, holder.dataset.switch)].filter(Boolean) : statesOf(row).switches;
+          for (const position of switches.flatMap(s => s.positions).filter(p => !p.drawing))
             for (const figure of row.querySelectorAll('figure')) viewOf(row, figure.dataset.id, position.key);
         }
+
+        // The wheel over a switch steps through its positions; over the folded one, through all the row's states.
+        let turned = 0;
+
+        document.addEventListener('wheel', e => {
+          const chip = e.target instanceof Element ? e.target.closest('.chip') : null;
+          if (!chip || e.ctrlKey || !e.deltaY || e.target.closest('.menu')) return;
+          e.preventDefault();
+          if (e.timeStamp - turned < 80) return; // a touchpad sends a stream of these
+          turned = e.timeStamp;
+
+          const row = chip.closest('.row');
+          const sw = chip.dataset.switch ? switchOf(row, chip.dataset.switch) : null;
+          const keys = sw
+            ? [...(sw.removed ? [''] : []), ...sw.positions.filter(p => !p.drawing).map(p => p.key)]
+            : keysOf(row);
+          const at = Math.max(0, keys.indexOf(wanted(row)));
+          pick(row.dataset.row, keys[(at + Math.sign(e.deltaY) + keys.length) % keys.length]);
+        }, { passive: false });
 
         // The enlarged view: the tile's before picture, its now picture or both, as the choice says. It holds copies, so a live refresh leaves it as it is.
         let fullTile = '';
@@ -1064,7 +1155,6 @@ internal static class Board
           }
           pick(cursor, key);
           mark();
-          if (!full.hidden) fill();
           if (!move) return;
           const top = document.querySelector('header').offsetHeight + 8;
           const box = row.getBoundingClientRect();
@@ -1126,6 +1216,8 @@ internal static class Board
           const when = from?.closest('.when button');
           const keepBefore = from?.closest('#save-before');
           const marks = from?.closest('#marks');
+          const listAll = from?.closest('#list');
+          const pull = from?.closest('#pull');
           const picture = from?.closest('.tile img');
           const full = document.getElementById('full');
           const arrow = from?.closest('#full .step');
@@ -1146,6 +1238,14 @@ internal static class Board
           else if (look) { state.look = look.dataset.look; save(); show(); }
           else if (when) { state.when = when.dataset.when; save(); show(); }
           else if (marks) { state.marks = !state.marks; save(); show(); }
+          else if (listAll) {
+            // The tab's List takes over from each of its rows' own.
+            state.lists[state.tab] = !state.lists[state.tab];
+            for (const row of document.querySelectorAll('.page:not([hidden]) .row[data-row]')) delete state.rowLists[row.dataset.row];
+            save();
+            show();
+          }
+          else if (pull) { state.pull = !state.pull; save(); show(); }
           else if (keepBefore) saveBefore();
           else if (picture) { fullTile = picture.closest('figure').dataset.id.replace(/^before\//, ''); fill(); full.hidden = false; }
         });
@@ -1161,6 +1261,8 @@ internal static class Board
           const holder = e.target instanceof Element ? e.target.closest('.chip, .group') : null;
           if (holder) preload(holder);
         });
+
+        window.addEventListener('resize', () => { for (const row of document.querySelectorAll('.row[data-row]')) strip(row); });
 
         document.addEventListener('keydown', e => {
           if (openMenu && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
