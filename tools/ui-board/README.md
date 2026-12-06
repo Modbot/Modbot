@@ -225,7 +225,7 @@ an id is used twice or has characters other than a to z, 0 to 9 and `-`.
 - The data is made up. Nothing here reads a server, a log or VRChat.
 - Moving Dictate states: the VR tiles are drawn part-way round (step 2 of 8); the desktop tiles show the window's own picture at its first step, so a moving state can differ between the two only by that step.
 - The desktop Dictate tiles are the overlay window's title strip, cut where the strip ends.
-- The desktop window draws every idle screen as the idle card, so its Idle and Idle card positions look the same there (the headset draws Idle as the Dictate button alone). The Wrist page is never on the desktop window, so its desktop picture is the usual list and the board draws no picture for it.
+- The desktop window draws every idle screen as the idle card, so its Idle and Idle card positions look the same there (the headset draws Idle as the Dictate button alone). The Wrist page is never on the desktop window, so for the Wrist position the desktop window draws the usual list. The headset gets the idle card only from the Debug page; the desktop window always draws it.
 - A Dictate-off Hide or Show button is the same as the usual one, so it is not a position.
 - A switch changes one thing at a time: there are no pictures of two switches together.
 - A state picture is drawn after the tile's own pictures, so it comes up a few seconds later than the usual ones.

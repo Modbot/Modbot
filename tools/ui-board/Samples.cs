@@ -315,7 +315,7 @@ internal static class Samples
         yield return ("headsup/draft-place", roster with { Draft = help });
         yield return ("headsup/draft-problem", roster with { Draft = draft with { Problem = "Cannot reach " + Group + ". Not placed." } });
         yield return ("headsup/draft-empty", roster with { Draft = draft with { Text = string.Empty, Problem = "Write something." } });
-        yield return ("headsup/draft-link", roster with { Draft = draft with { Text = "Watch the stage", Problem = "Links are not allowed." } });
+        yield return ("headsup/draft-link", roster with { Draft = draft with { Text = "Watch the stage, see example.com", Problem = "Links are not allowed." } });
         yield return ("headsup/draft-no-place", roster with { Draft = help with { Place = null, Problem = "Pick a place." } });
         yield return ("headsup/draft-sending", roster with { Draft = draft with { Sending = true } });
     }

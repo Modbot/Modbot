@@ -593,7 +593,7 @@ internal static class States
         [
             new("none", "Not idle"),
             new("plain", "Idle"),
-            new("card", "Idle card"),
+            new("card", "Idle card (Debug page)"),
             new("clips-talk", "Idle, Clip and Talk"),
             new("instances", "Between worlds, others in instances", Was: "overlay-between-worlds"),
         ]),
