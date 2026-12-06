@@ -22,6 +22,13 @@ public enum TwitchProblem
     /// <summary>No answer, or a 5xx: the outcome of the call is not known.</summary>
     Unavailable,
 
+    /// <summary>
+    /// The channel owner's sign-in is gone or unusable: nobody is signed in, the refresh token was
+    /// refused (a password change or a disconnect), or the token lacks the schedule scope. Only a new
+    /// Sign in to Twitch mends it.
+    /// </summary>
+    SignInAgain,
+
     /// <summary>Anything else Twitch refused (a login with characters Twitch will not take, say), held with Twitch's own words.</summary>
     Other,
 }
@@ -76,6 +83,7 @@ public static class TwitchErrors
     public const string Limiting = "Twitch is limiting Modbot.";
     public const string DidNotAnswer = "Twitch did not answer.";
     public const string ChannelNotFound = "Twitch has no channel with that name.";
+    public const string SignInAgain = "Sign in to Twitch again.";
 
     /// <summary>Classifies a Helix API answer that was not a success.</summary>
     public static TwitchFailure FromApi(HttpStatusCode status, string? body, HttpResponseHeaders? headers = null)
@@ -115,6 +123,25 @@ public static class TwitchErrors
         return new TwitchFailure(TwitchProblem.Other, code, message, reset);
     }
 
+    /// <summary>
+    /// Classifies a refresh that was not a success. Twitch answers 401, or 400 "Invalid refresh token",
+    /// when the owner changed their password or disconnected the app: that is
+    /// <see cref="TwitchProblem.SignInAgain"/>, not a wrong client secret.
+    /// </summary>
+    public static TwitchFailure FromRefresh(HttpStatusCode status, string? body, HttpResponseHeaders? headers = null)
+    {
+        var code = (int)status;
+        var message = ReadMessage(body);
+
+        if (code == 401
+            || (code == 400 && message?.Contains("refresh token", StringComparison.OrdinalIgnoreCase) == true))
+        {
+            return new TwitchFailure(TwitchProblem.SignInAgain, code, message);
+        }
+
+        return FromToken(status, body, headers);
+    }
+
     /// <summary>A call that got no answer at all: a timeout or a dropped connection.</summary>
     public static TwitchFailure NoAnswer() => new(TwitchProblem.Unavailable, 0);
 
@@ -150,6 +177,7 @@ public static class TwitchErrors
             TwitchProblem.Unauthorized => TokenNotAccepted,
             TwitchProblem.Limited => Limiting,
             TwitchProblem.Unavailable => DidNotAnswer,
+            TwitchProblem.SignInAgain => SignInAgain,
             _ => OwnWords(failure),
         };
     }

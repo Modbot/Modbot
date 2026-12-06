@@ -408,6 +408,39 @@ public class Settings
     [Column(TypeName = "jsonb")]
     public string TwitchPostPlaces { get; set; } = "{}";
 
+    /// <summary>
+    /// The channel owner's Twitch access token from Sign in to Twitch, encrypted. Never returned by the
+    /// API. Null when nobody is signed in.
+    /// </summary>
+    public string? TwitchUserTokenEncrypted { get; set; }
+
+    /// <summary>
+    /// The refresh token that goes with <see cref="TwitchUserTokenEncrypted"/>, encrypted. Twitch gives a
+    /// new one with each refresh, and it is written before the new access token is used.
+    /// </summary>
+    public string? TwitchRefreshTokenEncrypted { get; set; }
+
+    /// <summary>When the access token ends, by Modbot's clock. Null when nobody is signed in, or the token was refused.</summary>
+    public DateTimeOffset? TwitchTokenExpiresAt { get; set; }
+
+    /// <summary>The login of the Twitch account that signed in. Always the channel's own (the sign-in is refused for any other).</summary>
+    public string? TwitchSignedInLogin { get; set; }
+
+    /// <summary>
+    /// What Twitch's Get Users says the channel is: <c>affiliate</c>, <c>partner</c> or <c>none</c>. Read by
+    /// Check; null when Check has not found it.
+    /// </summary>
+    public string? TwitchChannelKind { get; set; }
+
+    /// <summary>What is wrong with the sign-in, as the sentence the operator reads (<c>Sign in to Twitch again.</c>). Null when nothing is.</summary>
+    public string? TwitchScheduleProblem { get; set; }
+
+    /// <summary>
+    /// A Sign in to Twitch that is waiting for the browser to come back, encrypted: its state, who
+    /// started it and when. Good for ten minutes, and taken once by the callback that carries its state.
+    /// </summary>
+    public string? TwitchSignInPendingEncrypted { get; set; }
+
     // --- Weekly spotlight (spotlight design, 2026-10-13) ---
 
     /// <summary>Whether Modbot makes a spotlight draft each week. Off to start.</summary>
