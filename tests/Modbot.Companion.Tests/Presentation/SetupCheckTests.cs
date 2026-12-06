@@ -1,6 +1,7 @@
 using Modbot.Companion.Clips;
 using Modbot.Companion.Ingest;
 using Modbot.Companion.Listening;
+using Modbot.Companion.LogReading;
 using Modbot.Companion.Pipeline;
 using Modbot.Companion.Presentation;
 
@@ -15,6 +16,7 @@ public class SetupCheckTests
     private static CompanionAppSnapshot Snapshot(
         LogHealthStatus log = LogHealthStatus.Healthy,
         string? readingFault = null,
+        LogSetupResult logSetup = LogSetupResult.Fine,
         ListeningState listening = ListeningState.Listening,
         ClipRecordingState clips = ClipRecordingState.Recording,
         OverlayStatus? overlay = null,
@@ -23,6 +25,7 @@ public class SetupCheckTests
         {
             LogStatus = log,
             ReadingFault = readingFault,
+            LogSetup = logSetup,
             Listening = ListeningStatus.None with { State = listening },
             Clips = ClipsStatus.None with { State = clips },
             Overlay = overlay ?? Attached(),
@@ -94,6 +97,24 @@ public class SetupCheckTests
     public void TheLogFailsWhenNoneOfItsLinesAreUnderstood()
     {
         AssertFails(Row(Snapshot(log: LogHealthStatus.NotUnderstood), SetupPart.Log));
+    }
+
+    [Theory]
+    [InlineData(LogSetupResult.LinesNotUnderstood)]
+    [InlineData(LogSetupResult.SettingsOff)]
+    public void TheLogFailsAtOnceWhenVRChatStartedWithoutTheLoggingFlags(LogSetupResult logSetup)
+    {
+        // The window's banner warns for this before any status has settled, so the page must too.
+        var row = Row(Snapshot(log: LogHealthStatus.Quiet, logSetup: logSetup), SetupPart.Log);
+
+        AssertFails(row);
+        Assert.Contains("verbose logging flags", row.Fix);
+    }
+
+    [Fact]
+    public void TheLogPassesOnceALineIsUnderstoodAfterABadFirstLook()
+    {
+        AssertPasses(Row(Snapshot(log: LogHealthStatus.Healthy, logSetup: LogSetupResult.SettingsOff), SetupPart.Log));
     }
 
     [Fact]

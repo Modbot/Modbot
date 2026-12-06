@@ -297,6 +297,9 @@ public sealed record CompanionAppSnapshot(
     /// <summary>Why the last attempt to read VRChat's log failed, or null while reading works. For the Check my setup page.</summary>
     public string? ReadingFault { get; init; }
 
+    /// <summary>What the look at the start of VRChat's log found. For the Check my setup page, which fails on the same condition as the log warning.</summary>
+    public LogSetupResult LogSetup { get; init; } = LogSetupResult.NoLog;
+
     /// <summary>What the last press of Check my setup found, or null before the first press.</summary>
     public SetupResult? Setup { get; init; }
 
@@ -639,6 +642,7 @@ public sealed class CompanionAppState
             Talk = Settings.Talk,
             TalkProblem = TalkProblem,
             ReadingFault = ReadingFault,
+            LogSetup = LogSetup,
             Setup = Setup,
         };
     }

@@ -1,6 +1,7 @@
 using Modbot.Companion.Clips;
 using Modbot.Companion.Ingest;
 using Modbot.Companion.Listening;
+using Modbot.Companion.LogReading;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.Pipeline;
 
@@ -150,6 +151,16 @@ public static class SetupCheck
             return Fail(
                 SetupPart.Log,
                 "VRChat is writing the lines Modbot reads and none of them were understood recently.",
+                "Start VRChat again with its verbose logging flags on. If you already do, update Modbot: VRChat's log format may have changed.");
+        }
+
+        // The look at the start of VRChat's log raises the same warning at once, until a line is
+        // understood (Healthy) settles it the other way.
+        if (snapshot.LogSetup.IsProblem() && snapshot.LogStatus is not LogHealthStatus.Healthy)
+        {
+            return Fail(
+                SetupPart.Log,
+                "VRChat is writing its log, but not the lines Modbot reads.",
                 "Start VRChat again with its verbose logging flags on. If you already do, update Modbot: VRChat's log format may have changed.");
         }
 
