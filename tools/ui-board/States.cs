@@ -85,6 +85,11 @@ internal static class States
             new("upgraded", "Upgraded past this client"),
             new("refused", "Refused events"),
         ]),
+        new("update", "Strip: update", "Strips",
+        [
+            new("none", "None"),
+            new("ready", "Update downloaded"),
+        ]),
         new("window", "Window", "Windows",
         [
             new("none", "None"),

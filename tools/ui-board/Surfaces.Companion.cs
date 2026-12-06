@@ -194,12 +194,15 @@ internal static partial class Surfaces
         State("companion-sidebar/health/notunderstood", s => s with { LogStatus = LogHealthStatus.NotUnderstood });
 
         // The update line and its buttons (MainWindow.Version.cs): what the snapshot says, or what a press of a button comes to.
-        // The base has no update. A downloaded one is the line and the Restart to update button here, and also the strip above the
-        // page, which the app's host adds to the warnings; the sidebar's crop shows the first.
+        // The base has no update. A downloaded one is the line and the Restart to update button in the sidebar, and also the strip above
+        // the page, which the app's host adds to the warnings (CompanionAppState.Warnings). The sidebar's crop shows the first; the
+        // Servers page's strip switch shows the second. The strip's words are the same while the button is armed, restarting or
+        // failed (MainWindow.RenderWarnings builds it from the warnings alone), so it has no position for them.
         static CompanionAppSnapshot Ready(CompanionAppSnapshot s)
             => s with { UpdateReady = UpdateVersion, Warnings = [CompanionWords.UpdateReady(UpdateVersion)] };
 
         State("companion-sidebar/update/ready", Ready);
+        State("companion-servers/update/ready", Ready);
         State("companion-sidebar/update/check", s => s with { CanCheckForUpdates = true });
         Done("companion-sidebar/update/checking", s => s with { CanCheckForUpdates = true },
             window => Press(window, "Check for updates"),
