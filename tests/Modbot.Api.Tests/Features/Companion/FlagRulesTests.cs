@@ -248,6 +248,222 @@ public class FlagRulesTests
         Assert.False(on["usr_unread"].IsFlagged);
     }
 
+    private const string TeamGroup = "grp_team";
+
+    private static async Task AddPeopleAsync(ReadSurfaceTestHost host, params (string Id, string Name)[] people)
+    {
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+        var now = host.Clock.UtcNow;
+
+        foreach (var (id, name) in people)
+        {
+            db.VRChatUsers.Add(new VRChatUser
+            {
+                UserId = id,
+                DisplayName = name,
+                FirstSeenAt = now.AddDays(-1),
+                LastSeenAt = now,
+                LastUserReadAt = now.AddDays(-1),
+            });
+        }
+
+        await db.SaveChangesAsync(Ct);
+    }
+
+    /// <summary>
+    /// A group whose owner is <c>usr_owner</c> and whose team, holding a role that can moderate, is
+    /// <paramref name="team"/>. <paramref name="others"/> are listed members with no such role.
+    /// </summary>
+    private static async Task SetUpTeamAsync(
+        ReadSurfaceTestHost host,
+        (string Id, string Name)[] team,
+        (string Id, string Name)[]? others = null)
+    {
+        await AddPeopleAsync(host, [("usr_owner", "Owner Prime"), .. team, .. others ?? []]);
+
+        await StoreGroupSnapshotAsync(
+            host,
+            "usr_owner",
+            [Role("grol_mod", "Moderator", "group-instance-moderate"), Role("grol_member", "Member")],
+            host.Clock.UtcNow,
+            Ct);
+
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+        var now = host.Clock.UtcNow;
+
+        (await db.GetSettingsAsync(Ct)).ManagedGroupId = TeamGroup;
+
+        foreach (var (id, _) in team)
+            db.GroupMembers.Add(new GroupMember { GroupId = TeamGroup, UserId = id, Roles = """["grol_mod"]""", FirstSeenAt = now, LastSeenAt = now });
+
+        foreach (var (id, _) in others ?? [])
+            db.GroupMembers.Add(new GroupMember { GroupId = TeamGroup, UserId = id, Roles = """["grol_member"]""", FirstSeenAt = now, LastSeenAt = now });
+
+        await db.SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task NameLikeStaff_IsOffByDefault()
+    {
+        await using var host = await ReadyAsync();
+        await SetUpTeamAsync(host, [("usr_alice", "Alice")]);
+        await AddPeopleAsync(host, ("usr_copy", "Alice."));
+
+        Assert.False((await ReadAsync(host, null, "usr_copy"))["usr_copy"].IsFlagged);
+    }
+
+    [Fact]
+    public async Task NameLikeStaff_AnAddedDotOrALetterOffFlagsThemAsTheStaffMember()
+    {
+        await using var host = await ReadyAsync();
+        await SetUpTeamAsync(host, [("usr_alice", "Alice")]);
+        await AddPeopleAsync(host, ("usr_dot", "Alice."), ("usr_letter", "Alicf"), ("usr_digit", "Al1ce"), ("usr_same", "alice"), ("usr_far", "Bob"));
+        await SetRulesAsync(host, new FlagRuleSettings { NameLikeStaff = true });
+
+        var matches = await ReadAsync(host, null, "usr_dot", "usr_letter", "usr_digit", "usr_same", "usr_far");
+
+        Assert.Equal(FlagRules.NameLike + "Alice", matches["usr_dot"].Reason);
+        Assert.Equal("Name like Alice", matches["usr_letter"].Reason);
+        Assert.Equal("Name like Alice", matches["usr_digit"].Reason);
+        Assert.Equal("Name like Alice", matches["usr_same"].Reason);
+        Assert.False(matches["usr_far"].IsFlagged);
+    }
+
+    [Fact]
+    public async Task NameLikeStaff_TwoLettersOffCounts_ThreeDoesNot()
+    {
+        await using var host = await ReadyAsync();
+        await SetUpTeamAsync(host, [("usr_charlotte", "Charlotte")]);
+        await AddPeopleAsync(host, ("usr_two", "Charlotxx"), ("usr_three", "Charlxxxe"));
+        await SetRulesAsync(host, new FlagRuleSettings { NameLikeStaff = true });
+
+        var matches = await ReadAsync(host, null, "usr_two", "usr_three");
+
+        Assert.Equal("Name like Charlotte", matches["usr_two"].Reason);
+        Assert.False(matches["usr_three"].IsFlagged);
+    }
+
+    [Fact]
+    public async Task NameLikeStaff_AStaffMembersOwnAccountNeverMatchesItself_AndTheOwnerCounts()
+    {
+        await using var host = await ReadyAsync();
+        await SetUpTeamAsync(host, [("usr_alice", "Alice")]);
+        await AddPeopleAsync(host, ("usr_ownercopy", "Owner Prime."));
+        await SetRulesAsync(host, new FlagRuleSettings { NameLikeStaff = true });
+
+        var matches = await ReadAsync(host, null, "usr_alice", "usr_owner", "usr_ownercopy");
+
+        Assert.False(matches["usr_alice"].IsFlagged);
+        Assert.False(matches["usr_owner"].IsFlagged);
+        Assert.Equal("Name like Owner Prime", matches["usr_ownercopy"].Reason);
+    }
+
+    [Fact]
+    public async Task NameLikeStaff_AListedMemberWithNoModerationRoleIsNotOnTheTeam()
+    {
+        await using var host = await ReadyAsync();
+        await SetUpTeamAsync(host, [("usr_alice", "Alice")], [("usr_plain", "Plainname")]);
+        await AddPeopleAsync(host, ("usr_copy", "Plainname."));
+        await SetRulesAsync(host, new FlagRuleSettings { NameLikeStaff = true });
+
+        Assert.False((await ReadAsync(host, null, "usr_copy"))["usr_copy"].IsFlagged);
+    }
+
+    [Fact]
+    public async Task NameLikeStaff_ShortNamesMustMatchExactlyOrNearly_SoTheyDoNotFlagHalfTheTeam()
+    {
+        await using var host = await ReadyAsync();
+        await SetUpTeamAsync(host, [("usr_al", "Al"), ("usr_jo", "Jo"), ("usr_ann", "Ann")]);
+        await AddPeopleAsync(
+            host,
+            ("usr_al_copy", "Al"), ("usr_bo", "Bo"), ("usr_jo_copy", "Jo"), ("usr_alf", "Alf"), ("usr_a", "A."),
+            ("usr_anna", "Anna"), ("usr_anne_dot", "Anne."));
+        await SetRulesAsync(host, new FlagRuleSettings { NameLikeStaff = true });
+
+        var matches = await ReadAsync(host, null, "usr_al_copy", "usr_bo", "usr_jo_copy", "usr_alf", "usr_a", "usr_anna", "usr_anne_dot");
+
+        // Two letters or fewer: only an exact match.
+        Assert.Equal("Name like Al", matches["usr_al_copy"].Reason);
+        Assert.Equal("Name like Jo", matches["usr_jo_copy"].Reason);
+        Assert.False(matches["usr_bo"].IsFlagged);
+        Assert.False(matches["usr_alf"].IsFlagged);
+        Assert.False(matches["usr_a"].IsFlagged);
+
+        // Three to five letters: one letter off.
+        Assert.Equal("Name like Ann", matches["usr_anna"].Reason);
+        Assert.False(matches["usr_anne_dot"].IsFlagged);
+    }
+
+    [Fact]
+    public async Task NameLikeStaff_UsesTheNameTheJoinCarried_BeforeTheStoredOne()
+    {
+        await using var host = await ReadyAsync();
+        await SetUpTeamAsync(host, [("usr_alice", "Alice")]);
+        await SetRulesAsync(host, new FlagRuleSettings { NameLikeStaff = true });
+
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+
+        // Nobody has read this account yet, so the only name is the one the join sent.
+        var matches = await FlagRules.ReadAsync(
+            db,
+            FlagRuleSettings.Read(db.Settings.AsNoTracking().Select(s => s.FlagRules).First()),
+            ["usr_new"],
+            new Dictionary<string, TrustRank?>(StringComparer.Ordinal),
+            host.Clock.UtcNow,
+            Ct,
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["usr_new"] = "Alice." });
+
+        Assert.Equal("Name like Alice", matches["usr_new"].Reason);
+    }
+
+    [Fact]
+    public async Task NameLikeStaff_SavesAndComesBack_AndIsKeptWhenALaterSaveLeavesItOut()
+    {
+        await using var host = await ReadyAsync();
+        var cookie = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
+
+        Assert.False((await host.GetJsonAsync<FlagRulesView>(Path, cookie, Ct)).NameLikeStaff);
+
+        object Body(bool? nameLikeStaff) => new
+        {
+            kicksAndBans = true,
+            warns = true,
+            warnsAtLeast = 5,
+            nuisance = true,
+            autoMod = true,
+            everyAutoModRule = true,
+            autoModRules = Array.Empty<Guid>(),
+            nameLikeStaff,
+        };
+
+        var on = await host.PutJsonAsync(Path, Body(true), cookie, Ct);
+        Assert.Equal(HttpStatusCode.OK, on.StatusCode);
+        Assert.True((await on.Content.ReadFromJsonAsync<FlagRulesView>(Ct))!.NameLikeStaff);
+
+        var kept = await host.PutJsonAsync(
+            Path,
+            new
+            {
+                kicksAndBans = true,
+                warns = true,
+                warnsAtLeast = 5,
+                nuisance = true,
+                autoMod = true,
+                everyAutoModRule = true,
+                autoModRules = Array.Empty<Guid>(),
+            },
+            cookie,
+            Ct);
+
+        Assert.True((await kept.Content.ReadFromJsonAsync<FlagRulesView>(Ct))!.NameLikeStaff);
+
+        var off = await host.PutJsonAsync(Path, Body(false), cookie, Ct);
+        Assert.False((await off.Content.ReadFromJsonAsync<FlagRulesView>(Ct))!.NameLikeStaff);
+    }
+
     [Fact]
     public async Task AutoMod_AnOpenOrConfirmedFlagCounts_ADismissedOrTrialOneDoesNot()
     {

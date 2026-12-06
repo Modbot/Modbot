@@ -23,6 +23,7 @@ export function FlaggedCard() {
   const [warnsAtLeast, setWarnsAtLeast] = useState('')
   const [nuisance, setNuisance] = useState(true)
   const [newAccounts, setNewAccounts] = useState(false)
+  const [nameLikeStaff, setNameLikeStaff] = useState(false)
   const [discordPost, setDiscordPost] = useState(false)
   const [discordChannelId, setDiscordChannelId] = useState('')
   const [crashAlert, setCrashAlert] = useState(true)
@@ -44,6 +45,7 @@ export function FlaggedCard() {
     setWarnsAtLeast(String(next.warnsAtLeast))
     setNuisance(next.nuisance)
     setNewAccounts(next.newAccounts)
+    setNameLikeStaff(next.nameLikeStaff)
     setDiscordPost(next.discordPost)
     setDiscordChannelId(next.discordChannelId ?? '')
     setCrashAlert(next.crashAlert)
@@ -77,6 +79,7 @@ export function FlaggedCard() {
         warnsAtLeast: Number(warnsAtLeast),
         nuisance,
         newAccounts,
+        nameLikeStaff,
         discordPost,
         discordChannelId,
         crashAlert,
@@ -140,6 +143,10 @@ export function FlaggedCard() {
 
         <Switch checked={newAccounts} onChange={setNewAccounts}>
           New accounts
+        </Switch>
+
+        <Switch checked={nameLikeStaff} onChange={setNameLikeStaff}>
+          Name like staff
         </Switch>
 
         <Switch checked={autoMod} onChange={setAutoMod}>

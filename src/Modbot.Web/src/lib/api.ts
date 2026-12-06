@@ -3835,6 +3835,8 @@ export type FlagRules = {
   autoModRules: FlagRuleAutoModOption[]
   /** New and Visitor-rank accounts count. Off by default. */
   newAccounts: boolean
+  /** A name up to two letters off a staff member's, on another account, counts. Off by default. */
+  nameLikeStaff: boolean
   /** Every flagged join is also posted in `discordChannelId`. Off by default. */
   discordPost: boolean
   /** The channel the post goes in. Null until one is picked. */
