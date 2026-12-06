@@ -164,8 +164,8 @@ public static class DiscordGateEndpoints
             .WithName("LetInAtDiscordGate")
             .WithSummary("Let somebody in at the join gate")
             .WithDescription(
-                "Give one person waiting at the join gate the member role now, whatever steps they "
-                + "have left. The address names their Discord id. 404 when they are not at the gate.")
+                "Give one person waiting at the join gate the member role, and take the lock role away, "
+                + "now, whatever steps they have left. The address names their Discord id. 404 when they are not at the gate.")
             .Produces<DiscordGateDone>()
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)

@@ -17246,7 +17246,7 @@
           "Settings"
         ],
         "summary": "Get join gate settings",
-        "description": "The Discord join gate's settings: its mode, the member role, the gate channel and message, the steps, the removal time and join spike protection.\n\nNeeds the `ManageSettings` permission.",
+        "description": "The Discord join gate's settings: its mode, the member role and the lock role, the gate channel and message, the steps, the removal time and join spike protection.\n\nNeeds the `ManageSettings` permission.",
         "operationId": "GetDiscordGateSettings",
         "responses": {
           "200": {
@@ -17294,7 +17294,7 @@
           "Settings"
         ],
         "summary": "Update join gate settings",
-        "description": "Save the join gate's settings. `mode` is off, watch (record what would happen, do nothing in Discord) or on. Changing the mode ends everybody's current time at the gate and gates only people who join from then on. `removeAfterMinutes` is one of `removeChoices`, or null for never; changing it, or the steps, starts everybody waiting no later than halfway again, with a new warning. `needsEighteenPlus` needs `needsLink`, and `needsLink` needs account linking to be set up. `needsCaptcha` needs a Turnstile site key, a Turnstile secret key and the public address unless `mode` is off. Left out, `needsCaptcha`, `turnstileSiteKey` and `turnstileSecret` keep what is saved. The secret key is never returned.\n\nNeeds the `ManageSettings` permission.",
+        "description": "Save the join gate's settings. `mode` is off, watch (record what would happen, do nothing in Discord) or on. Changing the mode ends everybody's current time at the gate and gates only people who join from then on. `removeAfterMinutes` is one of `removeChoices`, or null for never; changing it, or the steps, starts everybody waiting no later than halfway again, with a new warning. `needsEighteenPlus` needs `needsLink`, and `needsLink` needs account linking to be set up. `needsCaptcha` needs a Turnstile site key, a Turnstile secret key and the public address unless `mode` is off. Left out, `needsCaptcha`, `turnstileSiteKey` and `turnstileSecret` keep what is saved. The secret key is never returned. `memberRoleId` is given on a pass and `lockRoleId` is taken away on a pass; either or both may be set, and at least one is needed unless `mode` is off. `putsOnLockRole` makes Modbot put the lock role on each new member; left out, `lockRoleId` and `putsOnLockRole` keep what is saved.\n\nNeeds the `ManageSettings` permission.",
         "operationId": "SetDiscordGateSettings",
         "requestBody": {
           "content": {
@@ -17414,7 +17414,7 @@
           "Discord"
         ],
         "summary": "Let somebody in at the join gate",
-        "description": "Give one person waiting at the join gate the member role now, whatever steps they have left. The address names their Discord id. 404 when they are not at the gate.\n\nNeeds the `ManageJoinGate` permission.",
+        "description": "Give one person waiting at the join gate the member role, and take the lock role away, now, whatever steps they have left. The address names their Discord id. 404 when they are not at the gate.\n\nNeeds the `ManageJoinGate` permission.",
         "operationId": "LetInAtDiscordGate",
         "parameters": [
           {
@@ -53163,6 +53163,8 @@
         "required": [
           "mode",
           "memberRoleId",
+          "lockRoleId",
+          "putsOnLockRole",
           "channelId",
           "message",
           "needsLink",
@@ -53188,6 +53190,15 @@
               "null",
               "string"
             ]
+          },
+          "lockRoleId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "putsOnLockRole": {
+            "type": "boolean"
           },
           "channelId": {
             "type": [
@@ -53327,6 +53338,18 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "lockRoleId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "putsOnLockRole": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }
