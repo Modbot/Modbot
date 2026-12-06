@@ -251,6 +251,36 @@ internal static class States
             new("room", "Room"),
         ],
         Card: "Headset"),
+        new("shortcut", "Desktop shortcut", "Desktop",
+        [
+            new("usual", "The usual keys"),
+            new("other", "Other keys"),
+            new("capturing", "Press the keys"),
+        ],
+        Card: "Desktop"),
+        new("dictate", "Dictate shortcut", "Desktop",
+        [
+            new("none", "No keys set"),
+            new("set", "Keys set"),
+            new("capturing", "Press the keys"),
+        ],
+        Card: "Desktop"),
+        new("line", "Desktop problem line", "Desktop",
+        [
+            new("none", "None"),
+            new("taken", "Shortcut taken"),
+            new("notusable", "Shortcut cannot be used"),
+            new("notwindows", "Only works on Windows"),
+            new("dictatetaken", "Dictate shortcut taken"),
+        ],
+        Card: "Desktop"),
+        new("showing", "Desktop overlay", "Desktop",
+        [
+            new("idle", "On, not showing"),
+            new("showing", "Showing"),
+            new("off", "Off"),
+        ],
+        Card: "Desktop"),
     ];
 
     public static Switch[] Log { get; } =

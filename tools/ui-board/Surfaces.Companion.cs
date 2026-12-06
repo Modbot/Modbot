@@ -384,6 +384,31 @@ internal static partial class Surfaces
             Placement = OverlayPlacement.MainPanelDefault with { Anchor = OverlayAnchor.World, Offset = new OverlayPose(0.40f, 1.30f, -1.50f) },
         });
 
+        // The Desktop card (MainWindow.DesktopOverlay.cs). A shortcut is set by pressing its button and then the keys, so waiting
+        // is the button pressed. Escape gives up and a press with no Ctrl or Alt leaves the button waiting (CaptureShortcut), so
+        // neither of those is a picture of its own.
+        void DesktopIs(string key, Func<DesktopOverlayStatus, DesktopOverlayStatus> change, Action<MainWindow>? act = null)
+            => OverlayIs(key, s => s with { DesktopOverlay = change(s.DesktopOverlay!) }, act);
+
+        DesktopIs("shortcut/other", d => d with { Settings = d.Settings with { Shortcut = "mod+shift+f8" } });
+        DesktopIs("shortcut/capturing", d => d, window => Press(window, KeyTokens.Describe(DesktopOverlaySettings.DefaultShortcut)));
+        DesktopIs("dictate/set", d => d with { Settings = d.Settings with { DictateShortcut = "mod+alt+d" } });
+        DesktopIs("dictate/capturing", d => d, window => Press(window, "Set keys"));
+
+        // The red lines under a shortcut (DesktopOverlayStatus.Problem): the combination named is the one that was asked for.
+        DesktopIs("line/taken", d => d with { Shortcut = ShortcutState.Taken });
+        DesktopIs("line/notusable", d => d with { Shortcut = ShortcutState.NotUnderstood });
+        DesktopIs("line/notwindows", d => d with { Shortcut = ShortcutState.NotOnThisSystem });
+        DesktopIs("line/dictatetaken", d => d with
+        {
+            Settings = d.Settings with { DictateShortcut = "mod+alt+d" },
+            DictateShortcut = ShortcutState.Taken,
+        });
+
+        // On with its window up, Open has nothing to do; off, nothing on the card can be pressed.
+        DesktopIs("showing/showing", d => d with { Showing = true });
+        DesktopIs("showing/off", d => d with { Settings = d.Settings with { On = false } });
+
         // The Audit Log's rows: with none, and with a filter that lets none through (the page's own two lines).
         OnPage("companion-audit-log/rows/empty", "Audit Log", s => s with { Events = [] });
         OnPage("companion-audit-log/rows/nothing", "Audit Log", s => s with { EventsFilters = Filters(EventFilters.Text, EventFilterOperator.Contains, "zebra") });
