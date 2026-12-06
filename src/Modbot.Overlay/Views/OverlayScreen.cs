@@ -341,6 +341,11 @@ public sealed record OverlayScreen(
             && Person?.Roles.Count == other.Person?.Roles.Count
             && Person?.AvatarName == other.Person?.AvatarName
             && Person?.AvatarListed == other.Person?.AvatarListed
+            && Person?.AccountMadeOn == other.Person?.AccountMadeOn
+            && Person?.DiscordLinked == other.Person?.DiscordLinked
+            && Person?.EighteenPlusCheckedAt == other.Person?.EighteenPlusCheckedAt
+            && (Person?.OlderNames ?? []).SequenceEqual(other.Person?.OlderNames ?? [])
+            && Person?.OpenReport == other.Person?.OpenReport
             && AvatarProblem == other.AvatarProblem
             && Freshness == other.Freshness
             && Health == other.Health
