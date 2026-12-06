@@ -221,16 +221,18 @@ public sealed record CalendarGoogleBody(
                 CalendarFingerprint.Of("google-date", "cancel", planned));
         }
 
-        var colourId = CalendarGoogleColours.ColourOf(calendarEvent.GoogleColour);
-        var transparency = CalendarGoogleColours.TransparencyOf(calendarEvent.GoogleShowAs);
+        // The look and the world are the date's own when it has values of its own; the words stay on the series, which reads them.
+        var effective = CalendarDateValues.HasOwn(change) ? CalendarDateValues.EventOn(calendarEvent, change) : calendarEvent;
+        var colourId = CalendarGoogleColours.ColourOf(effective.GoogleColour);
+        var transparency = CalendarGoogleColours.TransparencyOf(effective.GoogleShowAs);
 
         var kind = CalendarDates.IsPlain(change, length) ? CalendarGoogleDateKind.Planned : CalendarGoogleDateKind.Changed;
         var occurrence = CalendarRepeat.Changed(change, length);
         var summary = SummaryOf(calendarEvent, CalendarRepeat.TitleOf(calendarEvent, occurrence, CalendarSite.Google));
         var description = DescriptionOf(
-            TextOf(calendarEvent, occurrence),
-            WorldName(calendarEvent, worldNames),
-            WorldPage(calendarEvent.WorldId));
+            TextOf(effective, occurrence),
+            WorldName(effective, worldNames),
+            WorldPage(effective.WorldId));
 
         return new CalendarGoogleDate(
             kind, occurrence.StartsAt, occurrence.EndsAt, zone.Id, summary, description,
@@ -281,6 +283,12 @@ public sealed record CalendarGoogleBody(
         // One date of a series is sent apart from the series' own text and is not sent again when the
         // Discord event moves on to the next date, so it holds no Discord address (CalendarAutoLinks.For).
         var links = CalendarAutoLinks.For(calendarEvent, CalendarSite.Google, ofADate: occurrence is not null);
+
+        // A date with values of its own is read from the event as it is on that date, where a Google
+        // description of the date's own already beats the date's all-sites words.
+        if (occurrence?.Change is { } dateChange && CalendarDateValues.HasOwn(dateChange)
+            && CalendarSiteText.OwnDescription(calendarEvent, CalendarSite.Google) is { } dateOwn)
+            return CalendarGoogleLinks.Html(CalendarAutoLinks.Fill(dateOwn, links).Trim());
 
         if (occurrence?.Change?.Description is { Length: > 0 } date && !string.IsNullOrWhiteSpace(date))
             return Escape(CalendarAutoLinks.Fill(date, links).Trim());
