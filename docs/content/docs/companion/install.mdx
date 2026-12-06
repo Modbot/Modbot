@@ -352,12 +352,17 @@ The client also talks to a paired server in these ways:
   automatically**). It sends nothing of the kind unasked.
 - It asks the server's time soon after it starts or pairs, and every two hours after that, so its
   timestamps line up with the server's clock.
+- It tells the server how it is doing about once a minute: the state of the log reader, Clips,
+  Listening and the overlay, how many events are waiting, and its recent warnings and errors in a
+  cut-down form with no values, paths or names. The **Send health to the server** switch turns it
+  off. See [Health](/companion/health).
 - While the [overlay](/companion/overlay) is showing one of that group's instances, it asks for the
   instance's roster (which tells the server the instance id) and waits for flagged-user alerts.
   The desktop overlay and the headset panel also ask that server for the picture of each person the
   roster names one for, from the server's own saved copies, never VRChat.
 
-Everything the client sent to a server is listed on **Audit Log**.
+Every event the client sent to a server is listed on **Audit Log**. Health reports are not events and
+are not listed there.
 
 ### What it sends to Modbot Cloud
 
@@ -388,7 +393,8 @@ and how to turn it off, is on
 - **The voice.** The first time the voice is turned on, the client downloads the voice once from
   GitHub, with nothing attached. See [Voice](/companion/settings#voice) for the exact file.
 
-The client sends its own log file nowhere.
+The client sends its own log file nowhere. The only part of it that leaves the PC is the cut-down
+warning and error lines in [Health](/companion/health), to the servers you paired with.
 
 ## Updates
 

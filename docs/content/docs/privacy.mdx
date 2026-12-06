@@ -70,6 +70,9 @@ wherever you choose to store them. These pages describe what is kept and how it 
   sign-offs and note are stored with the checklist, readable only by that person, their buddy and people
   with Manage users or See the operational log. They are deleted when the checklist is removed or the account
   is deleted.
+- [Companion health](/companion/health): for each paired companion, the latest report of how it is
+  doing (kept until the next one replaces it) and its recent warnings and errors in a cut-down form,
+  at most 50, none older than 30 days. A revoked companion's report goes 30 days after it was revoked.
 - [Security](/security): how passwords, sessions, stored secrets, API keys, webhooks, evidence and
   companion tokens are protected, and what Modbot sends to VRChat.
 - [The join gate's captcha](/discord/join-gate#what-is-recorded): with the **Captcha** step on, Modbot keeps for
@@ -422,3 +425,26 @@ wherever you choose to store them. These pages describe what is kept and how it 
   was in it with their avatars' names, and VRChat's own log lines from the last ten minutes on that
   person's clipboard, for a report they write to VRChat themselves. Nothing is sent, and the
   companion never reads the clipboard.
+
+## What a moderator's companion tells your server about itself
+
+[Health](/companion/health): a paired companion tells the Modbot it is paired
+with, about once a minute and when something changes, how it is doing. **It is on by default, and the
+moderator who uses the PC can switch it off** with **Send health to the server** on the companion's
+**Settings** page. Switching it off sends one last note saying so, and nothing after it.
+
+- **What is sent:** whether VRChat's log is being read and understood, the state of Clips, Listening
+  and the overlay and the live connection, whether the saved microphone is missing, how many events
+  are waiting, and the companion's recent warnings and errors reduced on the PC to the time, the level,
+  the area, the fixed wording with the values taken out, and the kind of error.
+- **What is never sent:** tokens or codes, VRChat's log, the companion's log file, names or ids of
+  people, worlds or instances, microphone or folder names, any path, the computer's name or Windows
+  account name, the detail text of a state, and the message or stack of an error.
+- **Who sees it:** staff of that Modbot with the **See the operational log** permission, on the Health
+  page. It goes to the server the companion is paired with and nowhere else, never to Modbot Cloud.
+- **How long:** the latest report is replaced by the next; error lines are kept at most 30 days and 50
+  for each companion.
+- **Pause:** **Pause reporting** sends one last note that it is paused, then nothing.
+- **What it can cause:** during a calendar event, a companion that was heard from in the last 7 days and
+  has sent nothing for 15 minutes is reported to the staff chosen for health alerts, once, and once
+  more when it is back. A companion that was paused, turned off or closed is never reported.

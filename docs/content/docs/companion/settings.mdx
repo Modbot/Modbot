@@ -120,6 +120,10 @@ It never sends VRChat's raw log, the secret part of an instance's address that w
 join it, your pairing tokens, the client's own log, your computer's name or your Windows account
 name.
 
+The client's own log file is not sent to Cloud. The warnings and errors in it, cut down to a fixed
+wording with no values, go only to the servers you paired with, as part of
+[Health](/companion/health), and never to Cloud.
+
 Each batch also carries a batch id, the client's version, your PC's clock time, and how far your
 clock is from Cloud's.
 
@@ -187,6 +191,21 @@ batch. If Cloud stops recognising the install, the client registers again.
   server or the overlay.
 
 Modbot Cloud keeps events for 365 days by default. See [Privacy](/privacy).
+
+## Send health to the server
+
+**On by default.** Each paired server is told about once a minute how the client is doing: whether
+it is reading VRChat's log, the state of Clips, Listening and the overlay, how many events are
+waiting, and its recent warnings and errors in a cut-down form. What is in it and what is never in
+it is on [Health](/companion/health).
+
+Switch **Send health to the server** off on the **Settings** page and the client sends one last
+note saying health was turned off, to every paired server, and then sends none. The site shows
+**Turned off by the moderator** for that companion, and it never counts as gone quiet. The switch
+applies at once and does not touch the presence events or Modbot Cloud backup.
+
+It is separate from **Pause reporting**, which stops everything for one server. Pausing sends one
+last note saying it is paused, then nothing until you resume.
 
 ## Start Modbot Companion when my computer starts
 

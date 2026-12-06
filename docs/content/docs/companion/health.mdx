@@ -1,0 +1,151 @@
+---
+title: Health
+description: What a paired companion tells your Modbot about how it is doing, what it never sends, who sees it, and how to turn it off.
+---
+
+A paired companion tells the Modbot it is paired with how it is doing, so the admins can see whether
+a moderator's companion is working and can be told when one goes quiet while an event is on. This is
+**health**, and it is separate from the events the companion sends about who is in an instance.
+
+It is **on by default**, for every paired server, and the moderator who uses the PC can turn it off.
+
+## What it sends
+
+About once a minute while the companion is running, and again within a few seconds when something
+changes (never more than one report every 15 seconds), the companion sends each paired server one
+small report:
+
+| What | Says |
+|---|---|
+| **Log** | Whether the companion is reading VRChat's log and understands it: nothing arriving (VRChat is probably not running), reading normally, quiet (VRChat is writing but nothing of the kind Modbot reads has come for a while, which is normal when you are alone in an instance), or lines arriving that Modbot cannot read. |
+| **Clips** | The state of [Clips](/companion/clips): off, waiting for VRChat, recording, recording in the older way, VRChat minimised, no VRChat window yet, nothing recorded yet, folder cannot be used, or not possible on this PC. |
+| **Microphone** | The state of [Listening](/companion/listening): off, getting its speech model, waiting for VRChat, listening, no model, no microphone, or not possible on this PC. Also whether the microphone you picked is missing. |
+| **Overlay** | Whether the [SteamVR overlay](/companion/overlay) is off, on, could not start, or not set up. |
+| **Live link** | Whether the small live connection to that server is off, connecting, live, falling back to polling, or stopped. |
+| **Waiting** | How many events are waiting to be sent. |
+| **Warnings and errors** | The [error lines](#error-lines) the companion logged since the last report. |
+
+The server also knows the companion's version and its platform, because every request carries them,
+and the time it last heard from it, on its own clock.
+
+Each state is sent as one word, and the site turns the word into a label. The companion sends no
+sentences of its own.
+
+### What it never sends
+
+- Your pairing token or any code.
+- Anything from VRChat's log, or the companion's own log file.
+- The names or ids of people, worlds or instances.
+- The name of your microphone, any folder name or path, your computer's name or your Windows account
+  name.
+- The detail text the companion shows beside a state, which can hold a path.
+- The message or the stack of an error. Only the kind of error is sent, such as `IOException`.
+
+### Error lines
+
+The companion keeps its own warnings and errors, cut down before they leave the PC to:
+
+- the time and whether it was a **warning** or an **error**;
+- the **area** the line came from, such as clips, overlay, live link or upload;
+- **what** happened, as the fixed wording of the log line with the values taken out. A line such as
+  *Could not save the clip* is sent without the reason, the file or the folder that followed it;
+- the kind of error, when there was one, such as `IOException`;
+- how many times in a row the same line came up, so a line that repeats is one line with a count.
+
+A report carries at most 20 lines. The server cuts each part to a short length (area 32 characters,
+wording 120, kind 64) and drops any line that is not a warning or an error.
+
+## When nothing is sent
+
+| Situation | What happens |
+|---|---|
+| **Pause reporting** pressed for that server | One last report says it is paused, then nothing is sent to that server until you press **Resume reporting**. |
+| **Send health to the server** turned off | One last report says health was turned off, then no health report goes to any server. |
+| The companion is quit normally | One last report says it is closing, so the site shows **Closed** instead of a companion that vanished. A PC that loses power or a crash sends no such report. |
+| A test copy of the companion | Sends nothing. |
+| The server is too old to take health | The companion stops trying for that session and shows nothing about it. |
+| The server refuses the companion's token | The same stop as for every other request. See [When a token is revoked](/companion/pairing#when-a-token-is-revoked). |
+
+## Turning it off
+
+Open the client's **Settings** page and switch **Send health to the server** off. It applies at
+once and to every paired server. The companion sends one last note saying health was turned off, and
+the site then shows **Turned off by the moderator**, not an alarm. Nothing about the PC's state
+reaches the server after that. Turning it back on starts the reports again.
+
+The switch is about health only. It does not stop the [presence events](/companion/install#what-it-sends-to-your-groups-modbot)
+the companion sends, and it is not [Modbot Cloud backup](/companion/settings#modbot-cloud-backup).
+**Pause reporting** on a server's card is the one that stops everything for that server.
+
+## Who sees it
+
+Staff who have the [**See the operational log**](/accounts/roles-and-permissions) permission, on
+the **Companions** card of the server's [Health page](/self-hosting/health#companions). No other
+permission is added.
+
+## What the Companions card shows
+
+The card is on the Health page and appears once a companion is paired. It has one row for each paired
+companion that has not been revoked: **Person**, **Version**, **Last heard**, **Log**, **Clips**,
+**Microphone** and **Overlay**. Open a row to see its latest warnings and errors, newest first.
+
+| Column | Words it can show |
+|---|---|
+| **Log** | **Idle** (nothing arriving, VRChat is probably not running), **Reading**, **Quiet** (VRChat is writing but nothing Modbot reads has come for a while, normal when alone in an instance), **Not understood** (coloured: lines arrive and Modbot cannot read them) |
+| **Clips** | **Off**, **Waiting**, **Recording**, **Recording, older way**, **Window minimised**, **No window**, **Nothing recorded yet**, **Folder unusable** (coloured), **Not on this PC** |
+| **Microphone** | **Off**, **Not on this PC**, **Getting ready**, **No voice model**, **Waiting**, **Listening**, **No microphone** (coloured), and **Not plugged in** after it when the microphone you picked is missing |
+| **Overlay** | **Off**, **On**, **Could not start** (coloured), **Not set up** |
+
+Only a problem is coloured. A word the site does not know, from a newer companion, is shown as it
+came, uncoloured.
+
+Beside **Last heard** a row can also say:
+
+| Says | Means |
+|---|---|
+| **No report** | Nothing has been heard from this companion yet. A companion from before health existed looks like this. |
+| **Paused** | The moderator paused reporting to your server. Shown from the last report. Never an alert. |
+| **Turned off by the moderator** | They switched **Send health to the server** off. Never an alert. |
+| **Closed** | The companion was quit on purpose. Never an alert. |
+| **Quiet** | An event is on and the companion has not reported for more than 15 minutes. |
+
+While a row says **Paused**, **Turned off by the moderator**, **Closed** or **No report**, the states
+beside it are the last the companion sent, and none of them is coloured.
+
+The times are the server's own clock. The companion's clock is never used to decide anything.
+
+## Telling you when a companion goes quiet
+
+Your Modbot tells the people chosen under [Health alerts](/self-hosting/alerts) when a companion goes
+quiet, and once more when it is back. Nothing about this needs switching on per companion. A
+companion counts as **quiet** only when all of these are true:
+
+- it has not been revoked, its owner's account may still use it, and it was heard from in the last
+  7 days, so a PC that has not been on for a week is not expected;
+- an event on your Modbot's [calendar](/moderation/calendar) is on, which is from 10 minutes before it starts
+  until it ends. A repeating event counts on each of its dates. Outside events a PC being off is
+  normal and nothing is said;
+- it has sent no report for more than 15 minutes;
+- its last report was not **Paused**, **Turned off by the moderator** or **Closed**.
+
+You are told once when it goes quiet, with the person's name and the time it was last heard, and once
+when it reports again. A restart of Modbot does not repeat either. How the notices are sent, to whom
+and how often they repeat is on [Alerts by email](/self-hosting/alerts#companions-going-quiet).
+
+## What the server keeps
+
+- **The latest report** for each companion, replaced each time. It is written when a state changes
+  and at least every five minutes.
+- **Error lines**, at most 50 for each companion with the oldest dropped first, and none older than
+  **30 days**. The daily [retention check](/self-hosting/data-retention#companion-health) removes
+  them.
+- A **revoked** companion's latest report is kept for 30 days after it was revoked and then removed.
+
+The server takes at most one report every ten seconds from a companion, and refuses a body over 8 KB.
+The last report before a pause, a turn-off or closing is always taken.
+
+## See also
+
+- [Pairing](/companion/pairing), for what a pairing lets the server do.
+- [Privacy policy](/privacy#what-a-moderators-companion-tells-your-server-about-itself), for
+  what is sent, who sees it and how long it is kept.
