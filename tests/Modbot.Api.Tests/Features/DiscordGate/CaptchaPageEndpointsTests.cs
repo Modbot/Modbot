@@ -388,4 +388,39 @@ public class CaptchaPageEndpointsTests
         Assert.Equal(CaptchaPageStates.Done, await StateAsync(AnswerAsync(host, ticket)));
         Assert.NotNull((await EntryAsync(id)).CaptchaPassedAt);
     }
+
+    [Fact]
+    public async Task AtTheGateSaysWhoPassedTheCaptchaAndHowManyAnswersWereChecked()
+    {
+        var check = new FakeCheck { Result = CaptchaResult.BadToken };
+        await using var host = await StartAsync(check);
+        var (_, ticket) = await TicketAsync(host);
+
+        await using (var db = _db.NewContext())
+        {
+            var settings = await db.GetSettingsAsync(Ct);
+            settings.DiscordGuildId = Guild;
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ViewMembers, Ct);
+
+        async Task<(bool Needs, bool Passed, int Tries)> GateAsync()
+        {
+            var response = await host.SendJsonAsync(HttpMethod.Get, "/api/discord/gate", null, cookie, Ct);
+            var body = await ApiTestHost.BodyOf(response, Ct);
+            var row = Assert.Single(body.GetProperty("waiting").EnumerateArray());
+
+            return (body.GetProperty("needsCaptcha").GetBoolean(),
+                row.GetProperty("captchaPassed").GetBoolean(),
+                row.GetProperty("captchaTries").GetInt32());
+        }
+
+        await StateAsync(AnswerAsync(host, ticket));
+        Assert.Equal((true, false, 1), await GateAsync());
+
+        check.Result = CaptchaResult.Passed;
+        await StateAsync(AnswerAsync(host, ticket, "another-token"));
+        Assert.Equal((true, true, 2), await GateAsync());
+    }
 }

@@ -25,6 +25,8 @@ namespace Modbot.Api.Features.DiscordGate;
 /// </param>
 /// <param name="WouldRemoveAt">Watch only: when they would have been removed.</param>
 /// <param name="Problem">The last thing that went wrong for them, in a sentence.</param>
+/// <param name="CaptchaPassed">They passed the captcha.</param>
+/// <param name="CaptchaTries">How many of their captcha answers have been checked.</param>
 public sealed record DiscordGateRow(
     string DiscordUserId,
     string Username,
@@ -38,7 +40,9 @@ public sealed record DiscordGateRow(
     DateTimeOffset? WarnedAt,
     DateTimeOffset? RemovedAt,
     DateTimeOffset? WouldRemoveAt,
-    string? Problem);
+    string? Problem,
+    bool CaptchaPassed,
+    int CaptchaTries);
 
 /// <summary>The join gate as staff see it: its mode, whether new joiners are held, and who is waiting.</summary>
 /// <param name="Mode"><c>off</c>, <c>watch</c> or <c>on</c>.</param>
@@ -51,6 +55,7 @@ public sealed record DiscordGateResponse(
     bool PauseInvites,
     bool NeedsLink,
     bool NeedsEighteenPlus,
+    bool NeedsCaptcha,
     int? RemoveAfterMinutes,
     IReadOnlyList<DiscordGateRow> Waiting);
 
@@ -121,7 +126,9 @@ public static class DiscordGateEndpoints
                         // from now would be too early.
                         r.Entry.WelcomedAt is null ? null : DiscordGateTimes.EarliestRemoval(r.Entry, removeAfter, now),
                         r.Entry.WouldRemoveAt,
-                        r.Entry.Problem))
+                        r.Entry.Problem,
+                        r.Entry.CaptchaPassedAt is not null,
+                        r.Entry.CaptchaTries))
                     .ToList();
 
                 return Results.Ok(new DiscordGateResponse(
@@ -130,6 +137,7 @@ public static class DiscordGateEndpoints
                     settings.DiscordGatePauseInvites,
                     settings.DiscordGateNeedsLink,
                     settings.DiscordGateNeedsEighteenPlus,
+                    settings.DiscordGateNeedsCaptcha,
                     removeAfter,
                     waiting));
             })

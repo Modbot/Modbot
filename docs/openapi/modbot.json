@@ -52569,6 +52569,7 @@
           "pauseInvites",
           "needsLink",
           "needsEighteenPlus",
+          "needsCaptcha",
           "removeAfterMinutes",
           "waiting"
         ],
@@ -52591,6 +52592,9 @@
             "type": "boolean"
           },
           "needsEighteenPlus": {
+            "type": "boolean"
+          },
+          "needsCaptcha": {
             "type": "boolean"
           },
           "removeAfterMinutes": {
@@ -52622,7 +52626,9 @@
           "warnedAt",
           "removedAt",
           "wouldRemoveAt",
-          "problem"
+          "problem",
+          "captchaPassed",
+          "captchaTries"
         ],
         "type": "object",
         "properties": {
@@ -52693,6 +52699,13 @@
               "null",
               "string"
             ]
+          },
+          "captchaPassed": {
+            "type": "boolean"
+          },
+          "captchaTries": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
