@@ -335,6 +335,25 @@ internal static partial class Surfaces
             LogFolderConfigured = "D:\\Sample\\VRChat",
         });
 
+        // The Credits page: a list that is empty draws no card, so none at all is a blank page. The pictures are made-up ones handed over
+        // a made-up connection. A group's banner comes with a group, so the banner position makes the two groups of them. Whether a tile
+        // is a link (an https address) makes no difference to how it looks, so that is not a position.
+        OnPage("companion-credits/people/none", "Credits", s => s with { Credits = CreditsList.Empty });
+        OnPage("companion-credits/pictures/pictures", "Credits", s => s with
+        {
+            Credits = new CreditsList(
+                [new CreditPerson("Sample Sponsor", "", CreditPictureAddress("person", 0), null, null, null)],
+                [new CreditPerson("Sample Early Group", "", "", "grp_sample_early", SamplePictureAddress(1), null)],
+                [new CreditContributor("sample-contributor", "https://example.invalid/sample-contributor", CreditPictureAddress("person", 1))]),
+        }, pictures: true);
+        OnPage("companion-credits/pictures/banners", "Credits", s => s with
+        {
+            Credits = new CreditsList(
+                [new CreditPerson("Sample Sponsor", "", "", "grp_sample_sponsor", SamplePictureAddress(0), CreditPictureAddress("banner", 0))],
+                [new CreditPerson("Sample Early Group", "", "", "grp_sample_early", SamplePictureAddress(1), CreditPictureAddress("banner", 1))],
+                [new CreditContributor("sample-contributor", "https://example.invalid/sample-contributor", CreditPictureAddress("person", 1))]),
+        }, pictures: true);
+
         // The Debug page, at the size of its whole-page picture. Pinning any of the four sample screens only turns the Live button
         // primary, so they would draw the same: one position stands for all four.
         OnPage("companion-debug/pin/pinned", "Debug",
@@ -393,10 +412,18 @@ internal static partial class Surfaces
             // how many it has when it has drawn, not when it asked, so a picture arriving in between is never drawn.
             var arriving = SamplePictures(() => { });
 
-            foreach (var server in shown.Servers)
-                arriving.For(server.GroupIconUrl);
+            // The group pictures and every picture the Credits page carries.
+            string?[] addresses =
+            [
+                .. shown.Servers.Select(server => server.GroupIconUrl),
+                .. shown.CreditsOrNone.Sponsors.Concat(shown.CreditsOrNone.EarlyAdopters).SelectMany(person => new[] { person.PictureUrl, person.GroupIconUrl, person.GroupBannerUrl }),
+                .. shown.CreditsOrNone.Contributors.Select(person => person.PictureUrl),
+            ];
 
-            WaitForPictures(arriving, shown.Servers.Count);
+            foreach (var address in addresses)
+                arriving.For(address);
+
+            WaitForPictures(arriving, addresses.Where(address => !string.IsNullOrEmpty(address)).Distinct().Count());
             window.Pictures = arriving;
         }
 
@@ -531,6 +558,9 @@ internal static partial class Surfaces
     /// <summary>Where the made-up picture of the <paramref name="number"/>th group is.</summary>
     private static string SamplePictureAddress(int number) => $"https://pictures.example.invalid/group-{number + 1}.png";
 
+    /// <summary>Where the made-up picture of the <paramref name="number"/>th credited person, or the banner of their group, is.</summary>
+    private static string CreditPictureAddress(string kind, int number) => $"https://pictures.example.invalid/{kind}-{number + 1}.png";
+
     /// <summary>
     /// The window's group pictures, fetched from a made-up connection that answers each address with a square of colour,
     /// so the real fetch, decode and redraw run.
@@ -540,12 +570,20 @@ internal static partial class Surfaces
         Color[] colours = [Color.FromRgb(0xC5, 0x3B, 0x48), Color.FromRgb(0x3B, 0x8E, 0xC5), Color.FromRgb(0x4C, 0xA8, 0x5F)];
         var answers = new Dictionary<string, byte[]>();
 
+        void Answer(string address, Color colour, int width, int height)
+        {
+            using var picture = Drawing.Draw(new Border { Background = new SolidColorBrush(colour), CornerRadius = new CornerRadius(12) }, width, height);
+            using var png = new MemoryStream();
+            picture.Save(png);
+            answers[address] = png.ToArray();
+        }
+
         for (var number = 0; number < colours.Length; number++)
         {
-            using var square = Drawing.Draw(new Border { Background = new SolidColorBrush(colours[number]), CornerRadius = new CornerRadius(12) }, 64, 64);
-            using var png = new MemoryStream();
-            square.Save(png);
-            answers[SamplePictureAddress(number)] = png.ToArray();
+            Answer(SamplePictureAddress(number), colours[number], 64, 64);
+            Answer(CreditPictureAddress("person", number), colours[(number + 1) % colours.Length], 64, 64);
+            // A banner is wide, and the tile crops it to a strip.
+            Answer(CreditPictureAddress("banner", number), colours[(number + 2) % colours.Length], 400, 100);
         }
 
         return new GroupPictures(new HttpClient(new SamplePictureHandler(answers)), changed);

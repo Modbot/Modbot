@@ -189,6 +189,17 @@ internal static class States
         Card: "Sample screens"),
     ];
 
+    public static Switch[] Credits { get; } =
+    [
+        new("people", "Names listed", "Cards", [new("some", "Some"), new("none", "None")]),
+        new("pictures", "Pictures", "Cards",
+        [
+            new("none", "None"),
+            new("pictures", "Pictures"),
+            new("banners", "Group banners"),
+        ]),
+    ];
+
     /// <summary>Every position of every tile of <paramref name="tab"/>, the first ones too, row by row.</summary>
     public static IEnumerable<TileState> Of(Tab tab)
         => from row in tab.Rows

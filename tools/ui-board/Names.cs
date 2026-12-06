@@ -160,7 +160,7 @@ internal static class Names
             One("companion-settings", "Settings: whole page"),
             One("companion-log", "VRChat log", States.Log),
             One("companion-debug", "Debug: whole page", States.Debug),
-            One("companion-credits", "Credits"),
+            One("companion-credits", "Credits", States.Credits),
         ]),
     ];
 
