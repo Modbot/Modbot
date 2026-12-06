@@ -607,6 +607,11 @@ internal sealed class ScreenRecording : IDisposable
             // few seconds. The copy of the screen is only asked for here, because asking for it
             // can fail on a screen a game holds in the old full-screen way, and that must not
             // stop a recording that never needed it.
+            // A recorder that is not recording yet and has a sentence in LastProblem reads as one
+            // that has died (Program and ClipWhyNotRecording both read it so), so a fall-back at
+            // the start holds its sentence here and only says it once recording is on.
+            string? olderWayAtTheStart = null;
+
             void FallBackToTheOlderWay(OlderWayReason why, Exception? error, GameWindowLook where)
             {
                 capture?.Dispose();
@@ -614,7 +619,10 @@ internal sealed class ScreenRecording : IDisposable
                 ChooseSource(ClipPictureSource.DesktopCopy);
 
                 var sentence = ClipPictureSourceRule.Sentence(why);
-                LastProblem = sentence;
+                if (IsRecording)
+                    LastProblem = sentence;
+                else
+                    olderWayAtTheStart = sentence;
                 _log(sentence, error);
 
                 duplication = Duplicate(device!, ref monitor, where.CentreX, where.CentreY);
@@ -648,6 +656,8 @@ internal sealed class ScreenRecording : IDisposable
             var framesPerLeg = Math.Max(2, (long)(length.TotalSeconds * FramesPerSecond));
 
             IsRecording = true;
+            if (olderWayAtTheStart is not null)
+                LastProblem = olderWayAtTheStart;
             _log($"Keeping the last {length.TotalMinutes:0} minutes of VRChat's window at {width}×{height}, {FramesPerSecond} frames a second", null);
 
             var pixels = new byte[width * height * 4];
@@ -668,6 +678,10 @@ internal sealed class ScreenRecording : IDisposable
             var sayHowItIsGoingAt = SayHowItIsGoingEvery;
             var window = start;
             TimeSpan? waitingSince = null;
+
+            // Whether the window Windows is handing over now has given a picture yet. Reset when
+            // VRChat's window is a new one, so the new one gets the same wait before the older way.
+            var pictureSinceOpen = false;
 
             while (!_stopping)
             {
@@ -705,6 +719,7 @@ internal sealed class ScreenRecording : IDisposable
                         capture = OpenCapture(device!, window.Handle);
                         capturedHandle = window.Handle;
                         waitingSince = null;
+                        pictureSinceOpen = false;
                         _log("VRChat's window is a new one; recording that", null);
                     }
                     catch (Exception ex) when (WindowCapture.IsWindowsSaying(ex) || ex is SharpGenException)
@@ -716,7 +731,7 @@ internal sealed class ScreenRecording : IDisposable
                 // The first picture is waited for, but not for ever: a window Windows has never
                 // handed a picture of is a window to copy from the screen instead. Only a window
                 // that has something to show is waited on, so a minimised one never runs this out.
-                if (PictureSource is ClipPictureSource.WindowCapture && !AnyPictureTaken)
+                if (PictureSource is ClipPictureSource.WindowCapture && !pictureSinceOpen)
                 {
                     if (!window.Window.HasPicture)
                     {
@@ -734,35 +749,53 @@ internal sealed class ScreenRecording : IDisposable
                     }
                 }
 
-                var grabbed = capture is not null && PictureSource is ClipPictureSource.WindowCapture
-                    ? GrabFromWindow(
-                        capture,
-                        context!,
-                        device!,
-                        window,
-                        frame,
-                        width,
-                        height,
-                        pixels,
-                        ref windowCopy,
-                        ref windowView,
-                        ref staging,
-                        ref drawnAt)
-                    : Grab(
-                        duplication!,
-                        context!,
-                        device!,
-                        ref monitor,
-                        window,
-                        frame,
-                        width,
-                        height,
-                        pixels,
-                        ref windowCopy,
-                        ref windowView,
-                        ref staging,
-                        ref drawnAt,
-                        ref duplication);
+                Grabbed grabbed;
+
+                // Windows failing to hand over a picture, or to follow a resize, is the older way
+                // for the rest of the run rather than the end of the recording. This turn's picture
+                // is the one before.
+                try
+                {
+                    grabbed = capture is not null && PictureSource is ClipPictureSource.WindowCapture
+                        ? GrabFromWindow(
+                            capture,
+                            context!,
+                            device!,
+                            window,
+                            frame,
+                            width,
+                            height,
+                            pixels,
+                            ref windowCopy,
+                            ref windowView,
+                            ref staging,
+                            ref drawnAt)
+                        : Grab(
+                            duplication!,
+                            context!,
+                            device!,
+                            ref monitor,
+                            window,
+                            frame,
+                            width,
+                            height,
+                            pixels,
+                            ref windowCopy,
+                            ref windowView,
+                            ref staging,
+                            ref drawnAt,
+                            ref duplication);
+                }
+                catch (Exception ex) when (PictureSource is ClipPictureSource.WindowCapture
+                    && (WindowCapture.IsWindowsSaying(ex) || ex is SharpGenException))
+                {
+                    FallBackToTheOlderWay(OlderWayReason.CouldNotStart, ex, window);
+                    waitingSince = null;
+                    grabbed = Grabbed.Held;
+                }
+
+                if (grabbed is Grabbed.Picture && PictureSource is ClipPictureSource.WindowCapture)
+                    pictureSinceOpen = true;
 
                 if (grabbed is Grabbed.Picture && !AnyPictureTaken)
                 {
@@ -2085,18 +2118,26 @@ internal sealed class ScreenRecording : IDisposable
 
             void* newest = null;
 
-            while (true)
+            try
             {
-                void* next;
-                Check(
-                    ((delegate* unmanaged<void*, void**, int>)Slot(_pool, 7))(_pool, &next),
-                    "Windows would not hand over a picture of VRChat's window");
+                while (true)
+                {
+                    void* next;
+                    Check(
+                        ((delegate* unmanaged<void*, void**, int>)Slot(_pool, 7))(_pool, &next),
+                        "Windows would not hand over a picture of VRChat's window");
 
-                if (next is null)
-                    break;
+                    if (next is null)
+                        break;
 
+                    CloseFrame(newest);
+                    newest = next;
+                }
+            }
+            catch
+            {
                 CloseFrame(newest);
-                newest = next;
+                throw;
             }
 
             if (newest is null)

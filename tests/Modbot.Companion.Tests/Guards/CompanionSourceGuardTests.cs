@@ -329,7 +329,7 @@ public class CompanionSourceGuardTests
     /// </remarks>
     private static readonly Regex AsksAboutAnotherWindow = new(
         @"\b(FindWindowW|FindWindowExW|EnumWindows|EnumChildWindows|GetForegroundWindow|GetClientRect"
-        + @"|GetWindowRect|ClientToScreen|IsIconic|GetWindowThreadProcessId|WindowFromPoint|GetClassNameW)\b",
+        + @"|GetWindowRect|ClientToScreen|IsIconic|GetWindowThreadProcessId|WindowFromPoint|GetClassNameW|DwmGetWindowAttribute)\b",
         RegexOptions.Compiled);
 
     /// <summary>The one file allowed to record a picture of a screen.</summary>
