@@ -85,8 +85,8 @@ public interface IVRChatGate
         Task.FromResult<IReadOnlyList<RateLimitLaneHealth>>([]);
 
     /// <summary>
-    /// Forwards one request to VRChat as it was written, paced and -- on the service account --
-    /// authenticated, and returns whatever VRChat answered (VRChat proxy design).
+    /// Forwards one request to VRChat as it was written, paced and authenticated as the service
+    /// account, and returns whatever VRChat answered (VRChat proxy design).
     /// </summary>
     /// <remarks>
     /// <para>
@@ -101,13 +101,11 @@ public interface IVRChatGate
     /// session, a wait to sign in -- or the transport failing, and carries no response.
     /// </para>
     /// </remarks>
-    /// <param name="endpoint">The proxy class the request is paced on: <c>proxy</c> or <c>proxy.passthrough</c>.</param>
+    /// <param name="endpoint">The class the request is paced on: <c>proxy</c>.</param>
     /// <param name="request">What the caller sent, already stripped of anything that is theirs alone.</param>
-    /// <param name="account">Whose session it goes out on.</param>
     Task<VRChatResult<Proxy.VRChatProxyResponse>> ForwardAsync(
         VRChatEndpoint endpoint,
         Proxy.VRChatProxyRequest request,
-        Proxy.VRChatProxyAccount account,
         VRChatCallPriority priority = VRChatCallPriority.Interactive,
         CancellationToken ct = default);
 

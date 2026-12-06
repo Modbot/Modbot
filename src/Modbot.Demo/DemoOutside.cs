@@ -68,7 +68,6 @@ public sealed class DemoVRChatGate : IVRChatGate
     public Task<VRChatResult<Modbot.VRChat.Proxy.VRChatProxyResponse>> ForwardAsync(
         VRChatEndpoint endpoint,
         Modbot.VRChat.Proxy.VRChatProxyRequest request,
-        Modbot.VRChat.Proxy.VRChatProxyAccount account,
         VRChatCallPriority priority = VRChatCallPriority.Interactive,
         CancellationToken ct = default)
         => Task.FromResult(VRChatResult<Modbot.VRChat.Proxy.VRChatProxyResponse>.Failure(

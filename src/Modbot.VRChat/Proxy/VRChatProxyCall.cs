@@ -12,17 +12,17 @@ namespace Modbot.VRChat.Proxy;
 /// <para>
 /// Headers are allowed through by name, not refused by name. A denylist of hop-by-hop headers
 /// would still have forwarded whatever a caller's client library adds next year -- a tracing
-/// header, a second credential -- and the request goes out under Modbot's own name and, on the
-/// service account, with Modbot's own session. What a caller may say to VRChat is what an API
-/// call says: what it accepts, what it sends, and what it already has.
+/// header, a second credential -- and the request goes out under Modbot's own name, with
+/// Modbot's own session. What a caller may say to VRChat is what an API call says: what it
+/// accepts, what it sends, and what it already has.
 /// </para>
 /// <para>
 /// Two things are never forwarded whatever the list says. The caller's <c>Authorization</c>
-/// header, because on this route it is a Modbot API key. And, when the request goes out as the
-/// service account, the caller's <c>Cookie</c> header -- which is where a VRChat client library
-/// puts the Modbot key it was given as an <c>auth</c> cookie. The session cookies come from the
-/// gate's own jar, and a <c>Set-Cookie</c> VRChat sends back is kept in that jar and never
-/// returned, because it is the service account's session.
+/// header, because on this route it is a Modbot API key. And the caller's <c>Cookie</c> header,
+/// which is where a VRChat client library puts the Modbot key it was given as an <c>auth</c>
+/// cookie. The session cookies come from the gate's own jar, and a <c>Set-Cookie</c> VRChat
+/// sends back is kept in that jar and never returned, because it is the service account's
+/// session.
 /// </para>
 /// </remarks>
 public static class VRChatProxyCall
@@ -78,16 +78,11 @@ public static class VRChatProxyCall
     /// <param name="request">What the caller sent.</param>
     /// <param name="userAgent">The gate's own User-Agent. Always Modbot's, never the caller's.</param>
     /// <param name="defaultHeaders">The gate's fixed headers: the developer contact.</param>
-    /// <param name="account">
-    /// On <see cref="VRChatProxyAccount.Caller"/> the caller's <c>Cookie</c> header goes through;
-    /// on the service account it never does.
-    /// </param>
     public static HttpRequestMessage Build(
         Uri apiHost,
         VRChatProxyRequest request,
         string userAgent,
-        IEnumerable<KeyValuePair<string, string>>? defaultHeaders,
-        VRChatProxyAccount account)
+        IEnumerable<KeyValuePair<string, string>>? defaultHeaders)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -97,11 +92,8 @@ public static class VRChatProxyCall
 
         foreach (var (name, value) in request.Headers)
         {
-            if (AllowedRequestHeaders.Contains(name)
-                || (account == VRChatProxyAccount.Caller && name.Equals("Cookie", StringComparison.OrdinalIgnoreCase)))
-            {
+            if (AllowedRequestHeaders.Contains(name))
                 message.Headers.TryAddWithoutValidation(name, value);
-            }
         }
 
         if (!string.IsNullOrWhiteSpace(userAgent))
@@ -125,12 +117,7 @@ public static class VRChatProxyCall
     }
 
     /// <summary>VRChat's answer, with only the headers worth passing back.</summary>
-    /// <param name="account">
-    /// On <see cref="VRChatProxyAccount.Caller"/> a <c>Set-Cookie</c> is theirs and goes back to
-    /// them; on the service account it is Modbot's session and never leaves.
-    /// </param>
-    public static async Task<VRChatProxyResponse> ReadAsync(
-        HttpResponseMessage response, VRChatProxyAccount account, CancellationToken ct)
+    public static async Task<VRChatProxyResponse> ReadAsync(HttpResponseMessage response, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(response);
 
@@ -138,10 +125,7 @@ public static class VRChatProxyCall
 
         foreach (var (name, values) in response.Headers.Concat(response.Content.Headers))
         {
-            var allowed = AllowedResponseHeaders.Contains(name)
-                || (account == VRChatProxyAccount.Caller && name.Equals("Set-Cookie", StringComparison.OrdinalIgnoreCase));
-
-            if (!allowed)
+            if (!AllowedResponseHeaders.Contains(name))
                 continue;
 
             foreach (var value in values)
