@@ -96,6 +96,10 @@ public sealed record ServerPairing
     public Uri ContextEndpoint(string instanceId, string? worldId = null)
         => new(BaseUri, $"/api/v{ApiVersion}/companion/context?{Address(instanceId, worldId)}");
 
+    /// <summary>The group's rules, in order, for the panel's Rules page.</summary>
+    public Uri RulesEndpoint()
+        => new(BaseUri, $"/api/v{ApiVersion}/companion/rules");
+
     /// <summary>Whether this device's owner may use AI Chat on the paired server right now.</summary>
     public Uri ChatEndpoint()
         => new(BaseUri, $"/api/v{ApiVersion}/companion/chat");

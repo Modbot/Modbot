@@ -64,6 +64,12 @@ public interface IOverlayReadClient
     /// </summary>
     Task<ReadResult<FindResults>> FindPeopleAsync(ServerPairing pairing, string query, int limit, CancellationToken cancellationToken)
         => Task.FromResult(new ReadResult<FindResults>(ReadOutcome.Unreachable));
+
+    /// <summary>
+    /// The group's rules, in order. A client that cannot read them reports <see cref="ReadOutcome.Unreachable"/>.
+    /// </summary>
+    Task<ReadResult<IReadOnlyList<RuleItem>>> GetRulesAsync(ServerPairing pairing, CancellationToken cancellationToken)
+        => Task.FromResult(new ReadResult<IReadOnlyList<RuleItem>>(ReadOutcome.Unreachable));
 }
 
 /// <summary>
@@ -168,6 +174,13 @@ public sealed class HttpOverlayReadClient : IOverlayReadClient
         int limit,
         CancellationToken cancellationToken)
         => GetAsync<FindResults>(pairing, pairing.FindEndpoint(query, limit), cancellationToken);
+
+    public async Task<ReadResult<IReadOnlyList<RuleItem>>> GetRulesAsync(ServerPairing pairing, CancellationToken cancellationToken)
+    {
+        var read = await GetAsync<List<RuleItem>>(pairing, pairing.RulesEndpoint(), cancellationToken).ConfigureAwait(false);
+
+        return new ReadResult<IReadOnlyList<RuleItem>>(read.Outcome, read.Value, read.Elapsed);
+    }
 
     private async Task<ReadResult<T>> GetAsync<T>(ServerPairing pairing, Uri endpoint, CancellationToken cancellationToken)
     {
