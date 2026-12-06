@@ -47,8 +47,8 @@ fourth, and it is off as well; it is [below](#clips-for-your-own-actions-sent-au
 
 **VRChat's window. Not your screen.**
 
-The companion asks Windows for VRChat's own window, finds where it is drawn, and records that
-rectangle — shrunk to at most 1280 pixels wide, at **15 frames a second**. A 2560×1440 window
+The companion asks Windows for VRChat's own window and records what VRChat drew in it —
+shrunk to at most 1280 pixels wide, at **15 frames a second**. A 2560×1440 window
 records at 1280×720; a 1920×1080 one at 960×540. It is deliberately modest: your frame rate in
 VRChat matters more than how sharp the clip is.
 
@@ -77,26 +77,37 @@ be repaired; record a new one.
 
 ### What can still end up in a clip
 
-Being straight about this, because it is the one thing on this page where "records VRChat's
-window" is not the whole answer.
+**Only VRChat's own window, even when something covers it.** Windows hands the companion the picture
+VRChat drew in its own window. Whatever is on top of that window is not in it: not a chat program's
+window, not a notification, not a window you pinned to stay on top, not Modbot's own panel over
+the game. VRChat can be behind other windows, or on another screen, and the clip is still VRChat.
 
-The companion takes a copy of a picture Windows has already drawn, and cuts VRChat's rectangle out
-of it. So **anything drawn on top of VRChat while you are in VRChat is inside that rectangle and is
-in the clip**:
+That is the important half. VRChat's default is a borderless window filling the whole screen, so a
+recorder that copied the screen would put your private messages in the clip every time you
+tabbed away. This one is never handed them.
 
-- A chat program's in-game overlay, and Steam's.
-- A Windows notification that pops up over the game.
-- A window you pinned to stay on top.
-- Modbot's own panel, if you have the [window over VRChat](/companion/overlay) open.
+**If you play in a headset,** there is nothing for you to do except leave VRChat's window on your
+desktop and **not minimised**. It can sit behind everything else.
 
-**While you are working in another program, nothing new is recorded at all.** Alt-tab to Discord
-and the clip holds the last picture of VRChat until you come back — it does not start recording
-Discord. That is the important half: VRChat's default is a borderless window filling the whole
-screen, so without this rule a clip would be your whole monitor every time you tabbed away, which
-is exactly when your private messages are on it.
+**A minimised window has no picture to hand over.** The clip holds the last picture of VRChat until
+you open the window again, with the sound still running. A dull clip, not somebody else's messages.
 
-The cost of that rule is worth knowing too: if you spend the whole recording in another program,
-the clip is a still picture with the sound still running. A dull clip, not somebody else's messages.
+### What it needs from Windows
+
+- **Windows 10 version 1903 or newer.** Older Windows cannot hand over one window.
+- **A yellow border.** Windows draws a yellow border round a window while a program is recording
+  it, and the companion cannot turn that off. It is drawn by Windows and it is not in the clip.
+
+If Windows will not hand over VRChat's window — an older version, a PC that refuses, or no picture
+arriving within five seconds — the companion uses **the older way** for the rest of that run, and the
+**Clips** card says *Using the older way*. The older way copies the screen VRChat is on and cuts VRChat's rectangle
+out of it, and it only copies while VRChat is the window in front. So with the older way:
+
+- Anything drawn on top of VRChat while VRChat is in front is inside that rectangle and is in the
+  clip: a chat program's in-game overlay, Steam's, a notification, a window you pinned to stay on
+  top, Modbot's own panel if you have the [window over VRChat](/companion/overlay) open.
+- While you work in another program nothing new is recorded, and VRChat has to have been the window
+  in front once before there is anything to keep.
 
 ## The sound
 
@@ -161,9 +172,9 @@ or *Recording*. The last clip saved is named beside the **Clip** button.
 | *Off* | Clips is switched off. | No |
 | *Waiting for VRChat* | VRChat is not running, so there is nothing to keep. | No |
 | *Waiting for VRChat's window* | VRChat is starting. This clears itself in a second or two. | No |
-| *Nothing recorded yet* | No picture of VRChat's window has been captured yet. | No |
-| *VRChat is minimised* | VRChat's window is minimised. If pictures of it had been captured before, the last one is held and you can save a clip. If none had, there is nothing to save yet. | Only if a picture had been captured |
-| *Using the older way* | The companion is copying the screen VRChat is on and cutting it down to VRChat's window, rather than being handed VRChat's window by Windows. | Yes |
+| *Nothing recorded yet* | No picture of VRChat's window has arrived yet. | No |
+| *VRChat is minimised* | VRChat's window is minimised. If pictures of it had arrived before, the last one is held and you can save a clip. If none had, there is nothing to save yet. | Only if a picture had arrived |
+| *Using the older way* | Windows would not hand over VRChat's window, so the companion is copying the screen VRChat is on and cutting it down to VRChat's window. See [what it needs from Windows](#what-it-needs-from-windows). | Yes |
 | *Recording* | The last few minutes are being kept. | Yes |
 | *Stopped* | Something went wrong. The card says what. | No |
 
@@ -171,8 +182,8 @@ Because a clip is VRChat's window, the companion also has to be handed that wind
 anything to keep. That takes a second or two after VRChat starts, and the card says
 *Waiting for VRChat's window* while it does.
 
-If VRChat's window closes, is minimised or is moved to a monitor the companion is not recording,
-the clip holds the last picture of it rather than ending — and if you resize VRChat, or change your
+If VRChat's window closes or is minimised, the clip holds the last picture of it rather than
+ending — and if you resize VRChat, or change your
 resolution, the clip keeps its size and the picture is fitted inside it. A clip is never left half
 written.
 
@@ -187,14 +198,12 @@ of VRChat's window, there is nothing to save — it has not opened a recording, 
 frame, and says **Nothing recorded yet** on the **Clips** card and on the overlay. **Save a clip**
 cannot be pressed while it says that.
 
-That is the honest answer to a case that is easy to hit: the rule above is that nothing new is
-recorded while you are working in another program, so if VRChat has not been the window in front
-since you switched Clips on, nothing has been captured at all. Alt-tab to VRChat for a moment and
-it starts.
-
-It clears itself. If it does not — if it stays on *Nothing recorded yet* while you are playing —
-the companion's own log file says what it is seeing: which graphics card and screen it is
-recording, where VRChat's window is, how many pictures it has copied. It is at
+It clears itself within a second or two of VRChat's window being open and not minimised. If Windows
+hands over no picture of it within five seconds, the companion switches to
+[the older way](#what-it-needs-from-windows) and says so on the card. If it stays on *Nothing
+recorded yet* while you are playing — or if VRChat is minimised — the companion's own log file says
+what it is seeing: which way the pictures come, where VRChat's window is, how many pictures it has
+copied. It is at
 `%APPDATA%\Modbot\logs`, and it is the thing to attach to a bug report.
 
 A save that fails for any other reason — a folder that cannot be written to, a recording that
@@ -221,11 +230,11 @@ and the panel is exactly as it was.
 
 | What it says | What that means |
 |---|---|
-| **Clip** | The last few minutes are being kept. Press it. |
+| **Clip** | The last few minutes are being kept, from VRChat's window or the older way. Press it. |
 | *Waiting for VRChat* | VRChat is not running, so there is nothing to keep. |
 | *Waiting for VRChat's window* | VRChat is starting. This clears itself in a second or two. |
-| *Nothing recorded yet* | No picture of VRChat has been captured. See [when a clip cannot be made](#when-a-clip-cannot-be-made). |
-| *VRChat is minimised* | VRChat's window is minimised and no picture of it has been captured yet. If one had been, this would say **Clip** and the last picture would be held. |
+| *Nothing recorded yet* | No picture of VRChat has arrived. See [when a clip cannot be made](#when-a-clip-cannot-be-made). |
+| *VRChat is minimised* | VRChat's window is minimised and no picture of it has arrived yet. If one had, this would say **Clip** and the last picture would be held. |
 | *The folder cannot be used* | Clips cannot be written where they are pointed. The **Clips** card on the Settings page says why. |
 | *Not available on this machine* | Recording does not work here. See [Windows only](#windows-only). |
 | *Recording stopped* | Something went wrong. The **Clips** card says what. |
@@ -468,7 +477,7 @@ in the line on the companion's **Audit Log** page. It never holds a file name, a
 | **VRChat's window was not found** | VRChat was not running, or the companion could not find its window. |
 | **VRChat is minimised** | VRChat's window was minimised, including when it was minimised from the start. |
 | **No picture of VRChat's window has arrived yet** | Windows is handing over VRChat's window, and no picture of it had arrived yet. |
-| **VRChat's window has not been in front yet, so nothing has been recorded** | The companion only records VRChat's window while it is the window in front, so nothing had been recorded yet. |
+| **VRChat's window has not been in front yet, so nothing has been recorded** | Only with [the older way](#what-it-needs-from-windows), which only records VRChat's window while it is the window in front. Nothing had been recorded yet. |
 | **No recording was being kept** | There was no recording to look in. |
 | **The action was before the recording began** | The recordings it had started after the action. |
 | **The action was after the recording ended** | The recordings it had ended before the action. |
@@ -480,16 +489,16 @@ in the line on the companion's **Audit Log** page. It never holds a file name, a
 | **Timed out** | The upload to your Modbot timed out. |
 | **The companion hit an unexpected error** | Something else went wrong; the companion's **Audit Log** page has the details. |
 
-**VRChat's window must have been in front, and not minimised, at least once since the companion
-started.** Until then nothing is recorded and every request is answered **Not recording**. Press
-Alt-Tab to VRChat for a moment after you start the companion. While you work in another program
-nothing new is recorded, as [above](#when-a-clip-cannot-be-made).
+**VRChat's window must be open and not minimised.** Until a picture of it has arrived nothing is
+recorded and every request is answered with one of the reasons above. It does not have to be in front. Only
+with [the older way](#what-it-needs-from-windows) does VRChat have to be the window in front once
+before there is anything to keep.
 
 **When a clip is missing and the reason does not explain it,** send the companion's log. It is in
 `%AppData%\Modbot\logs`, one file a day named `companion-<date>.log`. Once a minute it writes a line
-like *Keeping the last few minutes: source the older way, a copy of the screen, pictures are
-arriving (240 in the last minute). 240 pictures copied, 12 held, 228 written. VRChat's window is
-there, in front, 1920×1080 at (0, 0)*. It says where the pictures come from, whether any arrived in
+like *Keeping the last few minutes: source VRChat's window, pictures are arriving (240 in the last
+minute). 240 pictures copied, 12 held, 228 written. VRChat's window is there, not in front,
+1920×1080 at (0, 0)*. It says where the pictures come from, whether any arrived in
 the last minute, and whether the window is *there*, *not there*, *in front*, *not in front* or
 *minimised*; together they say what the recorder was seeing.
 
