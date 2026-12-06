@@ -235,12 +235,16 @@ public sealed class JoinGate
             return next - now;
 
         var settings = await SettingsAsync(ct).ConfigureAwait(false);
-        if (settings is not { Mode: DiscordGateModes.On, GuildId: { } guildId, MemberRoleId: not null })
+        if (settings is not { Mode: DiscordGateModes.On, GuildId: { } guildId, MemberRoleId: { } memberRoleId })
             return null;
 
+        // Somebody the member list shows as gone, or as holding the member role already, gets no
+        // welcome: the pass has yet to close their row.
+        var memberRole = System.Text.Json.JsonSerializer.Serialize(new[] { memberRoleId });
         var waiting = await _db.DiscordGateEntries.AsNoTracking()
             .Where(e => e.GuildId == guildId && e.ClosedAt == null && !e.WatchOnly && e.WelcomedAt == null
-                        && !_db.DiscordMembers.Any(m => m.GuildId == guildId && m.UserId == e.DiscordUserId && m.LeftAt != null))
+                        && !_db.DiscordMembers.Any(m => m.GuildId == guildId && m.UserId == e.DiscordUserId
+                                                        && (m.LeftAt != null || EF.Functions.JsonContains(m.Roles, memberRole))))
             .OrderBy(e => e.JoinedAt)
             .Select(e => new { e.Id, e.DiscordUserId })
             .FirstOrDefaultAsync(ct)
@@ -259,12 +263,13 @@ public sealed class JoinGate
         _state.NextWelcomeAt = sentAt + wait;
 
         // Marked only once Discord has answered, so a crash in the middle sends it after the restart.
+        // Not cancelled by a shutdown: the welcome has gone out and must not go out twice.
         // Their time starts here: waiting for the welcome was not their hold-up.
         await _db.DiscordGateEntries
             .Where(e => e.Id == waiting.Id && e.WelcomedAt == null)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(e => e.WelcomedAt, sentAt)
-                .SetProperty(e => e.LastCountedAt, sentAt), ct)
+                .SetProperty(e => e.LastCountedAt, sentAt), CancellationToken.None)
             .ConfigureAwait(false);
 
         return wait;
@@ -1099,7 +1104,7 @@ public sealed class JoinGate
         if (dm.Sent || settings.ChannelId is not { } channel)
             return dm.RateLimited;
 
-        var mention = await gateway.MentionAsync(channel, userId, "welcome.", null, getIn, ct).ConfigureAwait(false);
+        var mention = await gateway.SendWelcomeMentionAsync(channel, userId, "welcome.", getIn, ct).ConfigureAwait(false);
         return dm.RateLimited || mention.RateLimited;
     }
 

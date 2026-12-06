@@ -98,6 +98,16 @@ public sealed class FakeGateway : IDiscordGateway
         string userId, string text, IReadOnlyList<DiscordActionButton> actions, CancellationToken ct)
         => SendDirectMessageAsync(userId, text, null, actions, ct);
 
+    /// <summary>Who got the mention that stands in for a welcome, sent or not, in order.</summary>
+    public List<string> WelcomeMentionTries { get; } = [];
+
+    public Task<DiscordPostOutcome> SendWelcomeMentionAsync(
+        string channelId, string userId, string text, IReadOnlyList<DiscordActionButton> actions, CancellationToken ct)
+    {
+        WelcomeMentionTries.Add(userId);
+        return MentionAsync(channelId, userId, text, null, actions, ct);
+    }
+
     public async Task<DiscordPostOutcome> SendDirectMessageAsync(
         string userId,
         string text,
@@ -520,6 +530,9 @@ public sealed class FakeGateway : IDiscordGateway
 
     public void FailNextPost(string error, bool permanent = false)
         => _outcomes.Enqueue(DiscordPostOutcome.Failed(error, permanent));
+
+    /// <summary>The next post or mention answers this; a refusal lands nothing.</summary>
+    public void AnswerNextMention(DiscordPostOutcome answer) => _outcomes.Enqueue(answer);
 
     /// <summary>Makes the next rewrite fail. Separate queue: posting and editing fail apart.</summary>
     public void FailNextEdit(string error, bool permanent = false, bool notFound = false)

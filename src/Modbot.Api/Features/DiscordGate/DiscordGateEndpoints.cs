@@ -20,7 +20,8 @@ namespace Modbot.Api.Features.DiscordGate;
 /// <param name="MinutesCounted">The minutes counted against them so far.</param>
 /// <param name="RemovedAt">
 /// The earliest they can be removed if they do nothing and time keeps counting, and never sooner than
-/// the warning window after a warning that reached them; null in Watch only and when removal is Never.
+/// the warning window after a warning that reached them; null in Watch only, when removal is Never and
+/// while their welcome waits its turn.
 /// </param>
 /// <param name="WouldRemoveAt">Watch only: when they would have been removed.</param>
 /// <param name="Problem">The last thing that went wrong for them, in a sentence.</param>
@@ -116,7 +117,9 @@ public static class DiscordGateEndpoints
                         seesLinks ? r.EighteenPlus : null,
                         r.Entry.MinutesCounted,
                         r.Entry.WarnedAt,
-                        DiscordGateTimes.EarliestRemoval(r.Entry, removeAfter, now),
+                        // No time counts while their welcome waits its turn, so any date worked out
+                        // from now would be too early.
+                        r.Entry.WelcomedAt is null ? null : DiscordGateTimes.EarliestRemoval(r.Entry, removeAfter, now),
                         r.Entry.WouldRemoveAt,
                         r.Entry.Problem))
                     .ToList();
@@ -138,8 +141,8 @@ public static class DiscordGateEndpoints
                 + "it, oldest joiner first (at most 200). `linked` and `eighteenPlus` need See profiles "
                 + "and are null without it. `removedAt` is the earliest somebody can be removed if "
                 + "nothing changes, never sooner than the warning window after their warning reached "
-                + "them, and null in Watch only or when removal is Never; `wouldRemoveAt` is when Watch "
-                + "only would have removed them.")
+                + "them, and null in Watch only, when removal is Never or while their welcome waits its "
+                + "turn; `wouldRemoveAt` is when Watch only would have removed them.")
             .Produces<DiscordGateResponse>()
             .Produces(StatusCodes.Status403Forbidden);
 

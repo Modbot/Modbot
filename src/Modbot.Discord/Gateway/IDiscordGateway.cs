@@ -1365,6 +1365,15 @@ public interface IDiscordGateway : IAsyncDisposable
         string userId, string text, IReadOnlyList<DiscordActionButton> actions, CancellationToken ct);
 
     /// <summary>
+    /// The mention that stands in for a welcome that could not be sent: as
+    /// <see cref="MentionAsync(string, string, string, IReadOnlyList{DiscordLinkButton}?, IReadOnlyList{DiscordActionButton}?, CancellationToken)"/>,
+    /// but <strong>never sent again by the library</strong>, and a rate limit comes back
+    /// <see cref="DiscordPostOutcome.RateLimited"/>.
+    /// </summary>
+    Task<DiscordPostOutcome> SendWelcomeMentionAsync(
+        string channelId, string userId, string text, IReadOnlyList<DiscordActionButton> actions, CancellationToken ct);
+
+    /// <summary>
     /// A direct message with buttons the bot answers when pressed as well as link buttons (join
     /// gate design §4). Refusals as <see cref="SendDirectMessageAsync(string, string, IReadOnlyList{DiscordLinkButton}?, CancellationToken)"/>.
     /// </summary>

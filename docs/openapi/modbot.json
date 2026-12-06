@@ -17256,7 +17256,7 @@
           "Discord"
         ],
         "summary": "Who is at the join gate",
-        "description": "The Discord join gate's mode, whether new joiners are held, and everybody waiting at it, oldest joiner first (at most 200). `linked` and `eighteenPlus` need See profiles and are null without it. `removedAt` is the earliest somebody can be removed if nothing changes, never sooner than the warning window after their warning reached them, and null in Watch only or when removal is Never; `wouldRemoveAt` is when Watch only would have removed them.\n\nNeeds the `ViewMembers` permission.",
+        "description": "The Discord join gate's mode, whether new joiners are held, and everybody waiting at it, oldest joiner first (at most 200). `linked` and `eighteenPlus` need See profiles and are null without it. `removedAt` is the earliest somebody can be removed if nothing changes, never sooner than the warning window after their warning reached them, and null in Watch only, when removal is Never or while their welcome waits its turn; `wouldRemoveAt` is when Watch only would have removed them.\n\nNeeds the `ViewMembers` permission.",
         "operationId": "GetDiscordGate",
         "responses": {
           "200": {

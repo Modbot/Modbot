@@ -1454,6 +1454,22 @@ public sealed partial class DiscordNetGateway : IDiscordGateway
         IReadOnlyList<DiscordLinkButton>? links,
         IReadOnlyList<DiscordActionButton>? actions,
         CancellationToken ct)
+        => PostMentionAsync(channelId, userId, text, links, actions, once: null);
+
+    public Task<DiscordPostOutcome> SendWelcomeMentionAsync(
+        string channelId, string userId, string text, IReadOnlyList<DiscordActionButton> actions, CancellationToken ct)
+        => PostMentionAsync(channelId, userId, text, links: null, actions, PostOptions(ct));
+
+    /// <param name="once">
+    /// <see cref="PostOptions"/> for a send the library must never repeat, or null for its defaults.
+    /// </param>
+    private Task<DiscordPostOutcome> PostMentionAsync(
+        string channelId,
+        string userId,
+        string text,
+        IReadOnlyList<DiscordLinkButton>? links,
+        IReadOnlyList<DiscordActionButton>? actions,
+        RequestOptions? once)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
 
@@ -1462,14 +1478,26 @@ public sealed partial class DiscordNetGateway : IDiscordGateway
 
         return InChannelAsync(channelId, ChannelNeed.PostText, async channel =>
         {
-            // Only this one person may be pinged, whatever else the text happens to contain.
-            var sent = await channel.SendMessageAsync(
-                    text: $"<@{Text(id)}> {text}",
-                    allowedMentions: new AllowedMentions { UserIds = [id] },
-                    components: Buttons(links, actions) is { Components.Count: > 0 } buttons ? buttons : null)
-                .ConfigureAwait(false);
+            try
+            {
+                // Only this one person may be pinged, whatever else the text happens to contain.
+                var sent = await channel.SendMessageAsync(
+                        text: $"<@{Text(id)}> {text}",
+                        allowedMentions: new AllowedMentions { UserIds = [id] },
+                        components: Buttons(links, actions) is { Components.Count: > 0 } buttons ? buttons : null,
+                        options: once)
+                    .ConfigureAwait(false);
 
-            return DiscordPostOutcome.Posted(Text(sent.Id));
+                return DiscordPostOutcome.Posted(Text(sent.Id));
+            }
+            catch (RateLimitedException) when (once is not null)
+            {
+                return DiscordPostOutcome.TooManyRequests("Discord is rate limiting the bot.");
+            }
+            catch (HttpException e) when (once is not null && e.HttpCode == HttpStatusCode.TooManyRequests)
+            {
+                return DiscordPostOutcome.TooManyRequests("Discord is rate limiting the bot.");
+            }
         });
     }
 
