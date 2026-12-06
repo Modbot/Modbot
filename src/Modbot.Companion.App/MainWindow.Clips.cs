@@ -50,6 +50,7 @@ public sealed partial class MainWindow
         "Keep the last few minutes, with VRChat's sound", Ui.T.Density.TextSmall, Ui.T.TextBrush);
     private readonly TextBlock _clipsLine = Ui.Faint("");
     private readonly TextBlock _clipsProblem = Ui.Faint("");
+    private readonly TextBlock _clipsTestFailure = Ui.Faint("");
 
     /// <summary>The card's save button: an open clapperboard, then <strong>Clip</strong>.</summary>
     private static Button ClipsSaveButton()
@@ -120,6 +121,7 @@ public sealed partial class MainWindow
         _clipsTest.Click += (_, _) => _actions.TestClip();
 
         _clipsProblem.Foreground = Ui.T.DangerBrush;
+        _clipsTestFailure.Foreground = Ui.T.DangerBrush;
     }
 
     /// <summary>What the Clips card's switch and slider say right now, as one settings record.</summary>
@@ -176,6 +178,10 @@ public sealed partial class MainWindow
         // folder's problem, the last thing that went wrong, and why it cannot record here at all.
         _clipsProblem.Text = clips.Unsupported ?? clips.Folder.Problem ?? clips.LastProblem ?? "";
         _clipsProblem.IsVisible = _clipsProblem.Text.Length > 0;
+
+        // What failed beside the Test clip button, as an error says it and nothing more.
+        _clipsTestFailure.Text = clips.TestFailure ?? "";
+        _clipsTestFailure.IsVisible = _clipsTestFailure.Text.Length > 0;
     }
 
     /// <summary>
@@ -188,7 +194,7 @@ public sealed partial class MainWindow
         {
             _clipsWhat, _clipsDiscordSound, _clipsTellServer, _clipsSendForActions,
             _clipsSaveOnCrash, _clipsSaveOnHelp,
-            _clipsSave, _clipsTest, _clipsLine, _clipsProblem,
+            _clipsSave, _clipsTest, _clipsTestFailure, _clipsLine, _clipsProblem,
         })
         {
             DetachFromParent(control);
@@ -205,6 +211,7 @@ public sealed partial class MainWindow
                 _clipsWhat,
                 Ui.WithStatus(_clipsSave, _clipsLine),
                 _clipsTest,
+                _clipsTestFailure,
                 _clipsDiscordSound,
                 _clipsTellServer,
                 _clipsSendForActions,

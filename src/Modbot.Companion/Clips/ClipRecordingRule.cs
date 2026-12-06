@@ -197,6 +197,7 @@ public static class ClipRecordingRule
 /// answers Off before it looks at anything else: a moderator who turned it off chose that, and a
 /// machine that cannot record did not, so the card has to tell them apart.
 /// </param>
+/// <param name="TestFailure">Why the last test clip did not pass, in a few plain words, or null.</param>
 public sealed record ClipsStatus(
     ClipSettings Settings,
     ClipRecordingState State,
@@ -205,7 +206,8 @@ public sealed record ClipsStatus(
     long UsedBytes,
     string? LastSaved = null,
     string? LastProblem = null,
-    bool Supported = true)
+    bool Supported = true,
+    string? TestFailure = null)
 {
     /// <summary>Before the host has said anything: off, with the default settings.</summary>
     public static ClipsStatus None { get; } = new(
