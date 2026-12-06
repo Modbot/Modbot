@@ -40,7 +40,7 @@ public sealed record DiscordLinkingSettingsUpdate(
     string? ClientSecret,
     bool RemoveClientSecret,
     bool PromptNewMembers,
-    bool OfferGroupInvite,
+    bool? OfferGroupInvite,
     string? BackupChannelId,
     string? LinkedRoleId,
     string? EighteenPlusRoleId);
@@ -124,12 +124,15 @@ public static class DiscordLinkingSettingsEndpoints
 
                 var backupChannel = Blank(body.BackupChannelId);
 
+                // An older client does not send the switch: the stored value stays.
+                var offerGroupInvite = body.OfferGroupInvite ?? settings.DiscordLinkOfferGroupInvite;
+
                 // The client secret is a secret: the entry says it changed and never what it was.
                 var change = new SettingsChange("discordLinking")
                     .Field("clientId", settings.DiscordOAuthClientId, clientId)
                     .Secret("clientSecret", !string.Equals(secretBefore, settings.DiscordOAuthClientSecretEncrypted, StringComparison.Ordinal))
                     .Field("promptNewMembers", settings.DiscordLinkPromptNewMembers, body.PromptNewMembers)
-                    .Field("offerGroupInvite", settings.DiscordLinkOfferGroupInvite, body.OfferGroupInvite)
+                    .Field("offerGroupInvite", settings.DiscordLinkOfferGroupInvite, offerGroupInvite)
                     .Field("backupChannelId", settings.DiscordLinkBackupChannelId, backupChannel)
                     .Field("linkedRoleId", settings.DiscordLinkedRoleId, linkedRole)
                     .Field("eighteenPlusRoleId", settings.DiscordEighteenPlusRoleId, eighteenPlusRole);
@@ -138,7 +141,7 @@ public static class DiscordLinkingSettingsEndpoints
 
                 settings.DiscordOAuthClientId = clientId;
                 settings.DiscordLinkPromptNewMembers = body.PromptNewMembers;
-                settings.DiscordLinkOfferGroupInvite = body.OfferGroupInvite;
+                settings.DiscordLinkOfferGroupInvite = offerGroupInvite;
                 settings.DiscordLinkBackupChannelId = backupChannel;
                 settings.DiscordLinkedRoleId = linkedRole;
                 settings.DiscordEighteenPlusRoleId = eighteenPlusRole;

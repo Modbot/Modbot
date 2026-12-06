@@ -46,6 +46,24 @@ public class DiscordLinkingSettingsTests
     }
 
     [Fact]
+    public async Task AnOlderClientThatSendsNoGroupInviteSwitch_KeepsTheStoredValue()
+    {
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await using var host = await ApiTestHost.StartAsync(_db);
+        var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await host.SendJsonAsync(HttpMethod.Put, Path, Update(offerGroupInvite: true), cookie, Ct)).StatusCode);
+
+        var withoutSwitch = new { clientId = "1234567890", removeClientSecret = false, promptNewMembers = false };
+        Assert.Equal(HttpStatusCode.OK, (await host.SendJsonAsync(HttpMethod.Put, Path, withoutSwitch, cookie, Ct)).StatusCode);
+
+        var body = await ApiTestHost.BodyOf(await host.SendJsonAsync(HttpMethod.Get, Path, null, cookie, Ct), Ct);
+        Assert.True(body.GetProperty("offerGroupInvite").GetBoolean());
+    }
+
+    [Fact]
     public async Task TheSecretIsNeverReturned_AndTheLinksAreBuiltFromWhatIsStored()
     {
         await ApiTestHost.ResetDeploymentAsync(_db, Ct);
