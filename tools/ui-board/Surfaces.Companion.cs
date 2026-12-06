@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -81,8 +82,7 @@ internal static partial class Surfaces
                 var window = MainWindowOn(null, snapshot: change(MadeUpSnapshot()), actions: actions, feedback: feedback);
                 act(window);
                 // Let the line that was said or the button that changed be laid out before the window is photographed.
-                Dispatcher.UIThread.RunJobs();
-                window.UpdateLayout();
+                Settle(window);
                 return Drawing.OfWindow(window);
             });
 
@@ -286,7 +286,16 @@ internal static partial class Surfaces
         if (pictures)
         {
             shown = shown with { Servers = [.. shown.Servers.Select((server, number) => server with { GroupIconUrl = SamplePictureAddress(number) })] };
-            window.Pictures = SamplePictures(() => window.Render(shown, does));
+
+            // Fetched before the window is up, and handed over once they are all here. A window that asks for them itself notes
+            // how many it has when it has drawn, not when it asked, so a picture arriving in between is never drawn.
+            var arriving = SamplePictures(() => { });
+
+            foreach (var server in shown.Servers)
+                arriving.For(server.GroupIconUrl);
+
+            WaitForPictures(arriving, shown.Servers.Count);
+            window.Pictures = arriving;
         }
 
         if (height is { } tall)
@@ -300,13 +309,23 @@ internal static partial class Surfaces
             window.SetFeedback(feedback ?? new FeedbackCard(FeedbackState.Idle));
         Dispatcher.UIThread.RunJobs();
 
-        if (window.Pictures is { } arriving)
-            WaitForPictures(arriving, shown.Servers.Count);
-
         if (sidebarRow is not null)
             Press(window, sidebarRow);
 
+        Settle(window);
         return window;
+    }
+
+    /// <summary>
+    /// Lays the window out and lets the screen draw what changed, so the photograph has it. Without the ticks the photograph can
+    /// be a frame behind: a line said in the sidebar, or a group picture that arrived last, was missing from it.
+    /// </summary>
+    private static void Settle(MainWindow window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+        Dispatcher.UIThread.RunJobs();
     }
 
     /// <summary>Presses the button that says <paramref name="label"/>, the way a click does.</summary>

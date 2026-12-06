@@ -100,7 +100,7 @@ internal static class States
             new("uptodate", "Up to date"),
             new("failed", "Could not check"),
             new("downloading", "Downloading"),
-            new("armed", "Restart now asked"),
+            new("armed", "Asks to confirm"),
             new("restarting", "Restarting to update"),
             new("restartfailed", "Could not restart to update"),
         ]),
@@ -127,7 +127,7 @@ internal static class States
         new("restart", "Restart", "Sidebar",
         [
             new("idle", "Restart"),
-            new("armed", "Restart now asked"),
+            new("armed", "Asks to confirm"),
             new("restarting", "Restarting"),
             new("failed", "Could not restart"),
         ]),
