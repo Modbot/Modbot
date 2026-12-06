@@ -1122,6 +1122,47 @@ export type PairedCompanion = {
   ownerRank: number | null
 }
 
+/**
+ * The Companions card on the Health page: every companion that is not removed, with the last
+ * report it sent. The state fields are words the site labels (`lib/companionHealth.ts`).
+ */
+export type CompanionHealthList = {
+  /** The server's clock; ages are worked out against it. */
+  now: string
+  companions: CompanionHealthItem[]
+}
+
+export type CompanionHealthItem = {
+  deviceId: string
+  person: string | null
+  version: string
+  platform: string
+  /** Null when the server has never had a report. */
+  lastHeard: string | null
+  paused: boolean
+  turnedOff: boolean
+  closing: boolean
+  logReading: string | null
+  clips: string | null
+  microphone: string | null
+  microphoneMissing: boolean
+  overlay: string | null
+  liveLink: string | null
+  waiting: number
+  /** When it was found quiet during an event and not heard from since. */
+  quietSince: string | null
+  errors: CompanionHealthLine[]
+}
+
+export type CompanionHealthLine = {
+  at: string
+  level: string
+  area: string
+  what: string
+  kind: string
+  times: number
+}
+
 /** One recorded size per UTC day. `day` is `yyyy-mm-dd`. */
 export type StorageDay = { day: string; bytes: number }
 
@@ -6698,6 +6739,8 @@ export const api = {
   gateHealth: () => request<GateHealth>('/api/health/gate'),
 
   syncHealth: () => request<SyncHealth>('/api/health/sync'),
+
+  companionHealth: () => request<CompanionHealthList>('/api/health/companions'),
 
   discordBotState: () => request<DiscordBotStateView>('/api/health/discord-bot'),
 

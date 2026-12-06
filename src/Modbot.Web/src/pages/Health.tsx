@@ -11,6 +11,18 @@ import { timeOfDay, duration, formatDay, dateTimeWithWeekday } from '@/lib/forma
 import { dateTime } from '@/components/charts/format'
 import { amountText, share } from '@/lib/aiSpend'
 import {
+  CLIPS,
+  companionStanding,
+  companionWord,
+  LEVEL_LABEL,
+  LOG_READING,
+  MICROPHONE,
+  OVERLAY,
+  STANDING_LABEL,
+  type CompanionWord,
+} from '@/lib/companionHealth'
+import { ChevronRight } from 'lucide-react'
+import {
   api,
   ApiError,
   type AiSpendWarning,
@@ -20,6 +32,7 @@ import {
   type CalendarHealth,
   type AiCallsHealth,
   type CaptchaHealth,
+  type CompanionHealthList,
   type DemoStatus,
   type EmailHealth,
   type LogHealth,
@@ -191,6 +204,8 @@ export function Health() {
       {health.logs && <Logs logs={health.logs} />}
 
       {health.captcha && <JoinGateCaptcha captcha={health.captcha} now={health.now} />}
+
+      <Companions now={health.now} />
 
       {health.discordBot && (
         <DiscordBot
@@ -921,6 +936,158 @@ function TwitchCard({ now }: { now: string }) {
         </p>
       ))}
     </Part>
+  )
+}
+
+/** A state word in its label; coloured only when the word is a problem. */
+function CompanionState({ words, word }: { words: Record<string, CompanionWord>; word: string | null }) {
+  const found = companionWord(words, word)
+  if (!found) return <>—</>
+
+  return <span className={found.tone ? TONE[found.tone] : undefined}>{found.label}</span>
+}
+
+/**
+ * Companions: every paired companion and how it says it is doing, one row each, opening to its last
+ * warning and error lines. Read with See Modbot's log, like the rest of the page. A companion that
+ * is paused, turned off, closed or never heard from says so in place of an age, and none of the
+ * four states beside it is coloured then: they are the last it said, not what it is now.
+ */
+function Companions({ now }: { now: string }) {
+  const [list, setList] = useState<CompanionHealthList | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .companionHealth()
+      .then((next) => {
+        if (cancelled) return
+        setList(next)
+        setError(null)
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return
+        setError(
+          e instanceof ApiError && e.status === 403
+            ? "You do not have permission to see Modbot's health."
+            : 'Could not load the companions.',
+        )
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [now])
+
+  if (error) {
+    return (
+      <Part id="companions" title="Companions">
+        <p className="max-w-3xl text-warn">{error}</p>
+      </Part>
+    )
+  }
+
+  if (!list || list.companions.length === 0) return null
+
+  return (
+    <Card id="companions" className="scroll-mt-20">
+      <CardHeader>
+        <CardTitle>Companions</CardTitle>
+      </CardHeader>
+
+      <Table
+        pinFirst
+        head={
+          <>
+            <Th>Person</Th>
+            <Th>Version</Th>
+            <Th>Last heard</Th>
+            <Th>Log</Th>
+            <Th>Clips</Th>
+            <Th>Microphone</Th>
+            <Th>Overlay</Th>
+          </>
+        }
+      >
+        {list.companions.map((c) => {
+          const standing = companionStanding(c)
+          const isOpen = open === c.deviceId && c.errors.length > 0
+          // A state is coloured only while the companion is up and reporting.
+          const live = standing === null
+          const state = (words: Record<string, CompanionWord>, word: string | null) =>
+            live ? <CompanionState words={words} word={word} /> : (companionWord(words, word)?.label ?? '—')
+
+          return (
+            <Fragment key={c.deviceId}>
+              <Tr>
+                <Td className="font-medium">
+                  {c.errors.length > 0 ? (
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpen(isOpen ? null : c.deviceId)}
+                      className="flex max-w-[16rem] cursor-pointer items-center gap-1.5 text-left"
+                    >
+                      <ChevronRight
+                        className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', isOpen && 'rotate-90')}
+                        aria-hidden
+                      />
+                      <span className="truncate" title={c.person ?? undefined}>
+                        {c.person ?? '—'}
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="max-w-[16rem] truncate pl-5" title={c.person ?? undefined}>
+                      {c.person ?? '—'}
+                    </div>
+                  )}
+                </Td>
+                <Td className="font-mono">{c.version}</Td>
+                <Td>
+                  {c.lastHeard ? (
+                    <>
+                      <Ago iso={c.lastHeard} now={list.now} />
+                      {standing && <span className="text-muted-foreground"> · {STANDING_LABEL[standing]}</span>}
+                      {live && c.quietSince && <span className="text-warn"> · Quiet</span>}
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">{STANDING_LABEL.noReport}</span>
+                  )}
+                </Td>
+                <Td>{state(LOG_READING, c.logReading)}</Td>
+                <Td>{state(CLIPS, c.clips)}</Td>
+                <Td>
+                  {state(MICROPHONE, c.microphone)}
+                  {c.microphoneMissing && <span className={live ? 'text-warn' : undefined}> · Not plugged in</span>}
+                </Td>
+                <Td>{state(OVERLAY, c.overlay)}</Td>
+              </Tr>
+              {isOpen && (
+                <tr>
+                  <td colSpan={7} className="p-0">
+                    <ul className="flex flex-col gap-1 px-(--panel-pad) py-2" style={{ fontSize: 'var(--text-small)' }}>
+                      {c.errors.map((line, i) => (
+                        <li key={i} className="flex flex-wrap gap-x-2">
+                          <span className="font-mono whitespace-nowrap text-muted-foreground">{dateTime(line.at)}</span>
+                          <span className={line.level === 'error' ? 'text-destructive' : 'text-warn'}>
+                            {LEVEL_LABEL[line.level] ?? line.level}
+                          </span>
+                          <span className="text-muted-foreground">{line.area}</span>
+                          <span>{line.what}</span>
+                          {line.kind && <span className="font-mono text-muted-foreground">{line.kind}</span>}
+                          {line.times > 1 && <span className="font-mono text-muted-foreground">×{line.times}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </td>
+                </tr>
+              )}
+            </Fragment>
+          )
+        })}
+      </Table>
+    </Card>
   )
 }
 
