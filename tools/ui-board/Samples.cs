@@ -321,6 +321,28 @@ internal static class Samples
         yield return ("person/problem-avatar", open with { Person = person with { AvatarName = "Sample Cat", AvatarListed = true }, CanMarkAvatar = true });
         yield return ("person/notes", open with { Person = person with { NoteCount = 2, Watched = true } });
         yield return ("person/last-action", open with { Person = person with { LastAction = "Ban", LastActionAt = Now.AddDays(-30) } });
+        var accountMade = new DateOnly(2021, 4, 9);
+        yield return ("person/account", open with
+        {
+            Person = person with { AccountMadeOn = accountMade, DiscordLinked = true, EighteenPlusCheckedAt = Now.AddDays(-60) },
+        });
+        yield return ("person/older-names", open with { Person = person with { OlderNames = ["Fenn", "Fennick Old", "Nick"] } });
+        yield return ("person/open-report", open with { Person = person with { OpenReport = true } });
+        yield return ("person/all-lines", open with
+        {
+            Person = person with
+            {
+                NoteCount = 2,
+                Watched = true,
+                LastAction = "Warn",
+                LastActionAt = Now.AddDays(-9),
+                AccountMadeOn = accountMade,
+                DiscordLinked = false,
+                EighteenPlusCheckedAt = Now.AddDays(-60),
+                OlderNames = ["Fenn", "Fennick Old"],
+                OpenReport = true,
+            },
+        });
         yield return ("person/invited", open with { Person = person with { Standing = RosterStanding.Ordinary, Invitation = Invitation.Invited } });
         yield return ("person/asked", open with { Person = person with { Standing = RosterStanding.Ordinary, Invitation = Invitation.AskedToJoin } });
 
