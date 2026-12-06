@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Modbot.Api.Auth;
+using Modbot.Core.Captcha;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Discord;
@@ -107,6 +108,7 @@ public static class DiscordGateSettingsEndpoints
                 [FromServices] IModbotClock clock,
                 [FromServices] IJoinGateActions gate,
                 [FromServices] ISecretProtector protector,
+                [FromServices] CaptchaCheckState captchaCheck,
                 CancellationToken ct) =>
             {
                 ArgumentNullException.ThrowIfNull(body);
@@ -117,7 +119,8 @@ public static class DiscordGateSettingsEndpoints
 
                 // While no pass runs: a pass that started before this save must not go on removing
                 // people under a removal time or a mode that has just changed.
-                return await gate.RunAloneAsync(() => SaveAsync(http, body, mode!, db, clock, protector, ct), ct);
+                return await gate.RunAloneAsync(
+                    () => SaveAsync(http, body, mode!, db, clock, protector, captchaCheck, ct), ct);
             })
             .WithName("SetDiscordGateSettings")
             .WithSummary("Update join gate settings")
@@ -146,6 +149,7 @@ public static class DiscordGateSettingsEndpoints
         ModbotContext db,
         IModbotClock clock,
         ISecretProtector protector,
+        CaptchaCheckState captchaCheck,
         CancellationToken ct)
     {
         var settings = await db.GetSettingsAsync(ct);
@@ -259,6 +263,11 @@ public static class DiscordGateSettingsEndpoints
         await db.SaveChangesAsync(ct);
         await change.RecordAsync(http, ct);
         await transaction.CommitAsync(ct);
+
+        // The keys or the step were saved: what failed before may be put right, and the next answer
+        // says whether it is.
+        if (body.NeedsCaptcha is not null || body.TurnstileSiteKey is not null || newSecret is not null)
+            captchaCheck.Clear();
 
         return Results.Ok(View(settings));
     }

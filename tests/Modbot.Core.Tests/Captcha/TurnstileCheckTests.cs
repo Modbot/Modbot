@@ -40,11 +40,8 @@ public class TurnstileCheckTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.OK, """{"success":false,"error-codes":["missing-input-secret"]}""")]
-    [InlineData(HttpStatusCode.OK, """{"success":false,"error-codes":["invalid-input-secret"]}""")]
     [InlineData(HttpStatusCode.OK, """{"success":false,"error-codes":["bad-request"]}""")]
     [InlineData(HttpStatusCode.OK, """{"success":false,"error-codes":["internal-error"]}""")]
-    [InlineData(HttpStatusCode.OK, """{"success":false,"error-codes":["invalid-input-secret","invalid-input-response"]}""")]
     [InlineData(HttpStatusCode.OK, """{"success":false,"error-codes":[]}""")]
     [InlineData(HttpStatusCode.OK, """{"success":false,"error-codes":["something-new"]}""")]
     [InlineData(HttpStatusCode.OK, """{}""")]
@@ -58,6 +55,18 @@ public class TurnstileCheckTests
         Assert.Equal(CaptchaResult.CheckFailed, await Check(cloudflare).CheckAsync(Secret, "the-token", Ct));
 
         // One request and no second try, a 429 included.
+        Assert.Equal(1, cloudflare.Requests);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, """{"success":false,"error-codes":["missing-input-secret"]}""")]
+    [InlineData(HttpStatusCode.OK, """{"success":false,"error-codes":["invalid-input-secret","invalid-input-response"]}""")]
+    [InlineData(HttpStatusCode.BadRequest, """{"success":false,"error-codes":["invalid-input-secret"]}""")]
+    public async Task ARefusedSecretKeyIsSaidApart(HttpStatusCode status, string body)
+    {
+        var cloudflare = new FakeCloudflare(status, body);
+
+        Assert.Equal(CaptchaResult.KeysRefused, await Check(cloudflare).CheckAsync(Secret, "the-token", Ct));
         Assert.Equal(1, cloudflare.Requests);
     }
 
@@ -81,7 +90,7 @@ public class TurnstileCheckTests
         Assert.Equal(
             CaptchaResult.BadToken,
             await check.CheckAsync(Secret, new string('a', TurnstileCheck.MaxTokenLength + 1), Ct));
-        Assert.Equal(CaptchaResult.CheckFailed, await check.CheckAsync("", "the-token", Ct));
+        Assert.Equal(CaptchaResult.KeysRefused, await check.CheckAsync("", "the-token", Ct));
         Assert.Equal(0, cloudflare.Requests);
     }
 

@@ -35,10 +35,13 @@ public sealed class TurnstileCheck(IHttpClientFactory clients, ILogger<Turnstile
     private static readonly string[] CheckErrors =
         ["missing-input-secret", "invalid-input-secret", "bad-request", "internal-error"];
 
+    /// <summary>Those of <see cref="CheckErrors"/> that say the secret key itself is refused.</summary>
+    private static readonly string[] SecretErrors = ["missing-input-secret", "invalid-input-secret"];
+
     public async Task<CaptchaResult> CheckAsync(string secret, string token, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(secret))
-            return CaptchaResult.CheckFailed;
+            return CaptchaResult.KeysRefused;
 
         if (string.IsNullOrWhiteSpace(token) || token.Length > MaxTokenLength)
             return CaptchaResult.BadToken;
@@ -54,13 +57,14 @@ public sealed class TurnstileCheck(IHttpClientFactory clients, ILogger<Turnstile
 
             using var response = await client.PostAsync(new Uri(Address), form, ct);
 
-            if (!response.IsSuccessStatusCode)
-            {
-                log.LogWarning("Turnstile check failed: Cloudflare answered {Status}.", (int)response.StatusCode);
-                return CaptchaResult.CheckFailed;
-            }
+            var result = Read(await response.Content.ReadAsStringAsync(ct));
 
-            return Read(await response.Content.ReadAsStringAsync(ct));
+            if (response.IsSuccessStatusCode)
+                return result;
+
+            // A refused secret comes with status 400, so the body is read before the status counts.
+            log.LogWarning("Turnstile check failed: Cloudflare answered {Status}.", (int)response.StatusCode);
+            return result == CaptchaResult.KeysRefused ? result : CaptchaResult.CheckFailed;
         }
         catch (HttpRequestException e)
         {
@@ -116,7 +120,7 @@ public sealed class TurnstileCheck(IHttpClientFactory clients, ILogger<Turnstile
         // Only the codes Cloudflare documents go in the log, never whatever else came back.
         log.LogWarning(
             "Turnstile check failed: Cloudflare said {Codes}.", string.Join(", ", codes.Intersect(CheckErrors)));
-        return CaptchaResult.CheckFailed;
+        return codes.Intersect(SecretErrors).Any() ? CaptchaResult.KeysRefused : CaptchaResult.CheckFailed;
     }
 }
 

@@ -10,10 +10,16 @@ public enum CaptchaResult
     BadToken,
 
     /// <summary>
-    /// The check itself did not work: the provider could not be reached, did not give an answer that
-    /// can be read, or refused the keys. Not the person's fault.
+    /// The check itself did not work: the provider could not be reached or did not give an answer
+    /// that can be read. Not the person's fault.
     /// </summary>
     CheckFailed,
+
+    /// <summary>
+    /// The check cannot work with the secret key as saved: there is none that can be read, or the
+    /// provider refused it. Trying later does not help; somebody has to save the keys again.
+    /// </summary>
+    KeysRefused,
 }
 
 /// <summary>

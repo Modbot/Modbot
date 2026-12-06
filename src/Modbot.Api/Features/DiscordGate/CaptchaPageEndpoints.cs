@@ -149,12 +149,12 @@ public static class CaptchaPageEndpoints
 
                 var secret = Unprotect(protector, gate.SecretEncrypted);
                 var result = secret is null
-                    ? CaptchaResult.CheckFailed
+                    ? CaptchaResult.KeysRefused
                     : await check.CheckAsync(secret, body.Token, ct);
 
                 checkState.Report(result, clock.UtcNow);
 
-                if (result == CaptchaResult.CheckFailed)
+                if (result is CaptchaResult.CheckFailed or CaptchaResult.KeysRefused)
                     return View(CaptchaPageStates.CheckNotWorking);
 
                 // One caller only gets a true here, however many send the same ticket at once.

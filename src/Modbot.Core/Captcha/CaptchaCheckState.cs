@@ -6,9 +6,10 @@ namespace Modbot.Core.Captcha;
 /// (captcha-on-join research §3).
 /// </summary>
 /// <remarks>
-/// Kept in memory, one for the process. A failure is remembered until a later check works, or for
-/// <see cref="FailureHolds"/> when nobody tries again: otherwise an outage nobody came back after
-/// would stop time for good.
+/// Kept in memory, one for the process. A failure is remembered until a later check works, until the
+/// captcha's settings are saved, or for <see cref="FailureHolds"/> when nobody tries again: otherwise
+/// an outage nobody came back after would stop time for good. A refused secret key does not pass by
+/// itself, so that one is not forgotten with time.
 /// </remarks>
 public sealed class CaptchaCheckState
 {
@@ -17,6 +18,7 @@ public sealed class CaptchaCheckState
 
     private readonly Lock _gate = new();
     private DateTimeOffset? _lastFailureAt;
+    private bool _keysRefused;
 
     /// <summary>When the check last failed, or null once a later one worked.</summary>
     public DateTimeOffset? LastFailureAt
@@ -32,9 +34,35 @@ public sealed class CaptchaCheckState
     public void Report(CaptchaResult result, DateTimeOffset now)
     {
         lock (_gate)
-            _lastFailureAt = result == CaptchaResult.CheckFailed ? now : null;
+        {
+            if (result is CaptchaResult.CheckFailed or CaptchaResult.KeysRefused)
+            {
+                _lastFailureAt = now;
+
+                // A later failure of another kind says nothing about the key: it stays refused.
+                _keysRefused |= result == CaptchaResult.KeysRefused;
+            }
+            else
+            {
+                _lastFailureAt = null;
+                _keysRefused = false;
+            }
+        }
+    }
+
+    /// <summary>Forgets a failure: the captcha's settings were saved, so what failed may be gone.</summary>
+    public void Clear()
+    {
+        lock (_gate)
+        {
+            _lastFailureAt = null;
+            _keysRefused = false;
+        }
     }
 
     public bool IsFailing(DateTimeOffset now)
-        => LastFailureAt is { } at && now - at < FailureHolds;
+    {
+        lock (_gate)
+            return _lastFailureAt is { } at && (_keysRefused || now - at < FailureHolds);
+    }
 }

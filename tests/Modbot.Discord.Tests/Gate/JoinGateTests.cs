@@ -973,6 +973,27 @@ public class JoinGateTests
         Assert.Equal(5, (await EntryAsync(services, "4005")).MinutesCounted);
     }
 
+    [Fact]
+    public async Task ARefusedSecretKey_KeepsTimeFromCounting_UntilTheSettingsAreSaved()
+    {
+        await using var services = await SetUpAsync(_db, removeAfter: 30, more: AsksForCaptcha);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "4007");
+        var check = services.Provider.GetRequiredService<CaptchaCheckState>();
+        check.Report(CaptchaResult.KeysRefused, services.Clock.UtcNow);
+        check.Report(CaptchaResult.CheckFailed, services.Clock.UtcNow);
+
+        services.Clock.Advance(TimeSpan.FromHours(2));
+        await MinutesAsync(services, gateway, 5);
+
+        Assert.Equal(0, (await EntryAsync(services, "4007")).MinutesCounted);
+
+        check.Clear();
+        await MinutesAsync(services, gateway, 5);
+
+        Assert.Equal(5, (await EntryAsync(services, "4007")).MinutesCounted);
+    }
+
     [Theory]
     [InlineData(CaptchaResult.Passed)]
     [InlineData(CaptchaResult.BadToken)]
