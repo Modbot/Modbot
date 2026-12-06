@@ -98,8 +98,8 @@ two requests at the same instant can both pass, so Modbot must mark the row done
 ## 3. The flow
 
 1. Join. The gate makes a row and sends the DM with **Get in** (as today; since 2026-12-05 paced,
-   and a DM that fails for any reason gets the mention, closing gaps 1 and 2 of section 4). DMs
-   closed: one mention in the gate channel. The channel's standing **Get in** button works either way.
+   and a DM that fails for any reason, closed DMs included, gets one mention in the gate channel,
+   closing gaps 1 and 2 of section 4). The channel's standing **Get in** button works either way.
 2. **Get in** answers privately: Rules, and now **Captcha: Not done**, with a link button.
 3. The link holds a random one-person ticket: stored hashed, tied to this gate row, 15 minutes,
    single use. A new press makes a new one and ends the old one. The ticket is only ever in the

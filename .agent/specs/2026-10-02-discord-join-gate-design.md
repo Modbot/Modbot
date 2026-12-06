@@ -150,7 +150,8 @@ step. A server that is not set up for linking cannot save the link step.
   when they have done every step and, live, accepted Discord's rules (the stored list was behind:
   the row stays open, marked as through the rules, and the next pass gives the role). The At the
   gate list's earliest removal follows the same rules: never sooner than the warning window after
-  a warning that reached them, and empty in Watch only and when removal is Never. This
+  a warning that reached them, and empty in Watch only, when removal is Never, and while a
+  welcome is still waiting to be sent. This
   is also why removals need not wait for the member list to be read again after a restart: the
   stored list is never what a kick is decided on.
 - **Discord refuses a kick** (they outrank the bot, or Kick Members is missing): the row closes as
