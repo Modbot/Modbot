@@ -5264,14 +5264,6 @@ export type WebhookDeliveryView = {
   outcome: 'delivered' | 'retrying' | 'skipped'
 }
 
-/**
- * A non-2xx response, carrying whatever the server said about it.
- *
- * `diagnosis` is populated when the body is a ConnectionDiagnosis -- the VRChat and group steps
- * answer 422 with one, and the difference between "a proxy fixes this" and "a proxy cannot
- * possibly fix this" is the whole point of the connection step, so it must not be flattened into
- * a string on the way through.
- */
 /** What `/api/captcha` answers. The names and the site key come only with `open`, when the ticket is read. */
 export interface CaptchaPageView {
   state: string
@@ -5280,6 +5272,14 @@ export interface CaptchaPageView {
   siteKey: string | null
 }
 
+/**
+ * A non-2xx response, carrying whatever the server said about it.
+ *
+ * `diagnosis` is populated when the body is a ConnectionDiagnosis -- the VRChat and group steps
+ * answer 422 with one, and the difference between "a proxy fixes this" and "a proxy cannot
+ * possibly fix this" is the whole point of the connection step, so it must not be flattened into
+ * a string on the way through.
+ */
 export class ApiError extends Error {
   readonly status: number
   readonly diagnosis: ConnectionDiagnosis | null
