@@ -342,6 +342,12 @@ public class CalendarEvent
     public string GoogleShowAs { get; set; } = Modbot.Core.Calendar.CalendarGoogleColours.Free;
 
     /// <summary>
+    /// Whether the event goes on the Twitch schedule of the channel in Settings → Twitch (Twitch
+    /// schedule plan §4.3). An event visible only to the group's members never goes, ticked or not.
+    /// </summary>
+    public bool PublishToTwitch { get; set; }
+
+    /// <summary>
     /// Whether each date of the event gets its own post on the Bluesky account in Settings →
     /// Bluesky, sent <see cref="BlueskyPostBeforeMinutes"/> before the date starts (added 2026-10-14).
     /// </summary>
@@ -563,6 +569,62 @@ public static class CalendarPlaces
     /// <see cref="Post"/> rows of kind <see cref="PostKinds.EventDate"/>, never place rows.
     /// </summary>
     public const string Bluesky = "bluesky";
+
+    /// <summary>
+    /// The event on the Twitch schedule of the channel in Settings (Twitch schedule plan §4.7). One summary
+    /// row per event (<see cref="CalendarEventPlace.State"/> Published, Failed or Waiting), so Open, Health
+    /// and the details screen read it as they read every place; the entries themselves, an event having many,
+    /// are <see cref="CalendarTwitchEntryRow"/> rows.
+    /// </summary>
+    public const string TwitchSchedule = "twitchSchedule";
+}
+
+/// <summary>
+/// One entry Modbot put on the Twitch schedule for an event, and what was last written there. The table is
+/// <c>calendar_twitch_entry</c> (Twitch schedule plan §4.7). An event has many: a weekly entry for each day of
+/// the week it repeats on, or a single entry for each date in the next 28 days.
+/// </summary>
+/// <remarks>
+/// An entry is written only when what it should say differs from <see cref="SentMarker"/>, as a place is
+/// (<see cref="CalendarEventPlace.SentFingerprint"/>). A row is kept after its entry is deleted from Twitch,
+/// with <see cref="RemovedAt"/> set, so the loop never makes it again by accident and Delete Modbot's entries
+/// from Twitch knows what it already took off.
+/// </remarks>
+public class CalendarTwitchEntryRow
+{
+    public Guid EventId { get; set; }
+
+    /// <summary>
+    /// What the entry is known by (<see cref="Modbot.Core.Calendar.CalendarTwitchBody.Slot"/>): a weekly
+    /// entry's day and time of the week, or a single entry's planned start.
+    /// </summary>
+    public string Slot { get; set; } = string.Empty;
+
+    /// <summary>A single entry's date, as the event's repeat plans it. Null for a weekly entry, whose day is in its slot.</summary>
+    public DateTimeOffset? PlannedStartsAt { get; set; }
+
+    public Modbot.Core.Calendar.CalendarTwitchEntryKind Kind { get; set; }
+
+    /// <summary>Twitch's id of the entry (a segment), once Twitch has made it. Null until then.</summary>
+    public string? TwitchId { get; set; }
+
+    /// <summary>One of <see cref="CalendarPlaceStates"/>.</summary>
+    public string State { get; set; } = CalendarPlaceStates.Waiting;
+
+    /// <summary>A hash of what was last written successfully, or found already there.</summary>
+    public string? SentMarker { get; set; }
+
+    /// <summary>A hash of what Twitch last refused. Not sent again until it changes.</summary>
+    public string? FailedMarker { get; set; }
+
+    public string? Error { get; set; }
+
+    public DateTimeOffset? ErrorAt { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>When the entry was deleted from Twitch, or found already gone. Null while it is there.</summary>
+    public DateTimeOffset? RemovedAt { get; set; }
 }
 
 /// <summary>

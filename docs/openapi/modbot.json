@@ -9144,7 +9144,7 @@
           "Settings"
         ],
         "summary": "Update Twitch settings",
-        "description": "Save the Twitch app's client id and secret, the channel, whether the poll is on, or the \"We're live on Twitch\" post's template, timings and sites, or any of them. The secret is kept encrypted. Saving the app or the channel clears what the last Check found. The poll on needs a Check that passed. A refusal (400) lists everything wrong at once, in `problems`.\n\nNeeds the `ManageSettings` permission.",
+        "description": "Save the Twitch app's client id and secret, the channel, whether the poll is on, or the \"We're live on Twitch\" post's template, timings and sites, or any of them. The secret is kept encrypted. Saving the app or the channel clears what the last Check found. The poll on needs a Check that passed. Keep Twitch schedule updated on needs a Check that passed and the owner signed in; the schedule's category is saved with it. A refusal (400) lists everything wrong at once, in `problems`.\n\nNeeds the `ManageSettings` permission.",
         "operationId": "SetTwitchSettings",
         "requestBody": {
           "content": {
@@ -9212,7 +9212,7 @@
           "Settings"
         ],
         "summary": "Forget Twitch settings",
-        "description": "Remove the client id, the secret, the channel and what Check found, and turn the poll off. The post's template, timings and sites are kept.\n\nNeeds the `ManageSettings` permission.",
+        "description": "Remove the client id, the secret, the channel and what Check found, and turn the poll and Keep Twitch schedule updated off. The post's template, timings and sites are kept.\n\nNeeds the `ManageSettings` permission.",
         "operationId": "ForgetTwitchSettings",
         "responses": {
           "200": {
@@ -9221,6 +9221,66 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TwitchSettingsView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/twitch/remove-entries": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Delete Modbot's entries from Twitch",
+        "description": "Turn Keep Twitch schedule updated off and delete every entry Modbot put on the channel's schedule, through the sending loop, a few each pass. Entries the channel's owner made are left alone. The events stay ticked in Modbot. Needs a Check that passed and the owner signed in.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "RemoveModbotEntriesFromTwitch",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwitchSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -48583,6 +48643,12 @@
               "null",
               "string"
             ]
+          },
+          "publishToTwitch": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -49098,6 +49164,10 @@
           "googleShowAs": {
             "type": "string",
             "default": "free"
+          },
+          "publishToTwitch": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -49808,6 +49878,10 @@
           "bluesky": {
             "type": "boolean",
             "default": false
+          },
+          "twitch": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -50438,6 +50512,12 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "publishToTwitch": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }
@@ -74363,6 +74443,24 @@
                 "$ref": "#/components/schemas/TwitchPostPlaces"
               }
             ]
+          },
+          "scheduleOn": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "scheduleCategoryId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scheduleCategoryName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -74487,6 +74585,30 @@
             "items": {
               "$ref": "#/components/schemas/PostRoleChoice"
             }
+          },
+          "scheduleOn": {
+            "type": "boolean",
+            "default": false
+          },
+          "scheduleRemoving": {
+            "type": "boolean",
+            "default": false
+          },
+          "canSchedule": {
+            "type": "boolean",
+            "default": false
+          },
+          "scheduleCategoryId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scheduleCategoryName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

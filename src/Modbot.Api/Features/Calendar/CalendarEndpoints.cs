@@ -255,10 +255,16 @@ public static class CalendarEndpoints
 
                 // Google Calendar starts ticked once it is set up, for an event everyone may see
                 // (Google Calendar design decision 6), unless the form says otherwise.
-                if (body.PublishToGoogle is null)
+                // The Twitch schedule does the same (Twitch schedule plan, owner's answer Q3 A).
+                if (body.PublishToGoogle is null || body.PublishToTwitch is null)
                 {
                     var settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct);
-                    calendarEvent.PublishToGoogle = settings is not null && CalendarGoogle.TicksByDefault(settings, calendarEvent);
+
+                    if (body.PublishToGoogle is null)
+                        calendarEvent.PublishToGoogle = settings is not null && CalendarGoogle.TicksByDefault(settings, calendarEvent);
+
+                    if (body.PublishToTwitch is null)
+                        calendarEvent.PublishToTwitch = settings is not null && CalendarTwitch.TicksByDefault(settings, calendarEvent);
                 }
 
                 calendarEvent.State = body.Draft ? CalendarEventStates.Draft : CalendarEventStates.Scheduled;
@@ -2471,6 +2477,7 @@ public static class CalendarEndpoints
         target.PublishToVRChat = body.PublishToVRChat;
         target.PublishToDiscord = body.PublishToDiscord;
         target.PublishToGoogle = body.PublishToGoogle ?? target.PublishToGoogle;
+        target.PublishToTwitch = body.PublishToTwitch ?? target.PublishToTwitch;
         target.GoogleColour = googleColour;
         target.GoogleShowAs = googleShowAs;
         target.PublishToBluesky = body.PublishToBluesky ?? target.PublishToBluesky;
@@ -2780,7 +2787,8 @@ public static class CalendarEndpoints
                     ? new CalendarBlueskyGifChoice(blueskyGif.Url, blueskyGif.Alt)
                     : null,
                 CalendarGoogleColours.ColourOf(e.GoogleColour),
-                e.GoogleShowAs);
+                e.GoogleShowAs,
+                e.PublishToTwitch);
         })];
     }
 

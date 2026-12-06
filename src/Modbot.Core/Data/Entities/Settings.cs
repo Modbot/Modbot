@@ -441,6 +441,26 @@ public class Settings
     /// </summary>
     public string? TwitchSignInPendingEncrypted { get; set; }
 
+    /// <summary>
+    /// Whether calendar events are put on the Twitch schedule (Twitch schedule plan §4.3). Keep Twitch
+    /// schedule updated: off until turned on after a Check that passed with the owner signed in; off
+    /// leaves what is on Twitch as it is.
+    /// </summary>
+    public bool TwitchScheduleOn { get; set; }
+
+    /// <summary>
+    /// Every entry Modbot put on the Twitch schedule is being deleted, a few at a time, by the sending
+    /// loop (Delete Modbot's entries from Twitch). Turned off by the loop once none is left. Keep Twitch
+    /// schedule updated is off while this is on.
+    /// </summary>
+    public bool TwitchScheduleRemoving { get; set; }
+
+    /// <summary>Twitch's id of the category every entry carries, or null for none.</summary>
+    public string? TwitchScheduleCategoryId { get; set; }
+
+    /// <summary>The category's name as Twitch gave it, shown where it is chosen. Null when no category is set.</summary>
+    public string? TwitchScheduleCategoryName { get; set; }
+
     // --- Weekly spotlight (spotlight design, 2026-10-13) ---
 
     /// <summary>Whether Modbot makes a spotlight draft each week. Off to start.</summary>

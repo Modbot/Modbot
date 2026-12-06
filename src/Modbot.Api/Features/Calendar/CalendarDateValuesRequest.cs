@@ -82,7 +82,8 @@ internal static class CalendarDateValuesRequest
             BlueskyVideo: e.BlueskyVideo is { } video ? new CalendarBlueskyVideoChoice(video.VideoId, video.Url, video.Alt) : null,
             BlueskyGif: e.BlueskyGif is { } gif ? new CalendarBlueskyGifChoice(gif.Url, gif.Alt) : null,
             GoogleColour: CalendarGoogleColours.ColourOf(e.GoogleColour),
-            GoogleShowAs: e.GoogleShowAs);
+            GoogleShowAs: e.GoogleShowAs,
+            PublishToTwitch: series.PublishToTwitch);
     }
 
     /// <summary>
@@ -119,6 +120,7 @@ internal static class CalendarDateValuesRequest
             PublishToDiscord = series.PublishToDiscord,
             PostToChannel = series.PostToChannel,
             PublishToGoogle = series.PublishToGoogle,
+            PublishToTwitch = series.PublishToTwitch,
             PublishToBluesky = series.PublishToBluesky,
 
             // Null keeps the event's categories: nothing to check for a date.

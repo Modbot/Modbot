@@ -445,6 +445,9 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
     /// <summary>The dates whose channel post has pinged the event's role (calendar design §3.3.1).</summary>
     public DbSet<CalendarRolePing> CalendarRolePings => Set<CalendarRolePing>();
 
+    /// <summary>The entries Modbot put on the Twitch schedule, an event having many (Twitch schedule plan §4.7).</summary>
+    public DbSet<CalendarTwitchEntryRow> CalendarTwitchEntries => Set<CalendarTwitchEntryRow>();
+
     /// <summary>One row per occurrence whose instance Modbot tried to open (calendar design §4).</summary>
     public DbSet<CalendarOpening> CalendarOpenings => Set<CalendarOpening>();
 
@@ -3465,6 +3468,36 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             // The Discord loop's question every pass: which cards still up are due to come down.
             entity.HasIndex(e => e.EndsAt)
                 .HasDatabaseName("ix_calendar_old_post_up")
+                .HasFilter("removed_at IS NULL");
+
+            entity.HasOne<CalendarEvent>()
+                .WithMany()
+                .HasForeignKey(e => e.EventId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // The entries on the Twitch schedule: one row per weekly day or single date, kept after the entry is
+        // deleted from Twitch (removed_at). Written as lower case words ("single", "weekly").
+        builder.Entity<CalendarTwitchEntryRow>(entity =>
+        {
+            entity.ToTable("calendar_twitch_entry");
+            entity.HasKey(e => new { e.EventId, e.Slot });
+
+            entity.Property(e => e.Slot).HasMaxLength(64);
+            entity.Property(e => e.Kind)
+                .HasMaxLength(16)
+                .HasConversion(
+                    v => v.ToString().ToLowerInvariant(),
+                    s => Enum.Parse<Modbot.Core.Calendar.CalendarTwitchEntryKind>(s, true));
+            entity.Property(e => e.TwitchId).HasColumnType("text");
+            entity.Property(e => e.State).HasMaxLength(16);
+            entity.Property(e => e.SentMarker).HasMaxLength(64);
+            entity.Property(e => e.FailedMarker).HasMaxLength(64);
+            entity.Property(e => e.Error).HasMaxLength(1024);
+
+            // Delete Modbot's entries from Twitch asks every entry still there, across events.
+            entity.HasIndex(e => e.UpdatedAt)
+                .HasDatabaseName("ix_calendar_twitch_entry_up")
                 .HasFilter("removed_at IS NULL");
 
             entity.HasOne<CalendarEvent>()
