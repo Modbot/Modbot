@@ -1247,8 +1247,8 @@ public sealed partial class OverlayView
         if (hereBefore)
             lines.Children.Add(Text(ListFiltering.HereBeforeYouLabel, T.Density.TextSmall, T.TextDimBrush));
 
-        // What the server holds about them, a label and a value each, three short lines at most to
-        // keep the card short. Whatever it did not send, or has nothing on, is left out.
+        // What the server holds about them, a label and a value each, seven short lines at most, and a card taller than the room
+        // scrolls (PersonPanel). Whatever it did not send, or has nothing on, is left out.
         foreach (var line in PersonDetailLines(person))
             lines.Children.Add(Text(line, T.Density.TextSmall, T.TextDimBrush));
 
@@ -1295,13 +1295,36 @@ public sealed partial class OverlayView
     }
 
     /// <summary>
-    /// The lines under a person card's name for what the server knows of them: "Seen 12 · First seen
-    /// 2026-03-02", "Notes 2 · Watched", "Last action Ban · 2026-11-10". A part the server did not send
-    /// (an older server) or has nothing on (nobody saw them arrive, no notes, no action, not watched)
-    /// is left out, and a line with no part is left out with it.
+    /// The lines under a person card's name for what the server knows of them: "VRChat account made
+    /// 2021-04-09", "Discord linked · 18+ checked 2026-01-02", "Was called Old Name", "Open report", "Seen 12 ·
+    /// First seen 2026-03-02", "Notes 2 · Watched", "Last action Ban · 2026-11-10". A part the server did not
+    /// send (an older server, or a moderator who may not read it) or has nothing on (nobody saw them arrive, no
+    /// notes, no action, not watched, no report) is left out, and a line with no part is left out with it. An
+    /// open report says that one is waiting and never who made it: the server does not send that.
     /// </summary>
     public static IReadOnlyList<string> PersonDetailLines(UserSummary person)
     {
+        List<string?> made =
+        [
+            person.AccountMadeOn is { } madeOn ? "VRChat account made " + madeOn.ToString("yyyy-MM-dd") : null,
+        ];
+
+        List<string?> accounts =
+        [
+            person.DiscordLinked switch { true => "Discord linked", false => "Discord not linked", null => null },
+            person.EighteenPlusCheckedAt is { } checkedAt ? "18+ checked " + checkedAt.ToString("yyyy-MM-dd") : null,
+        ];
+
+        List<string?> names =
+        [
+            person.OlderNames is { Count: > 0 } older ? "Was called " + string.Join(", ", older) : null,
+        ];
+
+        List<string?> report =
+        [
+            person.OpenReport == true ? "Open report" : null,
+        ];
+
         List<string?> seen =
         [
             person.TimesSeen is > 0 ? $"Seen {person.TimesSeen}" : null,
@@ -1323,7 +1346,7 @@ public sealed partial class OverlayView
 
         return
         [
-            .. new[] { seen, standing, action }
+            .. new[] { made, accounts, names, report, seen, standing, action }
                 .Select(parts => string.Join(" · ", parts.Where(p => p is not null)))
                 .Where(line => line.Length > 0),
         ];

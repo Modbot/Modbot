@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Modbot.Analytics.Facts;
 using Modbot.Api.Features.Companion.Alerts;
 using Modbot.Api.Features.Companion.Context;
@@ -881,6 +882,177 @@ public class OverlayReadTests
             Assert.Null(s.LastActionAt);
             Assert.NotEqual(true, s.Watched);
         }
+    }
+
+    private const ModbotPermissions ReadsPeople =
+        ModbotPermissions.PairCompanion | ModbotPermissions.ViewProfile | ModbotPermissions.ViewReports;
+
+    /// <summary>A device paired to an owner holding exactly these permissions.</summary>
+    private static async Task<string> PairOwnedAsync(CompanionApiTestHost host, ModbotPermissions permissions, CancellationToken ct)
+    {
+        var owner = await host.CreateOwnerAsync(permissions, ct);
+        var (token, _) = await host.PairDeviceToAsync(owner.Id, ct);
+        return token;
+    }
+
+    /// <summary>The account, link, name changes and report the person card's extra lines come from.</summary>
+    private static async Task SeedPersonCardAsync(
+        CompanionApiTestHost host, string reportState, CancellationToken ct)
+    {
+        using var scope = host.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+
+        database.VRChatUsers.Add(new VRChatUser
+        {
+            UserId = "usr_card",
+            DisplayName = "Rin",
+            DateJoined = new DateOnly(2021, 4, 9),
+            Is18PlusVerified = true,
+            Is18PlusVerifiedAt = Noon.AddDays(-40),
+            FirstSeenAt = Noon.AddDays(-30),
+            LastSeenAt = Noon,
+            LastRefreshedAt = Noon,
+        });
+        database.DiscordAccountLinks.Add(new DiscordAccountLink
+        {
+            DiscordUserId = "7001",
+            DiscordUsername = "rin",
+            VRChatUserId = "usr_card",
+            LinkedAt = Noon.AddDays(-20),
+        });
+        database.MemberReports.Add(new MemberReport
+        {
+            ReporterDiscordId = "7002",
+            ReporterName = "Quillfeather",
+            ReportedDiscordId = "7001",
+            ReportedVRChatUserId = "usr_card",
+            Text = "they were rude",
+            State = reportState,
+            CreatedAt = Noon.AddDays(-1),
+            ClosedAt = reportState == MemberReportStates.Closed ? Noon : null,
+            ClosedByUsername = reportState == MemberReportStates.Closed ? "alice" : null,
+        });
+        await database.SaveChangesAsync(ct);
+
+        await WriteAsync(
+            host,
+            new FactRecord
+            {
+                Type = FactType.UserProfileFirstSeen,
+                OccurredAt = Noon.AddDays(-30),
+                SubjectPlatform = FactPlatform.VRChat,
+                SubjectId = "usr_card",
+                Source = FactSource.SyncDiff,
+                Data = new JsonObject { ["baseline"] = new JsonObject { ["displayName"] = "Neo" } },
+            },
+            new FactRecord
+            {
+                Type = FactType.UserProfileChanged,
+                OccurredAt = Noon.AddDays(-10),
+                OccurredBefore = Noon.AddDays(-9),
+                SubjectPlatform = FactPlatform.VRChat,
+                SubjectId = "usr_card",
+                Source = FactSource.SyncDiff,
+                Data = new JsonObject
+                {
+                    ["changed"] = new JsonObject
+                    {
+                        ["displayName"] = new JsonObject { ["old"] = "Trinity", ["new"] = "Rin" },
+                    },
+                },
+            });
+    }
+
+    [Fact]
+    public async Task APersonCardCarriesTheAccountDateDiscordLinkEighteenPlusDateOlderNamesAndAnOpenReport()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedPersonCardAsync(host, MemberReportStates.Open, ct);
+        var token = await PairOwnedAsync(host, ReadsPeople, ct);
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_card", ct);
+
+        Assert.Equal(new DateOnly(2021, 4, 9), summary.AccountMadeOn);
+        Assert.True(summary.DiscordLinked);
+        Assert.Equal(Noon.AddDays(-40), summary.EighteenPlusCheckedAt);
+        Assert.Equal(["Trinity", "Neo"], summary.OlderNames);
+        Assert.True(summary.OpenReport);
+    }
+
+    [Fact]
+    public async Task AClosedReportGivesNoOpenReportLine()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedPersonCardAsync(host, MemberReportStates.Closed, ct);
+        var token = await PairOwnedAsync(host, ReadsPeople, ct);
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_card", ct);
+
+        Assert.Null(summary.OpenReport);
+    }
+
+    [Fact]
+    public async Task APersonCardHoldsBackWhatTheOwnerMayNotRead()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedPersonCardAsync(host, MemberReportStates.Open, ct);
+        var plain = await PairOwnedAsync(host, ModbotPermissions.PairCompanion, ct);
+        var profilesOnly = await PairOwnedAsync(host, ModbotPermissions.PairCompanion | ModbotPermissions.ViewProfile, ct);
+
+        var withNothing = await GetAsync<UserSummaryDto>(host, plain, "/api/v1/companion/user/usr_card", ct);
+        var withProfiles = await GetAsync<UserSummaryDto>(host, profilesOnly, "/api/v1/companion/user/usr_card", ct);
+
+        // The account date and the 18+ date carry no link or report, so they are not held back.
+        Assert.Null(withNothing.DiscordLinked);
+        Assert.Null(withNothing.OlderNames);
+        Assert.Null(withNothing.OpenReport);
+
+        Assert.True(withProfiles.DiscordLinked);
+        Assert.Equal(["Trinity", "Neo"], withProfiles.OlderNames);
+        Assert.Null(withProfiles.OpenReport);
+    }
+
+    [Fact]
+    public async Task APersonCardNeverCarriesWhoMadeTheReport()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedPersonCardAsync(host, MemberReportStates.Open, ct);
+        var token = await PairOwnedAsync(host, ReadsPeople, ct);
+
+        var response = await host.Client.SendAsync(
+            host.WithToken(HttpMethod.Get, "/api/v1/companion/user/usr_card", token), ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        Assert.Contains("\"openReport\":true", body);
+        Assert.DoesNotContain("Quillfeather", body);
+        Assert.DoesNotContain("7002", body);
+        Assert.DoesNotContain("they were rude", body);
+    }
+
+    [Fact]
+    public async Task APersonCardWithNothingExtraLeavesTheNewLinesOut()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await WriteAsync(host, Fact(FactType.MemberJoined, "usr_plain", Noon.AddDays(-25), "Rin", instance: null));
+        var token = await PairOwnedAsync(host, ReadsPeople, ct);
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_plain", ct);
+
+        Assert.Null(summary.AccountMadeOn);
+        Assert.Equal(false, summary.DiscordLinked);
+        Assert.Null(summary.EighteenPlusCheckedAt);
+        Assert.Null(summary.OlderNames);
+        Assert.Null(summary.OpenReport);
     }
 
     [Fact]

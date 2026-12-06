@@ -461,10 +461,17 @@ public class OverlayPageTests
         int? noteCount = null,
         string? lastAction = null,
         DateTimeOffset? lastActionAt = null,
-        bool? watched = null) =>
+        bool? watched = null,
+        DateOnly? accountMadeOn = null,
+        bool? discordLinked = null,
+        DateTimeOffset? eighteenPlusCheckedAt = null,
+        IReadOnlyList<string>? olderNames = null,
+        bool? openReport = null) =>
         new("usr_rin", "Rin", RosterStanding.Flagged, 2, null, [], [],
             TimesSeen: timesSeen, FirstSeenAt: firstSeenAt, NoteCount: noteCount,
-            LastAction: lastAction, LastActionAt: lastActionAt, Watched: watched);
+            LastAction: lastAction, LastActionAt: lastActionAt, Watched: watched,
+            AccountMadeOn: accountMadeOn, DiscordLinked: discordLinked,
+            EighteenPlusCheckedAt: eighteenPlusCheckedAt, OlderNames: olderNames, OpenReport: openReport);
 
     /// <summary>A label and a value each, in the order seen, notes, last action: three short lines at most.</summary>
     [Fact]
@@ -500,5 +507,63 @@ public class OverlayPageTests
         var lines = OverlayView.PersonDetailLines(Person(noteCount: 1, lastAction: "Kick"));
 
         Assert.Equal(["Notes 1", "Last action Kick"], lines);
+    }
+
+    /// <summary>The new lines come first, then the older ones, each with the parts the server sent.</summary>
+    [Fact]
+    public void ThePersonCardShowsAccountAgeDiscordEighteenPlusOlderNamesAndAnOpenReport()
+    {
+        var lines = OverlayView.PersonDetailLines(Person(
+            12, new DateTimeOffset(2026, 3, 2, 9, 0, 0, TimeSpan.Zero),
+            accountMadeOn: new DateOnly(2021, 4, 9),
+            discordLinked: true,
+            eighteenPlusCheckedAt: new DateTimeOffset(2026, 1, 2, 9, 0, 0, TimeSpan.Zero),
+            olderNames: ["Rin Old", "Rinny"],
+            openReport: true));
+
+        Assert.Equal(
+            [
+                "VRChat account made 2021-04-09",
+                "Discord linked · 18+ checked 2026-01-02",
+                "Was called Rin Old, Rinny",
+                "Open report",
+                "Seen 12 · First seen 2026-03-02",
+            ],
+            lines);
+    }
+
+    /// <summary>A person with no Discord link says so, and a card without that knowledge says nothing.</summary>
+    [Fact]
+    public void ThePersonCardSaysDiscordNotLinkedOnlyWhenTheServerSaidSo()
+    {
+        Assert.Equal(["Discord not linked"], OverlayView.PersonDetailLines(Person(discordLinked: false)));
+        Assert.Empty(OverlayView.PersonDetailLines(Person(discordLinked: null)));
+    }
+
+    /// <summary>No older names, no open report and a false report flag leave their lines out.</summary>
+    [Fact]
+    public void ThePersonCardLeavesOutNamesAndReportWhenThereIsNothingBehindThem()
+    {
+        Assert.Empty(OverlayView.PersonDetailLines(Person(olderNames: [], openReport: false)));
+        Assert.Empty(OverlayView.PersonDetailLines(Person(olderNames: null, openReport: null)));
+    }
+
+    /// <summary>The open report line says one is waiting and nothing about who made it.</summary>
+    [Fact]
+    public void TheOpenReportLineNamesNobody()
+    {
+        var lines = OverlayView.PersonDetailLines(Person(openReport: true));
+
+        Assert.Equal(["Open report"], lines);
+    }
+
+    /// <summary>The card is redrawn when one of the new lines changes.</summary>
+    [Fact]
+    public void TheScreenIsRedrawnWhenAnOpenReportAppears()
+    {
+        var before = Screen(OverlayPage.Wrist, Person(openReport: false));
+        var after = Screen(OverlayPage.Wrist, Person(openReport: true));
+
+        Assert.False(before.LooksTheSameAs(after));
     }
 }

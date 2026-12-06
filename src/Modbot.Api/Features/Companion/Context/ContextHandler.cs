@@ -85,6 +85,15 @@ public sealed record InstanceContextDto(
 /// <param name="AvatarListed">Whether <paramref name="AvatarName"/> is on the problem avatar list. Null when the avatar is.</param>
 /// <param name="Invitation">As <see cref="RosterMemberDto.Invitation"/>.</param>
 /// <param name="CompanionRunning">As <see cref="RosterMemberDto.CompanionRunning"/>.</param>
+/// <param name="AccountMadeOn">The day VRChat says their account was made. Null when the profile has not been read.</param>
+/// <param name="DiscordLinked">Whether they have a linked Discord account. Null for a device whose owner may not see profiles.</param>
+/// <param name="EighteenPlusCheckedAt">When they were first seen as 18+, or marked so by a moderator. Null when they are not marked.</param>
+/// <param name="OlderNames">Names they had before the one shown, newest first, at most three. Null when none are on record and for a device whose owner may not see profiles.</param>
+/// <param name="OpenReport">
+/// True when a member report about them is still open. Only that it is: never who made it or what it says.
+/// Null when none is, and always null for a device whose owner may not see reports (and, as on the Reports
+/// page, for a report about a staff account unless they may review tickets). Older companions ignore it.
+/// </param>
 public sealed record UserSummaryDto(
     [property: JsonPropertyName("subjectId")] string SubjectId,
     [property: JsonPropertyName("displayName")] string? DisplayName,
@@ -103,7 +112,12 @@ public sealed record UserSummaryDto(
     [property: JsonPropertyName("avatarName")] string? AvatarName = null,
     [property: JsonPropertyName("avatarListed")] bool? AvatarListed = null,
     [property: JsonPropertyName("invitation")] string? Invitation = null,
-    [property: JsonPropertyName("companionRunning")] bool? CompanionRunning = null);
+    [property: JsonPropertyName("companionRunning")] bool? CompanionRunning = null,
+    [property: JsonPropertyName("accountMadeOn")] DateOnly? AccountMadeOn = null,
+    [property: JsonPropertyName("discordLinked")] bool? DiscordLinked = null,
+    [property: JsonPropertyName("eighteenPlusCheckedAt")] DateTimeOffset? EighteenPlusCheckedAt = null,
+    [property: JsonPropertyName("olderNames")] IReadOnlyList<string>? OlderNames = null,
+    [property: JsonPropertyName("openReport")] bool? OpenReport = null);
 
 /// <summary>
 /// The overlay's two reads: who is in this instance, and what is known about one of them.
@@ -289,6 +303,8 @@ public static class ContextHandler
         var belonging = await MembersAndStaff.ReadAsync(database, [subjectId], ct);
         var standing = Standing(match, belonging.IsMember(subjectId), belonging.IsStaff(subjectId));
 
+        var extras = await PersonCardExtras.ReadAsync(database, subjectId, authentication.OwnerPermissions, clock.UtcNow, ct);
+
         var watched = match.Watch is not null;
         var companionRunning = (await CompanionsRunningAsync(database, [subjectId], clock.UtcNow, ct)).Contains(subjectId);
 
@@ -299,7 +315,8 @@ public static class ContextHandler
             return Results.Ok(new UserSummaryDto(
                 subjectId, null, standing, match.PriorActions, null,
                 match.Reasons, [], trustRank, Watched: watched, Invitation: belonging.Invitation(subjectId),
-                CompanionRunning: companionRunning));
+                CompanionRunning: companionRunning, AccountMadeOn: extras.AccountMadeOn, DiscordLinked: extras.DiscordLinked,
+                EighteenPlusCheckedAt: extras.EighteenPlusCheckedAt, OlderNames: extras.OlderNames, OpenReport: extras.OpenReport));
         }
 
         // The web profile's own figures, from the same query: times seen and first seen. Read only
@@ -348,7 +365,12 @@ public static class ContextHandler
             avatar?.AvatarName,
             avatar is null ? null : avatar.Listed,
             belonging.Invitation(subjectId),
-            companionRunning));
+            companionRunning,
+            extras.AccountMadeOn,
+            extras.DiscordLinked,
+            extras.EighteenPlusCheckedAt,
+            extras.OlderNames,
+            extras.OpenReport));
     }
 
     /// <summary>

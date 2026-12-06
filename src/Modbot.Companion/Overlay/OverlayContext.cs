@@ -118,6 +118,11 @@ public sealed record InstanceContext(
 /// <param name="AvatarListed">Whether <paramref name="AvatarName"/> is already on the server's problem avatar list.</param>
 /// <param name="Invitation">As <see cref="RosterMember.Invitation"/>: set for somebody who is not a member, null otherwise and from a server too old to say.</param>
 /// <param name="CompanionRunning">As <see cref="RosterMember.CompanionRunning"/>.</param>
+/// <param name="AccountMadeOn">The day VRChat says their account was made. Null when the server has not read their profile, or is too old to say.</param>
+/// <param name="DiscordLinked">Whether they have a linked Discord account. Null when this moderator may not see profiles, or the server is too old to say.</param>
+/// <param name="EighteenPlusCheckedAt">When they were first seen as 18+, or marked so by a moderator. Null when they are not marked, or the server is too old to say.</param>
+/// <param name="OlderNames">Names they had before <see cref="DisplayName"/>, newest first. Null when none are on record or this moderator may not see profiles.</param>
+/// <param name="OpenReport">True when a member report about them is open. Never who made it. Null when none is, or this moderator may not see reports.</param>
 public sealed record UserSummary(
     [property: JsonPropertyName("subjectId")] string SubjectId,
     [property: JsonPropertyName("displayName")] string? DisplayName,
@@ -136,7 +141,12 @@ public sealed record UserSummary(
     [property: JsonPropertyName("avatarName")] string? AvatarName = null,
     [property: JsonPropertyName("avatarListed")] bool? AvatarListed = null,
     [property: JsonPropertyName("invitation")] Invitation? Invitation = null,
-    [property: JsonPropertyName("companionRunning")] bool? CompanionRunning = null);
+    [property: JsonPropertyName("companionRunning")] bool? CompanionRunning = null,
+    [property: JsonPropertyName("accountMadeOn")] DateOnly? AccountMadeOn = null,
+    [property: JsonPropertyName("discordLinked")] bool? DiscordLinked = null,
+    [property: JsonPropertyName("eighteenPlusCheckedAt")] DateTimeOffset? EighteenPlusCheckedAt = null,
+    [property: JsonPropertyName("olderNames")] IReadOnlyList<string>? OlderNames = null,
+    [property: JsonPropertyName("openReport")] bool? OpenReport = null);
 
 /// <summary>
 /// The one thing that genuinely needs push: a flagged user just joined this instance.
