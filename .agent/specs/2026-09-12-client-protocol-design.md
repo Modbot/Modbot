@@ -207,7 +207,7 @@ expected (M3 §5.1), not a failure to report.
 ```json
 {
   "companionEventId": "b7e2…",        // stable across retries; the idempotency key
-  "type": "InstanceJoined",        // | InstancePresenceObserved | InstanceLeft | AvatarChanged | LogStopped | ClipSaved | ClientHere
+  "type": "InstanceJoined",        // | InstancePresenceObserved | InstanceLeft | AvatarChanged | LogStopped | ClipSaved | ClientHere | Away | Back
   "occurredAt": "2026-09-12T20:14:07.412+00:00",
   "occurredBefore": null,          // non-null ⇒ it happened somewhere in (occurredAt, occurredBefore]
   "subjectId": "usr_…",            // opaque; never validated for shape (foundation §3.1.1)
@@ -289,6 +289,14 @@ account is still ended by any report from the PC elsewhere.
   its current roster once as `InstancePresenceObserved`, dated at the first new line, moderator
   included. The server ended the watch at the stop, and this is how it learns the watch started
   again. A new file is a new session and is not restated.
+
+`Away` and `Back` (added 2026-12-06) say the moderator took the headset off and put it on again. The
+client reads VRChat's own away value, which it sends over OSC (`/avatar/parameters/AFK`), and says
+`Away` once when it turns on and `Back` once when it turns off. Only the headset client (Main) reports
+it, and a move to another instance says `Away` again if the value is still on. The subject is the
+moderator, `occurredAt` is when the value changed, and the event goes to paired servers only, never to
+the Modbot Cloud backup. The server stores them as `vrchat.instance.away` and `vrchat.instance.back`;
+only the who-is-watching rule acts on them (who-is-watching design, "Away").
 
 `ClientHere` (added 2026-11-29) means *this VRChat client is in this instance too*. It is sent only
 while two or more VRChat clients are running on the PC, once per visit by each client that is settled
