@@ -1,17 +1,22 @@
+using System.Net;
+using System.Net.Http;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Modbot.Companion.App;
 using Modbot.Companion.App.Feedback;
 using Modbot.Companion.Clips;
 using Modbot.Companion.Credits;
+using Modbot.Companion.Dictation;
 using Modbot.Companion.Feedback;
 using Modbot.Companion.Ingest;
 using Modbot.Companion.Journal;
 using Modbot.Companion.Listening;
+using Modbot.Companion.Pairing;
 using Modbot.Companion.Pipeline;
 using Modbot.Companion.Presentation;
 using Modbot.Companion.Startup;
@@ -64,11 +69,56 @@ internal static partial class Surfaces
             states.Add(key, () => Drawing.Over(page(MadeUpSnapshot()), open, modal: true));
         }
 
+        // A position that is the Servers page after something is done in its window: a button pressed, a line said.
+        void Done(
+            string key,
+            Func<CompanionAppSnapshot, CompanionAppSnapshot> change,
+            Action<MainWindow> act,
+            MainWindowActions? actions = null,
+            FeedbackCard? feedback = null)
+            => states.Add(key, () =>
+            {
+                var window = MainWindowOn(null, snapshot: change(MadeUpSnapshot()), actions: actions, feedback: feedback);
+                act(window);
+                // Let the line that was said or the button that changed be laid out before the window is photographed.
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                return Drawing.OfWindow(window);
+            });
+
+        // A position that is the Servers page with the sidebar's Feedback button in another state.
+        void Feedback(string key, FeedbackCard card)
+            => states.Add(key, () => Drawing.OfWindow(MainWindowOn(null, feedback: card)));
+
         draws["companion-servers"] = () => Drawing.OfWindow(pages["companion-servers"](MadeUpSnapshot()));
-        State("companion-servers/update/none", s => s with { UpdateReady = null, Warnings = [] });
+
+        // Server states: the three cards, each in a state the app can put it in (its sentences are CompanionWords.ServerDetail).
+        State("companion-servers/state/queue", s => s with
+        {
+            Servers =
+            [
+                ServerIn(s.Servers[0], ConnectionState.Healthy, 37),
+                ServerIn(s.Servers[1], ConnectionState.Waiting, 0),
+                ServerIn(s.Servers[2], ConnectionState.Healthy, 0),
+            ],
+        });
+        State("companion-servers/state/stopped", s => s with
+        {
+            Servers =
+            [
+                ServerIn(s.Servers[0], ConnectionState.Stopped, 0),
+                ServerIn(s.Servers[1], ConnectionState.NeedsRenegotiation, 0),
+                ServerIn(s.Servers[2], ConnectionState.Healthy, 0),
+            ],
+        });
+
+        // Group pictures: made-up pictures handed over a made-up connection, so the cards and the sidebar show them.
+        states.Add("companion-servers/pictures/pictures", () => Drawing.OfWindow(MainWindowOn(null, pictures: true)));
+
         State("companion-servers/servers/one", s => s with { Servers = [s.Servers[0]] });
         State("companion-servers/servers/none", s => s with { Servers = [] });
-        // The app's own words (Program.cs, PairAsync and OpenPairingPageAsync).
+
+        // The pairing line: the app's own words (Program.cs PairAsync and OpenPairingPageAsync, PairingCoordinator.cs).
         State("companion-servers/pairing/working", s => s with { LastPairing = new PairingNotice(PairingNoticeKind.Working, "Pairing…") });
         State("companion-servers/pairing/browser", s => s with
         {
@@ -76,9 +126,116 @@ internal static partial class Surfaces
                 PairingNoticeKind.Working,
                 "Your browser is open. Sign in there, press \"Open in Modbot\", and come back here."),
         });
+        State("companion-servers/pairing/paired", s => s with
+        {
+            LastPairing = new PairingNotice(
+                PairingNoticeKind.Succeeded,
+                $"Paired with {StripServer}. Modbot will report presence for that group's instances and nothing else."),
+        });
+        State("companion-servers/pairing/expired", s => s with
+        {
+            LastPairing = new PairingNotice(
+                PairingNoticeKind.Failed,
+                "This pairing link has expired or was already used. Pairing links work once, for a "
+                + "few minutes — open the pairing page again and use the new one."),
+        });
+        State("companion-servers/pairing/nobrowser", s => s with
+        {
+            LastPairing = new PairingNotice(
+                PairingNoticeKind.Failed,
+                $"Could not open your browser. Open {CompanionSettings.DefaultPairingPage} yourself, sign in, and press \"Open in Modbot\" "
+                + "— or copy the pairing token from that page and paste it below."),
+        });
+
+        // The warning strips: one strip at a time, in place of the update strip the base shows (the words are CompanionWords).
+        State("companion-servers/listening/waiting", s => s with { Warnings = [CompanionWords.Listening(heardName: false, "Modbot")] });
+        State("companion-servers/listening/heard", s => s with { Warnings = [CompanionWords.Listening(heardName: true, "Modbot")] });
+        // The fault is what the app writes: the exception's type and message (Program.cs, where ReadingFault is set).
+        State("companion-servers/log/failed", s => s with
+        {
+            Warnings = [CompanionWords.ReadingFailed("IOException: The process cannot access the file 'output_log_2026-12-05_20-14-03.txt' because it is being used by another process.")],
+        });
+        State("companion-servers/log/notunderstood", s => s with { Warnings = [CompanionWords.LogNotUnderstood()] });
+        State("companion-servers/serverproblem/undecryptable", s => s with
+        {
+            Warnings = [CompanionWords.UnusablePairing(PairingFault.TokenUndecryptable, StripServer)],
+        });
+        State("companion-servers/serverproblem/unreadable", s => s with
+        {
+            Warnings = [CompanionWords.UnusablePairing(PairingFault.Unreadable, StripServer)],
+        });
+        State("companion-servers/serverproblem/rejected", s => s with { Warnings = [CompanionWords.ServerStopped(StripServer)] });
+        State("companion-servers/serverwarning/upgraded", s => s with { Warnings = [CompanionWords.ServerUpgradedPast(StripServer)] });
+        State("companion-servers/serverwarning/refused", s => s with { Warnings = [CompanionWords.EventsRefused(StripServer, 3)] });
+
+        // The sidebar's health line.
+        State("companion-servers/health/idle", s => s with { LogStatus = LogHealthStatus.Idle });
+        State("companion-servers/health/notunderstood", s => s with { LogStatus = LogHealthStatus.NotUnderstood });
+
+        // The update line and its buttons (MainWindow.Version.cs): what the snapshot says, or what a press of a button comes to.
+        State("companion-servers/update/none", s => s with { UpdateReady = null, Warnings = [] });
+        State("companion-servers/update/check", s => s with { UpdateReady = null, Warnings = [], CanCheckForUpdates = true });
+        Done("companion-servers/update/checking", s => s with { UpdateReady = null, Warnings = [], CanCheckForUpdates = true },
+            window => Press(window, "Check for updates"),
+            MainWindowActions.None with { CheckForUpdatesAsync = () => new TaskCompletionSource<UpdateCheckOutcome>().Task });
+        Done("companion-servers/update/uptodate", s => s with { UpdateReady = null, Warnings = [], CanCheckForUpdates = true },
+            window => Press(window, "Check for updates"),
+            MainWindowActions.None with { CheckForUpdatesAsync = () => Task.FromResult(UpdateCheckOutcome.UpToDate) });
+        Done("companion-servers/update/failed", s => s with { UpdateReady = null, Warnings = [], CanCheckForUpdates = true },
+            window => Press(window, "Check for updates"),
+            MainWindowActions.None with { CheckForUpdatesAsync = () => Task.FromResult(UpdateCheckOutcome.Failed) });
+        State("companion-servers/update/downloading", s => s with { UpdateReady = null, Warnings = [], CanCheckForUpdates = true, UpdateFound = UpdateVersion });
+        Done("companion-servers/update/armed", s => s, window => Press(window, "Restart to update"));
+        Done("companion-servers/update/restarting", s => s,
+            window =>
+            {
+                Press(window, "Restart to update");
+                Press(window, "Restart now");
+            },
+            MainWindowActions.None with { RestartAsync = () => new TaskCompletionSource<bool>().Task });
+        Done("companion-servers/update/restartfailed", s => s,
+            window =>
+            {
+                Press(window, "Restart to update");
+                Press(window, "Restart now");
+            });
+
+        // The Feedback button.
+        Feedback("companion-servers/feedback/hidden", FeedbackCard.Off);
+        Feedback("companion-servers/feedback/sent", new FeedbackCard(FeedbackState.Idle, Notice: FeedbackController.Sent));
+        Feedback("companion-servers/feedback/nothing", new FeedbackCard(FeedbackState.Idle, Notice: DictationController.NothingHeard));
+        Feedback("companion-servers/feedback/starting", new FeedbackCard(FeedbackState.Starting));
+        Feedback("companion-servers/feedback/listening", new FeedbackCard(FeedbackState.Listening, Level: 5));
+        Feedback("companion-servers/feedback/writing", new FeedbackCard(FeedbackState.Writing));
+        Feedback("companion-servers/feedback/tidying", new FeedbackCard(FeedbackState.Tidying));
+        Feedback("companion-servers/feedback/sending", new FeedbackCard(FeedbackState.Sending));
+        Feedback("companion-servers/feedback/preparing", new FeedbackCard(FeedbackState.Preparing, Percent: 40));
+
+        // Crash details: the first is a press of the button with nothing to copy. The other two lines need a clipboard, which a
+        // window with no screen has none of, so the window is told to say them (the same words as MainWindow.Crash.cs).
+        Done("companion-servers/crash/empty", s => s, window => Press(window, "Copy crash details"));
+        Done("companion-servers/crash/clipboard", s => s, window => window.SayAboutCrashDetails("Could not reach the clipboard"));
+        Done("companion-servers/crash/copied", s => s, window => window.SayAboutCrashDetails("Copied"));
+
+        // The foot's own Restart: pressed once it asks again, then it goes, or fails (MainWindow.Notifications.cs).
+        Done("companion-servers/restart/armed", s => s, window => Press(window, "Restart"));
+        Done("companion-servers/restart/restarting", s => s,
+            window =>
+            {
+                Press(window, "Restart");
+                Press(window, "Restart now");
+            },
+            MainWindowActions.None with { RestartAsync = () => new TaskCompletionSource<bool>().Task });
+        Done("companion-servers/restart/failed", s => s,
+            window =>
+            {
+                Press(window, "Restart");
+                Press(window, "Restart now");
+            });
+
+        State("companion-servers/debug/shown", s => s with { DebugPage = true });
         Opened("companion-servers/window/quit", () => new QuitWindow());
 
-        draws["companion-servers-empty"] = () => Drawing.OfWindow(MainWindowOn(null, snapshot: MadeUpSnapshot() with { Servers = [] }));
         draws["companion-audit-log"] = () => Drawing.OfWindow(MainWindowOn("Audit Log"));
         // The window as it opens, on a page that lists its sections in the sidebar.
         draws["companion-sidebar-sections"] = () => Drawing.OfWindow(MainWindowOn("Alerts"));
@@ -109,22 +266,42 @@ internal static partial class Surfaces
         return picture;
     }
 
-    /// <summary>The main window, up on the Servers page, then taken to a page by pressing its sidebar row, as a person would.</summary>
-    private static MainWindow MainWindowOn(string? sidebarRow, double? height = null, CompanionAppSnapshot? snapshot = null)
+    /// <summary>
+    /// The main window, up on the Servers page, then taken to a page by pressing its sidebar row, as a person would. The
+    /// actions are what its buttons do (none, unless given). The Feedback button is idle unless <paramref name="feedback"/>
+    /// says otherwise. With <paramref name="pictures"/> the groups have pictures, and the window is drawn once they have arrived.
+    /// </summary>
+    private static MainWindow MainWindowOn(
+        string? sidebarRow,
+        double? height = null,
+        CompanionAppSnapshot? snapshot = null,
+        MainWindowActions? actions = null,
+        FeedbackCard? feedback = null,
+        bool pictures = false)
     {
         var window = new MainWindow();
+        var shown = snapshot ?? MadeUpSnapshot();
+        var does = actions ?? MainWindowActions.None;
+
+        if (pictures)
+        {
+            shown = shown with { Servers = [.. shown.Servers.Select((server, number) => server with { GroupIconUrl = SamplePictureAddress(number) })] };
+            window.Pictures = SamplePictures(() => window.Render(shown, does));
+        }
 
         if (height is { } tall)
             window.Height = tall;
 
         window.Show();
-        var shown = snapshot ?? MadeUpSnapshot();
-        window.Render(shown, MainWindowActions.None);
+        window.Render(shown, does);
         // As on a client whose paired server lets this device's owner send feedback. After Render, which builds the button hidden.
         // With nothing paired, the app never offers it.
         if (shown.Servers.Count > 0)
-            window.SetFeedback(new FeedbackCard(FeedbackState.Idle));
+            window.SetFeedback(feedback ?? new FeedbackCard(FeedbackState.Idle));
         Dispatcher.UIThread.RunJobs();
+
+        if (window.Pictures is { } arriving)
+            WaitForPictures(arriving, shown.Servers.Count);
 
         if (sidebarRow is not null)
             Press(window, sidebarRow);
@@ -159,11 +336,12 @@ internal static partial class Surfaces
     /// <summary>What the window shows: three paired servers in three states, a few events, the overlay up, the switches on.</summary>
     private static CompanionAppSnapshot MadeUpSnapshot() => CompanionAppSnapshot.Empty with
     {
+        // Three groups on one server's address, each in a state the app puts a connection in (CompanionWords.ServerDetail has the sentences).
         Servers =
         [
-            new ServerRow("srv_sample_1", "modbot.example.invalid", "grp_sample_catlounge", Samples.Group, null, ConnectionState.Healthy, false, 0, 1284, 37, "Reporting normally.", "Live"),
-            new ServerRow("srv_sample_2", "modbot.example.invalid", "grp_sample_bookclub", "Book Club", null, ConnectionState.Waiting, false, 12, 410, 3, "The server did not answer. Trying again in a minute."),
-            new ServerRow("srv_sample_3", "modbot.example.invalid", "grp_sample_games", "Game Night", null, ConnectionState.Paused, true, 0, 96, 0, "Paused. Nothing is captured or sent."),
+            ServerIn(new ServerRow("srv_sample_1", "modbot.example.invalid", "grp_sample_catlounge", Samples.Group, null, ConnectionState.Healthy, false, 0, 1284, 37, "", "Live"), ConnectionState.Healthy, 0),
+            ServerIn(new ServerRow("srv_sample_2", "modbot.example.invalid", "grp_sample_bookclub", "Book Club", null, ConnectionState.Waiting, false, 12, 410, 3, ""), ConnectionState.Waiting, 12),
+            ServerIn(new ServerRow("srv_sample_3", "modbot.example.invalid", "grp_sample_games", "Game Night", null, ConnectionState.Paused, true, 0, 96, 0, ""), ConnectionState.Paused, 0),
         ],
         Events =
         [
@@ -178,16 +356,9 @@ internal static partial class Surfaces
         LinesRead = 48213,
         BehaviourLines = 9120,
         RecognisedEvents = 1731,
-        UpdateReady = "2026.12.0",
-        // The app's own words for a downloaded update (CompanionAppState.Warnings), a warning every client gets.
-        Warnings =
-        [
-            new CompanionWarning(
-                WarningSeverity.Info,
-                "Modbot 2026.12.0 has been downloaded and will be installed the next time Modbot "
-                + "starts. Quit from the tray icon and open Modbot again whenever suits you; "
-                + "nothing changes while it is running, and your pairings are kept."),
-        ],
+        UpdateReady = UpdateVersion,
+        // The app's own strip for a downloaded update, which every client with one waiting shows.
+        Warnings = [CompanionWords.UpdateReady(UpdateVersion)],
         Startup = new StartupState(true, false, false),
         LogFolder = "C:\\Users\\Sample\\AppData\\LocalLow\\VRChat\\VRChat",
         Overlay = new OverlayStatus(
@@ -214,6 +385,71 @@ internal static partial class Surfaces
             State = ListeningState.Waiting,
         },
     };
+
+    /// <summary>The update the made-up client has downloaded.</summary>
+    private const string UpdateVersion = "2026.12.0";
+
+    /// <summary>What the warning strips call the server: the address a pairing is named after (PairingCoordinator.cs).</summary>
+    private const string StripServer = "modbot.example.invalid";
+
+    /// <summary>A server card in <paramref name="state"/> with <paramref name="pending"/> observations queued, and the sentence the app gives that.</summary>
+    private static ServerRow ServerIn(ServerRow server, ConnectionState state, int pending)
+        => server with
+        {
+            State = state,
+            IsPaused = state is ConnectionState.Paused,
+            Pending = pending,
+            Detail = CompanionWords.ServerDetail(state, pending),
+        };
+
+    /// <summary>Where the made-up picture of the <paramref name="number"/>th group is.</summary>
+    private static string SamplePictureAddress(int number) => $"https://pictures.example.invalid/group-{number + 1}.png";
+
+    /// <summary>
+    /// The window's group pictures, fetched from a made-up connection that answers each address with a square of colour,
+    /// so the real fetch, decode and redraw run.
+    /// </summary>
+    private static GroupPictures SamplePictures(Action changed)
+    {
+        Color[] colours = [Color.FromRgb(0xC5, 0x3B, 0x48), Color.FromRgb(0x3B, 0x8E, 0xC5), Color.FromRgb(0x4C, 0xA8, 0x5F)];
+        var answers = new Dictionary<string, byte[]>();
+
+        for (var number = 0; number < colours.Length; number++)
+        {
+            using var square = Drawing.Draw(new Border { Background = new SolidColorBrush(colours[number]), CornerRadius = new CornerRadius(12) }, 64, 64);
+            using var png = new MemoryStream();
+            square.Save(png);
+            answers[SamplePictureAddress(number)] = png.ToArray();
+        }
+
+        return new GroupPictures(new HttpClient(new SamplePictureHandler(answers)), changed);
+    }
+
+    /// <summary>Lets the window's own events run until <paramref name="count"/> pictures have arrived, or says they did not.</summary>
+    private static void WaitForPictures(GroupPictures pictures, int count)
+    {
+        var until = DateTime.UtcNow.AddSeconds(15);
+
+        while (pictures.Arrived < count)
+        {
+            if (DateTime.UtcNow > until)
+                throw new InvalidOperationException($"Only {pictures.Arrived} of {count} group pictures arrived.");
+
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(10);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Answers every request for a picture with the made-up one for its address.</summary>
+    private sealed class SamplePictureHandler(IReadOnlyDictionary<string, byte[]> answers) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(request.RequestUri is { } address && answers.TryGetValue(address.AbsoluteUri, out var bytes)
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) }
+                : new HttpResponseMessage(HttpStatusCode.NotFound));
+    }
 
     private static JournalRow Event(int minutesAgo, string summary, string server, JournalEntryKind state)
         => new(Samples.Now.AddMinutes(-minutesAgo), summary, server, state, null);

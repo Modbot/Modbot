@@ -61,7 +61,8 @@ public sealed partial class MainWindow
         SayAboutCrashDetails("Copied");
     }
 
-    private void SayAboutCrashDetails(string words)
+    /// <summary>What a press of the button came to, under it. Internal so the UI board can show each line.</summary>
+    internal void SayAboutCrashDetails(string words)
     {
         _crashLine.Text = words;
         _crashLine.IsVisible = true;

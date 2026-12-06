@@ -13,6 +13,11 @@
     <PackageReference Include="VRChat.OSCQuery" ExcludeAssets="contentFiles" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The UI board (tools/ui-board) draws the app's own sentences (Presentation/CompanionWords.cs). -->
+    <InternalsVisibleTo Include="Modbot.UiBoard" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

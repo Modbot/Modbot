@@ -153,7 +153,6 @@ internal static class Names
         new Tab(CompanionApp, Panel.Window, 40,
         [
             One("companion-servers", "Servers", States.Servers),
-            One("companion-servers-empty", "Servers: none paired"),
             One("companion-audit-log", "Audit Log"),
             One("companion-sidebar-sections", "Sidebar: the open page's sections"),
             One("companion-alerts", "Alerts: whole page"),

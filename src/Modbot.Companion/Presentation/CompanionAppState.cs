@@ -613,92 +613,38 @@ public sealed class CompanionAppState
         // taken, so it appears when the client starts waiting and is gone when it stops -- the one
         // thing this banner must never do is say "waiting" about a client that is not.
         if (Listening.IsWaitingForCommand)
-        {
-            yield return new CompanionWarning(
-                WarningSeverity.Info,
-                "Modbot heard its name and is listening for what to do. Nothing is recorded or "
-                + "sent; the microphone closes when VRChat does.");
-        }
+            yield return CompanionWords.Listening(heardName: true, Listening.Called);
         else if (Listening.IsListening)
-        {
-            yield return new CompanionWarning(
-                WarningSeverity.Info,
-                $"Modbot is listening for “{Listening.Called}”. Nothing is recorded or sent; the "
-                + "microphone closes when VRChat does.");
-        }
+            yield return CompanionWords.Listening(heardName: false, Listening.Called);
 
         if (ReadingFault is { } fault)
-        {
-            yield return new CompanionWarning(
-                WarningSeverity.Critical,
-                $"Reading VRChat's log failed: {fault}. Nothing is being recorded until this is fixed. "
-                + "The details are in the client's log file under %APPDATA%\\Modbot\\logs.");
-        }
+            yield return CompanionWords.ReadingFailed(fault);
 
         if (logStatus is LogHealthStatus.NotUnderstood)
         {
             // Critical, because it is the silent-failure case: nothing errors, presence simply
             // stops accruing, and the history lost while nobody noticed cannot be recovered.
-            yield return new CompanionWarning(
-                WarningSeverity.Critical,
-                "VRChat is writing the lines Modbot reads and it has understood none of them "
-                + "recently. Either VRChat was started without its verbose logging flags, or "
-                + "its log format has changed and this client needs updating. Nothing is being "
-                + "recorded until this is fixed.");
+            yield return CompanionWords.LogNotUnderstood();
         }
 
         foreach (var unusable in UnusablePairings)
-        {
-            yield return new CompanionWarning(
-                WarningSeverity.Critical,
-                unusable.Fault switch
-                {
-                    PairingFault.TokenUndecryptable =>
-                        $"The saved credential for “{unusable.ServerId}” cannot be decrypted on this "
-                        + "account. That is what happens when the settings file is copied "
-                        + "between accounts or machines. Pair this server again.",
-                    _ => $"The saved settings for “{unusable.ServerId}” could not be read. Pair this server again.",
-                });
-        }
+            yield return CompanionWords.UnusablePairing(unusable.Fault, unusable.ServerId);
 
         foreach (var stopped in Connections.Where(c => c.State is ConnectionState.Stopped))
-        {
-            yield return new CompanionWarning(
-                WarningSeverity.Critical,
-                $"“{stopped.ServerId}” rejected this device. Reporting to it has stopped and will "
-                + "not restart on its own. If you were removed from that group's staff, this is "
-                + "expected and there is nothing to fix.");
-        }
+            yield return CompanionWords.ServerStopped(stopped.ServerId);
 
         foreach (var stale in Connections.Where(c => c.State is ConnectionState.NeedsRenegotiation))
-        {
-            yield return new CompanionWarning(
-                WarningSeverity.Warning,
-                $"“{stale.ServerId}” has been upgraded past what this client can speak to. Update "
-                + "Modbot's client; observations are still being queued in the meantime.");
-        }
+            yield return CompanionWords.ServerUpgradedPast(stale.ServerId);
 
         // Counted rather than silent. "We quietly lost some" is precisely the failure this
         // subsystem must not have, and the buffer forgets on purpose when it fills or ages out.
         foreach (var connection in Connections.Where(c => c.DroppedAsMalformed > 0))
-        {
-            yield return new CompanionWarning(
-                WarningSeverity.Warning,
-                $"“{connection.ServerId}” refused {connection.DroppedAsMalformed:N0} event(s) as "
-                + "malformed and they were dropped rather than retried. That is a bug worth "
-                + "reporting.");
-        }
+            yield return CompanionWords.EventsRefused(connection.ServerId, connection.DroppedAsMalformed);
 
         // Informational, and it stays informational: an update is never installed under a
         // running client, so the moderator chooses the moment by quitting and reopening.
         if (UpdateReady is { } update)
-        {
-            yield return new CompanionWarning(
-                WarningSeverity.Info,
-                $"Modbot {update} has been downloaded and will be installed the next time Modbot "
-                + "starts. Quit from the tray icon and open Modbot again whenever suits you; "
-                + "nothing changes while it is running, and your pairings are kept.");
-        }
+            yield return CompanionWords.UpdateReady(update);
     }
 
     private string DescribeLog(LogHealthStatus status) => status switch
@@ -738,30 +684,5 @@ public sealed class CompanionAppState
     /// mean opposite things: one needs nothing doing, and the other means this moderator's
     /// coverage has quietly ended.
     /// </remarks>
-    private static string Detail(ServerConnection connection) => connection.State switch
-    {
-        ConnectionState.Paused =>
-            "Paused. Nothing about what you do is being captured or sent to this server. Pausing "
-            + "stops Modbot reporting what you do from now on; it does not save it up to report "
-            + "later. Anything queued before you paused is still owed to this server and goes out "
-            + "when you resume.",
-
-        ConnectionState.Stopped =>
-            "Stopped. This server rejected the device token, so nothing more will be sent and "
-            + "nothing is being queued for it.",
-
-        ConnectionState.NeedsRenegotiation =>
-            "This server has been upgraded past what this client speaks. Observations are still "
-            + "being queued, and will be sent once the client is updated.",
-
-        ConnectionState.Waiting =>
-            connection.Pending == 0
-                ? "Could not reach this server on the last attempt. Waiting to retry."
-                : $"Could not reach this server on the last attempt. Waiting to retry; "
-                  + $"{connection.Pending:N0} observations are queued and none are lost.",
-
-        _ => connection.Pending == 0
-            ? "Up to date. Everything observed for this group has been reported."
-            : $"{connection.Pending:N0} observations queued to send.",
-    };
+    private static string Detail(ServerConnection connection) => CompanionWords.ServerDetail(connection.State, connection.Pending);
 }
