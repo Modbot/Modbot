@@ -34614,6 +34614,100 @@
         ]
       }
     },
+    "/api/calendar/events/{id}/dates/bring-back": {
+      "post": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Bring back a cancelled date of an event",
+        "description": "Brings back one cancelled date of a repeating event, at the times it had. It goes back on VRChat's calendar, its Discord event is made again, and the calendar feed lists it. A date that is not cancelled changes nothing. 409 once the date has ended.\n\nNeeds the `ManageCalendar` permission.",
+        "operationId": "BringBackCalendarDate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarDateBringBackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
     "/api/calendar/events/{id}/{place}/try-again": {
       "post": {
         "tags": [
@@ -34693,6 +34787,70 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/calendar/events/{id}/restore": {
+      "post": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Bring back a deleted calendar event",
+        "description": "Brings back an event that was just deleted, as it was: an event the delete cancelled is scheduled again. Its Discord picture and Bluesky video went with the delete and do not come back. 404 when no deleted event has that id.\n\nNeeds the `ManageCalendar` permission.",
+        "operationId": "RestoreCalendarEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -47878,6 +48036,18 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "CalendarDateBringBackRequest": {
+        "required": [
+          "plannedStartsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "plannedStartsAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
