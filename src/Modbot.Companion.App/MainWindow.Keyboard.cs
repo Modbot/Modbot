@@ -142,7 +142,6 @@ public sealed partial class MainWindow
             new("g r", "Alerts", ShortcutGroup.GoTo, () => GoTo(Page.Alerts)),
             new("g o", "Overlay", ShortcutGroup.GoTo, () => GoTo(Page.Overlay)),
             new("g t", "Settings", ShortcutGroup.GoTo, () => GoTo(Page.Settings)),
-            new("g v", "SteamVR", ShortcutGroup.GoTo, () => GoTo(Page.SteamVr)),
             new("g l", "VRChat log", ShortcutGroup.GoTo, () => GoTo(Page.Log)),
         };
 
@@ -365,7 +364,6 @@ public sealed partial class MainWindow
             (Page.Alerts, "Alerts"),
             (Page.Overlay, "Overlay"),
             (Page.Settings, "Settings"),
-            (Page.SteamVr, "SteamVR"),
             (Page.Log, "VRChat log"),
             (Page.Debug, "Debug"),
             (Page.Credits, "Credits"),
@@ -425,10 +423,10 @@ public sealed partial class MainWindow
 
             case Page.Overlay:
                 yield return new PaletteItem(group, "Bring to me", null, _actions.PutOverlayBack);
-                break;
 
-            case Page.SteamVr when !_snapshot.OverlayOrNone.Attached:
-                yield return new PaletteItem(group, "Look for SteamVR now", null, _actions.AttachSteamVr);
+                if (!_snapshot.OverlayOrNone.Attached)
+                    yield return new PaletteItem(group, "Look for SteamVR now", null, _actions.AttachSteamVr);
+
                 break;
 
             case Page.Alerts:

@@ -39,8 +39,10 @@ public sealed partial class MainWindow
 
     private readonly Dictionary<ScreenSpot, Button> _popUpSpots = [];
 
-    // The place the last build of the card made in its header for what changes.
+    // The places the last build of the card made for what changes: the pill in its header, and
+    // what failed under the headset's switch.
     private Border? _notifyPill;
+    private TextBlock? _notifyProblem;
 
     private NotifyOverlaySettings NotifySettings => _snapshot.NotifyOverlayOrNone.SettingsOrDefault;
 
@@ -51,6 +53,9 @@ public sealed partial class MainWindow
         WireDesktopNotify();
 
         _notifyPill = new Border { VerticalAlignment = VerticalAlignment.Center };
+
+        _notifyProblem = Ui.Text("", Ui.T.Density.TextSmall, Ui.T.TextBrush);
+        _notifyProblem.IsVisible = false;
 
         // Both switches are kept, so each comes out of the last build's row before going into this one.
         DetachFromParent(_notifyOnBox);
@@ -76,6 +81,7 @@ public sealed partial class MainWindow
                 Ui.Field("Where pop-ups appear", spots),
                 Ui.Hairline(),
                 _notifyOnBox,
+                _notifyProblem,
             },
         };
 
@@ -133,8 +139,8 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// The pop-ups' status, put in where it stands: the pill in the Alerts card's header, and the
-    /// SteamVR page's Pop-ups card.
+    /// The pop-ups' status, put in where it stands: the pill in the Alerts card's header, and what
+    /// failed while the panel could not start.
     /// </summary>
     private void FillNotifyStatus()
     {
@@ -144,29 +150,11 @@ public sealed partial class MainWindow
         if (_notifyPill is not null)
             _notifyPill.Child = StatePill(on, notifications.Attached, notifications.State);
 
-        if (_steamVrPopUpsPill is null || _steamVrPopUpsStatus is null)
+        if (_notifyProblem is null)
             return;
 
-        _steamVrPopUpsPill.Child = StatePill(on, notifications.Attached, notifications.State);
-        _steamVrPopUpsStatus.Children.Clear();
-
-        // What failed, as the main panel's status says it.
-        if (on && notifications.State == OverlayStatus.CouldNotStartState)
-            _steamVrPopUpsStatus.Children.Add(Ui.Text(notifications.Detail, Ui.T.Density.TextSmall, Ui.T.TextBrush));
-
-        // Only while something is running is there anything to say about it.
-        if (on && notifications.Attached)
-        {
-            _steamVrPopUpsStatus.Children.Add(ShortLines(
-            [
-                ("Attached since", Clock(notifications.AttachedAt)),
-                ("Frames drawn", $"{notifications.FramesDrawn:N0}"),
-                ("Pop-ups up", $"{notifications.PopUps:N0}"),
-            ]));
-        }
-
-        // Hidden while empty, so it leaves no gap of its own.
-        _steamVrPopUpsStatus.IsVisible = _steamVrPopUpsStatus.Children.Count > 0;
+        _notifyProblem.Text = notifications.Detail;
+        _notifyProblem.IsVisible = on && notifications.State == OverlayStatus.CouldNotStartState;
     }
 
     private void WireNotifyControls()

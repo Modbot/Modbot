@@ -207,7 +207,7 @@ public sealed record OverlayScreen(
 
     /// <summary>
     /// How many people are here: the one count every surface says, in "Users (15)", "15 here" and the
-    /// SteamVR page's People. Only the people present; somebody who has just left is a row and is not
+    /// log's people. Only the people present; somebody who has just left is a row and is not
     /// counted (<see cref="Left"/>).
     /// </summary>
     public int HereCount => Roster.Value?.Members.Count ?? 0;

@@ -446,6 +446,10 @@ internal sealed partial class CompanionHost : IOverlayListener
     private DateTimeOffset? _overlayLastDrewAt;
     private int _overlayFramesSeen;
     private DateTimeOffset? _notifyAttachedAt;
+
+    // The headset panels' numbers go to the log this often while attached; no page shows them.
+    private static readonly TimeSpan PanelNumbersEvery = TimeSpan.FromMinutes(5);
+    private DateTimeOffset _panelNumbersAt;
     private DateTimeOffset? _notifyLastDrewAt;
     private int _notifyFramesSeen;
 
@@ -2332,7 +2336,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     /// <summary>
-    /// The headset panel threw on its way up: logged, put away, shown on the SteamVR page as
+    /// The headset panel threw on its way up: logged, put away, shown on the Overlay page as
     /// <c>Could not start</c>, and tried again in a minute while tries are left. The companion
     /// carries on either way.
     /// </summary>
@@ -2346,6 +2350,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             Log.Warning("The headset panel is not tried again until it is switched off and on, or Modbot restarts");
 
         _preview?.Close();
+        LogHeadsetNumbers("detached");
         _overlayHost?.Dispose();
         _overlayHost = null;
         // Gone with the panel it was pinned into: the next one starts on the live screen.
@@ -2425,6 +2430,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _pinnedSample = null;
 
 
+        LogHeadsetNumbers("detached");
         _overlayHost?.Dispose();
         _overlayHost = null;
         DisposeButton();
@@ -2505,6 +2511,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         else
             Log.Warning("The notification overlay is not tried again until it is switched off and on, or Modbot restarts");
 
+        LogPopUpNumbers("detached");
         _notifyHost?.Dispose();
         _notifyHost = null;
         _notifyAttachedAt = null;
@@ -2567,6 +2574,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 Log.Warning("The notification overlay's settings could not be saved to {Path}", _settingsPath);
         }
 
+        LogPopUpNumbers("detached");
         _notifyHost?.Dispose();
         _notifyHost = null;
         StopHeadsetPaletteWatchIfUnused();
@@ -3858,6 +3866,8 @@ internal sealed partial class CompanionHost : IOverlayListener
             case OverlayRuntimeState.Running:
                 _overlayAttachedAt = _clock.UtcNow;
                 Log.Information("The overlay is attached: {Detail}", status.Detail);
+                _panelNumbersAt = _clock.UtcNow;
+                LogHeadsetNumbers("attached");
                 break;
             case OverlayRuntimeState.NoRuntime:
                 Log.Information("No VR runtime on this machine, so no overlay: {Detail}", status.Detail);
@@ -3907,6 +3917,8 @@ internal sealed partial class CompanionHost : IOverlayListener
         {
             _notifyAttachedAt = _clock.UtcNow;
             Log.Information("The notification overlay is attached: {Detail}", status.Detail);
+            _panelNumbersAt = _clock.UtcNow;
+            LogPopUpNumbers("attached");
         }
         else
         {
@@ -4038,6 +4050,38 @@ internal sealed partial class CompanionHost : IOverlayListener
             Log.Information("No SteamVR dashboard tab: {Detail}", status.Detail);
     }
 
+    /// <summary>The headset panel's numbers, into the log. Nothing while it is not attached.</summary>
+    private void LogHeadsetNumbers(string moment)
+    {
+        if (_overlayHost is null || _overlayAttachedAt is not { } since)
+            return;
+
+        var screen = _overlayHost.Showing;
+
+        // A count of the people, never who they are.
+        Log.Information(
+            "Headset panel numbers ({Moment}): attached since {AttachedAt:u}, frames drawn {FramesDrawn}, screen {Screen}, people {People}",
+            moment,
+            since,
+            _overlayHost.FramesDrawn,
+            screen.GroupLabel ?? screen.NoGroupWords,
+            screen.HereCount);
+    }
+
+    /// <summary>The pop-ups' headset numbers, into the log. Nothing while their panel is not attached.</summary>
+    private void LogPopUpNumbers(string moment)
+    {
+        if (_notifyHost is null || _notifyAttachedAt is not { } since)
+            return;
+
+        Log.Information(
+            "Pop-up panel numbers ({Moment}): attached since {AttachedAt:u}, frames drawn {FramesDrawn}, pop-ups up {PopUps}",
+            moment,
+            since,
+            _notifyHost.FramesDrawn,
+            _popUps?.Current().Count ?? 0);
+    }
+
     private async Task OverlayTickAsync()
     {
         if (_overlay is null)
@@ -4069,6 +4113,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 _overlayHost.Poll();
                 if (wasRunning && _overlayHost.Status.State is not OverlayRuntimeState.Running)
                 {
+                    LogHeadsetNumbers("detached");
                     _overlayAttachedAt = null;
                     Log.Information("The VR runtime closed; the overlay has let go and will attach again when it is back: {Detail}", _overlayHost.Status.Detail);
                 }
@@ -4104,13 +4149,23 @@ internal sealed partial class CompanionHost : IOverlayListener
                 var wasRunning = _notifyHost.Status.State is OverlayRuntimeState.Running;
                 _notifyHost.Poll();
                 if (wasRunning && _notifyHost.Status.State is not OverlayRuntimeState.Running)
+                {
+                    LogPopUpNumbers("detached");
                     _notifyAttachedAt = null;
+                }
 
                 if (_notifyHost.Status.State is OverlayRuntimeState.NotStarted
                     && _clock.UtcNow - _notifyAttachTriedAt >= OverlayAttachInterval)
                 {
                     AttachNotifyOverlay();
                 }
+            }
+
+            if (_clock.UtcNow - _panelNumbersAt >= PanelNumbersEvery)
+            {
+                _panelNumbersAt = _clock.UtcNow;
+                LogHeadsetNumbers("still attached");
+                LogPopUpNumbers("still attached");
             }
 
             // The instance the log reader last understood. The overlay follows the moderator: the
@@ -4300,6 +4355,8 @@ internal sealed partial class CompanionHost : IOverlayListener
         _testRunStop.Cancel();
         _testRemoteStop.Cancel();
         _overlay?.Dispose();
+        LogHeadsetNumbers("closing");
+        LogPopUpNumbers("closing");
         _overlayHost?.Dispose();
         _buttonHost?.Dispose();
         DisposeChatHosts();
@@ -4831,7 +4888,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _placementSave.Start();
     }
 
-    /// <summary>The SteamVR page's "Look for SteamVR now".</summary>
+    /// <summary>The Overlay page's "Look for SteamVR now".</summary>
     private void AttachSteamVr()
     {
         AttachOverlay();

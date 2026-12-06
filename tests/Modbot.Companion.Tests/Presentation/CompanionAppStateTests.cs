@@ -326,7 +326,7 @@ public class CompanionAppStateTests : IDisposable
     public void SwitchedOffAndCouldNotBeSetUpAreDifferentAnswers()
     {
         // "You turned it off" and "this PC could not build a panel" send a moderator to different
-        // places, so the SteamVR page and the sidebar must be able to tell them apart. Neither is
+        // places, so the Overlay page must be able to tell them apart. Neither is
         // "on but SteamVR is not running", which is the ordinary case and says nothing new.
         Assert.False(OverlayStatus.Off.On);
         Assert.False(OverlayStatus.Off.Attached);

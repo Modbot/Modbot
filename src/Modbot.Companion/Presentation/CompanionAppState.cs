@@ -78,7 +78,7 @@ public enum PairingNoticeKind
 /// </remarks>
 public sealed record PairingNotice(PairingNoticeKind Kind, string Message);
 
-/// <summary>The SteamVR overlay, as the window's SteamVR page shows it.</summary>
+/// <summary>The SteamVR overlay, as the window's Overlay page shows it.</summary>
 /// <remarks>
 /// Plain words and counts from the overlay host, with none of its types: this library does not
 /// know OpenVR, and the page needs only what a moderator can check against the headset.
@@ -182,7 +182,7 @@ public sealed record NotifyOverlayStatus(
 /// <param name="LogFolderConfigured">
 /// The folder named in settings, or null when the companion is looking in the well-known places.
 /// </param>
-/// <param name="Overlay">The SteamVR overlay, for the SteamVR page.</param>
+/// <param name="Overlay">The SteamVR overlay, for the Overlay page.</param>
 /// <param name="DebugMode">
 /// Whether the companion was started with <c>MODBOT_DEBUG_MODE=1</c>, which keeps the Debug page on:
 /// the Settings page's Debug page switch cannot turn it off. Whether the page shows is

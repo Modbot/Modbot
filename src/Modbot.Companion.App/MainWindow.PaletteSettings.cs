@@ -44,14 +44,14 @@ public sealed partial class MainWindow
     private Jump? _jump;
 
     /// <summary>
-    /// Every titled card on the Alerts, Settings, Overlay, SteamVR and VRChat log pages, and the
+    /// Every titled card on the Alerts, Settings, Overlay and VRChat log pages, and the
     /// settings on each.
     /// </summary>
     internal IReadOnlyList<SettingEntry> SettingsIndex()
     {
         var entries = new List<SettingEntry>();
 
-        foreach (var page in new[] { Page.Alerts, Page.Settings, Page.Overlay, Page.SteamVr, Page.Log })
+        foreach (var page in new[] { Page.Alerts, Page.Settings, Page.Overlay, Page.Log })
         {
             ReadPage(page, drawn =>
             {
@@ -105,14 +105,10 @@ public sealed partial class MainWindow
                     RenderLog();
                     RefreshLog();
                 }
-                else if (page is Page.Overlay)
+                else
                 {
                     RenderOverlayPage();
                     RefreshOverlayPage();
-                }
-                else
-                {
-                    RenderSteamVr();
                 }
 
                 read(_body);
@@ -221,7 +217,6 @@ public sealed partial class MainWindow
     {
         Page.Alerts => "Alerts",
         Page.Overlay => "Overlay",
-        Page.SteamVr => "SteamVR",
         Page.Log => "VRChat log",
         _ => "Settings",
     };

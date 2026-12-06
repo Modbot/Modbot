@@ -31,7 +31,6 @@ internal enum Page
 
     /// <summary>Every setting of the headset and the desktop overlay.</summary>
     Overlay,
-    SteamVr,
     Log,
     Settings,
     Credits,
@@ -142,10 +141,6 @@ public sealed partial class MainWindow : Window
 
     private readonly CheckBox _overlayOnBox;
 
-    // The same switch again, for the SteamVR page's header while the overlay is off: a control has
-    // one parent, and the palette draws the Overlay page into a spare panel to read it.
-    private readonly CheckBox _steamVrOnBox;
-
     /// <summary>How fast the thumbstick pushes and pulls a carried panel, 1 to 10. Kept, like the sliders under it.</summary>
     private readonly SliderRow _pushSpeed = new(
         CompanionSettings.MinPushSpeed, CompanionSettings.MaxPushSpeed, 1, v => $"{(int)v}", buttonStep: 1);
@@ -229,13 +224,6 @@ public sealed partial class MainWindow : Window
         {
             if (!Quiet)
                 _actions.SetOverlayOn(_overlayOnBox.IsChecked == true);
-        };
-
-        _steamVrOnBox = Ui.CardSwitch(new CheckBox(), "Headset overlay");
-        _steamVrOnBox.IsCheckedChanged += (_, _) =>
-        {
-            if (!Quiet)
-                _actions.SetOverlayOn(_steamVrOnBox.IsChecked == true);
         };
 
         _pushSpeed.Slider.ValueChanged += (_, e) =>
@@ -624,11 +612,6 @@ public sealed partial class MainWindow : Window
         NavItem(Page.Overlay, "Overlay", null);
         NavItem(Page.Settings, "Settings", null);
 
-        // "on" is the panel actually up in a headset; "off" is the switch. Between them sits the
-        // ordinary case -- switched on, SteamVR not running -- which says nothing, because it is
-        // what most of the day looks like and a badge for it would mean nothing.
-        var overlay = _snapshot.OverlayOrNone;
-        NavItem(Page.SteamVr, "SteamVR", !overlay.On ? "off" : overlay.Attached ? "on" : null);
         NavItem(Page.Log, "VRChat log", null);
 
         // Always built, in its place, and shown or hidden: a row first added when the switch is
@@ -765,7 +748,6 @@ public sealed partial class MainWindow : Window
             Page.Alerts => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
             Page.Overlay => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared | Parts.PanelStatus
                 | Parts.DesktopOverlay,
-            Page.SteamVr => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared | Parts.PanelStatus,
             Page.Log => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
             Page.Settings => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
             Page.Credits => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
@@ -788,7 +770,7 @@ public sealed partial class MainWindow : Window
         /// <summary>The events. The Events page shows them; every other page shows only how many, in the sidebar.</summary>
         Events = 2,
 
-        /// <summary>The three panels. The SteamVR and Overlay pages show the headset's two.</summary>
+        /// <summary>The three panels. The Overlay page shows the headset panel's status.</summary>
         Overlays = 4,
 
         /// <summary>
@@ -808,9 +790,8 @@ public sealed partial class MainWindow : Window
         Shared = 32,
 
         /// <summary>
-        /// The headset panels' status and what the headset sliders are at. The SteamVR and Overlay
-        /// pages put them in where they stand (<see cref="RefreshSteamVr"/>,
-        /// <see cref="RefreshOverlayPage"/>).
+        /// The headset panels' status and what the headset sliders are at. The Overlay page puts
+        /// them in where they stand (<see cref="RefreshOverlayPage"/>).
         /// </summary>
         PanelStatus = 64,
 
@@ -937,9 +918,6 @@ public sealed partial class MainWindow : Window
             case Page.Overlay:
                 RefreshOverlayPage();
                 break;
-            case Page.SteamVr:
-                RefreshSteamVr();
-                break;
             case Page.Log:
                 RefreshLog();
                 break;
@@ -1004,9 +982,6 @@ public sealed partial class MainWindow : Window
                 break;
             case Page.Overlay:
                 RenderOverlayPage();
-                break;
-            case Page.SteamVr:
-                RenderSteamVr();
                 break;
             case Page.Log:
                 RenderLog();
@@ -1637,9 +1612,6 @@ public sealed partial class MainWindow : Window
     /// <summary>The folder the log reader is watching, in the box that can point it somewhere else.</summary>
     private void RefreshLogFolderControls() => _logFolder.Show(_snapshot.LogFolderConfigured, _snapshot.LogFolder);
 
-    /// <summary>The SteamVR page: whether the headset panel and the pop-ups are up.</summary>
-    private void RenderSteamVr() => RenderSteamVrStatus(_snapshot.OverlayOrNone.On);
-
     /// <summary>Where the show and hide button sits: the corner of the view, or the left wrist.</summary>
     private Control ButtonPlaceChoices(ButtonPlace place)
     {
@@ -1802,8 +1774,6 @@ public sealed partial class MainWindow : Window
             new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { show, bubble } },
             "Overlay"));
 
-        _body.Children.Add(Ui.Card(PanelDetails(overlay), PanelCardTitle));
-
         var samples = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         foreach (var sample in Enum.GetValues<OverlaySample>())
         {
@@ -1820,35 +1790,6 @@ public sealed partial class MainWindow : Window
 
         _body.Children.Add(Ui.Card(TestEventsCard(), "Test events"));
     }
-
-    /// <summary>The main panel's numbers that only matter when something is being looked into.</summary>
-    private static Control PanelDetails(OverlayStatus overlay)
-    {
-        var lines = new StackPanel
-        {
-            Spacing = 6,
-            Children = { Line("Picture", $"{OverlayHost.DefaultResolution}×{OverlayHost.DefaultResolution}") },
-        };
-
-        if (!overlay.On)
-            return lines;
-
-        // The SteamVR page leaves this sentence out while the panel is attached.
-        if (overlay.Attached && overlay.Detail.Length > 0)
-            lines.Children.Add(Line("Status", overlay.Detail));
-
-        lines.Children.Add(Line("Frames drawn", $"{overlay.FramesDrawn:N0}"));
-        lines.Children.Add(Line("Last drawn", Clock(overlay.LastDrawnAt)));
-        lines.Children.Add(Line("List updated", overlay.RosterAge));
-        lines.Children.Add(Line("Reading from", overlay.FollowingServer ?? "no server"));
-
-        if (overlay.PinnedSample is { } pinned)
-            lines.Children.Add(Line("Pinned sample", pinned));
-
-        return lines;
-    }
-
-    private static string Clock(DateTimeOffset? at) => at is { } time ? time.ToLocalTime().ToString("HH:mm:ss") : "—";
 
     private static Control Line(string label, string value)
         => Line(label, Ui.Text(value, Ui.T.Density.TextSmall, Ui.T.TextBrush));
