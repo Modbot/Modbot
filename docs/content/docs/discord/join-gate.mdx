@@ -1,14 +1,15 @@
 ---
 title: Join gate
-description: Let new members into your Discord server only once they have agreed to your rules, and if you like linked their VRChat account or shown they are 18+ on VRChat. Remove the ones who never finish.
+description: Let new members into your Discord server only once they have agreed to your rules, and if you like linked their VRChat account, shown they are 18+ on VRChat or solved a captcha. Remove the ones who never finish.
 ---
 
 The join gate decides when somebody who joins your Discord server gets in. Until they do the steps
 you ask for, they see one channel, the **gate channel**. When they are done, the bot gives them the
 **member role**, the role that opens the rest of the server.
 
-It can replace a captcha bot. It is not a captcha: a button does not prove a person is human.
-Discord's own verification level and Raid Protection keep doing that job alongside it.
+It can replace a captcha bot. **I agree** is a button, and a button does not prove a person is human.
+To ask for that as well, turn on the **Captcha** step ([The captcha step](#the-captcha-step)).
+Discord's own verification level and Raid Protection keep doing their job alongside it.
 
 Everything is off until you turn it on.
 
@@ -45,6 +46,9 @@ Open **Settings → Discord** and find the **Join gate** card.
 | **Message** | Your own words above the button, such as your rules. Empty shows your server's name. |
 | **Link VRChat account** | A step: link a VRChat account on the [link page](/discord/account-linking). Needs account linking to be set up. |
 | **18+ on VRChat** | A step: the linked VRChat account is marked 18+ verified. Needs **Link VRChat account**. |
+| **Captcha** | A step: a Cloudflare Turnstile captcha. Needs the two keys below and a **Public address**. See [The captcha step](#the-captcha-step). |
+| **Turnstile site key** | The widget's site key from your Cloudflare account. |
+| **Turnstile secret key** | The widget's secret key. It is never shown again once saved; the card says **Stored**, and leaving the field empty keeps the saved one. |
 | **Remove after** | How long somebody may take before the bot removes them: **Never**, 30 minutes, 1, 6, 12 or 24 hours, or 2, 3 or 7 days. |
 | **Hold new joiners on a join spike** | See [Join spikes](#join-spikes). |
 | **Allow pausing invites** | See [Join spikes](#join-spikes). Needs **Manage Server** for the bot. |
@@ -73,8 +77,8 @@ and the server's owner are not gated.
    too fast, no more go out for 10 minutes. The message Discord refused is not sent again. Somebody
    who presses one of the gate's buttons before their message has gone does not get it.
 2. **Get in** (in the message, or in the gate channel) shows them, privately, each step and whether
-   it is done: **Rules**, and if you ask for them **VRChat account** and **18+**. Buttons for what is
-   left: **I agree**, **Link VRChat account**, and **Check** to look again after linking.
+   it is done: **Rules**, and if you ask for them **VRChat account**, **18+** and **Captcha**. Buttons for what is
+   left: **I agree**, **Link VRChat account**, **Solve captcha**, and **Check** to look again after linking.
 3. When the last step is done, they get the member role and see "You're in."
 
 If your server has Discord's own rules screening, they accept that first; the bot waits for it.
@@ -83,6 +87,86 @@ Somebody who got in through the gate before and comes back has already agreed.
 While the gate is on, it sends this message instead of the
 [account linking prompt](/discord/account-linking#asking-new-joiners-to-link), so a new member gets
 one message, not two.
+
+## The captcha step
+
+The **Captcha** step asks each new member to solve a Cloudflare Turnstile captcha on a page of your
+Modbot. It is off until you turn it on. **I agree** stays a step as well.
+
+### Set it up
+
+1. Save a **Public address** under **Settings → Server**. The captcha link is built from it.
+2. In your own Cloudflare account, open **Turnstile** and add a widget. Under **Hostname management**,
+   list the hostname of your Modbot (the host part of your public address). A widget that does not
+   list it will not work on the page.
+3. Copy the widget's **site key** and **secret key** into **Turnstile site key** and **Turnstile
+   secret key** on the **Join gate** card, switch **Captcha** on and press **Save join gate**.
+
+With the gate **On** or **Watch only**, Modbot will not save the captcha step without both keys and a
+public address ("The captcha is not set up."). With the gate **Off** it saves whatever you have so far.
+Changing the steps puts everybody waiting back to no later than halfway, as
+[Not finishing](#not-finishing) says.
+
+### What a member does
+
+1. They press **Get in**. The private reply shows **Captcha: Not done** and a **Solve captcha** button.
+2. The button opens `/verify` on your Modbot. It shows your server's name, their Discord name and the
+   Turnstile widget. They need no Modbot account and do not sign in to Discord.
+3. When it passes, the page says "Done". If every other step is done, the bot gives them the member role.
+
+The link is theirs alone. It works for 15 minutes and once, and it is only in the private reply, never
+in the gate channel's message. Pressing **Get in** again makes a new link and ends the old one; **I
+agree** and **Check** show the link already sent while it still works.
+
+If a captcha does not pass the page says "That did not pass. Try again." and the same link can be
+tried again. A wrong answer never removes anybody on its own: only **Remove after** does.
+
+If they cannot solve it, the reply and the page say "Ask the server's staff to let you in." **Let in**
+on the **At the gate** card (or `/gate let-in`) still works for them, whatever steps they have left.
+
+Somebody who got in through the gate before and joins again skips **I agree**, but **solves the
+captcha again**: it is a step of every time through the gate.
+
+### Limits
+
+- Each person gets at most 10 links an hour.
+- Each link allows 5 tries, then it expires.
+- All captcha page requests together are limited to a high number a minute, so a flood of made-up
+  links cannot lock out real members.
+
+### When the check is not working
+
+If Cloudflare cannot be reached or refuses your secret key, nobody can pass by themselves, and the page
+says "The captcha check is not working." **Time at the gate does not count** while the check is failing
+or is not set up, so nobody is removed because of it. A failure is forgotten when a later check works,
+when you save the captcha's settings, or after an hour if nobody tries again; a refused secret key
+stays until it is fixed and a check works, or you save new keys.
+
+**Health** shows it under **Join gate** as **captcha not set up** or **captcha check failing**, while the
+gate is **On** and asks for the captcha.
+
+### Watch only
+
+**Watch only** asks nobody to solve anything: no message, no link. The captcha step always shows as not
+done there, so Watch only cannot tell you how many people would pass it. It measures joins and removals.
+
+### What a captcha does not stop
+
+- **A real person** who means harm: a captcha cannot tell them from anybody else.
+- **A paid solving service**: people sell solved captchas for small sums, so a determined attacker can
+  buy their way past it.
+- **An alt account or somebody banned coming back**: the captcha does nothing about who the person is.
+  The **VRChat account** and **18+** steps cost an attacker more.
+
+Keep Discord's verification level and Raid Protection on.
+
+A raid is cleaned up slowly on purpose: the bot removes at most 30 people an hour. For hundreds of bots,
+Discord's own tools, or a ban list, are the quick way out.
+
+**The gate channel must not let `@everyone` send messages.** Otherwise members who have not passed, bots
+among them, can post there. Modbot never changes channel permissions; check this in Discord.
+
+To remove people sooner, set **Remove after** to **30 minutes**, the shortest choice.
 
 ## Not finishing
 
@@ -104,6 +188,7 @@ server's rules in Discord by then (they get the role instead).
 - their welcome message is still waiting its turn;
 - the bot cannot give the member role (it lost Manage Roles, or the role moved above the bot's);
 - VRChat is refusing Modbot's requests, for a gate that asks for a linked account;
+- the captcha check is failing or not set up, for a gate that asks for the captcha;
 - they have done every step and are waiting on a hold;
 - **Remove after** is **Never**.
 
@@ -124,7 +209,8 @@ got in that minute are let in a minute or two later.
 ## Seeing who is waiting
 
 **Discord → Members** shows an **At the gate** card above the member list while the gate is not
-off: who is waiting, when they joined, which steps they have done, and the **Earliest removal**, the
+off: who is waiting, when they joined, which steps they have done, with the captcha and how many
+tries it took (for example **Not done · 3 tries**) while the step is on, and the **Earliest removal**, the
 soonest the bot could remove them if nothing changes, counting the warning they must get first.
 It is empty when **Remove after** is **Never**, and while their welcome is still waiting to be
 sent. In Watch only the column is **Would remove**.
@@ -187,7 +273,16 @@ These appear in the audit log and can be sent to [event channels](/discord/event
 | **Discord invites paused** | A moderator, or a join spike, paused the server's invites. |
 
 For each person at the gate Modbot keeps their Discord id and name, when they joined, when they
-agreed, how long has counted against them, when they were warned, and how it ended.
+agreed, how long has counted against them, when they were warned, and how it ended. With the
+captcha step on it also keeps when they passed it, how many tries they made, and for their current
+link a one-way fingerprint of it, when it expires and how many tries it has had. The link itself is
+not kept, nor the member's address, nor what Cloudflare handed the page. The **Passed the join gate**
+entry lists `captcha` among the steps.
+
+When a member solves the captcha, their browser talks to Cloudflare: Turnstile's script and widget
+load from Cloudflare's servers, and Cloudflare sees that visit under its own
+[privacy policy](https://www.cloudflare.com/turnstile-privacy-policy/). Modbot sends Cloudflare the
+widget's answer and your secret key to check it, and nothing about the person.
 
 ## If something is wrong
 
@@ -196,4 +291,7 @@ agreed, how long has counted against them, when they were warned, and how it end
 | Nobody gets the member role | Give the bot **Manage Roles** and move its role above the member role. **Health** says why. |
 | There is no message in the gate channel | Check the bot has View Channels, Send Messages, Embed Links and Read Message History there, and that the gate is **On**. |
 | **Link VRChat account** cannot be turned on | Set up [account linking](/discord/account-linking) first. |
+| **Captcha** cannot be saved | Save a **Public address** under **Settings → Server**, and both Turnstile keys. |
+| The captcha page does not show a widget | List your Modbot's hostname under **Hostname management** on the Turnstile widget in Cloudflare, and check the site key. |
+| **Health** says **captcha check failing** | Check the secret key matches the widget, and that your server can reach Cloudflare. Saving the card clears the failure so the next try shows whether it is fixed. |
 | New members are not seen | Turn on the **Server Members Intent** (see [Intents the bot asks for](/discord/bot-setup#intents-the-bot-asks-for)). |
