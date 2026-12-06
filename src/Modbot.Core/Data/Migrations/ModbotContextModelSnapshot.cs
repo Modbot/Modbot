@@ -2990,6 +2990,35 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("agreed_at");
 
+                    b.Property<DateTimeOffset?>("CaptchaPassedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("captcha_passed_at");
+
+                    b.Property<DateTimeOffset?>("CaptchaTicketExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("captcha_ticket_expires_at");
+
+                    b.Property<string>("CaptchaTicketHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("captcha_ticket_hash");
+
+                    b.Property<int>("CaptchaTicketTries")
+                        .HasColumnType("integer")
+                        .HasColumnName("captcha_ticket_tries");
+
+                    b.Property<int>("CaptchaTickets")
+                        .HasColumnType("integer")
+                        .HasColumnName("captcha_tickets");
+
+                    b.Property<DateTimeOffset?>("CaptchaTicketsSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("captcha_tickets_since");
+
+                    b.Property<int>("CaptchaTries")
+                        .HasColumnType("integer")
+                        .HasColumnName("captcha_tries");
+
                     b.Property<DateTimeOffset?>("ClosedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("closed_at");
@@ -3056,6 +3085,10 @@ namespace Modbot.Core.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_discord_gate_entry");
+
+                    b.HasIndex("CaptchaTicketHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_discord_gate_entry_captcha_ticket");
 
                     b.HasIndex("JoinedAt")
                         .HasDatabaseName("ix_discord_gate_entry_waiting")
@@ -9737,6 +9770,10 @@ namespace Modbot.Core.Data.Migrations
                         .HasDefaultValue("off")
                         .HasColumnName("discord_gate_mode");
 
+                    b.Property<bool>("DiscordGateNeedsCaptcha")
+                        .HasColumnType("boolean")
+                        .HasColumnName("discord_gate_needs_captcha");
+
                     b.Property<bool>("DiscordGateNeedsEighteenPlus")
                         .HasColumnType("boolean")
                         .HasColumnName("discord_gate_needs_eighteen_plus");
@@ -9760,6 +9797,14 @@ namespace Modbot.Core.Data.Migrations
                     b.Property<DateTimeOffset?>("DiscordGateStartedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("discord_gate_started_at");
+
+                    b.Property<string>("DiscordGateTurnstileSecretEncrypted")
+                        .HasColumnType("text")
+                        .HasColumnName("discord_gate_turnstile_secret_encrypted");
+
+                    b.Property<string>("DiscordGateTurnstileSiteKey")
+                        .HasColumnType("text")
+                        .HasColumnName("discord_gate_turnstile_site_key");
 
                     b.Property<string>("DiscordGuildId")
                         .HasColumnType("text")

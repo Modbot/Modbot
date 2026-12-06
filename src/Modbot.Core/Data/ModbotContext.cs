@@ -2392,6 +2392,12 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             entity.Property(e => e.DiscordUsername).HasColumnType("text");
             entity.Property(e => e.Outcome).HasMaxLength(32);
             entity.Property(e => e.Problem).HasColumnType("text");
+            entity.Property(e => e.CaptchaTicketHash).HasMaxLength(64);
+
+            // The captcha page finds its row by the ticket's hash alone.
+            entity.HasIndex(e => e.CaptchaTicketHash)
+                .IsUnique()
+                .HasDatabaseName("ux_discord_gate_entry_captcha_ticket");
 
             // One open row per person; closed rows are history and may repeat.
             entity.HasIndex(e => new { e.GuildId, e.DiscordUserId })

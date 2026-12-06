@@ -7,6 +7,7 @@ using Modbot.Api.Auth;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Discord;
+using Modbot.Core.Security;
 using Modbot.Core.Time;
 
 namespace Modbot.Api.Features.Settings;
@@ -18,6 +19,8 @@ namespace Modbot.Api.Features.Settings;
 /// <param name="HeldSince">Since when new joiners are held, or null.</param>
 /// <param name="LinkingReady">Account linking is set up, so the link step can be asked for.</param>
 /// <param name="InviteUrl">The bot invite link, asking for what the gate needs. Null without a client id.</param>
+/// <param name="TurnstileSiteKey">Cloudflare Turnstile's site key.</param>
+/// <param name="TurnstileSecretStored">A Turnstile secret key is saved. The key itself is never returned.</param>
 public sealed record DiscordGateSettingsResponse(
     string Mode,
     string? MemberRoleId,
@@ -25,6 +28,9 @@ public sealed record DiscordGateSettingsResponse(
     string? Message,
     bool NeedsLink,
     bool NeedsEighteenPlus,
+    bool NeedsCaptcha,
+    string? TurnstileSiteKey,
+    bool TurnstileSecretStored,
     int? RemoveAfterMinutes,
     IReadOnlyList<int> RemoveChoices,
     bool HoldOnSpike,
@@ -38,6 +44,9 @@ public sealed record DiscordGateSettingsResponse(
 /// <param name="ChannelId">Needed when the mode is on.</param>
 /// <param name="Message">At most 2,000 characters. Null or empty uses the server's name.</param>
 /// <param name="RemoveAfterMinutes">One of the choices, or null for never.</param>
+/// <param name="NeedsCaptcha">The captcha step. Null keeps what is saved.</param>
+/// <param name="TurnstileSiteKey">Null keeps what is saved; empty clears it.</param>
+/// <param name="TurnstileSecret">A new Turnstile secret key. Null or empty keeps what is saved.</param>
 public sealed record DiscordGateSettingsUpdate(
     string Mode,
     string? MemberRoleId,
@@ -47,7 +56,10 @@ public sealed record DiscordGateSettingsUpdate(
     bool NeedsEighteenPlus,
     int? RemoveAfterMinutes,
     bool HoldOnSpike,
-    bool PauseInvites);
+    bool PauseInvites,
+    bool? NeedsCaptcha = null,
+    string? TurnstileSiteKey = null,
+    string? TurnstileSecret = null);
 
 /// <summary>
 /// Settings → Discord → Join gate (join gate design §3).
@@ -55,8 +67,9 @@ public sealed record DiscordGateSettingsUpdate(
 /// <remarks>
 /// <para>
 /// A role the bot has read and cannot assign is refused here, as the linking card does, rather than
-/// found out on the first joiner. So is the link step on a server where linking is not set up: a
-/// step nobody can finish would only ever remove people.
+/// found out on the first joiner. So are the link step on a server where linking is not set up, and
+/// the captcha step without its keys and a public address: a step nobody can finish would only ever
+/// remove people.
 /// </para>
 /// <para>
 /// Changing the mode ends the rows made under the old one (§9), so Watch only never turns into
@@ -93,6 +106,7 @@ public static class DiscordGateSettingsEndpoints
                 [FromServices] ModbotContext db,
                 [FromServices] IModbotClock clock,
                 [FromServices] IJoinGateActions gate,
+                [FromServices] ISecretProtector protector,
                 CancellationToken ct) =>
             {
                 ArgumentNullException.ThrowIfNull(body);
@@ -103,7 +117,7 @@ public static class DiscordGateSettingsEndpoints
 
                 // While no pass runs: a pass that started before this save must not go on removing
                 // people under a removal time or a mode that has just changed.
-                return await gate.RunAloneAsync(() => SaveAsync(http, body, mode!, db, clock, ct), ct);
+                return await gate.RunAloneAsync(() => SaveAsync(http, body, mode!, db, clock, protector, ct), ct);
             })
             .WithName("SetDiscordGateSettings")
             .WithSummary("Update join gate settings")
@@ -113,7 +127,10 @@ public static class DiscordGateSettingsEndpoints
                 + "gate and gates only people who join from then on. `removeAfterMinutes` is one of "
                 + "`removeChoices`, or null for never; changing it, or the steps, starts everybody "
                 + "waiting no later than halfway again, with a new warning. `needsEighteenPlus` "
-                + "needs `needsLink`, and `needsLink` needs account linking to be set up.")
+                + "needs `needsLink`, and `needsLink` needs account linking to be set up. `needsCaptcha` "
+                + "needs a Turnstile site key, a Turnstile secret key and the public address. Left out, "
+                + "`needsCaptcha`, `turnstileSiteKey` and `turnstileSecret` keep what is saved. The secret "
+                + "key is never returned.")
             .Produces<DiscordGateSettingsResponse>()
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden)
@@ -123,7 +140,13 @@ public static class DiscordGateSettingsEndpoints
     }
 
     private static async Task<IResult> SaveAsync(
-        HttpContext http, DiscordGateSettingsUpdate body, string mode, ModbotContext db, IModbotClock clock, CancellationToken ct)
+        HttpContext http,
+        DiscordGateSettingsUpdate body,
+        string mode,
+        ModbotContext db,
+        IModbotClock clock,
+        ISecretProtector protector,
+        CancellationToken ct)
     {
         var settings = await db.GetSettingsAsync(ct);
 
@@ -150,6 +173,19 @@ public static class DiscordGateSettingsEndpoints
         if (body.NeedsLink && !linkingReady)
             return Results.BadRequest(new { error = "Account linking is not set up." });
 
+        var needsCaptcha = body.NeedsCaptcha ?? settings.DiscordGateNeedsCaptcha;
+        var siteKey = body.TurnstileSiteKey is null ? settings.DiscordGateTurnstileSiteKey : Blank(body.TurnstileSiteKey);
+        var newSecret = Blank(body.TurnstileSecret);
+        var secretBefore = settings.DiscordGateTurnstileSecretEncrypted;
+
+        if (needsCaptcha
+            && (siteKey is null
+                || (newSecret is null && secretBefore is null)
+                || string.IsNullOrWhiteSpace(settings.PublicAddress)))
+        {
+            return Results.BadRequest(new { error = "The captcha is not set up." });
+        }
+
         if (role is not null)
         {
             var guild = settings.DiscordGuildId ?? string.Empty;
@@ -160,6 +196,9 @@ public static class DiscordGateSettingsEndpoints
                 return Results.BadRequest(new { error = $"The bot cannot assign {known.Name}." });
         }
 
+        var secret = newSecret is null ? secretBefore : protector.Protect(newSecret);
+
+        // The secret key is a secret: the entry says it changed and never what it was.
         var change = new SettingsChange("discordGate")
             .Field("mode", settings.DiscordGateMode, mode)
             .Field("memberRoleId", settings.DiscordGateMemberRoleId, role)
@@ -167,6 +206,9 @@ public static class DiscordGateSettingsEndpoints
             .Field("message", settings.DiscordGateMessage, message)
             .Field("needsLink", settings.DiscordGateNeedsLink, body.NeedsLink)
             .Field("needsEighteenPlus", settings.DiscordGateNeedsEighteenPlus, body.NeedsEighteenPlus)
+            .Field("needsCaptcha", settings.DiscordGateNeedsCaptcha, needsCaptcha)
+            .Field("turnstileSiteKey", settings.DiscordGateTurnstileSiteKey, siteKey)
+            .Secret("turnstileSecret", !string.Equals(secretBefore, secret, StringComparison.Ordinal))
             .Field("removeAfterMinutes", settings.DiscordGateRemoveAfterMinutes, body.RemoveAfterMinutes)
             .Field("holdOnSpike", settings.DiscordGateHoldOnSpike, body.HoldOnSpike)
             .Field("pauseInvites", settings.DiscordGatePauseInvites, body.PauseInvites);
@@ -193,7 +235,8 @@ public static class DiscordGateSettingsEndpoints
         }
         else if (settings.DiscordGateRemoveAfterMinutes != body.RemoveAfterMinutes
                  || settings.DiscordGateNeedsLink != body.NeedsLink
-                 || settings.DiscordGateNeedsEighteenPlus != body.NeedsEighteenPlus)
+                 || settings.DiscordGateNeedsEighteenPlus != body.NeedsEighteenPlus
+                 || settings.DiscordGateNeedsCaptcha != needsCaptcha)
         {
             // A new removal time, or new steps somebody waiting now has to do as well: nobody is past
             // the deadline at once, and everybody is warned again with what is asked of them now.
@@ -206,6 +249,9 @@ public static class DiscordGateSettingsEndpoints
         settings.DiscordGateMessage = message;
         settings.DiscordGateNeedsLink = body.NeedsLink;
         settings.DiscordGateNeedsEighteenPlus = body.NeedsEighteenPlus;
+        settings.DiscordGateNeedsCaptcha = needsCaptcha;
+        settings.DiscordGateTurnstileSiteKey = siteKey;
+        settings.DiscordGateTurnstileSecretEncrypted = secret;
         settings.DiscordGateRemoveAfterMinutes = body.RemoveAfterMinutes;
         settings.DiscordGateHoldOnSpike = body.HoldOnSpike;
         settings.DiscordGatePauseInvites = body.PauseInvites;
@@ -252,6 +298,9 @@ public static class DiscordGateSettingsEndpoints
         settings.DiscordGateMessage,
         settings.DiscordGateNeedsLink,
         settings.DiscordGateNeedsEighteenPlus,
+        settings.DiscordGateNeedsCaptcha,
+        settings.DiscordGateTurnstileSiteKey,
+        settings.DiscordGateTurnstileSecretEncrypted is not null,
         settings.DiscordGateRemoveAfterMinutes,
         RemoveChoices,
         settings.DiscordGateHoldOnSpike,

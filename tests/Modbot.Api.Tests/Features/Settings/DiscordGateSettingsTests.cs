@@ -1,5 +1,8 @@
+using System.Net;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Modbot.Api.Features.Settings;
+using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.TestSupport;
 
@@ -45,6 +48,105 @@ public class DiscordGateSettingsTests
     {
         await using var context = _db.NewContext();
         return await context.DiscordGateEntries.AsNoTracking().FirstAsync(e => e.Id == id, Ct);
+    }
+
+    private const string Path = "/api/settings/discord-gate";
+
+    private static object Update(
+        bool? needsCaptcha = null,
+        string? turnstileSiteKey = null,
+        string? turnstileSecret = null,
+        int? removeAfterMinutes = null)
+        => new
+        {
+            mode = "off",
+            needsLink = false,
+            needsEighteenPlus = false,
+            removeAfterMinutes,
+            holdOnSpike = false,
+            pauseInvites = false,
+            needsCaptcha,
+            turnstileSiteKey,
+            turnstileSecret,
+        };
+
+    private static async Task SetPublicAddressAsync(ApiTestHost host, string? address)
+    {
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+        (await db.GetSettingsAsync(Ct)).PublicAddress = address;
+        await db.SaveChangesAsync(Ct);
+    }
+
+    [Theory]
+    [InlineData(null, "turnstile-secret", "https://modbot.example.com")]
+    [InlineData("site-key", null, "https://modbot.example.com")]
+    [InlineData("site-key", "turnstile-secret", null)]
+    public async Task TheCaptchaStep_IsRefusedWithoutBothKeysAndThePublicAddress(
+        string? siteKey, string? secret, string? publicAddress)
+    {
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await using var host = await ApiTestHost.StartAsync(_db);
+        var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
+        await SetPublicAddressAsync(host, publicAddress);
+
+        var response = await host.SendJsonAsync(HttpMethod.Put, Path, Update(true, siteKey, secret), cookie, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await ApiTestHost.BodyOf(await host.SendJsonAsync(HttpMethod.Get, Path, null, cookie, Ct), Ct);
+        Assert.False(body.GetProperty("needsCaptcha").GetBoolean());
+        Assert.False(body.GetProperty("turnstileSecretStored").GetBoolean());
+    }
+
+    [Fact]
+    public async Task TheTurnstileSecret_IsNeverReturned_AndIsKeptWhenLeftOut()
+    {
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await using var host = await ApiTestHost.StartAsync(_db);
+        var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
+        await SetPublicAddressAsync(host, "https://modbot.example.com");
+
+        var response = await host.SendJsonAsync(
+            HttpMethod.Put, Path, Update(true, "site-key", "turnstile-secret"), cookie, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.DoesNotContain("turnstile-secret", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+
+        // A save that says nothing about the captcha keeps all of it.
+        await host.SendJsonAsync(HttpMethod.Put, Path, Update(), cookie, Ct);
+
+        var body = await ApiTestHost.BodyOf(await host.SendJsonAsync(HttpMethod.Get, Path, null, cookie, Ct), Ct);
+        Assert.True(body.GetProperty("needsCaptcha").GetBoolean());
+        Assert.Equal("site-key", body.GetProperty("turnstileSiteKey").GetString());
+        Assert.True(body.GetProperty("turnstileSecretStored").GetBoolean());
+
+        await using var context = _db.NewContext();
+        var stored = await context.Settings.AsNoTracking().SingleAsync(s => s.Id == 1, Ct);
+        Assert.NotNull(stored.DiscordGateTurnstileSecretEncrypted);
+        Assert.NotEqual("turnstile-secret", stored.DiscordGateTurnstileSecretEncrypted);
+
+        // Clearing the site key while the step is on is refused.
+        var cleared = await host.SendJsonAsync(HttpMethod.Put, Path, Update(turnstileSiteKey: ""), cookie, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, cleared.StatusCode);
+    }
+
+    [Fact]
+    public async Task TurningTheCaptchaStepOn_PutsEverybodyBackToHalfway_AndWarnsThemAgain()
+    {
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await using var host = await ApiTestHost.StartAsync(_db);
+        var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
+        await SetPublicAddressAsync(host, "https://modbot.example.com");
+        await host.SendJsonAsync(HttpMethod.Put, Path, Update(removeAfterMinutes: 120), cookie, Ct);
+        var waiting = await AddAsync(minutesCounted: 100, warned: true);
+
+        var response = await host.SendJsonAsync(
+            HttpMethod.Put, Path, Update(true, "site-key", "turnstile-secret", removeAfterMinutes: 120), cookie, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var entry = await ReadAsync(waiting);
+        Assert.Equal(60, entry.MinutesCounted);
+        Assert.Null(entry.WarnedAt);
     }
 
     [Fact]

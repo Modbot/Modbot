@@ -1153,6 +1153,15 @@ public class Settings
     /// <summary>The step "18+ on VRChat". Needs <see cref="DiscordGateNeedsLink"/>.</summary>
     public bool DiscordGateNeedsEighteenPlus { get; set; }
 
+    /// <summary>The step "Captcha". Needs the Turnstile keys and the public address. Off by default.</summary>
+    public bool DiscordGateNeedsCaptcha { get; set; }
+
+    /// <summary>Cloudflare Turnstile's site key. Not a secret: the captcha page shows it to its widget.</summary>
+    public string? DiscordGateTurnstileSiteKey { get; set; }
+
+    /// <summary>Cloudflare Turnstile's secret key, protected. Never returned.</summary>
+    public string? DiscordGateTurnstileSecretEncrypted { get; set; }
+
     /// <summary>Minutes before somebody who has not finished is removed. Null is never.</summary>
     public int? DiscordGateRemoveAfterMinutes { get; set; }
 

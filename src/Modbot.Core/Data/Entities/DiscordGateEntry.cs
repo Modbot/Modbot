@@ -122,6 +122,30 @@ public class DiscordGateEntry
     /// <summary>When they pressed I agree.</summary>
     public DateTimeOffset? AgreedAt { get; set; }
 
+    /// <summary>When they passed the captcha.</summary>
+    public DateTimeOffset? CaptchaPassedAt { get; set; }
+
+    /// <summary>
+    /// The hash of the one ticket that opens the captcha page for them now. A new ticket replaces
+    /// it; the ticket itself is never stored.
+    /// </summary>
+    public string? CaptchaTicketHash { get; set; }
+
+    /// <summary>When that ticket stops working.</summary>
+    public DateTimeOffset? CaptchaTicketExpiresAt { get; set; }
+
+    /// <summary>How many answers have been checked on that ticket. A new ticket starts at none.</summary>
+    public int CaptchaTicketTries { get; set; }
+
+    /// <summary>How many answers have been checked for them altogether.</summary>
+    public int CaptchaTries { get; set; }
+
+    /// <summary>When the hour that <see cref="CaptchaTickets"/> counts began.</summary>
+    public DateTimeOffset? CaptchaTicketsSince { get; set; }
+
+    /// <summary>How many tickets they were given in that hour, so there is a limit.</summary>
+    public int CaptchaTickets { get; set; }
+
     /// <summary>
     /// The minutes counted against them: only time while the hold-up was theirs (join gate design
     /// §6). Removal is when this reaches the removal time.

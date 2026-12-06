@@ -17186,7 +17186,7 @@
           "Settings"
         ],
         "summary": "Update join gate settings",
-        "description": "Save the join gate's settings. `mode` is off, watch (record what would happen, do nothing in Discord) or on. Changing the mode ends everybody's current time at the gate and gates only people who join from then on. `removeAfterMinutes` is one of `removeChoices`, or null for never; changing it, or the steps, starts everybody waiting no later than halfway again, with a new warning. `needsEighteenPlus` needs `needsLink`, and `needsLink` needs account linking to be set up.\n\nNeeds the `ManageSettings` permission.",
+        "description": "Save the join gate's settings. `mode` is off, watch (record what would happen, do nothing in Discord) or on. Changing the mode ends everybody's current time at the gate and gates only people who join from then on. `removeAfterMinutes` is one of `removeChoices`, or null for never; changing it, or the steps, starts everybody waiting no later than halfway again, with a new warning. `needsEighteenPlus` needs `needsLink`, and `needsLink` needs account linking to be set up. `needsCaptcha` needs a Turnstile site key, a Turnstile secret key and the public address. Left out, `needsCaptcha`, `turnstileSiteKey` and `turnstileSecret` keep what is saved. The secret key is never returned.\n\nNeeds the `ManageSettings` permission.",
         "operationId": "SetDiscordGateSettings",
         "requestBody": {
           "content": {
@@ -52554,6 +52554,9 @@
           "message",
           "needsLink",
           "needsEighteenPlus",
+          "needsCaptcha",
+          "turnstileSiteKey",
+          "turnstileSecretStored",
           "removeAfterMinutes",
           "removeChoices",
           "holdOnSpike",
@@ -52589,6 +52592,18 @@
             "type": "boolean"
           },
           "needsEighteenPlus": {
+            "type": "boolean"
+          },
+          "needsCaptcha": {
+            "type": "boolean"
+          },
+          "turnstileSiteKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "turnstileSecretStored": {
             "type": "boolean"
           },
           "removeAfterMinutes": {
@@ -52682,6 +52697,24 @@
           },
           "pauseInvites": {
             "type": "boolean"
+          },
+          "needsCaptcha": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "turnstileSiteKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "turnstileSecret": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
