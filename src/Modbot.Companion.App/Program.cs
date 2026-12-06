@@ -4434,6 +4434,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         // that has quit must never be the reason a moderator's microphone is busy.
         _listener?.Dispose();
         _listener = null;
+        _listeningLevel.Stop();
         StopTalk();
         StopFeedback();
         StopDictation();
