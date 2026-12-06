@@ -210,6 +210,8 @@ Warnings show at the top of every page.
 | *"…" rejected this device.* | That server refused the client's token, usually because an operator revoked it. | See [When a token is revoked](/companion/pairing#when-a-token-is-revoked). |
 | *"…" has been upgraded past what this client can speak to.* | The server is newer than this client supports. Events are still queued. | Update the client. |
 | *Modbot … has been downloaded and will be installed the next time Modbot starts.* | An update is ready. | Quit from the tray and open Modbot again whenever it suits you. |
+| *Update … failed, still on …*, *… did not start properly* or *Could not go back to …* | An update did not install, the new version did not stay up for a minute, or going back did not install. The sidebar shows the same line. | See [When an update does not work](#when-an-update-does-not-work). |
+| *Modbot … did not start properly twice in a row; opening only the window this time.* | The next start was a safe start: only the window opened. | Press **Go back** in the window, or run the latest `Modbot-win-Setup.exe` over your install. |
 
 If something in the client crashes, Windows shows a **Modbot ran into a problem** box (the client
 keeps running) or a **Modbot has stopped** box (it closed). Both name the folder with the client's
@@ -400,7 +402,7 @@ Modbot Cloud and GitHub each see your IP address, as any site does for any reque
 Nothing is installed while Modbot is running, so an update never cuts a VRChat session short. Quit
 from the tray and open Modbot again whenever it suits you. The update is installed before the
 window opens, and the client comes back up. Your pairings and settings are kept: updates never
-touch `%APPDATA%\Modbot`.
+touch them in `%APPDATA%\Modbot`. The client only adds a small `update-record.json` there.
 
 Once a newer version has finished downloading, it is also offered in the game, so you do not have
 to leave VRChat to install it. If the notification overlay is on, a pop-up in the headset, and the
@@ -419,6 +421,43 @@ If a check fails (no connection, or the release feed cannot be read), the client
 the latest `Modbot-win-Setup.exe` and run it over your current install, or the latest
 `Modbot.AppImage` in place of the one you have.
 
+### When an update does not work
+
+Before it installs an update, the client writes a small record of it (see
+[the files list](#where-the-client-keeps-its-files)). The next time Modbot starts, the record tells
+the client which of three things happened, and the sidebar says so under the version:
+
+| The sidebar says | What happened | Button |
+|---|---|---|
+| **Update X failed, still on Y** | The new version was never installed. You are still on the old one. | **Try again** downloads the same version again. |
+| **X did not start properly** | The new version was installed but did not stay up for a minute with its window open. | **Go back to Y** returns to the version you had. |
+| **Could not go back to Y** | You asked to go back and it did not install. | **Try again** |
+
+Both buttons ask twice. The first press turns the button into **Try again now** or **Go back now**
+for five seconds; press it again in that time and Modbot restarts. If the notification overlay is
+on, the same line also shows once in the game, as the update pop-up does, once for each failed
+version. The client writes the line to its log too.
+
+**Go back** is also there when nothing failed: for 14 days after an update, a small **Go back to Y**
+link sits under the version, in case the new version works but you would rather have the old one.
+After that it is hidden.
+
+**Go back** asks GitHub for the file of the earlier version, the same place an update's download
+comes from, so it is one more request to GitHub and nothing more. A preview goes back to a preview and a
+normal client to a normal release; see [Preview builds](/companion/preview#updates). After you go
+back, the next update check skips the version you went back from, so it does not offer it again
+straight away. A newer version after that is offered as usual.
+
+If a new version starts and stops twice in a row without staying up for a minute, the next start is
+a **safe start**: only the window opens, with no overlay, no recording and no voice. The window
+shows the last error, the update check and **Go back**, so you can leave the broken version. The
+client writes `did not start properly twice in a row; opening only the window this time` to its
+log.
+
+A crash before the client's own code has started cannot be noticed by the client, so none of the
+above shows. In that case, download the latest `Modbot-win-Setup.exe` and run it over your install.
+Your pairings and settings are kept.
+
 To stop the client checking at all, see
 [Check for updates](/companion/settings#check-for-updates).
 
@@ -431,6 +470,7 @@ checks for updates.
 |---|---|
 | The program | `%LOCALAPPDATA%\Modbot`. The portable zip runs from wherever you unzipped it. |
 | A downloaded update waiting to be installed | `%LOCALAPPDATA%\Modbot\packages` |
+| What the last update was, so a failed one can be told from a new version that will not start: version names and a date, nothing else, and it is sent nowhere | `%APPDATA%\Modbot\update-record.json` |
 | Paired servers and their tokens (tokens encrypted to your Windows account) | `%APPDATA%\Modbot\pairings.json` |
 | Settings | `%APPDATA%\Modbot\settings.json` |
 | Events waiting to go to each server | `%APPDATA%\Modbot\queue` |
