@@ -45,7 +45,7 @@ One tab per area, across the top:
 | Button panel | The Hide and Show panel (headset), the desktop's show and hide button, and the Dictate button's states | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Notifications | The pop-ups | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Chat | The chat pop-up | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
-| Companion app | The main window's pages and the sidebar's section list; Alerts, Overlay, Settings and Debug as whole pages; then "Pop-ups and tray": the tray notice, the tray menu with its tooltip, and the Windows message boxes | `Surfaces.Companion.cs`, `Surfaces.Windows.cs` |
+| Companion app | The main window's pages and the sidebar (its own row, cut from the window); Alerts, Overlay, Settings and Debug as whole pages; then "Pop-ups and tray": the tray notice, the tray menu with its tooltip, and the Windows message boxes | `Surfaces.Companion.cs`, `Surfaces.Windows.cs` |
 
 The desktop tiles are the real windows (`DesktopOverlayWindow` and the others), shown offscreen and
 photographed, so their own top strip and frame are there. The companion tiles are the real
@@ -141,6 +141,11 @@ When a tile's states are folded into a switch, the new position can say `Was: "<
 the before set has a picture of its own for that position, it is compared with the old tile's before picture, and the
 old tile is not shown as Removed. Only a position that is not its switch's first takes a `Was`.
 
+A `Was` with a `~` in it (`companion-servers~update~armed`) names an old tile's switch position, for a position that moved to
+another row: it looks in the before pictures' positions, and the old position is not shown as Removed on its old row. A moved
+position is compared whole, as the old picture was a whole window and the new one is a crop of the sidebar, so the first compare
+after the move lists them as **Changed**; a Save as before ends that.
+
 A row with headset and desktop pictures names the old row's id without the ending (`overlay-between-worlds`, not
 `overlay-between-worlds-vr`): each picture of the new row adds its own ending (`-vr`, `-desktop`, and `-vrchat` after
 it in VRChat colours) to find its old picture, which is `Tile.WasId`.
@@ -166,6 +171,18 @@ Audit Log, Alerts, Overlay and Debug) holds what a page opens over itself:
 | Alerts | None, Search "this page" (Test voice) |
 | Overlay | None, Search "this page" (Bring to me; also with the headset not attached, which adds Look for SteamVR now) |
 | Debug | None, Search "this page" (Show overlay window), Keyboard shortcuts (adds the Debug go-to key) |
+
+The sidebar is a row of its own, **Sidebar**: its tile is the sidebar's column alone, cut from the main window (216 pixels wide),
+and every change of the sidebar is a switch of that row, not of a page. Each is drawn on the Servers page and cropped, because
+the sidebar is where its change shows; a change that is a strip above a page stays a position of that page.
+
+| Row | Switch: positions (the first is the usual one) |
+|---|---|
+| Sidebar | Open page: Servers, Alerts (its sections are listed). Health line: reading VRChat's log, VRChat not running, log not understood. Update: nothing new, ready to install, check for updates, checking, up to date, could not check, downloading, asks to confirm, restarting to update, could not restart to update. Feedback button: Feedback, hidden, sent, nothing heard, starting, listening, writing, tidying, sending, getting ready. Crash details: none, nothing to copy yet, could not reach the clipboard, copied. Restart: Restart, asks to confirm, restarting, could not restart. Debug row: hidden, shown |
+| Servers | The page's own changes: Server states, Group pictures, Paired servers, the pairing line, the strips (listening, log problem, server problem, server warning; each one at a time, none by default), Window (above) |
+
+The base of every companion page has no update waiting, so no update strip and no update line in its sidebar: the Update switch
+of the Sidebar row holds those.
 
 The last rows of the Companion app tab, "Pop-ups and tray", are the small windows outside the main one:
 
@@ -235,5 +252,9 @@ an id is used twice or has characters other than a to z, 0 to 9 and `-`.
 - The tray menu's tooltip, the tray menu and the message boxes are stand-in cards, not Windows' own look (see above). The tray notice's static `Show` (which times it out and moves it to the corner of the screen) is not drawn.
 - The headset's size on the page is a choice (1000 pixels per metre); only the sizes relative to each other are true.
 - The Alerts, Overlay, Settings and Debug windows have a fixed height (1830, 1620, 1480 and 660 pixels), so a page that grows past it is cut off, and so are its card marks.
-- Card marks cover cards with a heading. A change elsewhere on a page (the sidebar, a section heading) shows only as the caption's **Changed**.
+- Card marks cover cards with a heading. A change elsewhere on a page (a section heading) shows only as the caption's **Changed**.
+- The sidebar is its own change area. Every picture of the main window keeps a hash of itself with the sidebar's rectangle painted
+  over (`PageHash`), and a page's **Changed** compares that, so a changed version line or update state does not mark every page. The
+  Sidebar row's pictures are the sidebar alone and compare as they are, so a sidebar change shows there. A before set saved before
+  this has no such hash: its pictures are compared whole, sidebar included, until the next Save as before (the draw says so).
 - Text times in the companion tiles use this PC's time zone.
