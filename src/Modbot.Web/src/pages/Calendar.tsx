@@ -331,6 +331,14 @@ export function Calendar({ me }: { me: CurrentUser }) {
       .catch((e: unknown) => say({ tone: 'problem', text: e instanceof ApiError ? e.message : 'Could not undo the move.' }))
   }
 
+  /** Brings back an event that was just deleted. */
+  const restoreEvent = (id: string) => {
+    calendarApi
+      .restore(id)
+      .then(() => load())
+      .catch((e: unknown) => say({ tone: 'problem', text: e instanceof ApiError ? e.message : 'Could not undo the delete.' }))
+  }
+
   /** Saves one drag: one request, when the pointer lets go. */
   const save = async (entry: Entry, change: Change, agreedToDrop = false) => {
     const before = entry.event
@@ -663,6 +671,10 @@ export function Calendar({ me }: { me: CurrentUser }) {
               : undefined
           }
           onChanged={() => void load()}
+          onDeleted={(id) => {
+            void load()
+            say({ tone: 'done', text: 'Event deleted', undo: () => restoreEvent(id) })
+          }}
         />
       )}
 

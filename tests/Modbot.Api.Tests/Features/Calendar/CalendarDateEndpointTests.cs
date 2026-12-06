@@ -271,6 +271,32 @@ public class CalendarDateEndpointTests(PostgresFixture db)
     }
 
     [Fact]
+    public async Task ACancelledDateCanBeBroughtBack_AndBringingBackTwiceIsTheSameAsOnce()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+        var (id, dates) = await CreateAsync(host, manager, Body(host));
+
+        var second = At(dates[1], "plannedStartsAt");
+        await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{id}/dates/cancel", new { plannedStartsAt = second }, manager, Ct);
+
+        var response = await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{id}/dates/bring-back", new { plannedStartsAt = second }, manager, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var view = await EventAsync(host, manager, id);
+        Assert.Contains(view.GetProperty("occurrences").EnumerateArray(), o => At(o, "startsAt") == second);
+        Assert.Empty(view.GetProperty("cancelledDates").EnumerateArray());
+        Assert.Single(await host.FactsAsync(FactType.PlannedDateChanged, id.ToString(), Ct));
+
+        var again = await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{id}/dates/bring-back", new { plannedStartsAt = second }, manager, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
+        Assert.Single(await host.FactsAsync(FactType.PlannedDateChanged, id.ToString(), Ct));
+
+        var notADate = await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{id}/dates/bring-back", new { plannedStartsAt = second.AddMinutes(5) }, manager, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, notADate.StatusCode);
+    }
+
+    [Fact]
     public async Task CancellingOneDateWithTheTickAsksForAPostInTheEventsChannel()
     {
         await using var host = await StartAsync();

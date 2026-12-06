@@ -363,6 +363,10 @@ public sealed record CalendarDateRequest(
 /// </param>
 public sealed record CalendarDateCancelRequest(DateTimeOffset PlannedStartsAt, bool PostInChannel = false);
 
+/// <summary>Bring back one cancelled date of a repeating event.</summary>
+/// <param name="PlannedStartsAt">The date as the repeat plans it.</param>
+public sealed record CalendarDateBringBackRequest(DateTimeOffset PlannedStartsAt);
+
 /// <summary>A picture uploaded to VRChat for an event's VRChat calendar entry.</summary>
 /// <param name="FileId">The <c>file_…</c> id VRChat gave it, to save as the event's <c>vrChatImageId</c>.</param>
 public sealed record CalendarVRChatPictureView(string FileId);
