@@ -3,6 +3,7 @@ using System.Net.Http;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -15,6 +16,7 @@ using Modbot.Companion.Credits;
 using Modbot.Companion.Dictation;
 using Modbot.Companion.Feedback;
 using Modbot.Companion.Ingest;
+using Modbot.Companion.Instances;
 using Modbot.Companion.Journal;
 using Modbot.Companion.Listening;
 using Modbot.Companion.Pairing;
@@ -249,6 +251,80 @@ internal static partial class Surfaces
         // The Debug page is in the sidebar only while its switch is on.
         draws["companion-debug"] = () => WholePage("companion-debug", "Debug", DebugPageHeight, MadeUpSnapshot() with { DebugPage = true });
         draws["companion-credits"] = () => Drawing.OfWindow(MainWindowOn("Credits"));
+
+        // A position that is another page of the window: its sidebar row pressed, then something done on it, then photographed.
+        void OnPage(
+            string key,
+            string row,
+            Func<CompanionAppSnapshot, CompanionAppSnapshot> change,
+            Action<MainWindow>? act = null,
+            double? height = null,
+            bool pictures = false)
+            => states.Add(key, () =>
+            {
+                var window = MainWindowOn(row, height, change(MadeUpSnapshot()), pictures: pictures);
+                act?.Invoke(window);
+                Settle(window);
+                return Drawing.OfWindow(window);
+            });
+
+        // The Audit Log's rows: with none, and with a filter that lets none through (the page's own two lines).
+        OnPage("companion-audit-log/rows/empty", "Audit Log", s => s with { Events = [] });
+        OnPage("companion-audit-log/rows/nothing", "Audit Log", s => s with { EventsFilters = Filters(EventFilters.Text, EventFilterOperator.Contains, "zebra") });
+
+        // The filter chips, set the way the window reads them when the page first opens.
+        OnPage("companion-audit-log/chips/kind", "Audit Log", s => s with { EventsFilters = Filters(EventFilters.Kind, EventFilterOperator.Is, "joined") });
+        OnPage("companion-audit-log/chips/state", "Audit Log", s => s with { EventsFilters = Filters(EventFilters.State, EventFilterOperator.Is, "waiting") });
+        OnPage("companion-audit-log/chips/group", "Audit Log", s => s with { EventsFilters = Filters(EventFilters.Group, EventFilterOperator.Is, "Book Club") });
+        OnPage("companion-audit-log/chips/text", "Audit Log", s => s with { EventsFilters = Filters(EventFilters.Text, EventFilterOperator.Contains, "avatar") });
+        OnPage("companion-audit-log/chips/two", "Audit Log", s => s with
+        {
+            EventsFilters = new EventFilterSet(
+            [
+                new EventFilterChip(EventFilters.Kind, EventFilterOperator.Is, ["joined", "left"]),
+                new EventFilterChip(EventFilters.State, EventFilterOperator.Is, ["sent"]),
+            ]),
+        });
+
+        // The picker: Filter pressed, then a property pressed, as a person would.
+        OnPage("companion-audit-log/picker/properties", "Audit Log", s => s, window => Press(window, "Filter"));
+        OnPage("companion-audit-log/picker/values", "Audit Log", s => s, window =>
+        {
+            Press(window, "Filter");
+            Press(window, "Kind");
+        });
+        OnPage("companion-audit-log/picker/text", "Audit Log", s => s, window =>
+        {
+            Press(window, "Filter");
+            Press(window, "Text");
+        });
+        OnPage("companion-audit-log/picker/nothing", "Audit Log", s => s, window =>
+        {
+            Press(window, "Filter");
+            window.KeyTextInput("zebra");
+            Dispatcher.UIThread.RunJobs();
+        });
+
+        // A row picked and opened with the keys the page lists (j, then Enter).
+        OnPage("companion-audit-log/row/selected", "Audit Log", s => s, window => PressKey(window, Key.J));
+        OnPage("companion-audit-log/row/opened", "Audit Log", s => s, window =>
+        {
+            for (var step = 0; step < 5; step++)
+                PressKey(window, Key.J);
+
+            PressKey(window, Key.Enter);
+        });
+    }
+
+    /// <summary>The filters a person would have saved: one chip.</summary>
+    private static EventFilterSet Filters(string property, EventFilterOperator @operator, string value)
+        => new([new EventFilterChip(property, @operator, [value])]);
+
+    /// <summary>One press of a key on the window, which goes through the window's own key handler.</summary>
+    private static void PressKey(MainWindow window, Key key)
+    {
+        window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+        Dispatcher.UIThread.RunJobs();
     }
 
     /// <summary>A whole page in one picture, and where its cards are in it (<see cref="PageCards"/>).</summary>
@@ -364,14 +440,19 @@ internal static partial class Surfaces
         ],
         Events =
         [
-            Event(2, "Aldric Sample joined the instance", Samples.Group, JournalEntryKind.Sent),
-            Event(5, "Elowen Sample was warned by Moderator Sample", Samples.Group, JournalEntryKind.Sent),
-            Event(9, "Brindle Sample left the instance", "Book Club", JournalEntryKind.Waiting),
-            Event(14, "Cosima Sample was kicked by Moderator Sample", Samples.Group, JournalEntryKind.Sent),
-            Event(20, "Garrick Sample joined the instance", "Game Night", JournalEntryKind.Withheld),
+            // The sentences are the journal's own (SentJournal.Sentence, the notes ServerConnection.cs writes); the pill is the one the page draws.
+            Event(1, SentJournal.Sentence(PresenceKind.Joined, "Aldric Sample"), "srv_sample_1", JournalEntryKind.Sent),
+            Event(3, SentJournal.Sentence(PresenceKind.AvatarChanged, "Elowen Sample", "Sample Fox"), "srv_sample_1", JournalEntryKind.Sent),
+            Event(6, SentJournal.Sentence(PresenceKind.Left, "Brindle Sample"), "srv_sample_2", JournalEntryKind.Waiting),
+            Event(9, SentJournal.Sentence(PresenceKind.PresenceObserved, "Hollis Sample"), null, null, seen: true),
+            Event(12, SentJournal.Sentence(PresenceKind.AvatarChanged, "Cosima Sample"), "srv_sample_1", JournalEntryKind.Failed),
+            Event(14, SentJournal.Sentence(PresenceKind.Joined, "Garrick Sample"), "srv_sample_3", JournalEntryKind.Withheld),
+            Event(20, "Paused. Nothing is being captured or sent for this server.", "srv_sample_3", null),
+            Event(24, SentJournal.Sentence(PresenceKind.ClientHere, "Kestrel Sample"), "srv_sample_1", JournalEntryKind.Sent),
+            Event(30, SentJournal.Sentence(PresenceKind.LogStopped, ""), "srv_sample_1", JournalEntryKind.Sent),
         ],
         LogStatus = LogHealthStatus.Healthy,
-        LogDetail = "Reading VRChat's log. Lines are arriving and Modbot understands them.",
+        LogDetail = "Reading VRChat's log: 48,213 lines seen, 9,120 of them the kind Modbot looks at, 1,731 understood.",
         LinesRead = 48213,
         BehaviourLines = 9120,
         RecognisedEvents = 1731,
@@ -470,6 +551,10 @@ internal static partial class Surfaces
                 : new HttpResponseMessage(HttpStatusCode.NotFound));
     }
 
-    private static JournalRow Event(int minutesAgo, string summary, string server, JournalEntryKind state)
-        => new(Samples.Now.AddMinutes(-minutesAgo), summary, server, state, null);
+    /// <summary>
+    /// One row of the Audit Log. With a state it is an event of that server; with none and not seen it is a note about the
+    /// server; a seen row went to no server, so it has neither.
+    /// </summary>
+    private static JournalRow Event(int minutesAgo, string summary, string? serverId, JournalEntryKind? state, bool seen = false)
+        => new(Samples.Now.AddMinutes(-minutesAgo), summary, serverId, state, null, seen);
 }

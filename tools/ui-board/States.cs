@@ -135,6 +135,39 @@ internal static class States
         new("window", "Window", "Windows", [new("none", "None"), new("quit", "Quit confirm")]),
     ];
 
+    public static Switch[] AuditLog { get; } =
+    [
+        new("rows", "Rows", "Rows",
+        [
+            new("some", "Some rows"),
+            new("empty", "None yet"),
+            new("nothing", "Nothing matches"),
+        ]),
+        new("chips", "Filter chips", "Filters",
+        [
+            new("none", "None"),
+            new("kind", "Kind"),
+            new("state", "State"),
+            new("group", "Group"),
+            new("text", "Text"),
+            new("two", "Two chips"),
+        ]),
+        new("picker", "Filter picker", "Filters",
+        [
+            new("closed", "Closed"),
+            new("properties", "Properties"),
+            new("values", "A property's values"),
+            new("text", "A word to look for"),
+            new("nothing", "Nothing matches"),
+        ]),
+        new("row", "A row", "Rows",
+        [
+            new("none", "None picked"),
+            new("selected", "Picked"),
+            new("opened", "Opened"),
+        ]),
+    ];
+
     /// <summary>Every position of every tile of <paramref name="tab"/>, the first ones too, row by row.</summary>
     public static IEnumerable<TileState> Of(Tab tab)
         => from row in tab.Rows
