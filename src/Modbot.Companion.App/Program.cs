@@ -367,6 +367,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     private Journal.SentJournal? _journal;
     private CompanionEngine? _engine;
     private VRChatLogTail? _tail;
+    private VRChatLogSetupCheck? _logSetup;
     private string? _lastLoggedFile;
     private long _lastLoggedLines;
     private int _consecutiveTickFailures;
@@ -2110,6 +2111,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     {
         var folder = VRChatLogFolders.Resolve(_state!.Settings.VRChatLogFolder);
         _tail = new VRChatLogTail(folder);
+        _logSetup = new VRChatLogSetupCheck(_clock, PresenceObserver.InstanceStaleAfter);
         _state.LogFolder = folder;
         Log.Information("Watching VRChat's log folder {Directory}", folder);
 
@@ -2171,7 +2173,12 @@ internal sealed partial class CompanionHost : IOverlayListener
             // overlay off: the sound waits with the card, and a sound has no overlay to tick it.
             _notices?.TellWaiting();
             if (_state is not null)
+            {
                 _state.ReadingFault = null;
+
+                if (_logSetup is not null && _tail is not null)
+                    _state.LogSetup = _logSetup.Look(_tail.Folder);
+            }
 
             DescribeTick(tick);
             NoticeTokenRejections();

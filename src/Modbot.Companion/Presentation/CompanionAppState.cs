@@ -3,6 +3,7 @@ using Modbot.Companion.Credits;
 using Modbot.Companion.Ingest;
 using Modbot.Companion.Journal;
 using Modbot.Companion.Listening;
+using Modbot.Companion.LogReading;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.Pairing;
 using Modbot.Companion.Pipeline;
@@ -534,6 +535,13 @@ public sealed class CompanionAppState
     public LogHealth LogHealth { get; set; } = LogHealth.Empty;
 
     /// <summary>
+    /// What the look at VRChat's log folder found when the client started, and found again when VRChat
+    /// started. It raises the same warning as <see cref="LogHealthStatus.NotUnderstood"/>, at once,
+    /// instead of after the ten minutes that takes.
+    /// </summary>
+    public LogSetupResult LogSetup { get; set; } = LogSetupResult.NoLog;
+
+    /// <summary>
     /// Why the last attempt to read VRChat's log failed, in one line, or null while reading works.
     /// The full story is in the client's own log file; this is the pointer to it.
     /// </summary>
@@ -649,7 +657,10 @@ public sealed class CompanionAppState
         if (ReadingFault is { } fault)
             yield return CompanionWords.ReadingFailed(fault);
 
-        if (logStatus is LogHealthStatus.NotUnderstood)
+        // The first look is a guess from the start of the log, so a line understood since then
+        // (Healthy) settles it the other way.
+        if (logStatus is LogHealthStatus.NotUnderstood
+            || (LogSetup.IsProblem() && logStatus is not LogHealthStatus.Healthy))
         {
             // Critical, because it is the silent-failure case: nothing errors, presence simply
             // stops accruing, and the history lost while nobody noticed cannot be recovered.
