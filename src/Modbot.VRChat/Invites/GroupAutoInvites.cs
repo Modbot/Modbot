@@ -132,7 +132,7 @@ public sealed class GroupAutoInvites
 
         // Built here rather than injected, as every other reader of it is: it holds nothing but
         // the context and reads Modbot's own tables.
-        var here = await new InstancePeopleReader(_db).ForInstancesAsync(instances, ct).ConfigureAwait(false);
+        var here = await new InstancePeopleReader(_db).ForInstancesAsync(instances, now, ct).ConfigureAwait(false);
 
         var standing = new List<Standing>();
 

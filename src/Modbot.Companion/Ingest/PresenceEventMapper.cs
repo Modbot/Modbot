@@ -172,6 +172,8 @@ public sealed class PresenceEventMapper
         PresenceKind.AvatarChanged => CompanionEventType.AvatarChanged,
         PresenceKind.LogStopped => CompanionEventType.LogStopped,
         PresenceKind.ClientHere => CompanionEventType.ClientHere,
+        PresenceKind.Away => CompanionEventType.Away,
+        PresenceKind.Back => CompanionEventType.Back,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown presence kind."),
     };
 }

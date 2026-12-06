@@ -347,7 +347,7 @@ public sealed class InstanceAnnouncer
         if (open.Count == 0)
             return result;
 
-        var people = await new InstancePeopleReader(_db).ForInstancesAsync(open, ct).ConfigureAwait(false);
+        var people = await new InstancePeopleReader(_db).ForInstancesAsync(open, _clock.UtcNow, ct).ConfigureAwait(false);
 
         var nameless = people.Values
             .Where(p => p.IsWatched)

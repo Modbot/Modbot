@@ -58,6 +58,10 @@ public static class DiscordEventTypes
         // says nothing about anybody arriving.
         FactType.InstanceClientHere,
 
+        // A moderator's headset coming off or going back on. Not news either: the Live page shows it.
+        FactType.InstanceAway,
+        FactType.InstanceBack,
+
         // Somebody looking at, or downloading, a piece of evidence. The lines name the file, and
         // reading them in the audit log needs View evidence; a Discord channel has no such gate,
         // so anybody in it would read what people without that permission may not. Attached, taken

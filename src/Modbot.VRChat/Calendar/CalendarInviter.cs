@@ -538,7 +538,7 @@ public sealed class CalendarInviter
         // nobody watching means the invite goes out.
         if (instance is not null && row.VRChatUserId is { } vrchat)
         {
-            var people = await new InstancePeopleReader(_db).ForInstancesAsync([instance], ct).ConfigureAwait(false);
+            var people = await new InstancePeopleReader(_db).ForInstancesAsync([instance], _clock.UtcNow, ct).ConfigureAwait(false);
 
             if (people.TryGetValue(instance.Id, out var here)
                 && here.Here.Any(p => string.Equals(p.UserId, vrchat, StringComparison.Ordinal)))

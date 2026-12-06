@@ -835,6 +835,9 @@ const SENTENCES: Record<string, Sentence> = {
     </>
   ),
 
+  'vrchat.instance.away': (p) => <>{p.subject} went away in {p.place ?? 'an instance'}.</>,
+  'vrchat.instance.back': (p) => <>{p.subject} came back in {p.place ?? 'an instance'}.</>,
+
   // Only the clip's fingerprint reached the server; the clip is on that moderator's PC until
   // somebody attaches it to a case file, where the matched file says where it was saved.
   'vrchat.instance.clip-saved': (p) => (

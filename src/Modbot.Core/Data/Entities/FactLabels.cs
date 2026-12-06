@@ -70,6 +70,8 @@ public static class FactLabels
         [FactType.InstancePresenceObserved] = "Seen in an instance",
         [FactType.InstanceLogStopped] = "Stopped watching an instance",
         [FactType.InstanceClientHere] = "Also in the instance",
+        [FactType.InstanceAway] = "Went away",
+        [FactType.InstanceBack] = "Came back",
         [FactType.InstanceClipSaved] = "Saved a clip",
 
         [FactType.DiscordMemberJoined] = "Joined Discord",

@@ -213,7 +213,7 @@ public static class ContextHandler
 
         DateTimeOffset? closedAt = closes.Count > 0 && closes.All(c => c is not null) ? closes.Max() : null;
 
-        var people = await new InstancePeopleReader(database).ForNumberAsync(instanceId, world, since, closedAt, ct);
+        var people = await new InstancePeopleReader(database).ForNumberAsync(instanceId, world, since, closedAt, clock.UtcNow, ct);
 
         // The heads-ups that stand here, after ending the ones this roster says are over: all of
         // them when the instance has closed or emptied, a message on somebody who has left. The

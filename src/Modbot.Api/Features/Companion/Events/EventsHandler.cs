@@ -347,7 +347,8 @@ public static class EventsHandler
     /// in that instance, so it is forgotten rather than offered more alerts for it; an app that
     /// names no account runs one client, which can then see nowhere. A saved clip can be sent long
     /// after its client has moved on, so it moves no client: its instance is only added or
-    /// refreshed.
+    /// refreshed. Away and back are noted with the account that said them, so that a device whose
+    /// moderators have all been away for a while is left out of an Ask for help.
     /// </remarks>
     public static void NoteWhere(
         DeviceLocations locations, Guid deviceId, IReadOnlyList<FactRecord> facts, DateTimeOffset now)
@@ -373,6 +374,11 @@ public static class EventsHandler
             else if (fact.Type == FactType.InstanceLeft)
             {
                 locations.RecordLeave(deviceId, instance, now, fact.WorldId, fact.SubjectId, signedInAs);
+            }
+            else if (fact.Type is FactType.InstanceAway or FactType.InstanceBack && signedInAs is not null)
+            {
+                locations.RecordAway(
+                    deviceId, instance, now, fact.WorldId, signedInAs, fact.Type == FactType.InstanceAway, fact.OccurredAt);
             }
             else
             {
@@ -529,6 +535,8 @@ public static class EventsHandler
         "AvatarChanged" => FactType.AvatarChanged,
         "LogStopped" => FactType.InstanceLogStopped,
         "ClientHere" => FactType.InstanceClientHere,
+        "Away" => FactType.InstanceAway,
+        "Back" => FactType.InstanceBack,
         "ClipSaved" => FactType.InstanceClipSaved,
         _ => null,
     };

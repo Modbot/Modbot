@@ -250,6 +250,12 @@ public sealed class PresenceObserver
 
     private int _redirections;
 
+    /// <summary>What VRChat last said about the moderator being away. Set from the OSC thread, read by <see cref="Poll"/>.</summary>
+    private volatile bool _away;
+
+    /// <summary>The instance the main client's away was said in, until it is back or has moved on. Only <see cref="Poll"/> touches it.</summary>
+    private (string World, string Instance)? _awaySaidIn;
+
     private long _behaviourLines;
     private long _recognisedEvents;
     private DateTimeOffset? _lastLineAt;
@@ -433,8 +439,56 @@ public sealed class PresenceObserver
         ReportLeftOvers(observations);
         ReportClientsHere(observations);
         ReportOwedStops(observations);
+        ReportAway(observations);
 
         return observations;
+    }
+
+    /// <summary>
+    /// Takes what VRChat says about the moderator being away (the headset off, a SteamVR menu open
+    /// or the End key). Safe to call from any thread; the next <see cref="Poll"/> reports it.
+    /// </summary>
+    public void SetAway(bool away) => _away = away;
+
+    /// <summary>
+    /// Says once per change that the main client's moderator went away or came back, in the group
+    /// instance they stand in; says it again after a move to another instance while still away.
+    /// </summary>
+    /// <remarks>Not passed through <c>Report</c>: it is about the moderator's own client, so no other log can have said it first.</remarks>
+    private void ReportAway(List<ObservedPresence> observations)
+    {
+        var away = _away;
+        var main = Main;
+
+        if (main is null
+            || !IsLive(main)
+            || main.Tracker.LocalUserId is not { } account
+            || main.Tracker.CurrentInstance is not { IsGroupInstance: true } instance)
+        {
+            // Nowhere to be away from; the leave or stop that put them there ends it.
+            _awaySaidIn = null;
+            return;
+        }
+
+        var place = Place(instance);
+
+        if (_awaySaidIn is { } said && said != place)
+            _awaySaidIn = null;
+
+        if (away == _awaySaidIn.HasValue)
+            return;
+
+        var now = _clock.UtcNow;
+        observations.Add(new ObservedPresence(
+            away ? PresenceKind.Away : PresenceKind.Back,
+            now.ToLocalTime().DateTime,
+            account,
+            main.Tracker.LocalDisplayName,
+            instance,
+            SignedInAs: account,
+            Quiet: true));
+
+        _awaySaidIn = away ? place : null;
     }
 
     private List<(ClientLog Log, LogBatch Batch)> Match(IReadOnlyList<LogBatch> batches)

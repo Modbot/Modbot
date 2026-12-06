@@ -212,7 +212,7 @@ public static class InstanceAudit
             && kept.Until > now)
             return kept.Since;
 
-        var people = await new InstancePeopleReader(db).ForNumberAsync(instance, world, from, closedAt: null, ct);
+        var people = await new InstancePeopleReader(db).ForNumberAsync(instance, world, from, closedAt: null, now, ct);
         if (people.Watching.Count == 0)
             return null;
 

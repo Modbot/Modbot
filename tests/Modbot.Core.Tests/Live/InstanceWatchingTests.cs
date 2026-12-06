@@ -680,4 +680,125 @@ public class InstanceWatchingTests
         Assert.Equal(T0.AddMinutes(2), Assert.Single(stayed.Watching).Since);
         Assert.True(Ask(Other, marks).IsWatched);
     }
+
+    // ---- Away: VRChat's own away value, the headset off. Five minutes of it ends the watch.
+
+    private const string Away = FactType.InstanceAway;
+    private const string Back = FactType.InstanceBack;
+
+    private static InstancePeople WorkAt(double nowMinutes, params PresenceMark[] marks)
+        => InstanceWatching.Work(Instance, marks, Owners, closedAt: null, now: T0.AddMinutes(nowMinutes));
+
+    [Fact]
+    public void AwayForUnderFiveMinutes_IsStillWatching()
+    {
+        var people = WorkAt(14.9, [.. AdaArrives(), M(Away, "usr_ada", 10, AdaDevice)]);
+
+        var watcher = Assert.Single(people.Watching);
+        Assert.False(watcher.Away);
+        Assert.True(people.IsWatched);
+    }
+
+    [Fact]
+    public void AwayForFiveMinutes_EndsTheWatch_AtTheFiveMinuteMark()
+    {
+        var people = WorkAt(15, [.. AdaArrives(), M(Away, "usr_ada", 10, AdaDevice)]);
+
+        Assert.False(people.IsWatched);
+        Assert.Empty(people.Watching);
+        Assert.Equal(T0.AddMinutes(15), people.LastWatchedAt);
+        Assert.Equal(["usr_cid", "usr_dee"], people.LastSeen.Select(p => p.UserId).Order());
+    }
+
+    [Fact]
+    public void BackBeforeFiveMinutes_KeepsTheWatchUnbroken()
+    {
+        var people = WorkAt(30,
+        [
+            .. AdaArrives(),
+            M(Away, "usr_ada", 10, AdaDevice),
+            M(Back, "usr_ada", 14, AdaDevice),
+        ]);
+
+        var watcher = Assert.Single(people.Watching);
+        Assert.False(watcher.Away);
+        Assert.Equal(T0.AddSeconds(-1), watcher.Since);
+    }
+
+    [Fact]
+    public void BackAfterTheCut_StartsAFreshStretch()
+    {
+        var people = WorkAt(30,
+        [
+            .. AdaArrives(),
+            M(Away, "usr_ada", 10, AdaDevice),
+            M(Back, "usr_ada", 20, AdaDevice),
+        ]);
+
+        var watcher = Assert.Single(people.Watching);
+        Assert.False(watcher.Away);
+        Assert.Equal(T0.AddMinutes(20), watcher.Since);
+    }
+
+    [Fact]
+    public void AwayWhileAnotherClientIsPresent_IsStillCovered_AndListedAway()
+    {
+        var people = WorkAt(20,
+        [
+            .. AdaArrives(),
+            M(Joined, "usr_ben", 5, BenDevice),
+            M(Away, "usr_ada", 10, AdaDevice),
+        ]);
+
+        Assert.True(people.IsWatched);
+        Assert.Equal(["usr_ada", "usr_ben"], people.Watching.Select(w => w.UserId).Order());
+        Assert.False(people.Watching.Single(w => w.UserId == "usr_ben").Away);
+
+        var ada = people.Watching.Single(w => w.UserId == "usr_ada");
+        Assert.True(ada.Away);
+        Assert.Equal(T0.AddMinutes(10), ada.Since);
+    }
+
+    [Fact]
+    public void EveryModeratorAway_ReadsUnwatched()
+    {
+        var people = WorkAt(30,
+        [
+            .. AdaArrives(),
+            M(Joined, "usr_ben", 5, BenDevice),
+            M(Away, "usr_ada", 10, AdaDevice),
+            M(Away, "usr_ben", 11, BenDevice),
+        ]);
+
+        Assert.False(people.IsWatched);
+        Assert.Empty(people.Watching);
+        Assert.Equal(T0.AddMinutes(16), people.LastWatchedAt);
+    }
+
+    [Fact]
+    public void AwayWithNoTimeGiven_EndsOnTheClientsNextReportPastFiveMinutes()
+    {
+        PresenceMark[] awayAt10 = [.. AdaArrives(), M(Away, "usr_ada", 10, AdaDevice)];
+
+        Assert.True(Work(null, awayAt10).IsWatched);
+
+        var later = Work(null, [.. awayAt10, M(Here, "usr_eve", 16, AdaDevice)]);
+
+        Assert.False(later.IsWatched);
+        Assert.Equal(T0.AddMinutes(15), later.LastWatchedAt);
+    }
+
+    [Fact]
+    public void AwayThenLeaving_IsAnOrdinaryLeave()
+    {
+        var people = WorkAt(30,
+        [
+            .. AdaArrives(),
+            M(Away, "usr_ada", 10, AdaDevice),
+            M(Left, "usr_ada", 12, AdaDevice),
+        ]);
+
+        Assert.False(people.IsWatched);
+        Assert.Equal(T0.AddMinutes(12), people.LastWatchedAt);
+    }
 }
