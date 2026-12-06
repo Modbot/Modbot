@@ -85,6 +85,11 @@ internal static class States
             new("upgraded", "Upgraded past this client"),
             new("refused", "Refused events"),
         ]),
+        new("clipsound", "Strip: clips have no sound", "Strips",
+        [
+            new("none", "None"),
+            new("old", "Windows older than version 2004"),
+        ]),
         new("update", "Strip: update", "Strips",
         [
             new("none", "None"),

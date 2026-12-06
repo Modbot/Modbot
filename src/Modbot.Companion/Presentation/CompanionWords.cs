@@ -93,4 +93,8 @@ internal static class CompanionWords
         $"Modbot {update} has been downloaded and will be installed the next time Modbot "
         + "starts. Quit from the tray icon and open Modbot again whenever suits you; "
         + "nothing changes while it is running, and your pairings are kept.");
+
+    public static CompanionWarning ClipsHaveNoSound() => new(
+        WarningSeverity.Warning,
+        "Clips will have no sound: this PC's Windows is older than version 2004. Update Windows to get sound.");
 }

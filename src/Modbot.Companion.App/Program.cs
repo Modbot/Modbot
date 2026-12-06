@@ -1196,7 +1196,8 @@ internal sealed partial class CompanionHost : IOverlayListener
             saved.Sum(c => c.Bytes),
             _recorder?.LastSaved ?? _clipsLastSaved,
             _recorder?.LastProblem ?? _clipsProblem,
-            ScreenRecording.Supported);
+            ScreenRecording.Supported,
+            ClipSound.Supported);
 
         _clipSettingsFeed.Set(new ClipSettingsReport(
             settings.On, ClipRecordingRule.IsKeeping(wanted), settings.Minutes, settings.SendForActions, settings.DiscordSound));
