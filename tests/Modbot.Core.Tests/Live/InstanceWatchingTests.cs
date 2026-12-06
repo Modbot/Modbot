@@ -707,7 +707,8 @@ public class InstanceWatchingTests
         Assert.False(people.IsWatched);
         Assert.Empty(people.Watching);
         Assert.Equal(T0.AddMinutes(15), people.LastWatchedAt);
-        Assert.Equal(["usr_cid", "usr_dee"], people.LastSeen.Select(p => p.UserId).Order());
+        // Ada is still standing there, only away, so she is among those last seen.
+        Assert.Equal(["usr_ada", "usr_cid", "usr_dee"], people.LastSeen.Select(p => p.UserId).Order());
     }
 
     [Fact]
