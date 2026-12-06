@@ -2700,6 +2700,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         // clipboard are this half's.
         _overlay.OpenPageAsked += OpenPersonPage;
         _overlay.CopyTextAsked += CopyText;
+        _overlay.ChatTextAsked += PutInChat;
 
         foreach (var connection in _state?.Connections ?? [])
             _overlay.Add(connection.Pairing, connection.Pairing.OverlayLabel);

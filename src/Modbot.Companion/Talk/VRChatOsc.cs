@@ -10,7 +10,8 @@ namespace Modbot.Companion.Talk;
 /// <remarks>
 /// <para>What this does: it listens on one free UDP port of this PC's loopback address for the
 /// <c>/avatar/parameters/MuteSelf</c> message VRChat sends whenever its microphone changes, and
-/// sends VRChat the <c>/input/Voice</c> button (1, a moment, then 0) to tap mute. Nothing else is
+/// sends VRChat the <c>/input/Voice</c> button (1, a moment, then 0) to tap mute. It also puts a line of
+/// text in VRChat's chat box, unsent, to the same loopback address (<see cref="PutAsync"/>). Nothing else is
 /// read, and every other message is dropped unread. What it learns is kept in memory only; nothing
 /// is written to your disk.</para>
 /// <para>What leaves the machine: nothing over the internet. The packets go to this PC's own
@@ -23,7 +24,7 @@ namespace Modbot.Companion.Talk;
 /// own. If the service cannot start, <see cref="Problem"/> says so and the taps still go out; only
 /// hearing back is lost. The start is tried again every half minute until it works.</para>
 /// </remarks>
-public sealed class VRChatOsc : IVRChatMic, IDisposable
+public sealed class VRChatOsc : IVRChatMic, IVRChatChatBox, IDisposable
 {
     /// <summary>The name VRChat shows its user when it first sees Modbot.</summary>
     public const string ServiceName = "Modbot";
@@ -34,6 +35,11 @@ public sealed class VRChatOsc : IVRChatMic, IDisposable
     private const string MuteSelfAddress = "/avatar/parameters/MuteSelf";
 
     private const string VoiceAddress = "/input/Voice";
+
+    private const string ChatBoxAddress = "/chatbox/input";
+
+    /// <summary>The most letters VRChat's chat box takes; more is cut.</summary>
+    public const int ChatBoxMostLetters = 144;
 
     private const string VRChatServicePrefix = "VRChat-Client-";
 
@@ -227,6 +233,43 @@ public sealed class VRChatOsc : IVRChatMic, IDisposable
                 if (ReferenceEquals(_waiter, waiter))
                     _waiter = null;
             }
+        }
+    }
+
+    /// <summary>
+    /// The packet that puts text in VRChat's chat box: the text cut to what the box takes, then "send now" off
+    /// and "play the sound" off, so the text waits there to be read and sent by the person.
+    /// </summary>
+    public static byte[] ChatBoxPacket(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var kept = text;
+        if (kept.Length > ChatBoxMostLetters)
+        {
+            // Not between the two halves of one letter.
+            var end = char.IsHighSurrogate(kept[ChatBoxMostLetters - 1]) ? ChatBoxMostLetters - 1 : ChatBoxMostLetters;
+            kept = kept[..end];
+        }
+
+        return OscCodec.Write(ChatBoxAddress, kept, false, false);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> PutAsync(string text, CancellationToken cancellationToken)
+    {
+        RefreshVRChatPort();
+
+        try
+        {
+            using var sender = new UdpClient(AddressFamily.InterNetwork);
+            var target = new IPEndPoint(IPAddress.Loopback, Volatile.Read(ref _vrchatPort));
+            await sender.SendAsync(ChatBoxPacket(text), target, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
         }
     }
 
