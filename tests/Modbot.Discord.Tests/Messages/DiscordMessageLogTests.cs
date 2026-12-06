@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Modbot.Core.Data.Entities;
 using Modbot.Discord.Bot;
 using Modbot.Discord.Gateway;
+using Modbot.Discord.Messages;
 using Modbot.Discord.Tests.Fakes;
 using Modbot.TestSupport;
 using static Modbot.Discord.Tests.Messages.MessageTestData;
@@ -158,6 +159,14 @@ public class DiscordMessageLogTests
         Assert.Empty(gateway.Posts);
     }
 
+    private static DiscordMessageDeleteEntry Entry(TestServices services, string id, string remover, int count)
+        => new(id, remover, count, services.Clock.UtcNow);
+
+    /// <summary>Every card of the one post, joined.</summary>
+    private static string AllCardText(FakeGateway gateway)
+        => string.Join(" || ", Assert.Single(gateway.Posts).Embeds
+            .Select(c => c.Title + " | " + string.Join(" | ", c.Fields.Select(f => f.Name + ": " + f.Value))));
+
     [Fact]
     public async Task ADelete_PostsTheStoredText_AndNamesWhoRemovedItOnlyWhenDiscordSays()
     {
@@ -167,7 +176,7 @@ public class DiscordMessageLogTests
         await gateway.RaiseMessageAsync(Message(10, Open, text: "first"));
         await gateway.RaiseMessageAsync(Message(11, Open, text: "second"));
 
-        gateway.MessageRemover = "321";
+        gateway.MessageDeleteEntries.Add(Entry(services, "1001", "321", 1));
         await gateway.RaiseMessagesDeletedAsync(Guild, Open, "10");
 
         var named = CardText(gateway);
@@ -177,12 +186,103 @@ public class DiscordMessageLogTests
         Assert.Equal((Open, "900"), (gateway.MessageRemoverAsked[0].ChannelId, gateway.MessageRemoverAsked[0].AuthorId));
 
         gateway.Posts.Clear();
-        gateway.MessageRemover = null;
+        gateway.MessageDeleteEntries.Clear();
         await gateway.RaiseMessagesDeletedAsync(Guild, Open, "11");
 
         var unnamed = CardText(gateway);
         Assert.Contains("Message: second", unnamed);
         Assert.DoesNotContain("Removed by", unnamed);
+    }
+
+    [Fact]
+    public async Task AModeratorDelete_ThenTheAuthorsOwnDeleteInTheSameWindow_NamesOnlyTheFirst()
+    {
+        await using var services = await TestServices.CreateAsync(_db, Ct);
+        var gateway = await ReadyAsync(services);
+
+        await gateway.RaiseMessageAsync(Message(10, Open, text: "first"));
+        await gateway.RaiseMessageAsync(Message(11, Open, text: "second"));
+
+        // The one entry stays in the audit log; the author's own delete adds none.
+        gateway.MessageDeleteEntries.Add(Entry(services, "1001", "321", 1));
+
+        await gateway.RaiseMessagesDeletedAsync(Guild, Open, "10");
+        Assert.Contains("Removed by: <@321>", CardText(gateway));
+
+        gateway.Posts.Clear();
+        await gateway.RaiseMessagesDeletedAsync(Guild, Open, "11");
+
+        var second = CardText(gateway);
+        Assert.Contains("Message: second", second);
+        Assert.DoesNotContain("Removed by", second);
+    }
+
+    [Fact]
+    public async Task TwoModeratorDeletesJoinedInOneEntry_NameBothCards()
+    {
+        await using var services = await TestServices.CreateAsync(_db, Ct);
+        var gateway = await ReadyAsync(services);
+
+        await gateway.RaiseMessageAsync(Message(10, Open, text: "first"));
+        await gateway.RaiseMessageAsync(Message(11, Open, text: "second"));
+
+        // Discord raises the count of the entry it already wrote, so the second delete is seen as count 2.
+        gateway.MessageDeleteEntries.Add(Entry(services, "1001", "321", 1));
+        await gateway.RaiseMessagesDeletedAsync(Guild, Open, "10");
+        Assert.Contains("Removed by: <@321>", CardText(gateway));
+
+        gateway.Posts.Clear();
+        gateway.MessageDeleteEntries[0] = Entry(services, "1001", "321", 2);
+        await gateway.RaiseMessagesDeletedAsync(Guild, Open, "11");
+        Assert.Contains("Removed by: <@321>", CardText(gateway));
+    }
+
+    [Fact]
+    public async Task ABulkDelete_NamesEveryCardWhenOneEntryCoversThemAll()
+    {
+        await using var services = await TestServices.CreateAsync(_db, Ct);
+        var gateway = await ReadyAsync(services);
+
+        await gateway.RaiseMessageAsync(Message(10, Open, text: "one"));
+        await gateway.RaiseMessageAsync(Message(11, Open, text: "two"));
+        await gateway.RaiseMessageAsync(Message(12, Open, text: "three"));
+
+        gateway.MessageDeleteEntries.Add(Entry(services, "1001", "321", 3));
+        await gateway.RaiseMessagesDeletedAsync(Guild, Open, "10", "11", "12");
+
+        Assert.Equal(3, AllCardText(gateway).Split("Removed by: <@321>").Length - 1);
+    }
+
+    [Fact]
+    public async Task ABulkDelete_NamesNobodyWhenTheEntryCoversFewerMessagesThanWereDeleted()
+    {
+        await using var services = await TestServices.CreateAsync(_db, Ct);
+        var gateway = await ReadyAsync(services);
+
+        await gateway.RaiseMessageAsync(Message(10, Open, text: "one"));
+        await gateway.RaiseMessageAsync(Message(11, Open, text: "two"));
+        await gateway.RaiseMessageAsync(Message(12, Open, text: "three"));
+
+        // Two of the three were a moderator's; which two, Discord does not say.
+        gateway.MessageDeleteEntries.Add(Entry(services, "1001", "321", 2));
+        await gateway.RaiseMessagesDeletedAsync(Guild, Open, "10", "11", "12");
+
+        Assert.DoesNotContain("Removed by", AllCardText(gateway));
+    }
+
+    [Fact]
+    public async Task TwoEntriesWithRoomForTheSameAuthor_NameNobody()
+    {
+        await using var services = await TestServices.CreateAsync(_db, Ct);
+        var gateway = await ReadyAsync(services);
+
+        await gateway.RaiseMessageAsync(Message(10, Open, text: "first"));
+
+        gateway.MessageDeleteEntries.Add(Entry(services, "1001", "321", 1));
+        gateway.MessageDeleteEntries.Add(Entry(services, "1002", "322", 1));
+        await gateway.RaiseMessagesDeletedAsync(Guild, Open, "10");
+
+        Assert.DoesNotContain("Removed by", CardText(gateway));
     }
 
     [Fact]

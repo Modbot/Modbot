@@ -147,6 +147,7 @@ public static class DiscordServiceCollectionExtensions
 
         // Telling staff when a role or a member gains a dangerous permission.
         services.AddScoped<Permissions.DiscordPermissionWatch>();
+        services.TryAddSingleton<Messages.MessageRemovalLedger>();
         services.AddScoped<Messages.DiscordMessageLog>();
 
         // The join gate (join gate design). Its own loop as well; the state is shared by the loop,

@@ -6,6 +6,7 @@ using Discord.Rest;
 using Discord.WebSocket;
 using Modbot.Core.Logging;
 using Modbot.Core.Time;
+using Modbot.Discord.Messages;
 using ChannelViewOverwrites = Modbot.Core.Data.Entities.ChannelViewOverwrites;
 using DiscordChannelTypes = Modbot.Core.Data.Entities.DiscordChannelTypes;
 using Serilog;
@@ -2093,14 +2094,14 @@ public sealed partial class DiscordNetGateway : IDiscordGateway
         }
     }
 
-    public async Task<string?> FindMessageRemoverAsync(
+    public async Task<IReadOnlyList<DiscordMessageDeleteEntry>> FindMessageDeleteEntriesAsync(
         string guildId, string channelId, string authorId, DateTimeOffset since, CancellationToken ct)
     {
         if (ParseId(guildId) is not { } id || _client.GetGuild(id) is not { } guild)
-            return null;
+            return [];
 
         if (guild.CurrentUser is { GuildPermissions.ViewAuditLog: false })
-            return null;
+            return [];
 
         try
         {
@@ -2116,13 +2117,14 @@ public sealed partial class DiscordNetGateway : IDiscordGateway
                     && deleted.Target is { } target
                     && Text(target.Id) == authorId)
                 .OrderByDescending(e => e.Id)
-                .Select(e => Text(e.User.Id))
-                .FirstOrDefault();
+                .Select(e => new DiscordMessageDeleteEntry(
+                    Text(e.Id), Text(e.User.Id), ((MessageDeleteAuditLogData)e.Data).MessageCount, e.CreatedAt))
+                .ToList();
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             _log.Debug(e, "Could not read who removed a Discord message");
-            return null;
+            return [];
         }
     }
 

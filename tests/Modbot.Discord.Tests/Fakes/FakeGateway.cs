@@ -1259,16 +1259,16 @@ public sealed class FakeGateway : IDiscordGateway
 
     public bool AuditLogNoAccess { get; set; }
 
-    /// <summary>Who <see cref="FindMessageRemoverAsync"/> names, or null for nobody. Each question asked is kept.</summary>
-    public string? MessageRemover { get; set; }
+    /// <summary>The audit log entries <see cref="FindMessageDeleteEntriesAsync"/> returns, whoever is asked about. Each question asked is kept.</summary>
+    public List<Modbot.Discord.Messages.DiscordMessageDeleteEntry> MessageDeleteEntries { get; } = [];
 
     public List<(string ChannelId, string AuthorId, DateTimeOffset Since)> MessageRemoverAsked { get; } = [];
 
-    public Task<string?> FindMessageRemoverAsync(
+    public Task<IReadOnlyList<Modbot.Discord.Messages.DiscordMessageDeleteEntry>> FindMessageDeleteEntriesAsync(
         string guildId, string channelId, string authorId, DateTimeOffset since, CancellationToken ct)
     {
         MessageRemoverAsked.Add((channelId, authorId, since));
-        return Task.FromResult(MessageRemover);
+        return Task.FromResult<IReadOnlyList<Modbot.Discord.Messages.DiscordMessageDeleteEntry>>(MessageDeleteEntries.ToList());
     }
 
     public Task<DiscordAuditPage> ReadAuditLogAsync(string guildId, string? afterId, CancellationToken ct)

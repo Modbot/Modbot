@@ -60,13 +60,18 @@ public sealed class DiscordMessageLog
     private readonly ModbotContext _db;
     private readonly IModbotClock _clock;
     private readonly TimeSpan _lookupDelay;
+    private readonly MessageRemovalLedger _ledger;
     private readonly ILogger _log;
 
+    /// <param name="ledger">
+    /// Which audit log entries have already named a remover. One per app, so a later delete cannot
+    /// take an entry an earlier card used; a copy of its own is only for callers with no app.
+    /// </param>
     /// <param name="lookupDelay">
     /// How long to wait after a delete before asking Discord who did it: the audit log entry is
     /// written a moment after the delete is announced. Tests pass zero.
     /// </param>
-    public DiscordMessageLog(ModbotContext db, IModbotClock clock, TimeSpan? lookupDelay = null, ILogger? log = null)
+    public DiscordMessageLog(ModbotContext db, IModbotClock clock, TimeSpan? lookupDelay = null, ILogger? log = null, MessageRemovalLedger? ledger = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(clock);
@@ -74,6 +79,7 @@ public sealed class DiscordMessageLog
         _db = db;
         _clock = clock;
         _lookupDelay = lookupDelay ?? DefaultLookupDelay;
+        _ledger = ledger ?? new MessageRemovalLedger();
         _log = (log ?? Log.Logger).ForContext(LogArea.Name, LogArea.Discord);
     }
 
@@ -189,11 +195,25 @@ public sealed class DiscordMessageLog
             if (shown > 0 && _lookupDelay > TimeSpan.Zero)
                 await Task.Delay(_lookupDelay, ct).ConfigureAwait(false);
 
+            // A moderator's delete and the author's own look alike to Discord's audit log: it names
+            // no message and writes nothing for a self-delete. A remover is named only when an entry
+            // can be matched to these messages and to no other.
+            var removers = new Dictionary<(string Channel, string Author), string?>();
+            var sizes = wanted
+                .GroupBy(m => (m.ChannelId, m.AuthorId))
+                .ToDictionary(g => g.Key, g => g.Count());
+
             foreach (var message in wanted.Take(shown))
             {
-                var remover = await gateway
-                    .FindMessageRemoverAsync(message.GuildId, message.ChannelId, message.AuthorId, since, ct)
-                    .ConfigureAwait(false);
+                var group = (message.ChannelId, message.AuthorId);
+                if (!removers.TryGetValue(group, out var remover))
+                {
+                    var entries = await gateway
+                        .FindMessageDeleteEntriesAsync(message.GuildId, message.ChannelId, message.AuthorId, since, ct)
+                        .ConfigureAwait(false);
+
+                    removers[group] = remover = _ledger.Claim(entries, sizes[group], _clock.UtcNow, LookupWindow);
+                }
 
                 var fields = new List<DiscordEmbedField> { new("Message", Shown(message.Text)) };
                 if (remover is not null)

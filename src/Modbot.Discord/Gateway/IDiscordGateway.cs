@@ -1,4 +1,5 @@
 using Modbot.Core.Data.Entities;
+using Modbot.Discord.Messages;
 
 namespace Modbot.Discord.Gateway;
 
@@ -1737,13 +1738,14 @@ public interface IDiscordGateway : IAsyncDisposable
     Task<DiscordAuditPage> ReadAuditLogAsync(string guildId, string? afterId, CancellationToken ct);
 
     /// <summary>
-    /// Who removed a message: the member the newest "message deleted" audit log entry for that author
-    /// in that channel names, if the entry was written at or after <paramref name="since"/>. Null when
-    /// there is no such entry, or the bot may not read the audit log. Discord writes no entry when
-    /// somebody deletes their own message, and joins several deletes by one author in one channel into
-    /// one entry, so null is not proof the author did it.
+    /// The "message deleted" audit log entries for that author in that channel, written at or after
+    /// <paramref name="since"/>, newest first: each one's id, who did it, how many messages it covers
+    /// and when it was written. Empty when there is none, or the bot may not read the audit log.
+    /// Discord names no message, writes no entry when somebody deletes their own, and joins several
+    /// deletes into one entry with a higher count, so the caller must not read an entry as proof
+    /// for any one message.
     /// </summary>
-    Task<string?> FindMessageRemoverAsync(
+    Task<IReadOnlyList<DiscordMessageDeleteEntry>> FindMessageDeleteEntriesAsync(
         string guildId, string channelId, string authorId, DateTimeOffset since, CancellationToken ct);
 
     /// <summary>

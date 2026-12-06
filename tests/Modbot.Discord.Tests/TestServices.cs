@@ -149,8 +149,10 @@ public sealed class TestServices : IAsyncDisposable
         services.AddScoped<Modbot.Discord.Giveaways.GiveawayDiscordPublisher>();
         services.AddScoped<Modbot.Discord.ServerIndex.DiscordServerIndex>();
         services.AddScoped<Modbot.Discord.Permissions.DiscordPermissionWatch>();
+        services.AddSingleton<Modbot.Discord.Messages.MessageRemovalLedger>();
         services.AddScoped<Modbot.Discord.Messages.DiscordMessageLog>(sp => new Modbot.Discord.Messages.DiscordMessageLog(
-            sp.GetRequiredService<ModbotContext>(), sp.GetRequiredService<IModbotClock>(), TimeSpan.Zero));
+            sp.GetRequiredService<ModbotContext>(), sp.GetRequiredService<IModbotClock>(), TimeSpan.Zero,
+            ledger: sp.GetRequiredService<Modbot.Discord.Messages.MessageRemovalLedger>()));
         services.AddSingleton<Modbot.Core.Discord.DiscordLinkSignal>();
         services.AddScoped<Modbot.Discord.Linking.LinkedRoles>();
         services.AddScoped<Modbot.Discord.Linking.LinkPrompt>();
