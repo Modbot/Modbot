@@ -1,0 +1,70 @@
+---
+title: Message log
+description: Have Modbot post a Discord message's edits and deletes to a staff channel, with the old and new text and who removed it.
+---
+
+Modbot already keeps every Discord message, its earlier text after an edit, and a deleted message
+marked as deleted ([Messages and analytics](/discord/messages-and-analytics)). The message log posts
+those edits and deletes to a staff channel as they happen, so staff do not have to go looking.
+
+It is **off** until you choose the channel.
+
+## Set it up
+
+You need the **Change settings** permission. The bot should be set up first
+([Setting up the bot](/discord/bot-setup)).
+
+Open **Settings → Discord** and find the **Message log** card. Pick the **Log channel** and press
+**Save message log**. The bot needs to see the channel, send messages and embed links. Pick no channel
+and save to turn it off again.
+
+The bot also has to be able to read message text. If the **Message Content** switch is off in the
+Discord developer portal, Discord sends no text and the cards would be empty.
+
+## What is posted
+
+| When | The card shows |
+|---|---|
+| A message's text is edited | **Message edited**: the author, the channel, the text **Before** and **After**, and a link to the message. |
+| A message is deleted | **Message deleted**: the author, the channel, the text, and **Removed by** when Discord says who. |
+
+Only edits that change the text are posted. Pinning a message, or Discord adding a link preview, is not
+an edit.
+
+Text is shown as typed and cut at 1,000 characters. A message with no text, such as a lone picture,
+shows **No text**.
+
+Messages in a thread are posted under the thread.
+
+### Who removed it
+
+**Removed by** is filled in only when Discord's audit log has an entry for it: a moderator deleted
+the message, and the bot has **View Audit Log**. Modbot never guesses.
+
+- A member deleting their own message leaves no audit log entry, so a delete with no **Removed by**
+  was most likely the author's own.
+- Discord joins several deletes of one person's messages in one channel into one entry, so a later
+  delete in a short run can show no remover too.
+
+### Deleting many at once
+
+A bulk delete, such as a clean-up by another bot, posts at most nine cards, then one more card saying
+how many were left out. The messages themselves are all kept and marked deleted, as before.
+
+## Channels staff cannot see
+
+A card in the log channel would show the text of a message to everyone who can read the log channel.
+So Modbot **posts nothing for a channel that none of your staff can see**: it works out who sees each
+channel from the roles and channel permissions it has stored, and needs at least one Discord role
+that gives a Modbot role ([Modbot roles from Discord](/discord/staff-roles)) to see the channel. A
+thread counts as the channel it sits in.
+
+Nothing is posted either when:
+
+- no Discord role gives a Modbot role yet, so there is nobody to check against;
+- the bot has not read the channel's permissions yet. It reads them whenever it reads the server, so
+  this passes by itself;
+- the message is in the log channel itself.
+
+Messages from before you turned the log on are not posted. An edit or delete the bot did not see, for
+instance while it was disconnected, is not posted later.
