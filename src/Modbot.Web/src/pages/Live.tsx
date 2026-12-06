@@ -284,6 +284,7 @@ function InstanceCard({
   const [announcing, setAnnouncing] = useState(false)
   const watched = instance.watching.length > 0
   const reporting = new Set(instance.watching.map((w) => w.userId))
+  const away = new Set(instance.watching.filter((w) => w.away).map((w) => w.userId))
   const tile = {
     instanceId: instance.id,
     worldName: instance.worldName,
@@ -312,7 +313,7 @@ function InstanceCard({
         <InstanceHeader {...tile} className="hidden desk:max-sm:flex" />
 
         <div className="min-w-0 flex-1 desk:sm:border-l desk:sm:border-l-(length:--hairline)">
-          {watched && <People title="Here now" people={instance.people} reporting={reporting} now={now} />}
+          {watched && <People title="Here now" people={instance.people} reporting={reporting} away={away} now={now} />}
 
           {!watched && instance.lastWatchedAt && instance.lastSeen.length > 0 && (
             <People title={`Last seen ${timeOfDay(instance.lastWatchedAt)}`} people={instance.lastSeen} muted />
@@ -355,6 +356,7 @@ function People({
   people,
   muted = false,
   reporting,
+  away,
   now,
 }: {
   title: string
@@ -362,6 +364,8 @@ function People({
   muted?: boolean
   /** VRChat ids of the moderators whose Companion App is in the instance. */
   reporting?: Set<string>
+  /** Those of them who have been away for five minutes or more. */
+  away?: Set<string>
   /** The server's time now, for New. Left out for a list that is not live. */
   now?: number
 }) {
@@ -393,6 +397,7 @@ function People({
                 <SubjectLink id={p.userId} name={p.displayName} className="max-md:max-w-full max-md:shrink-0" />
                 <Marks>
                   {reporting?.has(p.userId) && <SourceBadge source="Companion" />}
+                  {away?.has(p.userId) && <Badge variant="outline">Away</Badge>}
                   <TrustRankBadge rank={p.trustRank} />
                   {p.standing !== 'Ordinary' && <Standing standing={p.standing} />}
                   {p.flags.map((flag) => (

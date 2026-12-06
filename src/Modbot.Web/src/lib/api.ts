@@ -2497,6 +2497,8 @@ export type LiveWatcher = {
   userId: string
   displayName: string | null
   since: string
+  /** VRChat says they have been away (headset off) for five minutes or more: not counted as watching. */
+  away: boolean
 }
 
 /**
