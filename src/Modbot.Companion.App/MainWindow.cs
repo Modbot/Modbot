@@ -1834,6 +1834,8 @@ public sealed partial class MainWindow : Window
     {
         if (control.Parent is Panel panel)
             panel.Children.Remove(control);
+        else if (control.Parent is Decorator { Child: { } child } decorator && ReferenceEquals(child, control))
+            decorator.Child = null;
     }
 
     private static Control Dock(Control control, Dock side)
