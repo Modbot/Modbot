@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Modbot.Api.Auth;
+using Modbot.Core.Captcha;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Time;
@@ -72,6 +73,7 @@ public static class SyncHealthEndpoints
                 [FromServices] IVRChatGate gate,
                 [FromServices] ModbotContext db,
                 [FromServices] IModbotClock clock,
+                [FromServices] CaptchaCheckState captchaCheck,
                 // Optional: a host that registered the API without the producers still answers,
                 // and says so, rather than failing to resolve a service at request time.
                 [FromServices] SyncDiagnostics? diagnostics,
@@ -173,7 +175,8 @@ public static class SyncHealthEndpoints
                             cloudAddress.Endpoint.Host,
                             settings?.SendUsageReport ?? true),
                     await LogsAsync(db, logStore, cloudAddress, ct),
-                    GroupPermissions(settings)));
+                    GroupPermissions(settings),
+                    Captcha(settings, captchaCheck, clock.UtcNow)));
             })
             .RequiresFlag(ModbotPermissions.ViewOperationalLog)
             .WithName("GetSyncHealth")
@@ -335,6 +338,18 @@ public static class SyncHealthEndpoints
         settings?.ManagedGroupId is { Length: > 0 } groupId
         && Modbot.VRChat.VRChatGroupPermissions.MissingOf(settings.VRChatAccountPermissions) is { } missing
             ? new VRChatGroupPermissionsHealth(groupId, missing, Modbot.VRChat.VRChatGroupPermissions.RoleNames(settings))
+            : null;
+
+    /// <summary>
+    /// The join gate's captcha check, while the gate asks for the captcha and the check is failing
+    /// (captcha-on-join research §3).
+    /// </summary>
+    private static CaptchaHealth? Captcha(
+        Modbot.Core.Data.Entities.Settings? settings, CaptchaCheckState check, DateTimeOffset now) =>
+        settings is { DiscordGateMode: DiscordGateModes.On, DiscordGateNeedsCaptcha: true }
+        && check.IsFailing(now)
+        && check.LastFailureAt is { } failedAt
+            ? new CaptchaHealth(failedAt)
             : null;
 
     /// <summary>

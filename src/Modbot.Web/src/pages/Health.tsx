@@ -19,6 +19,7 @@ import {
   type DiscordReadBackHealth,
   type CalendarHealth,
   type AiCallsHealth,
+  type CaptchaHealth,
   type DemoStatus,
   type EmailHealth,
   type LogHealth,
@@ -188,6 +189,8 @@ export function Health() {
 
       {health.email && (health.email.queued > 0 || health.email.failed > 0) && <EmailQueue email={health.email} />}
       {health.logs && <Logs logs={health.logs} />}
+
+      {health.captcha && <JoinGateCaptcha captcha={health.captcha} now={health.now} />}
 
       {health.discordBot && (
         <DiscordBot
@@ -1119,6 +1122,17 @@ function AiCalls({ calls }: { calls: AiCallsHealth }) {
         {calls.timedOut > 0 && ` · ${calls.timedOut} timed out`}
         {calls.fallbacks > 0 && ` · ${calls.fallbacks} on the fallback`}
         {calls.answeringModel && ` · answering: ${calls.answeringModel}`}
+      </p>
+    </Part>
+  )
+}
+
+/** The join gate's captcha check. Shown only while it is failing. */
+function JoinGateCaptcha({ captcha, now }: { captcha: CaptchaHealth; now: string }) {
+  return (
+    <Part title="Join gate" state={<State tone="bad">captcha check failing</State>}>
+      <p className="max-w-3xl text-destructive">
+        Last failed <Ago iso={captcha.failedAt} now={now} />
       </p>
     </Part>
   )
