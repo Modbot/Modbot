@@ -55,6 +55,50 @@ public sealed class FakeTwitch : HttpMessageHandler
     /// <summary>How many calls were answered 429.</summary>
     public int LimitedRequests { get; private set; }
 
+    /// <summary>The code the owner's browser comes back with. The only one the token endpoint trades.</summary>
+    public const string OwnerCode = "owner-code-1";
+
+    public const string ScheduleScope = "channel:manage:schedule";
+
+    private int _userTokens;
+
+    /// <summary>The scopes the owner's tokens carry, as Twitch's <c>scope</c> array.</summary>
+    public string[] GrantedScopes { get; set; } = [ScheduleScope];
+
+    /// <summary>The account the owner signed in as. Defaults to the channel.</summary>
+    public string OwnerId { get; set; } = ChannelId;
+
+    public string OwnerLogin { get; set; } = Login;
+
+    /// <summary>Twitch's <c>broadcaster_type</c> for the owner: empty, <c>affiliate</c> or <c>partner</c>.</summary>
+    public string OwnerKind { get; set; } = "affiliate";
+
+    /// <summary>Seconds an owner access token lasts, as <c>expires_in</c>.</summary>
+    public int UserTokenSeconds { get; set; } = 14400;
+
+    /// <summary>How many pairs of owner tokens were made. Access <c>user-access-N</c>, refresh <c>user-refresh-N</c>.</summary>
+    public int UserTokensMade => _userTokens;
+
+    /// <summary>The owner access token the API takes. Null means the latest one made.</summary>
+    public string? AcceptedUserToken { get; set; }
+
+    /// <summary>The owner refresh token Twitch has not spent yet: the latest one made.</summary>
+    public string CurrentRefreshToken => "user-refresh-" + _userTokens;
+
+    /// <summary>The refresh grant answers this instead, when set (401, 400 or 429).</summary>
+    public HttpStatusCode? RefreshStatus { get; set; }
+
+    public string RefreshError { get; set; } = """{"status":401,"message":"Invalid refresh token"}""";
+
+    /// <summary>A <c>Ratelimit-Reset</c> Unix time sent with a 429 from the token endpoint. Null sends none.</summary>
+    public long? RefreshResetAt { get; set; }
+
+    /// <summary>How many refresh grants were sent, answered or not.</summary>
+    public int RefreshRequests { get; private set; }
+
+    /// <summary>What Get Schedule answers: 200, or 404 for a channel with no schedule yet.</summary>
+    public HttpStatusCode ScheduleStatus { get; set; } = HttpStatusCode.OK;
+
     public sealed record FakeStream(
         string Id,
         DateTimeOffset StartedAt,
@@ -79,6 +123,14 @@ public sealed class FakeTwitch : HttpMessageHandler
         {
             var form = Form(body);
 
+            var grant = form.GetValueOrDefault("grant_type");
+
+            if (grant == "refresh_token")
+                return Refresh(form);
+
+            if (grant == "authorization_code")
+                return Exchange(form);
+
             if (TokenStatus != HttpStatusCode.OK)
                 return Json(TokenStatus, TokenError);
 
@@ -101,7 +153,12 @@ public sealed class FakeTwitch : HttpMessageHandler
                 return Json(HttpStatusCode.Unauthorized, """{"error":"Unauthorized","status":401,"message":"Invalid OAuth token"}""");
             }
 
-            var expected = "Bearer " + (AcceptedToken ?? "token-" + _tokens);
+            var bearer = request.Headers.Authorization?.Parameter;
+            var ownerCall = bearer is not null && bearer.StartsWith("user-access-", StringComparison.Ordinal);
+
+            var expected = "Bearer " + (ownerCall
+                ? AcceptedUserToken ?? "user-access-" + _userTokens
+                : AcceptedToken ?? "token-" + _tokens);
             if (request.Headers.Authorization?.ToString() != expected
                 || !request.Headers.TryGetValues("Client-Id", out var sent)
                 || sent.FirstOrDefault() != ClientId)
@@ -123,6 +180,25 @@ public sealed class FakeTwitch : HttpMessageHandler
             }
 
             var query = Query(uri);
+
+            if (uri.AbsolutePath == "/helix/schedule")
+            {
+                return ownerCall
+                    ? Json(ScheduleStatus, ScheduleStatus == HttpStatusCode.OK
+                        ? """{"data":{"segments":[],"broadcaster_id":"141981764","broadcaster_login":"ourgroup"}}"""
+                        : """{"error":"Not Found","status":404,"message":"The broadcaster has not set up a schedule."}""")
+                    : Json(HttpStatusCode.Unauthorized, """{"error":"Unauthorized","status":401,"message":"Missing user token"}""");
+            }
+
+            if (uri.AbsolutePath == "/helix/users" && !query.ContainsKey("login"))
+            {
+                // No login: the account the token belongs to. Only an owner's token has one.
+                if (!ownerCall)
+                    return Json(HttpStatusCode.BadRequest, """{"error":"Bad Request","status":400,"message":"Missing required parameter"}""");
+
+                object[] own = [new { id = OwnerId, login = OwnerLogin, display_name = OwnerLogin, broadcaster_type = OwnerKind }];
+                return Json(HttpStatusCode.OK, JsonSerializer.Serialize(new { data = own }));
+            }
 
             if (uri.AbsolutePath == "/helix/users")
             {
@@ -157,6 +233,62 @@ public sealed class FakeTwitch : HttpMessageHandler
         }
 
         return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+    }
+
+    private HttpResponseMessage Exchange(Dictionary<string, string> form)
+    {
+        if (form.GetValueOrDefault("client_id") != ClientId
+            || form.GetValueOrDefault("client_secret") != ClientSecret
+            || form.GetValueOrDefault("code") != OwnerCode
+            || string.IsNullOrEmpty(form.GetValueOrDefault("redirect_uri")))
+        {
+            return Json(HttpStatusCode.BadRequest, """{"status":400,"message":"Invalid authorization code"}""");
+        }
+
+        return OwnerTokens();
+    }
+
+    private HttpResponseMessage Refresh(Dictionary<string, string> form)
+    {
+        RefreshRequests++;
+
+        if (RefreshStatus is { } status)
+        {
+            if (status == HttpStatusCode.TooManyRequests)
+                LimitedRequests++;
+
+            var scripted = Json(status, RefreshError);
+
+            if (RefreshResetAt is { } reset)
+                scripted.Headers.Add("Ratelimit-Reset", reset.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+            return scripted;
+        }
+
+        // A refresh token is good once: the old one is spent as soon as the new pair is made.
+        if (form.GetValueOrDefault("client_id") != ClientId
+            || form.GetValueOrDefault("client_secret") != ClientSecret
+            || _userTokens == 0
+            || form.GetValueOrDefault("refresh_token") != CurrentRefreshToken)
+        {
+            return Json(HttpStatusCode.BadRequest, """{"status":400,"message":"Invalid refresh token"}""");
+        }
+
+        return OwnerTokens();
+    }
+
+    private HttpResponseMessage OwnerTokens()
+    {
+        _userTokens++;
+
+        return Json(HttpStatusCode.OK, JsonSerializer.Serialize(new
+        {
+            access_token = "user-access-" + _userTokens,
+            refresh_token = "user-refresh-" + _userTokens,
+            expires_in = UserTokenSeconds,
+            scope = GrantedScopes,
+            token_type = "bearer",
+        }));
     }
 
     private static HttpResponseMessage Json(HttpStatusCode status, string json) =>
