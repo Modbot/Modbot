@@ -1019,6 +1019,35 @@ public class OverlayReadTests
     }
 
     [Fact]
+    public async Task AReportAboutAStaffAccountIsNotOnTheCardOfSomebodyWithoutReviewTickets()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedPersonCardAsync(host, MemberReportStates.Open, ct);
+
+        // The reported Discord account (7001) belongs to a staff account whose Discord is proven.
+        using (var scope = host.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+            var staff = await TestAccounts.CreateAsync(
+                database, "staffer_card", TestAccounts.Password, ModbotPermissions.ViewMembers, linked: true, ct);
+            staff.DiscordUserId = "7001";
+            staff.DiscordVerifiedAt = Noon.AddDays(-5);
+            await database.SaveChangesAsync(ct);
+        }
+
+        var withoutReview = await PairOwnedAsync(host, ReadsPeople, ct);
+        var withReview = await PairOwnedAsync(host, ReadsPeople | ModbotPermissions.ReviewTickets, ct);
+
+        var held = await GetAsync<UserSummaryDto>(host, withoutReview, "/api/v1/companion/user/usr_card", ct);
+        var seen = await GetAsync<UserSummaryDto>(host, withReview, "/api/v1/companion/user/usr_card", ct);
+
+        Assert.Null(held.OpenReport);
+        Assert.True(seen.OpenReport);
+    }
+
+    [Fact]
     public async Task APersonCardNeverCarriesWhoMadeTheReport()
     {
         var ct = TestContext.Current.CancellationToken;
