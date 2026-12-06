@@ -162,6 +162,10 @@ public static class ApiSurface
         Core.Twitch.TwitchServices.AddTwitch(services);
         services.TryAddScoped<Features.Twitch.TwitchLivePass>();
 
+        // The join gate's captcha check (captcha-on-join research §5), on the named client
+        // "turnstile" with no redirects or proxy.
+        Core.Captcha.CaptchaServices.AddCaptcha(services);
+
         // The weekly spotlight (spotlight design): its pass is scoped; its timer is the host's, with
         // AddSpotlight, so a test host runs the pass itself.
         services.TryAddScoped<Features.Spotlight.SpotlightPass>();
