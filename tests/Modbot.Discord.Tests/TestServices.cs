@@ -156,6 +156,8 @@ public sealed class TestServices : IAsyncDisposable
         services.AddSingleton<Modbot.Discord.Welcome.OnboardingCheck>();
         services.AddScoped<Modbot.Discord.Welcome.SmartWelcome>();
         services.AddSingleton<Modbot.Discord.Gate.JoinGateState>();
+        services.AddSingleton<Modbot.Core.Captcha.CaptchaCheckState>();
+        services.AddScoped<Modbot.Core.Captcha.CaptchaTickets>();
         services.AddScoped<Modbot.Discord.Gate.JoinGate>();
         services.AddScoped<Modbot.Discord.Tickets.DiscordTickets>();
         services.AddScoped<Modbot.Analytics.Messages.MessagePartitionMaintainer>();

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Modbot.Analytics.Facts;
+using Modbot.Core.Captcha;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Discord;
@@ -77,8 +78,9 @@ public sealed record JoinGatePass(int Passed, int LetInInDiscord, int Warned, in
 /// <para>
 /// <strong>Time counts only while the hold-up is the person's</strong> (§6): a pass adds at most two
 /// minutes, and none while their welcome waits its turn, the bot cannot give the role, VRChat is refusing reads for a gate that
-/// needs a link, linking is not set up, or the person has done every step and waits on Modbot or a
-/// hold. A Modbot that was down for a day counts as two minutes.
+/// needs a link, linking is not set up, the captcha check is failing or not set up for a gate that
+/// needs it, or the person has done every step and waits on Modbot or a hold. A Modbot that was down
+/// for a day counts as two minutes.
 /// </para>
 /// <para>
 /// <strong>Watch only does nothing in Discord</strong> (§9): no message, no role, no kick, no hold.
@@ -117,25 +119,29 @@ public sealed class JoinGate
     private readonly EventPartitionMaintainer _partitions;
     private readonly IModbotClock _clock;
     private readonly JoinGateState _state;
+    private readonly CaptchaCheckState _captcha;
 
     public JoinGate(
         ModbotContext db,
         IFactWriter facts,
         EventPartitionMaintainer partitions,
         IModbotClock clock,
-        JoinGateState state)
+        JoinGateState state,
+        CaptchaCheckState captcha)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(facts);
         ArgumentNullException.ThrowIfNull(partitions);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(captcha);
 
         _db = db;
         _facts = facts;
         _partitions = partitions;
         _clock = clock;
         _state = state;
+        _captcha = captcha;
     }
 
     // ── Joining ──────────────────────────────────────────────────────────────────────────────
@@ -442,6 +448,11 @@ public sealed class JoinGate
                 entry.WouldRemoveAt ??= now;
                 continue;
             }
+
+            // The captcha page marks the row without the gate's lock, so it is read again here:
+            // somebody who solved it since this pass read the row is not removed.
+            if (settings.NeedsCaptcha && entry.CaptchaPassedAt is null && await CaptchaPassedSinceAsync(entry, ct).ConfigureAwait(false))
+                continue;
 
             if (removalsThisHour <= 0 || !_state.TryRemoval(now))
                 continue;
@@ -855,6 +866,8 @@ public sealed class JoinGate
         string? MessagePosted,
         bool NeedsLink,
         bool NeedsEighteenPlus,
+        bool NeedsCaptcha,
+        bool CaptchaReady,
         int? RemoveAfterMinutes,
         bool HoldOnSpike,
         bool PauseInvites,
@@ -873,7 +886,7 @@ public sealed class JoinGate
         if (s is null)
         {
             return new GateSettings(
-                null, DiscordGateModes.Off, null, null, null, null, null, null, false, false, null, false, false, null, null, null, false, null);
+                null, DiscordGateModes.Off, null, null, null, null, null, null, false, false, false, false, null, false, false, null, null, null, false, null);
         }
 
         return new GateSettings(
@@ -887,6 +900,10 @@ public sealed class JoinGate
             s.DiscordGateMessagePosted,
             s.DiscordGateNeedsLink,
             s.DiscordGateNeedsLink && s.DiscordGateNeedsEighteenPlus,
+            s.DiscordGateNeedsCaptcha,
+            !string.IsNullOrWhiteSpace(s.DiscordGateTurnstileSiteKey)
+                && s.DiscordGateTurnstileSecretEncrypted is not null
+                && !string.IsNullOrWhiteSpace(s.PublicAddress),
             s.DiscordGateRemoveAfterMinutes,
             s.DiscordGateHoldOnSpike,
             s.DiscordGatePauseInvites,
@@ -905,7 +922,7 @@ public sealed class JoinGate
 
     /// <summary>
     /// A new row for somebody at the gate. Somebody who got in through the gate before, and comes
-    /// back, has already agreed.
+    /// back, has already agreed; the captcha they solve again.
     /// </summary>
     private async Task<DiscordGateEntry> StartAsync(GateSettings settings, string userId, string username, DateTimeOffset joinedAt, CancellationToken ct)
     {
@@ -966,6 +983,10 @@ public sealed class JoinGate
     /// <summary>Whether Modbot itself is in a state where time may count against the people waiting.</summary>
     private async Task<bool> ModbotIsWorkingAsync(GateSettings settings, DateTimeOffset now, CancellationToken ct)
     {
+        // Nobody can solve a captcha that cannot be checked.
+        if (settings.NeedsCaptcha && (!settings.CaptchaReady || _captcha.IsFailing(now)))
+            return false;
+
         if (!settings.NeedsLink)
             return true;
 
@@ -1030,7 +1051,12 @@ public sealed class JoinGate
     private static bool StepsDone(GateSettings settings, DiscordGateEntry entry, (bool Linked, bool EighteenPlus) link)
         => entry.AgreedAt is not null
            && (!settings.NeedsLink || link.Linked)
-           && (!settings.NeedsEighteenPlus || link.EighteenPlus);
+           && (!settings.NeedsEighteenPlus || link.EighteenPlus)
+           && (!settings.NeedsCaptcha || entry.CaptchaPassedAt is not null);
+
+    private Task<bool> CaptchaPassedSinceAsync(DiscordGateEntry entry, CancellationToken ct)
+        => _db.DiscordGateEntries.AsNoTracking()
+            .AnyAsync(e => e.Id == entry.Id && e.CaptchaPassedAt != null, ct);
 
     private static JsonArray Steps(GateSettings settings)
     {
@@ -1039,6 +1065,8 @@ public sealed class JoinGate
             steps.Add("link");
         if (settings.NeedsEighteenPlus)
             steps.Add("18+");
+        if (settings.NeedsCaptcha)
+            steps.Add("captcha");
         return steps;
     }
 
@@ -1249,6 +1277,9 @@ public sealed class JoinGate
         if (settings.NeedsEighteenPlus)
             fields.Add(new("18+", link.EighteenPlus ? "Verified on VRChat" : "Not verified on VRChat", Inline: true));
 
+        if (settings.NeedsCaptcha)
+            fields.Add(new("Captcha", entry.CaptchaPassedAt is null ? "Not done" : "Done", Inline: true));
+
         var actions = new List<DiscordActionButton>();
         if (entry.AgreedAt is null)
             actions.Add(new DiscordActionButton("I agree", DiscordActionButton.Marked(JoinGateButtons.Agree, guild)));
@@ -1260,7 +1291,8 @@ public sealed class JoinGate
 
         var embed = new DiscordEmbedContent(
             string.IsNullOrWhiteSpace(server) ? "Getting in" : CardText.Plain($"Getting in to {server}", 256),
-            null,
+            // The way in for anybody who cannot solve the captcha.
+            settings.NeedsCaptcha && entry.CaptchaPassedAt is null ? AskStaff : null,
             CardColour.Violet,
             fields,
             null,

@@ -124,7 +124,8 @@ public static class CaptchaServices
 {
     /// <summary>
     /// The captcha check and its named client, which follows no redirects and uses no proxy:
-    /// Cloudflare's address is fixed, and the VRChat egress proxy is for VRChat only.
+    /// Cloudflare's address is fixed, and the VRChat egress proxy is for VRChat only. With it, the
+    /// tickets and whether the check is working.
     /// </summary>
     public static IServiceCollection AddCaptcha(this IServiceCollection services)
     {
@@ -143,6 +144,8 @@ public static class CaptchaServices
             });
 
         services.TryAddSingleton<ICaptchaCheck, TurnstileCheck>();
+        services.TryAddSingleton<CaptchaCheckState>();
+        services.TryAddScoped<CaptchaTickets>();
 
         return services;
     }

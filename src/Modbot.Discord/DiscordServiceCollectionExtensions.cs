@@ -151,6 +151,7 @@ public static class DiscordServiceCollectionExtensions
         // The join gate (join gate design). Its own loop as well; the state is shared by the loop,
         // the buttons and the API's actions, so one change to a person's row happens at a time.
         services.TryAddSingleton<Gate.JoinGateState>();
+        services.TryAddSingleton<Core.Captcha.CaptchaCheckState>();
         services.AddScoped<Gate.JoinGate>();
         services.AddScoped<Alerts.SecondInstancePress>();
         services.AddHostedService<Gate.JoinGateService>();
