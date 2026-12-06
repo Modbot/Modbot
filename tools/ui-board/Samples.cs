@@ -55,6 +55,53 @@ internal static class Samples
     /// <summary>The Instance list: seven people here, one just left.</summary>
     public static OverlayScreen Roster() => Screen(OverlayPage.Instance);
 
+    /// <summary>The headset's Standing tab: a rule with ticks and crosses, the fixes beside the crosses, and a role that was taken.</summary>
+    public static OverlayScreen StandingTab() => Screen(OverlayPage.Standing) with { Standing = SampleStanding(false) };
+
+    /// <summary>
+    /// What a paired server says about where the owner stands (the same ticks and crosses as the website). Without
+    /// <paramref name="testFailed"/> the Clips cross is the press that is left; with it, this PC adds why the test clip failed
+    /// (<see cref="Modbot.Companion.Standing.StandingTestClip"/>).
+    /// </summary>
+    public static Modbot.Shared.Standing.Standing SampleStanding(bool testFailed)
+    {
+        var standing = new Modbot.Shared.Standing.Standing(
+        [
+            new Modbot.Shared.Standing.StandingRule("Staff", false,
+            [
+                new Modbot.Shared.Standing.StandingCondition("Companion running", true, null, null, null, null, null, null),
+                new Modbot.Shared.Standing.StandingCondition("In a group instance", false, "Not in a group instance", "Join a group instance", null, null, null, null),
+                new Modbot.Shared.Standing.StandingCondition("Clips ready", false, "Clips turned off", "Press Test clip", Modbot.Shared.Standing.FixKeys.TestClip, null, null, null),
+                new Modbot.Shared.Standing.StandingCondition("Send clips for my actions", false, "Clips turned off", "Tick Send clips for my actions", Modbot.Shared.Standing.FixKeys.Clips, null, null, null),
+                new Modbot.Shared.Standing.StandingCondition("Warnings", true, null, null, null, 1, 3, 30),
+            ]),
+        ],
+        [new Modbot.Shared.Standing.StandingTaken("take-1", "Staff", "Clips not ready", Now.AddMinutes(-4))]);
+
+        return testFailed
+            ? Modbot.Companion.Standing.StandingTestClip.WithFailure(standing, "Nothing was recorded")!
+            : standing;
+    }
+
+    /// <summary>Where the owner stands with every box ticked and nothing taken.</summary>
+    public static Modbot.Shared.Standing.Standing ReadyStanding()
+    {
+        var standing = SampleStanding(false);
+
+        return standing with
+        {
+            Rules =
+            [
+                .. standing.Rules.Select(rule => rule with
+                {
+                    Met = true,
+                    Conditions = [.. rule.Conditions.Select(c => c with { Met = true, Reason = null, Fix = null, FixKey = null })],
+                }),
+            ],
+            Taken = [],
+        };
+    }
+
     /// <summary>The Instance list with two VRChat clients running, each in its own instance.</summary>
     public static OverlayScreen RosterTwoInstances() => Roster() with
     {
@@ -230,6 +277,10 @@ internal static class Samples
         yield return ("armed", new([Update(true, null)]));
         yield return ("failed", new([Update(false, "Could not start another copy of Modbot.")]));
         yield return ("crash", new([PopUp.FlaggedJoin(crash, Group, null)]));
+        yield return ("roletaken", new(
+        [
+            PopUp.RoleTaken(new Modbot.Shared.Standing.StandingTaken("sample-take", "Staff", "Clips not ready", Now.AddMinutes(-1)), Group),
+        ]));
         yield return ("headsup", new(
         [
             PopUp.HeadsUp("sample-heads-up", HeadsUpKind.KeepAnEye, Aldric.DisplayName!, Fennick.DisplayName, "Was loud near the stage", new PersonInfo(Fennick.TrustRank, true)),
