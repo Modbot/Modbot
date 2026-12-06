@@ -116,6 +116,38 @@ warning stays inside the pass, because whether it was delivered decides the row.
 No explanation text in any of these (CLAUDE.md "controls, not explanations"); the operator's message
 is theirs.
 
+### The captcha step, as built (2026-12-05)
+
+The research and the owner's answers are in `.agent/research/captcha-on-join.md`; this is what shipped.
+
+- **A fourth step, Captcha**, off by default (setting `discord_gate_needs_captcha`). **I agree** stays a
+  step. The server's own Cloudflare Turnstile site key and secret key sit on the Join gate card; the
+  secret is protected like the other secrets and never returned. With the gate On or Watch only the step
+  cannot be saved without both keys and a public address (the same rule as the link step).
+- **The flow.** **Get in** shows **Captcha: Not done** and a **Solve captcha** button. The button opens
+  `/verify#<ticket>` on the operator's Modbot. The ticket is 32 random bytes, stored only as a one-way
+  fingerprint, tied to that gate row, valid 15 minutes and once. A new press makes a new one and ends the
+  old one. It is only in the private reply, never in the gate channel's message, and it sits after `#`
+  so it is not sent in the request address or written to logs; the page posts it to
+  `/api/captcha/ticket` (read) and `/api/captcha/answer` (send the widget's token). Both are anonymous.
+  The page shows the server's name, the Discord name the ticket is for, and the widget. No Discord sign-in.
+- **Checking.** Modbot sends Cloudflare the token and the secret key and nothing else: no address, no
+  member detail. Neither the token nor the member's address is stored. A pass sets `captcha_passed_at`
+  and wakes the pass check; with every step done the member gets the role.
+- **Limits.** 10 tickets an hour per row, 5 checks per ticket, plus one site-wide cap set well above a
+  real rush. No rule per address. Failing never removes anybody: only **Remove after** does.
+- **Cloudflare unreachable or the secret key refused.** Nobody passes by themselves, and time at the gate
+  stops counting (as when VRChat checks fail). Health shows **captcha not set up** or **captcha check
+  failing**. The failure clears when a later check works, on saving the captcha settings, or after an
+  hour (a refused secret key only on a working check or new keys).
+- **Rejoining** after a pass skips **I agree** but solves the captcha again (owner, Q4).
+- **Staff.** The At the gate card shows the Captcha step and the tries; **Let in** is the way in for
+  anybody the captcha shuts out. The pass fact lists `captcha` among its steps; there is no fact for a
+  failed try.
+- **Watch only** asks nobody to solve it, so it cannot measure the captcha.
+- Not stopped: a real person who means harm, a paid solving service, an alt account or somebody banned
+  coming back. Those need the link or 18+ steps, or a later account-age or ban-evasion check.
+
 ## 5. The steps
 
 | Step | Done when | Cost |
@@ -268,6 +300,9 @@ it. Changing the gate's settings is Change settings, as for every other card.
 and name, when they joined, Watch only or not, when their welcome went out (or they first pressed a
 button), when they agreed, minutes counted, when they were warned, whether Discord said they had not accepted the rules when they joined, how it ended (passed, let in, let in in Discord, removed, could not remove, not gated,
 left, gate changed) and when, who let them in or removed them, the last problem. Nothing about the person beyond what linking already keeps.
+With the captcha step: when they passed it (`captcha_passed_at`), how many tries they made, and for the
+current link a one-way fingerprint, its expiry and its try count, plus the count and start of the
+current hour's links (for the limit). Never the link itself, the member's address or the Cloudflare token.
 The warning facts take the short retention class; the rest are moderation history.
 `WhatModbotKeeps` and the `/me` docs gain one line, "Whether you got in through the server's join
 gate, and when". The privacy policy on modbot.co lives outside this repository and needs the same

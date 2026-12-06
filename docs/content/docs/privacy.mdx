@@ -72,6 +72,10 @@ wherever you choose to store them. These pages describe what is kept and how it 
   is deleted.
 - [Security](/security): how passwords, sessions, stored secrets, API keys, webhooks, evidence and
   companion tokens are protected, and what Modbot sends to VRChat.
+- [The join gate's captcha](/discord/join-gate#what-is-recorded): with the **Captcha** step on, Modbot keeps for
+  each person at the gate when they passed it, how many tries they made, and for their current link a one-way
+  fingerprint of it, when it expires and how many tries it has had. The link itself, the member's address and
+  what Cloudflare answered with are not kept.
 - [AI settings](/ai/settings#what-is-sent-to-the-provider): with AI switched on, text your members
   wrote — Discord messages, VRChat display names, bios, status lines and pronouns — and, when a rule
   is set to look at them, pictures, is sent to the AI provider the operator chooses, and that page
@@ -83,6 +87,11 @@ wherever you choose to store them. These pages describe what is kept and how it 
   how to claim your server with a link code.
 - [Open instances](/self-hosting/open-instances): which of your group's instances anyone can join,
   what is sent, and how to turn it off.
+- [The join gate's captcha](/discord/join-gate#the-captcha-step): off until you turn on **Captcha** on the join
+  gate card. When a new member solves it, their own browser talks to Cloudflare Turnstile: the widget loads from
+  Cloudflare's servers, and Cloudflare sees that visit under its
+  [privacy policy](https://www.cloudflare.com/turnstile-privacy-policy/). Modbot's server sends Cloudflare the
+  widget's answer and your Turnstile secret key to check it, and nothing about the person.
 - [Calendar pictures](/moderation/calendar#the-vrchat-picture): a picture chosen as an event's
   **VRChat picture** is uploaded to VRChat, to the VRChat account Modbot signs in as for your group,
   and stays there as a file on that account. It is off until you turn it on, with **Settings**,
