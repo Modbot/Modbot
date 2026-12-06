@@ -37,6 +37,7 @@ public sealed class SettingsPageTests
     private static readonly string[] SettingsCards =
     [
         "General",
+        "Where you stand",
         "Clips",
         "Listening",
         "Talk in Discord or VRChat",
