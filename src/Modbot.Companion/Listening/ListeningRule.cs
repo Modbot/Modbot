@@ -126,6 +126,13 @@ public static class ListeningRule
 /// <param name="HeardItsName">
 /// Whether it heard its name a moment ago and is waiting to be told what to do.
 /// </param>
+/// <param name="Level">
+/// How loud the open microphone is right now, 0 to <see cref="Modbot.Companion.Dictation.DictationController.LevelSteps"/>;
+/// 0 while it is not open. A number only: no sound is kept.
+/// </param>
+/// <param name="NoSound">
+/// True when the microphone is open and has sent no sound for <see cref="MicrophoneLevel.NoSoundAfter"/>.
+/// </param>
 public sealed record ListeningStatus(
     ListeningSettings Settings,
     ListeningState State,
@@ -138,7 +145,9 @@ public sealed record ListeningStatus(
     IReadOnlyList<Microphone>? Microphones = null,
     bool MicrophoneMissing = false,
     string Called = "Modbot",
-    bool HeardItsName = false)
+    bool HeardItsName = false,
+    int Level = 0,
+    bool NoSound = false)
 {
     /// <summary>The microphones this PC has, never null.</summary>
     public IReadOnlyList<Microphone> MicrophonesOrNone => Microphones ?? [];

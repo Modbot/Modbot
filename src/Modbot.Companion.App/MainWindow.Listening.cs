@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Modbot.Companion.Listening;
+using Modbot.Overlay.Views;
 
 namespace Modbot.Companion.App;
 
@@ -34,6 +35,16 @@ public sealed partial class MainWindow
     private readonly TextBlock _listeningProblem = Ui.Faint("");
 
     /// <summary>
+    /// How loud the open microphone is, as the Dictate button's eight bars, and the word beside
+    /// them when it gives no sound. The bars are put in by <see cref="ShowListeningLevel"/>, which
+    /// the host calls ten times a second while the microphone is open.
+    /// </summary>
+    private readonly Border _listeningMeter = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _listeningNoSound = Ui.Text("No sound from this microphone", Ui.T.Density.TextSmall, Ui.T.WarnBrush);
+    private Control _listeningLevelField = new Border();
+    private int _listeningShownLevel = -1;
+
+    /// <summary>
     /// Which microphone to listen on. Built once, like the Voice card's list: the window redraws
     /// on a timer and a list being open dies under a rebuild.
     /// </summary>
@@ -46,6 +57,7 @@ public sealed partial class MainWindow
         Ui.CardSwitch(_listeningOn, "Listening");
         _listeningOn.IsCheckedChanged += (_, _) => ListeningChanged();
         _listeningProblem.Foreground = Ui.T.DangerBrush;
+        _listeningLevelField = Ui.Field("Level", Ui.WithStatus(_listeningMeter, _listeningNoSound));
 
         _listeningMicrophone.Height = Ui.T.Density.ControlHeight;
         _listeningMicrophone.MinWidth = 260;
@@ -125,6 +137,11 @@ public sealed partial class MainWindow
         _listeningLine.Text = Describe(listening);
         _listeningLine.IsVisible = _listeningLine.Text.Length > 0;
 
+        // Only while the microphone is open: a level for a microphone nobody is listening to
+        // would be a meter that is always flat.
+        _listeningLevelField.IsVisible = listening.IsListening;
+        ShowListeningLevel(listening.Level, listening.NoSound);
+
         // A label names a control and an error says what failed; this card's sentences are why it
         // cannot listen here at all, that a picked microphone is not plugged in, and the last
         // thing that went wrong.
@@ -133,13 +150,33 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// The Listening card under its header: what the switch does, what was last heard, and which
-    /// microphone.
+    /// Puts how loud the microphone is into the card's bars, and shows or hides the word for a
+    /// microphone that gives no sound. Does nothing when neither has changed.
+    /// </summary>
+    internal void ShowListeningLevel(int level, bool noSound)
+    {
+        _listeningNoSound.IsVisible = noSound;
+
+        if (level == _listeningShownLevel)
+            return;
+
+        _listeningShownLevel = level;
+        _listeningMeter.Child = ButtonView.Meter(level, Ui.T.OkBrush, Ui.T.Surface3Brush, 6, 14);
+    }
+
+    /// <summary>
+    /// The Listening card under its header: what the switch does, what was last heard, which
+    /// microphone, and how loud it is.
     /// </summary>
     private Control ListeningCard()
     {
-        foreach (var control in new Control[] { _listeningWhat, _listeningLine, _listeningMicrophone, _listeningProblem })
+        foreach (var control in new Control[]
+        {
+            _listeningWhat, _listeningLine, _listeningMicrophone, _listeningLevelField, _listeningProblem,
+        })
+        {
             DetachFromParent(control);
+        }
 
         // Everything that changes — the header's pill, the lines, the problem line, the list — is
         // put in by RefreshListeningControls, which runs after every build as well.
@@ -151,6 +188,7 @@ public sealed partial class MainWindow
                 _listeningWhat,
                 _listeningLine,
                 Ui.Field("Microphone", _listeningMicrophone),
+                _listeningLevelField,
                 _listeningProblem,
             },
         };
@@ -185,7 +223,9 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// The line under the switch's words: what the pill does not say, which is how far the
-    /// download is, or what was last heard.
+    /// download is, or what was last heard. What was last heard is there for as long as the
+    /// microphone is open, "nothing yet" included, so a moderator whose phrase did nothing can see
+    /// that nothing was heard.
     /// </summary>
     private static string Describe(ListeningStatus listening) => listening.State switch
     {
@@ -193,7 +233,6 @@ public sealed partial class MainWindow
             $"Downloading {listening.ModelBytes / (1024.0 * 1024):N0} MB — {listening.Progress:P0}",
         ListeningState.Off or ListeningState.NotOnThisMachine or ListeningState.NoModel
             or ListeningState.Waiting or ListeningState.NoMicrophone => "",
-        _ when listening.IsWaitingForCommand => "",
-        _ => listening.LastHeard is { } heard ? $"Last heard: {heard}" : "",
+        _ => $"Last heard: {listening.LastHeard ?? "nothing yet"}",
     };
 }

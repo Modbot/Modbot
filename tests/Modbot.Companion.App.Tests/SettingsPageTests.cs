@@ -901,6 +901,122 @@ public sealed class SettingsPageTests
         });
     }
 
+    private const string NoSoundWords = "No sound from this microphone";
+
+    private static ListeningStatus Heard(int level, bool noSound = false, string? lastHeard = null)
+        => ListeningStatus.None with
+        {
+            Settings = new ListeningSettings(On: true),
+            State = ListeningState.Listening,
+            Level = level,
+            NoSound = noSound,
+            LastHeard = lastHeard,
+        };
+
+    /// <summary>How many of the Listening card's level bars are lit.</summary>
+    private static int LitBars(Border card)
+        => card.GetLogicalDescendants()
+            .OfType<Border>()
+            .Count(bar => bar.Width == 6 && bar.Background is Avalonia.Media.ISolidColorBrush brush && brush.Color == Ui.T.Palette.Ok);
+
+    private static TextBlock NoSoundLine(Border card)
+        => card.GetLogicalDescendants().OfType<TextBlock>().First(t => t.Text == NoSoundWords);
+
+    private static Control LevelField(Border card)
+        => card.GetLogicalDescendants().OfType<Control>().First(c => c.Tag is FieldMark mark && mark.Label.Text == "Level");
+
+    [Fact]
+    public void TheListeningCardShowsHowLoudTheMicrophoneIsAndWhatWasLastHeard()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+
+            harness.ChangeElsewhere(n => n with { Listening = Heard(level: 5) });
+
+            var card = harness.Card("Listening");
+            var words = card.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+
+            Assert.True(LevelField(card).IsEffectivelyVisible);
+            Assert.Equal(5, LitBars(card));
+            Assert.False(NoSoundLine(card).IsVisible);
+
+            // Nothing heard yet is said, not left out, so a phrase that did nothing can be seen to
+            // have been heard as nothing.
+            Assert.Contains("Last heard: nothing yet", words);
+
+            harness.ChangeElsewhere(n => n with { Listening = Heard(level: 2, lastHeard: "Modbot, clip that") });
+
+            Assert.Equal(2, LitBars(card));
+            Assert.Contains("Last heard: Modbot, clip that", card.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text));
+        });
+    }
+
+    [Fact]
+    public void TheListeningCardSaysWhenTheMicrophoneGivesNoSound()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+
+            harness.ChangeElsewhere(n => n with { Listening = Heard(level: 0, noSound: true) });
+
+            var card = harness.Card("Listening");
+
+            Assert.True(NoSoundLine(card).IsEffectivelyVisible);
+            Assert.Equal(0, LitBars(card));
+
+            harness.ChangeElsewhere(n => n with { Listening = Heard(level: 3) });
+
+            Assert.False(NoSoundLine(card).IsVisible);
+        });
+    }
+
+    [Fact]
+    public void TheLevelFollowsTheVoiceWithoutTheCardBeingBuiltAgain()
+    {
+        // The host puts the level in ten times a second between snapshots; a meter that waited for
+        // the once-a-second redraw would jump.
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+            harness.ChangeElsewhere(n => n with { Listening = Heard(level: 1) });
+
+            var card = harness.Card("Listening");
+
+            harness.Window.ShowListeningLevel(7, noSound: false);
+            Assert.Equal(7, LitBars(card));
+
+            harness.Window.ShowListeningLevel(0, noSound: true);
+            Assert.Equal(0, LitBars(card));
+            Assert.True(NoSoundLine(card).IsEffectivelyVisible);
+
+            Assert.Same(card, harness.Card("Listening"));
+        });
+    }
+
+    [Fact]
+    public void TheListeningCardShowsNoLevelWhileTheMicrophoneIsNotOpen()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+
+            var card = harness.Card("Listening");
+
+            Assert.False(LevelField(card).IsVisible);
+            Assert.DoesNotContain("Last heard: nothing yet", card.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text));
+        });
+    }
+
     [Fact]
     public void OpeningTheOverlayPageTheFirstTimeShowsWhatIsSaved()
     {
