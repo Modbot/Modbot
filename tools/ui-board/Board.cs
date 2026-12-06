@@ -15,8 +15,13 @@ namespace Modbot.UiBoard;
 /// </summary>
 internal static class Board
 {
-    /// <summary><paramref name="At"/> is where the tile was on the board; a manifest written before it was recorded has none.</summary>
-    internal sealed record Drawn(int Width, int Height, string Hash, string? Error, Place? At = null);
+    /// <summary>
+    /// <paramref name="At"/> is where the tile was on the board; a manifest written before it was recorded has none.
+    /// <paramref name="PageHash"/> is the hash of a main-window picture with its sidebar painted over: the sidebar is a change
+    /// area of its own, so two such pictures are the same page when these match. Other pictures, and manifests from before it
+    /// was recorded, have none, and compare by <paramref name="Hash"/>.
+    /// </summary>
+    internal sealed record Drawn(int Width, int Height, string Hash, string? Error, Place? At = null, string? PageHash = null);
 
     /// <summary>A tile's spot and names on the board, kept so a before picture still has its place once its tile is gone.</summary>
     internal sealed record Place(string Tab, Panel Panel, int Percent, string Row, string Name, Side Side, string Colours);
@@ -31,7 +36,7 @@ internal static class Board
     private sealed record DrawnState(string Tile, Drawn Picture, StateOf State, bool SameAsDefault);
 
     /// <summary>A switch position as a manifest records it.</summary>
-    internal sealed record SavedState(int Width, int Height, string Hash, string? Error, StateOf? State, bool SameAsDefault);
+    internal sealed record SavedState(int Width, int Height, string Hash, string? Error, StateOf? State, bool SameAsDefault, string? PageHash = null);
 
     private sealed record Manifest(Dictionary<string, Drawn> Tiles, Dictionary<string, SavedState>? States);
 
@@ -137,8 +142,23 @@ internal static class Board
             }
         }
 
+        SayWholeCompares(folder, drawn, states);
         Console.WriteLine($"Board {version}: {drawn.Values.Count(d => d.Error is null)} of {drawn.Count} pictures and {states.Values.Count(s => s.Picture.Error is null)} of {states.Count} states drawn into {folder}");
         return notSaved ? Math.Max(failed, 1) : failed;
+    }
+
+    /// <summary>
+    /// Says how many main-window pictures are still compared whole, sidebar included, because their before pictures were saved
+    /// before the sidebar was compared apart (<see cref="Differs"/>). A Save as before ends it.
+    /// </summary>
+    private static void SayWholeCompares(string folder, Dictionary<string, Drawn> drawn, Dictionary<string, DrawnState> states)
+    {
+        var (saved, savedStates) = ReadBefore(Path.Combine(folder, Before.Folder));
+        var whole = drawn.Count(d => d.Value.PageHash is not null && saved.TryGetValue(d.Key, out var old) && old.PageHash is null)
+            + states.Count(s => s.Value.Picture.PageHash is not null && savedStates.TryGetValue(s.Key, out var old) && old.PageHash is null);
+
+        if (whole > 0)
+            Console.WriteLine($"{whole} before pictures of the companion window were saved before the sidebar was compared apart: they are compared whole, sidebar included, until the next Save as before.");
     }
 
     /// <summary>Whether <paramref name="folder"/> already holds a manifest of this tool's: the proof that the pictures in it are the board's own.</summary>
@@ -190,6 +210,7 @@ internal static class Board
         {
             // A draw that records no cards must not take those of the tile's draw before it.
             Surfaces.PageCards.Remove(tile);
+            Surfaces.PageWithoutSidebar.Remove(tile);
 
             using var picture = draw();
             using var bytes = new MemoryStream();
@@ -214,7 +235,7 @@ internal static class Board
                 Console.WriteLine($"  {id}.png {size.Width}x{size.Height} ({clock.ElapsedMilliseconds} ms)");
             }
 
-            return new Drawn(size.Width, size.Height, hash, null);
+            return new Drawn(size.Width, size.Height, hash, null, PageHash: Surfaces.PageWithoutSidebar.GetValueOrDefault(tile));
         }
         catch (Exception ex)
         {
@@ -269,13 +290,14 @@ internal static class Board
         WriteAtomic(Path.Combine(folder, "manifest.json"), JsonSerializer.Serialize(new
         {
             version,
-            tiles = drawn.ToDictionary(p => p.Key, p => new { p.Value.Width, p.Value.Height, p.Value.Hash, p.Value.Error, At = places[p.Key] }),
+            tiles = drawn.ToDictionary(p => p.Key, p => new { p.Value.Width, p.Value.Height, p.Value.Hash, p.Value.Error, At = places[p.Key], p.Value.PageHash }),
             states = states.ToDictionary(p => p.Key, p => new
             {
                 p.Value.Picture.Width,
                 p.Value.Picture.Height,
                 p.Value.Picture.Hash,
                 p.Value.Picture.Error,
+                p.Value.Picture.PageHash,
                 At = places[p.Value.Tile],
                 p.Value.State,
                 p.Value.SameAsDefault,
@@ -541,7 +563,7 @@ internal static class Board
             var file = state.SameAsDefault ? tile : id;
 
             if (state.SameAsDefault ? tiles.ContainsKey(tile) : File.Exists(Path.Combine(folder, id + ".png")))
-                shots[id] = new Shot($"{Before.Folder}/{file}", new Drawn(state.Width, state.Height, state.Hash, null));
+                shots[id] = new Shot($"{Before.Folder}/{file}", new Drawn(state.Width, state.Height, state.Hash, null, PageHash: state.PageHash));
         }
 
         return shots;
@@ -553,7 +575,7 @@ internal static class Board
     /// </summary>
     private static (bool Changed, string NowMarks, string BeforeMarks) Compare(string folder, bool anySaved, Shot? now, Shot? old)
     {
-        var changed = anySaved && now?.Picture.Error is null && (old is null || now is null || old.Picture.Hash != now.Picture.Hash);
+        var changed = anySaved && now?.Picture.Error is null && (old is null || now is null || Differs(old.Picture, now.Picture));
 
         // Card marks need a picture and a layout file on both sides; without them the caption's mark is all.
         var compare = old is not null && now is { Picture.Error: null };
@@ -566,6 +588,14 @@ internal static class Board
                 MarksOver(Layouts.Compare(cards, oldCards, "New", "Removed", now!.Picture.Height), now.Picture),
                 MarksOver(Layouts.Compare(oldCards, cards, "Removed", "New", old!.Picture.Height), old.Picture));
     }
+
+    /// <summary>
+    /// Whether two pictures of one place differ. Main-window pictures carry a hash without the sidebar, which is a change area
+    /// of its own (the Sidebar row), so they are compared by that. A picture saved before it was recorded has none: the pair
+    /// is then compared whole, sidebar included, until the next Save as before.
+    /// </summary>
+    private static bool Differs(Drawn old, Drawn now)
+        => old.PageHash is not null && now.PageHash is not null ? old.PageHash != now.PageHash : old.Hash != now.Hash;
 
     /// <summary>The before pictures' tiles and switch positions. None when there are none, or their manifest cannot be read: the draw carries on.</summary>
     private static (Dictionary<string, Drawn> Tiles, Dictionary<string, SavedState> States) ReadBefore(string folder)

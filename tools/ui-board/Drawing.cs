@@ -167,6 +167,23 @@ internal static class Drawing
         return new CardSpot(name, left, top, width, height, hash);
     }
 
+    /// <summary>
+    /// A hash of <paramref name="picture"/> with the rectangle <paramref name="area"/> painted over, so a change inside it
+    /// leaves the hash as it was. The picture's own size still counts.
+    /// </summary>
+    public static string HashWithout(Bitmap picture, Rect area)
+    {
+        var cover = new Border { Width = Math.Ceiling(area.Width), Height = Math.Ceiling(area.Height), Background = Brushes.Magenta };
+
+        Canvas.SetLeft(cover, Math.Floor(area.X));
+        Canvas.SetTop(cover, Math.Floor(area.Y));
+
+        using var covered = Draw(new Canvas { ClipToBounds = true, Children = { Whole(picture), cover } }, picture.PixelSize.Width, picture.PixelSize.Height);
+        using var bytes = new MemoryStream();
+        covered.Save(bytes);
+        return Convert.ToHexString(SHA256.HashData(bytes.ToArray()))[..12];
+    }
+
     /// <summary>Draws <paramref name="root"/> as wide as asked and as tall as it needs, like a window that sizes to its content.</summary>
     public static RenderTargetBitmap DrawToContent(Control root, double width)
     {

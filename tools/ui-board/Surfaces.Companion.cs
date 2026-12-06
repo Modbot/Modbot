@@ -49,6 +49,13 @@ internal static partial class Surfaces
     public static Dictionary<string, IReadOnlyList<CardSpot>> PageCards { get; } = [];
 
     /// <summary>
+    /// A hash of each main-window picture of the last draw, by tile id, with the sidebar painted over. The sidebar is a change
+    /// area of its own (the Sidebar row), so a page's Changed mark compares this and not the whole picture. The board stores it
+    /// in the manifest beside the picture's own hash.
+    /// </summary>
+    public static Dictionary<string, string> PageWithoutSidebar { get; } = [];
+
+    /// <summary>
     /// Adds what draws the companion app's tiles of <see cref="Names"/> and their switch positions: the real main window, shown
     /// offscreen on a made-up snapshot with every action doing nothing, and photographed. A page is
     /// the window as it opens (900 by 660); Alerts, Overlay, Settings and Debug show the whole page, with its card marks.
@@ -61,20 +68,20 @@ internal static partial class Surfaces
             ["companion-servers"] = snapshot => MainWindowOn(null, snapshot: snapshot),
         };
 
-        Func<CompanionAppSnapshot, MainWindow> PageOf(string key) => pages[key[..key.IndexOf('/')]];
+        Func<CompanionAppSnapshot, MainWindow> PageOf(string key) => pages[TileOf(key)];
 
         // A position that is its tile's page with the made-up snapshot changed.
         void State(string key, Func<CompanionAppSnapshot, CompanionAppSnapshot> change)
         {
             var page = PageOf(key);
-            states.Add(key, () => Drawing.OfWindow(page(change(MadeUpSnapshot()))));
+            states.Add(key, () => Photo(TileOf(key), page(change(MadeUpSnapshot()))));
         }
 
         // A position that is a window the page opens, which holds the page up until it is closed.
         void Opened(string key, Func<Window> open, bool modal = true)
         {
             var page = PageOf(key);
-            states.Add(key, () => Drawing.Over(page(MadeUpSnapshot()), open, modal));
+            states.Add(key, () => PhotoOver(TileOf(key), page(MadeUpSnapshot()), open, modal));
         }
 
         // A position that is the Servers page after something is done in its window: a button pressed, a line said.
@@ -90,14 +97,14 @@ internal static partial class Surfaces
                 act(window);
                 // Let the line that was said or the button that changed be laid out before the window is photographed.
                 Settle(window);
-                return Drawing.OfWindow(window);
+                return Photo(TileOf(key), window);
             });
 
         // A position that is the Servers page with the sidebar's Feedback button in another state.
         void Feedback(string key, FeedbackCard card)
-            => states.Add(key, () => Drawing.OfWindow(MainWindowOn(null, feedback: card)));
+            => states.Add(key, () => Photo(TileOf(key), MainWindowOn(null, feedback: card)));
 
-        draws["companion-servers"] = () => Drawing.OfWindow(pages["companion-servers"](MadeUpSnapshot()));
+        draws["companion-servers"] = () => Photo("companion-servers", pages["companion-servers"](MadeUpSnapshot()));
 
         // Server states: the three cards, each in a state the app can put it in (its sentences are CompanionWords.ServerDetail).
         State("companion-servers/state/queue", s => s with
@@ -120,7 +127,7 @@ internal static partial class Surfaces
         });
 
         // Group pictures: made-up pictures handed over a made-up connection, so the cards and the sidebar show them.
-        states.Add("companion-servers/pictures/pictures", () => Drawing.OfWindow(MainWindowOn(null, pictures: true)));
+        states.Add("companion-servers/pictures/pictures", () => Photo("companion-servers", MainWindowOn(null, pictures: true)));
 
         State("companion-servers/servers/one", s => s with { Servers = [s.Servers[0]] });
         State("companion-servers/servers/none", s => s with { Servers = [] });
@@ -276,19 +283,19 @@ internal static partial class Surfaces
         Done("companion-servers/window/thispage", s => s, window => OpenPalette(window, "this page"));
         Done("companion-servers/window/shortcuts", s => s, OpenSheet);
 
-        draws["companion-audit-log"] = () => Drawing.OfWindow(MainWindowOn("Audit Log"));
+        draws["companion-audit-log"] = () => Photo("companion-audit-log", MainWindowOn("Audit Log"));
         // The window as it opens, on a page that lists its sections in the sidebar.
         draws["companion-sidebar-sections"] = () => Drawing.OfWindow(MainWindowOn("Alerts"));
         // The whole Alerts page in one piece.
         draws["companion-alerts"] = () => WholePage("companion-alerts", "Alerts", AlertsPageHeight);
         // The Overlay page scrolls, so its window is made tall enough to show the whole page.
         draws["companion-overlay"] = () => WholePage("companion-overlay", "Overlay", OverlayWindowHeight);
-        draws["companion-log"] = () => Drawing.OfWindow(MainWindowOn("VRChat log"));
+        draws["companion-log"] = () => Photo("companion-log", MainWindowOn("VRChat log"));
         // The whole Settings page in one piece, so its section headings show.
         draws["companion-settings"] = () => WholePage("companion-settings", "Settings", SettingsPageHeight);
         // The Debug page is in the sidebar only while its switch is on.
         draws["companion-debug"] = () => WholePage("companion-debug", "Debug", DebugPageHeight, MadeUpSnapshot() with { DebugPage = true });
-        draws["companion-credits"] = () => Drawing.OfWindow(MainWindowOn("Credits"));
+        draws["companion-credits"] = () => Photo("companion-credits", MainWindowOn("Credits"));
 
         // A position that is another page of the window: its sidebar row pressed, then something done on it, then photographed.
         void OnPage(
@@ -303,13 +310,13 @@ internal static partial class Surfaces
                 var window = MainWindowOn(row, height, change(MadeUpSnapshot()), pictures: pictures);
                 act?.Invoke(window);
                 Settle(window);
-                return Drawing.OfWindow(window);
+                return Photo(TileOf(key), window);
             });
 
         // A position that is a whole page with the made-up snapshot changed, drawn at the base picture's height with its card marks.
         // With act, something is done in its window first, as OnPage does: a button pressed.
         void OnWholePage(string key, string page, double height, Func<CompanionAppSnapshot, CompanionAppSnapshot> change, Action<MainWindow>? act = null)
-            => states.Add(key, () => WholePage(key[..key.IndexOf('/')], page, height, change(MadeUpSnapshot()), act));
+            => states.Add(key, () => WholePage(TileOf(key), page, height, change(MadeUpSnapshot()), act));
 
         // The Voice card (MainWindow.cs RefreshVoiceControls). The line under Test is the app's own: ready, no output, not downloaded,
         // how far a download is, or why it failed. Every state is the voice the host reports (VoiceHost.Status).
@@ -733,10 +740,17 @@ internal static partial class Surfaces
         Settle(window);
     }
 
-    /// <summary>A whole page in one picture, and where its cards are in it (<see cref="PageCards"/>).</summary>
+    /// <summary>The tile a position's key (<c>tile/switch/position</c>) belongs to.</summary>
+    private static string TileOf(string key) => key[..key.IndexOf('/')];
+
+    /// <summary>
+    /// A whole page in one picture, and where its cards are in it (<see cref="PageCards"/>). The page's hash without the sidebar is
+    /// kept too (<see cref="PageWithoutSidebar"/>).
+    /// </summary>
     private static RenderTargetBitmap WholePage(string id, string page, double height, CompanionAppSnapshot? snapshot = null, Action<MainWindow>? act = null)
     {
         List<(string Name, Rect Area)> areas = [];
+        Rect sidebar = default;
 
         var shown = MainWindowOn(page, height, snapshot);
 
@@ -749,12 +763,47 @@ internal static partial class Surfaces
         var picture = Drawing.OfWindowPart(shown, window =>
         {
             areas = CardAreas((MainWindow)window);
+            sidebar = SidebarArea((MainWindow)window);
             return null;
         });
 
         PageCards[id] = [.. areas.Select(card => Drawing.Spot(picture, card.Name, card.Area))];
+        PageWithoutSidebar[id] = Drawing.HashWithout(picture, sidebar);
         return picture;
     }
+
+    /// <summary>
+    /// The main window as a whole picture, for the tile <paramref name="id"/>. It has no cards to mark, but its page's hash
+    /// without the sidebar is kept (<see cref="PageWithoutSidebar"/>).
+    /// </summary>
+    private static RenderTargetBitmap Photo(string id, MainWindow window)
+    {
+        var sidebar = SidebarArea(window);
+        var picture = Drawing.OfWindow(window);
+
+        PageWithoutSidebar[id] = Drawing.HashWithout(picture, sidebar);
+        return picture;
+    }
+
+    /// <summary>
+    /// A page of the main window with another window opened over it (<see cref="Drawing.Over"/>), for the tile <paramref name="id"/>:
+    /// the page's hash without the sidebar is kept as <see cref="Photo"/> does.
+    /// </summary>
+    private static RenderTargetBitmap PhotoOver(string id, MainWindow page, Func<Window> open, bool modal)
+    {
+        var sidebar = SidebarArea(page);
+        var picture = Drawing.Over(page, open, modal);
+
+        PageWithoutSidebar[id] = Drawing.HashWithout(picture, sidebar);
+        return picture;
+    }
+
+    /// <summary>The sidebar's column of the main window: the left one, as high as the window. It is not found if the window's layout changed.</summary>
+    private static Rect SidebarArea(MainWindow window)
+        => window.Content is Avalonia.Controls.Panel { Children: [Grid { Children: [Control sidebar, ..] }, ..] }
+            && sidebar.TranslatePoint(new Point(0, 0), window) is { } origin
+            ? new Rect(origin, sidebar.Bounds.Size)
+            : throw new InvalidOperationException("The sidebar is not where the board looks for it: the main window's layout changed.");
 
     /// <summary>
     /// The main window, up on the Servers page, then taken to a page by pressing its sidebar row, as a person would. The
