@@ -700,9 +700,48 @@ internal static class Board
         figcaption .label { display: none; }
         body[data-when="both"] figcaption .label { display: inline; }
         .error { color: #ff7a7a; max-width: 480px; margin: 4px 0; }
+        /* An error in a box held open by pictures takes their size, as the New box does. */
+        .box > .error { place-self: stretch; box-sizing: border-box; max-width: none; margin: 0; padding: 8px; border: 1px solid #444; }
+        .box > .error:not(:only-child) { contain: size; overflow: auto; }
+        /* The switches stand on the row's heading line. The line takes the pictures' width and never widens the row. */
+        .head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2px 12px; width: 0; min-width: 100%; margin: 12px 0 6px; }
+        .head h3 { margin: 0; }
+        .head .strip { flex: 1 1 140px; min-width: 0; }
+        .strip { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px; cursor: default; }
+        .strip button { font-size: 12px; line-height: 16px; padding: 1px 8px; }
+        /* A switch is a tab shape. Every position's name is in it, one on top of another, so a flip keeps its width. */
+        .chip { position: relative; display: inline-flex; background: #1c1c1c; border: 1px solid #333; border-radius: 6px 6px 0 0; }
+        .chip > button { background: none; border: 0; border-radius: 0; }
+        .chip .flip { display: inline-flex; align-items: center; gap: 6px; }
+        .chip .x { padding: 1px 6px 1px 0; visibility: hidden; }
+        .chip.lit { background: #2f4a7a; border-color: #4a6fb0; }
+        .chip.lit > button { color: #fff; }
+        .chip.lit .x { visibility: visible; }
+        .of { color: #888; }
+        .chip.lit .of { color: #b8cbee; }
+        .values { display: grid; text-align: left; }
+        .values > * { grid-area: 1 / 1; white-space: nowrap; }
+        .values > .unseen { visibility: hidden; }
+        .caret::after { content: '\25BE'; }
+        .chip.waiting > .flip, .chip.waiting .of { color: #666; }
+        .dot { width: 7px; height: 7px; border-radius: 50%; background: #e6c36a; }
+        .chip > .dot { position: absolute; top: -3px; right: -3px; pointer-events: none; }
+        .chip > .drawing { position: absolute; bottom: 100%; left: 6px; font-size: 9px; line-height: 10px; color: #888; pointer-events: none; }
+        .gone .of, .gone-now .values, .option.gone .what { text-decoration: line-through; }
+        .menu { position: absolute; top: 100%; left: -1px; z-index: 4; display: flex; flex-direction: column; min-width: 100%; padding: 4px; background: #1c1c1c; border: 1px solid #4a4a4a; border-radius: 0 6px 6px 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6); }
+        .strip .option { display: flex; align-items: center; gap: 6px; white-space: nowrap; text-align: left; }
+        .menu .option { border-color: transparent; }
+        .strip .option.on { background: #2f4a7a; border-color: #4a6fb0; color: #fff; }
+        .strip .option:disabled { color: #666; cursor: default; }
+        .strip .option.failed { color: #ff7a7a; }
+        .option .number, .option .tag { color: #888; }
+        .option .tag { margin-left: auto; font-size: 11px; }
         #full { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; overflow: auto; background: rgba(0, 0, 0, 0.88); cursor: zoom-out; }
         #full[hidden] { display: none; }
-        #full .when { position: sticky; top: 0; left: 0; align-self: flex-start; padding: 10px 24px; }
+        #full .bar { position: sticky; top: 0; left: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; align-self: flex-start; box-sizing: border-box; max-width: 100%; gap: 8px 24px; padding: 10px 24px; }
+        #full .bar:has(.group) { align-self: stretch; background: #101010; }
+        #full .strip { align-items: center; gap: 6px 20px; }
+        #full .group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; }
         #full .middle { flex: none; margin: auto; padding: 0 80px 24px; }
         #full .name { margin: 0 0 8px; }
         #full img { display: block; max-width: none; }
@@ -716,7 +755,7 @@ internal static class Board
         <div id="board">
         %BODY%</div>
         <div id="full" hidden>
-        <nav class="when"><button type="button" data-when="before">Before</button><button type="button" data-when="now">Now</button><button type="button" data-when="both">Both</button></nav>
+        <div class="bar"><nav class="when"><button type="button" data-when="before">Before</button><button type="button" data-when="now">Now</button><button type="button" data-when="both">Both</button></nav><div class="strip"></div></div>
         <button type="button" class="step" data-by="-1" aria-label="Previous">&#8249;</button>
         <button type="button" class="step" data-by="1" aria-label="Next">&#8250;</button>
         <div class="middle"><h3 class="name"></h3><div class="pictures slot"></div></div>
@@ -724,11 +763,11 @@ internal static class Board
         <script>
         let version = document.body.dataset.version;
 
-        // The tab, the colours choice, the before choice, the marks switch and each tab's size are kept in the browser; the live refresh swaps #board only, and show() puts them back on it.
+        // The tab, the colours choice, the before choice, the marks switch, each tab's size and each row's switch position are kept in the browser; the live refresh swaps #board only, and show() puts them back on it.
         const KEY = 'modbot-ui-board';
         const LOOKS = ['modbot', 'vrchat', 'both'];
         const WHENS = ['before', 'now', 'both'];
-        const state = { tab: '', look: 'vrchat', when: 'now', marks: true, sizes: {} };
+        const state = { tab: '', look: 'vrchat', when: 'now', marks: true, sizes: {}, flips: {} };
 
         try {
           const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -737,6 +776,7 @@ internal static class Board
           if (WHENS.includes(saved.when)) state.when = saved.when;
           if (typeof saved.marks === 'boolean') state.marks = saved.marks;
           if (saved.sizes && typeof saved.sizes === 'object') state.sizes = saved.sizes;
+          if (saved.flips && typeof saved.flips === 'object') state.flips = saved.flips;
         } catch (e) { /* no storage, or something else is in it: start from the defaults */ }
 
         function save() {
@@ -761,6 +801,173 @@ internal static class Board
           document.body.style.setProperty('--scale', percent / 100);
           document.getElementById('size').value = percent;
           document.getElementById('percent').textContent = percent + '%';
+          for (const row of document.querySelectorAll('.row[data-row]')) apply(row);
+        }
+
+        // Switches. A row with switches carries their positions and what each figure holds in each, and shows one position
+        // at a time: state.flips has its key, none for the usual one.
+        let openMenu = null; // the switch whose list is down: { row, id }
+
+        function statesOf(row) { return row.states ??= JSON.parse(row.querySelector('script.states').textContent); }
+        function rowOf(id) { return [...document.querySelectorAll('.row[data-row]')].find(r => r.dataset.row === id); }
+        function switchOf(row, id) { return statesOf(row).switches.find(s => s.id === id); }
+        function positionOf(row, key) { return statesOf(row).switches.flatMap(s => s.positions).find(p => p.key === key); }
+
+        function wanted(row) {
+          const key = state.flips[row.dataset.row];
+          return typeof key === 'string' && positionOf(row, key) ? key : '';
+        }
+
+        // What a figure holds in a position, built once and apart from the page, which also loads its pictures.
+        function viewOf(row, id, key) {
+          const view = statesOf(row).views[id]?.[key];
+          if (!view) return null;
+          const cache = row.nodes ??= new Map();
+          const at = id + ' ' + key;
+          if (!cache.has(at)) {
+            const holder = document.createElement('div');
+            holder.innerHTML = view.html;
+            cache.set(at, { style: view.style, nodes: [...holder.childNodes] });
+          }
+          return cache.get(at);
+        }
+
+        // A position still being drawn leaves the figures as they are.
+        function apply(row) {
+          const key = wanted(row);
+          if (!positionOf(row, key)?.drawing) {
+            for (const figure of row.querySelectorAll('figure')) {
+              if ((figure.dataset.shown ?? '') === key) continue;
+              const view = viewOf(row, figure.dataset.id, key);
+              if (!view) continue;
+              figure.replaceChildren(...view.nodes);
+              figure.setAttribute('style', view.style);
+              figure.dataset.shown = key;
+            }
+          }
+          strip(row);
+        }
+
+        function make(tag, name, text) {
+          const element = document.createElement(tag);
+          if (name) element.className = name;
+          if (text !== undefined) element.textContent = text;
+          if (tag === 'button') element.type = 'button';
+          return element;
+        }
+
+        // The switch's position on show. A switch only the before pictures have shows none until one is picked.
+        function currentOf(row, sw) { return sw.positions.find(p => p.key === wanted(row)) ?? (sw.removed ? null : sw.positions[0]); }
+
+        // Two positions toggle; more, or any that only the before pictures have, open a list.
+        function listed(sw) { return sw.positions.length !== 2 || sw.positions.some(p => p.removed); }
+
+        function option(sw, position, current, number) {
+          const button = make('button', 'option');
+          button.dataset.switch = sw.id;
+          button.dataset.key = position.key;
+          button.classList.toggle('on', position === current);
+          button.classList.toggle('gone', position.removed);
+          button.classList.toggle('failed', !!position.error);
+          button.disabled = position.drawing;
+          if (number) button.append(make('span', 'number', number));
+          button.append(make('span', 'what', position.name));
+          if (position.differs) button.append(make('span', 'dot'));
+          if (position.drawing || position.removed) button.append(make('span', 'tag', position.removed ? 'Removed' : 'drawing'));
+          return button;
+        }
+
+        function chip(row, sw) {
+          const current = currentOf(row, sw);
+          const lit = wanted(row) !== '' && !!current && current.key === wanted(row);
+          const list = listed(sw);
+          const waiting = lit ? current.drawing : !list && sw.positions[1].drawing;
+          const open = openMenu?.row === row.dataset.row && openMenu.id === sw.id;
+          const chip = make('span', 'chip');
+          chip.dataset.switch = sw.id;
+          for (const [name, on] of [['lit', lit], ['gone', sw.removed], ['gone-now', current?.removed], ['waiting', waiting], ['open', open]])
+            chip.classList.toggle(name, !!on);
+
+          const flip = make('button', 'flip');
+          flip.dataset.switch = sw.id;
+          const values = make('span', 'values');
+          for (const position of sw.positions) values.append(make('span', position === current ? '' : 'unseen', position.name));
+          if (sw.removed) values.append(make('span', current ? 'unseen' : '', 'Removed'));
+          flip.append(make('span', 'of', sw.name), values);
+          if (list) flip.append(make('span', 'caret'));
+          const reset = make('button', 'x', '×');
+          reset.setAttribute('aria-label', 'Reset');
+          chip.append(flip, reset);
+          if (current?.differs) chip.append(make('span', 'dot'));
+          if (waiting) chip.append(make('span', 'drawing', 'drawing'));
+
+          if (open) {
+            const menu = make('div', 'menu');
+            menu.append(...sw.positions.map((position, i) => option(sw, position, current, i + 1)));
+            chip.append(menu);
+          }
+          return chip;
+        }
+
+        function strip(row) { row.querySelector('.strip').replaceChildren(...statesOf(row).switches.map(sw => chip(row, sw))); }
+
+        // The enlarged view has room for every position of every switch, so it has no lists to open.
+        function fullStrip() {
+          const holder = document.querySelector('#full .strip');
+          const row = figureOf(fullTile)?.closest('.row[data-row]');
+          holder.dataset.row = row?.dataset.row ?? '';
+          holder.replaceChildren(...(row ? statesOf(row).switches : []).map(sw => {
+            const current = currentOf(row, sw);
+            const group = make('span', sw.removed ? 'group gone' : 'group');
+            group.dataset.switch = sw.id;
+            group.append(make('span', 'of', sw.name), ...sw.positions.map(position => option(sw, position, current)));
+            return group;
+          }));
+        }
+
+        function closeMenu() {
+          const row = openMenu && rowOf(openMenu.row);
+          openMenu = null;
+          if (row) strip(row);
+        }
+
+        function pick(id, key) {
+          if (key) state.flips[id] = key;
+          else delete state.flips[id];
+          openMenu = null;
+          save();
+          const row = rowOf(id);
+          if (row) apply(row);
+          if (!document.getElementById('full').hidden) fill();
+        }
+
+        function stripClick(holder, button) {
+          const id = holder.closest('.row')?.dataset.row ?? holder.dataset.row;
+          const row = rowOf(id);
+          if (!button || !row) return;
+          if (button.classList.contains('option')) { pick(id, button.dataset.key); return; }
+          if (button.classList.contains('x')) { pick(id, ''); return; }
+
+          const sw = switchOf(row, button.dataset.switch);
+          if (!sw) return;
+          if (listed(sw)) {
+            openMenu = openMenu?.row === id && openMenu.id === sw.id ? null : { row: id, id: sw.id };
+            strip(row);
+            return;
+          }
+          const other = sw.positions[1];
+          if (wanted(row) === other.key) pick(id, '');
+          else if (!other.drawing) pick(id, other.key);
+        }
+
+        // The pointer coming onto a switch loads its positions' pictures, so a flip shows at once.
+        function preload(holder) {
+          const strip = holder.closest('.strip');
+          const row = rowOf(strip.closest('.row')?.dataset.row ?? strip.dataset.row);
+          const sw = row && switchOf(row, holder.dataset.switch);
+          if (!sw) return;
+          for (const position of sw.positions.filter(p => !p.drawing))
+            for (const figure of row.querySelectorAll('figure')) viewOf(row, figure.dataset.id, position.key);
         }
 
         // The enlarged view: the tile's before picture, its now picture or both, as the choice says. It holds copies, so a live refresh leaves it as it is.
@@ -772,6 +979,7 @@ internal static class Board
         function fill() {
           const box = document.querySelector('#full .pictures');
           box.replaceChildren();
+          fullStrip();
           document.querySelector('#full .name').textContent = figureOf(fullTile)?.closest('.slot').dataset.name ?? '';
 
           for (const when of ['before', 'now']) {
@@ -808,8 +1016,15 @@ internal static class Board
           const picture = from?.closest('.tile img');
           const full = document.getElementById('full');
           const arrow = from?.closest('#full .step');
+          const switches = from?.closest('.strip');
+          const button = from?.closest('button');
 
-          if (!full.hidden) {
+          // A click anywhere else closes a switch's list.
+          if (openMenu && !from?.closest('.chip.open')) closeMenu();
+
+          // A click on the switches flips, and leaves the enlarged view open.
+          if (switches) stripClick(switches, button);
+          else if (!full.hidden) {
             if (when) { state.when = when.dataset.when; save(); show(); fill(); }
             else if (arrow) step(Number(arrow.dataset.by));
             else full.hidden = true;
@@ -829,8 +1044,19 @@ internal static class Board
           show();
         });
 
+        document.addEventListener('pointerover', e => {
+          const holder = e.target instanceof Element ? e.target.closest('.chip, .group') : null;
+          if (holder) preload(holder);
+        });
+
         document.addEventListener('keydown', e => {
-          if (e.key === 'Escape') document.getElementById('full').hidden = true;
+          if (openMenu && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            const row = rowOf(openMenu.row);
+            const position = row && switchOf(row, openMenu.id)?.positions[Number(e.key) - 1];
+            if (position && !position.drawing) { e.preventDefault(); pick(openMenu.row, position.key); }
+          }
+          else if (e.key === 'Escape' && openMenu) closeMenu();
+          else if (e.key === 'Escape') document.getElementById('full').hidden = true;
           else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !document.getElementById('full').hidden
             && !e.ctrlKey && !e.altKey && !e.metaKey) {
             e.preventDefault();
@@ -861,19 +1087,34 @@ internal static class Board
           const before = new Map([...document.querySelectorAll('figure')].map(f => [f.dataset.id, f]));
           const loading = [];
           const keep = [];
+          const load = from => {
+            for (const img of from.querySelectorAll('img'))
+              loading.push(new Promise(done => { const p = new Image(); p.onload = p.onerror = done; p.src = img.getAttribute('src'); }));
+          };
 
           for (const figure of next.querySelectorAll('figure')) {
             const old = before.get(figure.dataset.id);
+            const row = figure.closest('.row[data-row]');
+            const key = row ? wanted(row) : '';
+            // A flipped figure whose position is being drawn again stays as it is until the position is back.
+            if (old && key && old.dataset.shown === key && positionOf(row, key).drawing) old.dataset.hash = figure.dataset.hash;
             if (old && old.dataset.hash === figure.dataset.hash) { keep.push([figure, old]); continue; }
-            for (const img of figure.querySelectorAll('img'))
-              loading.push(new Promise(done => { const p = new Image(); p.onload = p.onerror = done; p.src = img.getAttribute('src'); }));
+            load(figure);
+            const view = key && statesOf(row).views[figure.dataset.id]?.[key];
+            if (view) {
+              const apart = document.createElement('template');
+              apart.innerHTML = view.html;
+              load(apart.content);
+            }
           }
 
           await Promise.all(loading);
-          // A kept picture takes the new size and caption, which can change while its picture does not.
+          // A kept picture takes the new size and caption, which can change while its picture does not. A flipped one has its position's.
           for (const [figure, old] of keep) {
-            old.setAttribute('style', figure.getAttribute('style') || '');
-            old.querySelector('figcaption').innerHTML = figure.querySelector('figcaption').innerHTML;
+            if (!old.dataset.shown) {
+              old.setAttribute('style', figure.getAttribute('style') || '');
+              old.querySelector('figcaption').innerHTML = figure.querySelector('figcaption').innerHTML;
+            }
             figure.replaceWith(old);
           }
           document.getElementById('board').replaceWith(next);

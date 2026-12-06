@@ -93,10 +93,14 @@ internal static class Drawing
     /// <paramref name="modal"/>, and the window's own picture where it opened. The offscreen platform places a window that
     /// centres on its owner as the screen would, so there is no offset of our own. No title bar is drawn.
     /// </summary>
-    public static RenderTargetBitmap Over(Window page, Window window, bool modal)
+    public static RenderTargetBitmap Over(Window page, Func<Window> open, bool modal)
     {
+        Window? window = null;
+
         try
         {
+            // Opened in here, so the page is closed even when the window cannot be built.
+            window = open();
             window.Show(page);
             Dispatcher.UIThread.RunJobs();
             using var under = page.CaptureRenderedFrame() ?? throw new InvalidOperationException("The page drew no picture.");
@@ -118,7 +122,7 @@ internal static class Drawing
         }
         finally
         {
-            window.Close();
+            window?.Close();
             page.Close();
         }
     }

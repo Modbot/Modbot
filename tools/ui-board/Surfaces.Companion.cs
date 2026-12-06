@@ -61,7 +61,7 @@ internal static partial class Surfaces
         void Opened(string key, Func<Window> open)
         {
             var page = PageOf(key);
-            states.Add(key, () => Drawing.Over(page(MadeUpSnapshot()), open(), modal: true));
+            states.Add(key, () => Drawing.Over(page(MadeUpSnapshot()), open, modal: true));
         }
 
         draws["companion-servers"] = () => Drawing.OfWindow(pages["companion-servers"](MadeUpSnapshot()));
