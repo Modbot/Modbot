@@ -61,6 +61,8 @@ public sealed class CalendarGooglePublisherTests(PostgresFixture db) : IDisposab
         settings.GoogleSendingOn = true;
         settings.GoogleRemovingEvents = false;
         settings.GoogleStoppedUntil = null;
+        settings.GoogleReadAt = null;
+        settings.GoogleReadFrom = null;
         change?.Invoke(settings);
 
         await context.SaveChangesAsync(Ct);
@@ -932,6 +934,14 @@ public sealed class CalendarGooglePublisherTests(PostgresFixture db) : IDisposab
         var e = await AddEventAsync();
         await PassAsync();
         await PassAsync();
+
+        // The cursor only moves once a change is newer than the place was; put it at a known spot.
+        await using (var context = db.NewContext())
+        {
+            var held = await context.GetSettingsAsync(Ct);
+            held.GoogleReadFrom = _clock.UtcNow.AddMinutes(-10);
+            await context.SaveChangesAsync(Ct);
+        }
 
         var before = await SettingsAsync();
         Assert.NotNull(before.GoogleReadFrom);
