@@ -14,6 +14,7 @@ using Modbot.Companion.Pairing;
 using Modbot.Companion.Pipeline;
 using Modbot.Companion.Presentation;
 using Modbot.Companion.Sounds;
+using Modbot.Companion.Standing;
 using Modbot.Companion.Startup;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.TestRemote;
@@ -383,6 +384,8 @@ internal sealed partial class CompanionHost : IOverlayListener
     private ClipLinks? _clipLinks;
     private ClipSender? _clipSender;
     private ClipTest? _clipTest;
+    private StandingWatcher? _standing;
+    private IReadOnlyList<ServerPairing> _livePairings = [];
     private readonly CancellationTokenSource _clipTestStop = new();
     private HttpClient? _uploadHttp;
 
@@ -707,6 +710,11 @@ internal sealed partial class CompanionHost : IOverlayListener
             Path.Combine(_directory, "clips", "testing"));
         _clipLinkLoop.Tick += async (_, _) =>
             await CrashGuard.RunAsync("keeping the clip link", () => _clipLinks.PumpAsync());
+        _clipLinkLoop.Tick += async (_, _) =>
+        {
+            if (_standing is { } standing)
+                await CrashGuard.RunAsync("reading where the owner stands", () => standing.PumpAsync(_livePairings, _clipTestStop.Token));
+        };
         _clipLinkLoop.Start();
         Window.Pictures = new GroupPictures(_http, () =>
         {
@@ -765,6 +773,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             Wanted = kind => _state!.Settings.NotificationFilters.PopUpShows(kind),
         };
         _updatePrompt = new UpdatePrompt(_popUps, _clock, RestartAsync);
+        _standing = new StandingWatcher(new HttpStandingClient(_http), _popUps, _clock);
 
         if (_state.DebugPageOn)
             StartTestEvents();
@@ -1220,9 +1229,11 @@ internal sealed partial class CompanionHost : IOverlayListener
         // Each live paired server gets its own link the whole time the companion runs, panel or no
         // panel, so the server sees it as open. A clip request on it is acted on only while the
         // switch is on (see ClipSender).
-        _clipLinks?.Want(_state.Connections
+        _livePairings = _state.Connections
             .Where(c => !c.IsPaused && c.State is not (ConnectionState.Stopped or ConnectionState.NeedsRenegotiation))
-            .Select(c => c.Pairing));
+            .Select(c => c.Pairing)
+            .ToList();
+        _clipLinks?.Want(_livePairings);
 
         // What the overlay's Save a clip control shows. Worked out here rather than in the overlay
         // because this is the half that owns the recorder; the panel is only told the answer.

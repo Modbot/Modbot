@@ -4,6 +4,7 @@ using Modbot.Companion.Sounds;
 using Modbot.Core.Time;
 using Modbot.Core.Users;
 using Modbot.Shared.HeadsUps;
+using Modbot.Shared.Standing;
 
 namespace Modbot.Companion.Overlay;
 
@@ -130,6 +131,23 @@ public sealed record PopUp(
             PopUpTone.Plain,
             info?.Rank,
             info?.EighteenPlus == true);
+
+    /// <summary>
+    /// The card a role Modbot took from the owner becomes: which role, and which condition failed,
+    /// in the same plain words the audit log uses. One id per take, so a take seen twice is one card.
+    /// </summary>
+    /// <param name="groupLabel">What the panel calls the group whose server took it, or null.</param>
+    public static PopUp RoleTaken(StandingTaken taken, string? groupLabel)
+    {
+        ArgumentNullException.ThrowIfNull(taken);
+
+        return new PopUp(
+            "role-taken:" + taken.Id,
+            groupLabel is { Length: > 0 } label ? "Role taken · " + label : "Role taken",
+            taken.Role,
+            taken.Reason,
+            PopUpTone.Problem);
+    }
 }
 
 /// <summary>
