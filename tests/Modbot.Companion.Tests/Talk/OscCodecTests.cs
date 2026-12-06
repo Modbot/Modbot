@@ -189,6 +189,49 @@ public class OscCodecTests
         Assert.Throws<ArgumentException>(() => OscCodec.Write("/x", 12345678901L));
     }
 
+    private static string ChatBoxTextOf(string title)
+    {
+        var message = Assert.Single(OscCodec.Read(VRChatOsc.ChatBoxPacket(title)));
+
+        Assert.Equal("/chatbox/input", message.Address);
+        Assert.Equal(false, message.Arguments[1]);
+        Assert.Equal(false, message.Arguments[2]);
+        return Assert.IsType<string>(message.Arguments[0]);
+    }
+
+    [Fact]
+    public void ATitleGoesToTheChatBoxUnsentAndSilent()
+    {
+        var message = Assert.Single(OscCodec.Read(VRChatOsc.ChatBoxPacket("Be kind")));
+
+        Assert.Equal("/chatbox/input", message.Address);
+        Assert.Equal(new object[] { "Be kind", false, false }, message.Arguments);
+    }
+
+    [Fact]
+    public void ATitleOverTheChatBoxLimitIsCutToIt()
+    {
+        var text = ChatBoxTextOf(new string('a', 200));
+
+        Assert.Equal(144, text.Length);
+    }
+
+    [Fact]
+    public void ACutNeverSplitsALetterMadeOfTwoHalves()
+    {
+        const string Pair = "😀";
+
+        // The pair ends on the last letter that fits: it is kept whole.
+        var fits = ChatBoxTextOf(new string('a', 142) + Pair + "more");
+        Assert.Equal(144, fits.Length);
+        Assert.EndsWith(Pair, fits);
+
+        // The pair starts on the last letter that fits and ends past it: it is dropped whole.
+        var straddles = ChatBoxTextOf(new string('a', 143) + Pair + "more");
+        Assert.Equal(143, straddles.Length);
+        Assert.False(char.IsHighSurrogate(straddles[^1]));
+    }
+
     private static byte[] BigEndian(int value)
     {
         var bytes = new byte[4];

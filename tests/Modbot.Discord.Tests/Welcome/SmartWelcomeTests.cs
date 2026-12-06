@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Modbot.Core.Data.Entities;
+using Modbot.Discord.Gate;
 using Modbot.Discord.Gateway;
 using Modbot.Discord.Tests.Fakes;
 using Modbot.Discord.Welcome;
@@ -355,6 +356,43 @@ public class SmartWelcomeTests
 
         Assert.Equal("dm", await FinishAsync(services, gateway, Member("2018", ["850"], started: true, finished: true)));
         Assert.Single(gateway.DirectMessages);
+    }
+
+    [Fact]
+    public async Task GateOn_WithOnlyALockRole_ANewMemberNotHoldingItYetIsNotDone_UntilTheGatesSettlingTimePasses()
+    {
+        await using var services = await SetUpAsync(_db);
+        await services.ConfigureAsync(s =>
+        {
+            s.DiscordGateMode = DiscordGateModes.On;
+            s.DiscordGateMemberRoleId = null;
+            s.DiscordGateLockRoleId = "851";
+        }, Ct);
+
+        var gateway = new FakeGateway { OnboardingOn = true };
+        var joined = services.Clock.UtcNow;
+
+        // The gate holds them: its row is open. The lock role may still be on its way, as the gate's
+        // own pass takes it to be for the first two minutes.
+        await using (var context = services.Database.NewContext())
+        {
+            context.DiscordGateEntries.Add(new DiscordGateEntry
+            {
+                GuildId = Guild,
+                DiscordUserId = "2030",
+                DiscordUsername = "newcomer",
+                JoinedAt = joined,
+                LastCountedAt = joined,
+            });
+            await context.SaveChangesAsync(Ct);
+        }
+
+        var member = Member("2030", [], joined, started: true, finished: true);
+        Assert.Null(await FinishAsync(services, gateway, member));
+        Assert.Empty(gateway.DirectMessages);
+
+        services.Clock.Advance(JoinGate.LockRoleSettle + TimeSpan.FromSeconds(1));
+        Assert.Equal("dm", await FinishAsync(services, gateway, member));
     }
 
     [Fact]

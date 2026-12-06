@@ -2010,7 +2010,8 @@ internal sealed partial class CompanionHost : IOverlayListener
     {
         // The same moment the overlay draws its card: a sound that points at something already on
         // screen, and one sound however many times the alert is noticed.
-        _bleep?.Ask(NotificationKind.FlaggedJoin, alert.DisplayName ?? alert.SubjectId);
+        // Asked about by id, the way a plain join is, so the sound can tell they are one person.
+        _bleep?.Ask(NotificationKind.FlaggedJoin, alert.SubjectId);
 
         if (alert.IsCrash)
         {
@@ -2020,7 +2021,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         }
         else
         {
-            _voice?.Announcer.FlaggedJoin(alert.DisplayName);
+            _voice?.Announcer.FlaggedJoin(alert.DisplayName, alert.SubjectId);
         }
     }
 
@@ -2741,6 +2742,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         // clipboard are this half's.
         _overlay.OpenPageAsked += OpenPersonPage;
         _overlay.CopyTextAsked += CopyText;
+        _overlay.ChatTextAsked += PutInChat;
 
         foreach (var connection in _state?.Connections ?? [])
             _overlay.Add(connection.Pairing, connection.Pairing.OverlayLabel);

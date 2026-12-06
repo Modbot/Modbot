@@ -40,6 +40,57 @@ public sealed class JoinGateState
         RoleProblemAt = null;
     }
 
+    // ── The lock role put on at the join ─────────────────────────────────────────────────────
+
+    private readonly Dictionary<Guid, DateTimeOffset> _lockRoleOn = [];
+    private readonly Dictionary<Guid, DateTimeOffset> _lockRoleTried = [];
+
+    /// <summary>
+    /// When the lock role was known to be on this row's person: Modbot put it on and Discord took
+    /// it, or the member list showed it on them. Null is the safe answer: the row is then never
+    /// counted as let in just because the lock role is missing.
+    /// </summary>
+    /// <remarks>
+    /// Kept in memory only. After a restart every open row starts at null, and the next pass looks
+    /// at the member list and puts the lock role on again where it is missing.
+    /// </remarks>
+    public DateTimeOffset? LockRoleOnSince(Guid entryId)
+    {
+        lock (_lockRoleOn)
+            return _lockRoleOn.TryGetValue(entryId, out var at) ? at : null;
+    }
+
+    public void LockRoleWentOn(Guid entryId, DateTimeOffset at)
+    {
+        lock (_lockRoleOn)
+        {
+            _lockRoleOn[entryId] = at;
+            _lockRoleTried.Remove(entryId);
+        }
+    }
+
+    /// <summary>When Discord last refused to put the lock role on this row's person, or null.</summary>
+    public DateTimeOffset? LockRoleRefusedAt(Guid entryId)
+    {
+        lock (_lockRoleOn)
+            return _lockRoleTried.TryGetValue(entryId, out var at) ? at : null;    }
+
+    public void LockRoleRefused(Guid entryId, DateTimeOffset at)
+    {
+        lock (_lockRoleOn)
+            _lockRoleTried[entryId] = at;
+    }
+
+    /// <summary>The row has ended: nothing more to remember about it.</summary>
+    public void ForgetLockRole(Guid entryId)
+    {
+        lock (_lockRoleOn)
+        {
+            _lockRoleOn.Remove(entryId);
+            _lockRoleTried.Remove(entryId);
+        }
+    }
+
     /// <summary>Most member roles given in any minute, by the pass and button presses together.</summary>
     public const int MostRoleChangesAMinute = 25;
 

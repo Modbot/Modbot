@@ -266,6 +266,12 @@ public class MadeUpHandTests
     }
 
     [Fact]
+    public void PuttingARuleInTheChatBoxIsNeverTapped()
+    {
+        Assert.NotNull(RemoteTaps.Refusal(new OverlayTarget.PutRuleInChat(), null));
+    }
+
+    [Fact]
     public void NothingThatSendsAHeadsUpIsTapped()
     {
         Assert.NotNull(RemoteTaps.Refusal(new OverlayTarget.PlaceHeadsUp(), null));

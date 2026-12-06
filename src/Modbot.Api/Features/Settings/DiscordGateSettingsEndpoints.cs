@@ -26,6 +26,8 @@ namespace Modbot.Api.Features.Settings;
 public sealed record DiscordGateSettingsResponse(
     string Mode,
     string? MemberRoleId,
+    string? LockRoleId,
+    bool PutsOnLockRole,
     string? ChannelId,
     string? Message,
     bool NeedsLink,
@@ -42,13 +44,15 @@ public sealed record DiscordGateSettingsResponse(
     string? InviteUrl);
 
 /// <param name="Mode"><c>off</c>, <c>watch</c> or <c>on</c>.</param>
-/// <param name="MemberRoleId">Needed unless the mode is off.</param>
+/// <param name="MemberRoleId">The role given on a pass. Needed unless the mode is off, or a lock role is set.</param>
 /// <param name="ChannelId">Needed when the mode is on.</param>
 /// <param name="Message">At most 2,000 characters. Null or empty uses the server's name.</param>
 /// <param name="RemoveAfterMinutes">One of the choices, or null for never.</param>
 /// <param name="NeedsCaptcha">The captcha step. Null keeps what is saved.</param>
 /// <param name="TurnstileSiteKey">Null keeps what is saved; empty clears it.</param>
 /// <param name="TurnstileSecret">A new Turnstile secret key. Null or empty keeps what is saved.</param>
+/// <param name="LockRoleId">The role taken away on a pass. Null keeps what is saved; empty clears it.</param>
+/// <param name="PutsOnLockRole">Modbot puts the lock role on each new member. Null keeps what is saved.</param>
 public sealed record DiscordGateSettingsUpdate(
     string Mode,
     string? MemberRoleId,
@@ -61,7 +65,9 @@ public sealed record DiscordGateSettingsUpdate(
     bool PauseInvites,
     bool? NeedsCaptcha = null,
     string? TurnstileSiteKey = null,
-    string? TurnstileSecret = null);
+    string? TurnstileSecret = null,
+    string? LockRoleId = null,
+    bool? PutsOnLockRole = null);
 
 /// <summary>
 /// Settings → Discord → Join gate (join gate design §3).
@@ -97,7 +103,7 @@ public static class DiscordGateSettingsEndpoints
                 => Results.Ok(View(await db.GetSettingsAsync(ct))))
             .WithName("GetDiscordGateSettings")
             .WithSummary("Get join gate settings")
-            .WithDescription("The Discord join gate's settings: its mode, the member role, the gate channel and message, the steps, the removal time and join spike protection.")
+            .WithDescription("The Discord join gate's settings: its mode, the member role and the lock role, the gate channel and message, the steps, the removal time and join spike protection.")
             .Produces<DiscordGateSettingsResponse>()
             .Produces(StatusCodes.Status403Forbidden)
             .RequiresFlag(ModbotPermissions.ManageSettings);
@@ -135,7 +141,10 @@ public static class DiscordGateSettingsEndpoints
                 + "needs a Turnstile site key, a Turnstile secret key and the public address unless "
                 + "`mode` is off. Left out, "
                 + "`needsCaptcha`, `turnstileSiteKey` and `turnstileSecret` keep what is saved. The secret "
-                + "key is never returned.")
+                + "key is never returned. `memberRoleId` is given on a pass and `lockRoleId` is taken "
+                + "away on a pass; either or both may be set, and at least one is needed unless `mode` "
+                + "is off. `putsOnLockRole` makes Modbot put the lock role on each new member; left "
+                + "out, `lockRoleId` and `putsOnLockRole` keep what is saved.")
             .Produces<DiscordGateSettingsResponse>()
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden)
@@ -157,11 +166,18 @@ public static class DiscordGateSettingsEndpoints
         var settings = await db.GetSettingsAsync(ct);
 
         var role = Blank(body.MemberRoleId);
+        var lockRole = body.LockRoleId is null ? settings.DiscordGateLockRoleId : Blank(body.LockRoleId);
+
+        // The switch means nothing without a lock role to put on.
+        var putsOnLock = (body.PutsOnLockRole ?? settings.DiscordGatePutsOnLockRole) && lockRole is not null;
         var channel = Blank(body.ChannelId);
         var message = Blank(body.Message);
 
-        if (mode != DiscordGateModes.Off && role is null)
-            return Results.BadRequest(new { error = "Pick the member role." });
+        if (mode != DiscordGateModes.Off && role is null && lockRole is null)
+            return Results.BadRequest(new { error = "Pick the member role or the role to take away." });
+
+        if (role is not null && string.Equals(role, lockRole, StringComparison.Ordinal))
+            return Results.BadRequest(new { error = "The member role and the role to take away must be different." });
 
         if (mode == DiscordGateModes.On && channel is null)
             return Results.BadRequest(new { error = "Pick the gate channel." });
@@ -193,11 +209,11 @@ public static class DiscordGateSettingsEndpoints
             return Results.BadRequest(new { error = "The captcha is not set up." });
         }
 
-        if (role is not null)
+        foreach (var picked in new[] { role, lockRole }.OfType<string>())
         {
             var guild = settings.DiscordGuildId ?? string.Empty;
             var known = await db.DiscordRoles.AsNoTracking()
-                .FirstOrDefaultAsync(r => r.GuildId == guild && r.RoleId == role && r.RemovedAt == null, ct);
+                .FirstOrDefaultAsync(r => r.GuildId == guild && r.RoleId == picked && r.RemovedAt == null, ct);
 
             if (known is { BotCanAssign: false })
                 return Results.BadRequest(new { error = $"The bot cannot assign {known.Name}." });
@@ -214,6 +230,8 @@ public static class DiscordGateSettingsEndpoints
         var change = new SettingsChange("discordGate")
             .Field("mode", settings.DiscordGateMode, mode)
             .Field("memberRoleId", settings.DiscordGateMemberRoleId, role)
+            .Field("lockRoleId", settings.DiscordGateLockRoleId, lockRole)
+            .Field("putsOnLockRole", settings.DiscordGatePutsOnLockRole, putsOnLock)
             .Field("channelId", settings.DiscordGateChannelId, channel)
             .Field("message", settings.DiscordGateMessage, message)
             .Field("needsLink", settings.DiscordGateNeedsLink, body.NeedsLink)
@@ -257,6 +275,8 @@ public static class DiscordGateSettingsEndpoints
 
         settings.DiscordGateMode = mode!;
         settings.DiscordGateMemberRoleId = role;
+        settings.DiscordGateLockRoleId = lockRole;
+        settings.DiscordGatePutsOnLockRole = putsOnLock;
         settings.DiscordGateChannelId = channel;
         settings.DiscordGateMessage = message;
         settings.DiscordGateNeedsLink = body.NeedsLink;
@@ -324,6 +344,8 @@ public static class DiscordGateSettingsEndpoints
     private static DiscordGateSettingsResponse View(Core.Data.Entities.Settings settings) => new(
         DiscordGateModes.IsKnown(settings.DiscordGateMode) ? settings.DiscordGateMode : DiscordGateModes.Off,
         settings.DiscordGateMemberRoleId,
+        settings.DiscordGateLockRoleId,
+        settings.DiscordGatePutsOnLockRole,
         settings.DiscordGateChannelId,
         settings.DiscordGateMessage,
         settings.DiscordGateNeedsLink,

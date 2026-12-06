@@ -180,6 +180,11 @@ public sealed class OverlayDriver : IDisposable
 
     // Why the last Mark avatar on the open card was refused, in words, or null.
     private string? _avatarProblem;
+
+    // The group's rules as the server last listed them, the one a tap opened, and why the last read failed.
+    private IReadOnlyList<RuleItem>? _rules;
+    private RuleItem? _openRule;
+    private string? _rulesProblem;
     private int _rosterSkip;
     private int _eventSkip;
 
@@ -265,6 +270,12 @@ public sealed class OverlayDriver : IDisposable
     /// hands over the name exactly as the card has it, and the clipboard is the companion's.
     /// </summary>
     public event Action<string>? CopyTextAsked;
+
+    /// <summary>
+    /// Put in chat was pressed on an open rule, on either panel. The loop types nothing: it hands over the
+    /// rule's title exactly as the rule has it, and the way into VRChat's chat box is the companion's.
+    /// </summary>
+    public event Action<string>? ChatTextAsked;
 
     /// <param name="listener">Told when an alert becomes a card and when a server rejects the token. Optional.</param>
     /// <param name="sockets">
@@ -573,6 +584,9 @@ public sealed class OverlayDriver : IDisposable
         _person = null;
         _personWanted = null;
         _avatarProblem = null;
+        _rules = null;
+        _openRule = null;
+        _rulesProblem = null;
         _rosterSkip = 0;
         _eventSkip = 0;
         _rosterListId++;
@@ -607,6 +621,12 @@ public sealed class OverlayDriver : IDisposable
 
     /// <summary>The person card that is open, or null.</summary>
     public UserSummary? Person => _person;
+
+    /// <summary>The rule that is open, or null.</summary>
+    public RuleItem? OpenRule => _openRule;
+
+    /// <summary>The group's rules as last read, or null while none have been.</summary>
+    public IReadOnlyList<RuleItem>? Rules => _rules;
 
     /// <summary>How many roster rows are scrolled past.</summary>
     public int RosterSkip => _rosterSkip;
@@ -950,8 +970,18 @@ public sealed class OverlayDriver : IDisposable
     /// <summary>Shows one of the panel's screens, as a tab does.</summary>
     public void GoTo(OverlayPage page)
     {
-        // The Person screen with nobody open is a blank card. Asking for it shows the roster.
-        _page = page is OverlayPage.Person && _person is null ? OverlayPage.Instance : page;
+        // The Person screen with nobody open is a blank card. Asking for it shows the roster. A rule with
+        // none open shows the rules.
+        _page = page switch
+        {
+            OverlayPage.Person when _person is null => OverlayPage.Instance,
+            OverlayPage.Rule when _openRule is null => OverlayPage.Rules,
+            _ => page,
+        };
+
+        // Read each time the tab is opened; nothing polls.
+        if (page is OverlayPage.Rules)
+            _ = LoadRulesAsync();
     }
 
     /// <summary>
@@ -1002,6 +1032,16 @@ public sealed class OverlayDriver : IDisposable
                 break;
             case OverlayTarget.MarkAvatar:
                 _ = MarkAvatarAsync();
+                break;
+            case OverlayTarget.Rule row when _rules?.FirstOrDefault(r => r.Id.ToString() == row.RuleId) is { } rule:
+                _openRule = rule;
+                _page = OverlayPage.Rule;
+                break;
+            case OverlayTarget.BackFromRule:
+                _page = OverlayPage.Rules;
+                break;
+            case OverlayTarget.PutRuleInChat when _openRule is { } putting:
+                ChatTextAsked?.Invoke(putting.Title);
                 break;
             case OverlayTarget.BackToTop top:
                 if (top.List is OverlayPage.Events)
@@ -1371,6 +1411,49 @@ public sealed class OverlayDriver : IDisposable
         if (read.Outcome == ReadOutcome.Fetched && read.Value is { } summary
             && asked == _shownChanges && _personWanted == subjectId)
             _person = summary;
+    }
+
+    /// <summary>
+    /// Reads the group's rules from the current server, as the Rules tab is opened. One GET with the device
+    /// token, naming nothing about the moderator or the instance; the answer is kept only while this instance
+    /// is shown. A rule that is open is swapped for what the server now says, or closed when it is gone.
+    /// </summary>
+    public async Task LoadRulesAsync()
+    {
+        var server = Current() ?? (NotSynced ? SyncServer() : null);
+        if (server is null)
+            return;
+
+        var asked = _shownChanges;
+
+        ReadResult<IReadOnlyList<RuleItem>> read;
+        try
+        {
+            read = await _reads.GetRulesAsync(server.Pairing, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException)
+        {
+            read = new ReadResult<IReadOnlyList<RuleItem>>(ReadOutcome.Unreachable);
+        }
+
+        if (asked != _shownChanges)
+            return;
+
+        if (read.Outcome == ReadOutcome.Fetched && read.Value is { } rules)
+        {
+            _rules = rules;
+            _rulesProblem = null;
+
+            _openRule = _openRule is { } open ? rules.FirstOrDefault(r => r.Id == open.Id) : null;
+            if (_openRule is null && _page is OverlayPage.Rule)
+                _page = OverlayPage.Rules;
+
+            return;
+        }
+
+        _rulesProblem = read.Outcome == ReadOutcome.Unauthorised
+            ? "This server has turned this PC away."
+            : "The rules could not be read.";
     }
 
     /// <summary>The server whose group owns the instance the moderator is standing in.</summary>
@@ -2079,6 +2162,9 @@ public sealed class OverlayDriver : IDisposable
             new Cached<InstanceContext>(context, Freshness.Fresh, TimeSpan.Zero),
             Freshness.Fresh,
             Person: _person,
+            Rules: _rules,
+            OpenRule: _openRule,
+            RulesProblem: _rulesProblem,
             RosterSkip: _rosterSkip,
             Page: _page,
             Events: [.. ListFiltering.WithoutRepeatedHere([.. _localEvents.Where(e => IsHere(e.InstanceId, e.WorldId))], ModeratorId)],
@@ -2131,6 +2217,9 @@ public sealed class OverlayDriver : IDisposable
             _showing,
             problem,
             Person: _person,
+            Rules: _rules,
+            OpenRule: _openRule,
+            RulesProblem: _rulesProblem,
             AvatarProblem: _avatarProblem,
             RosterSkip: _rosterSkip,
             Page: _page,

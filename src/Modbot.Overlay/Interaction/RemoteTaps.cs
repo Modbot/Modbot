@@ -29,6 +29,8 @@ public static class RemoteTaps
             => "Open in Modbot opens a server's page in this PC's browser; the remote never does.",
         OverlayTarget.MarkAvatar
             => "Mark avatar changes a server's list; the remote never does.",
+        OverlayTarget.PutRuleInChat
+            => "Put in chat types in VRChat's chat box; the remote never does.",
         OverlayTarget.PlaceHeadsUp or OverlayTarget.ClearHeadsUp
             => "Place and Clear send a heads-up to a server; the remote never sends anything.",
         _ => null,

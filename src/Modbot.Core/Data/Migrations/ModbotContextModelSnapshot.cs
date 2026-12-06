@@ -9755,6 +9755,10 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("discord_gate_hold_on_spike");
 
+                    b.Property<string>("DiscordGateLockRoleId")
+                        .HasColumnType("text")
+                        .HasColumnName("discord_gate_lock_role_id");
+
                     b.Property<string>("DiscordGateMemberRoleId")
                         .HasColumnType("text")
                         .HasColumnName("discord_gate_member_role_id");
@@ -9798,6 +9802,10 @@ namespace Modbot.Core.Data.Migrations
                     b.Property<bool>("DiscordGatePauseInvites")
                         .HasColumnType("boolean")
                         .HasColumnName("discord_gate_pause_invites");
+
+                    b.Property<bool>("DiscordGatePutsOnLockRole")
+                        .HasColumnType("boolean")
+                        .HasColumnName("discord_gate_puts_on_lock_role");
 
                     b.Property<int?>("DiscordGateRemoveAfterMinutes")
                         .HasColumnType("integer")
