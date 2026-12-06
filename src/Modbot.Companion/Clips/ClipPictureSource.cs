@@ -16,15 +16,67 @@ public enum ClipPictureSource
     DesktopCopy,
 }
 
-/// <summary>Which Windows versions can hand over one window's picture.</summary>
-/// <remarks>It reads nothing: the caller passes the build number it already has.</remarks>
+/// <summary>Why the recorder is using the older way rather than VRChat's own window.</summary>
+public enum OlderWayReason
+{
+    /// <summary>This Windows is older than version 1903, which cannot hand over one window.</summary>
+    WindowsTooOld,
+
+    /// <summary>Windows says it will not hand over a window on this PC.</summary>
+    NotAllowed,
+
+    /// <summary>Windows would not start handing over VRChat's window.</summary>
+    CouldNotStart,
+
+    /// <summary>Windows was asked and no picture of VRChat's window came.</summary>
+    NoPictureCame,
+}
+
+/// <summary>Which way the pictures come, and when the recorder gives up on the better one.</summary>
+/// <remarks>It reads nothing: the caller passes the numbers and answers it already has.</remarks>
 public static class ClipPictureSourceRule
 {
     /// <summary>Windows 10 version 1903, the first build that can hand over one window.</summary>
     public const int FirstBuildThatCanCapture = 18362;
 
+    /// <summary>How long the first picture of VRChat's window is waited for before the older way is used.</summary>
+    public static readonly TimeSpan HowLongToWaitForTheFirstPicture = TimeSpan.FromSeconds(5);
+
     /// <summary>Whether this Windows can hand over VRChat's window rather than the screen.</summary>
     public static bool CanCapture(int windowsBuild) => windowsBuild >= FirstBuildThatCanCapture;
+
+    /// <summary>
+    /// Why VRChat's own window cannot be used on this PC, or null when it can be tried.
+    /// </summary>
+    /// <param name="windowsBuild">The Windows build number.</param>
+    /// <param name="windowsAllows">Whether Windows says it will hand over a window here.</param>
+    public static OlderWayReason? WhyNotCapture(int windowsBuild, bool windowsAllows)
+    {
+        if (!CanCapture(windowsBuild))
+            return OlderWayReason.WindowsTooOld;
+
+        return windowsAllows ? null : OlderWayReason.NotAllowed;
+    }
+
+    /// <summary>
+    /// Whether a window that is there and not minimised has had long enough to produce its first
+    /// picture. Only a window with a picture to give is waited on, so a minimised one never runs
+    /// this out.
+    /// </summary>
+    /// <param name="waited">How long a window with a picture to give has been waited on.</param>
+    public static bool GaveUpWaiting(TimeSpan waited) => waited >= HowLongToWaitForTheFirstPicture;
+
+    /// <summary>The sentence for the settings screen and the log: why the older way is in use.</summary>
+    public static string Sentence(OlderWayReason reason) => reason switch
+    {
+        OlderWayReason.WindowsTooOld
+            => "This version of Windows cannot record VRChat's window, so Clips is using the older way.",
+        OlderWayReason.NotAllowed
+            => "Windows will not record VRChat's window on this PC, so Clips is using the older way.",
+        OlderWayReason.CouldNotStart
+            => "Windows would not start recording VRChat's window, so Clips is using the older way.",
+        _ => "No picture of VRChat's window came, so Clips is using the older way.",
+    };
 }
 
 /// <summary>What the recorder knows about itself when someone asks why nothing is being kept.</summary>

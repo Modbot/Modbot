@@ -247,10 +247,21 @@ internal sealed class ScreenRecording : IDisposable
     public bool WindowMinimised { get; private set; }
 
     /// <summary>
-    /// Where the pictures come from, or null before that is decided. The copy of the screen is the
-    /// only way there is today.
+    /// Where the pictures come from, or null before that is decided: VRChat's own window when
+    /// Windows can hand it over, and for the rest of the run the copy of the screen when it cannot.
     /// </summary>
-    public ClipPictureSource? PictureSource => ClipPictureSource.DesktopCopy;
+    public ClipPictureSource? PictureSource => Volatile.Read(ref _sourceNumber) is var number and >= 0
+        ? (ClipPictureSource)number
+        : null;
+
+    /// <summary>
+    /// The way chosen, as a number, or -1 before one is. Written by the recording thread and read
+    /// by whoever draws the settings screen, so it is a plain number that can be read whole.
+    /// </summary>
+    private int _sourceNumber = -1;
+
+    private void ChooseSource(ClipPictureSource? source)
+        => Volatile.Write(ref _sourceNumber, source is { } chosen ? (int)chosen : -1);
 
     /// <summary>
     /// Whether one picture of VRChat's window has ever been captured this run.
@@ -368,6 +379,7 @@ internal sealed class ScreenRecording : IDisposable
         WindowFound = false;
         WindowMinimised = false;
         AnyPictureTaken = false;
+        ChooseSource(null);
         _soundRate = 0;
         EmptyTemporaryFolder();
     }
@@ -531,6 +543,7 @@ internal sealed class ScreenRecording : IDisposable
         ID3D11Device? device = null;
         ID3D11DeviceContext? context = null;
         IDXGIOutputDuplication? duplication = null;
+        WindowCapture? capture = null;
         ID3D11Texture2D? windowCopy = null;
         ID3D11ShaderResourceView? windowView = null;
         ID3D11Texture2D? staging = null;
@@ -584,7 +597,49 @@ internal sealed class ScreenRecording : IDisposable
                 null);
 
             var monitor = screen.Area;
-            duplication = Duplicate(device!, ref monitor, start.CentreX, start.CentreY);
+
+            // The older way, for good: once Windows has failed to hand over VRChat's window, the
+            // copy of the screen is used for the rest of the run rather than trying again every
+            // few seconds. The copy of the screen is only asked for here, because asking for it
+            // can fail on a screen a game holds in the old full-screen way, and that must not
+            // stop a recording that never needed it.
+            void FallBackToTheOlderWay(OlderWayReason why, Exception? error, GameWindowLook where)
+            {
+                capture?.Dispose();
+                capture = null;
+                ChooseSource(ClipPictureSource.DesktopCopy);
+
+                var sentence = ClipPictureSourceRule.Sentence(why);
+                LastProblem = sentence;
+                _log(sentence, error);
+
+                duplication = Duplicate(device!, ref monitor, where.CentreX, where.CentreY);
+            }
+
+            // VRChat's own window, so what is recorded is VRChat's whether or not anything is in
+            // front of it, and the window can be on any screen.
+            var cannotCapture = ClipPictureSourceRule.WhyNotCapture(
+                Environment.OSVersion.Version.Build,
+                WindowCapture.IsSupported());
+
+            if (cannotCapture is { } cannot)
+            {
+                FallBackToTheOlderWay(cannot, null, start);
+            }
+            else
+            {
+                try
+                {
+                    capture = OpenCapture(device!, start.Handle);
+                    capturedHandle = start.Handle;
+                    ChooseSource(ClipPictureSource.WindowCapture);
+                    _log("Recording VRChat's own window, whether or not it is in front", null);
+                }
+                catch (Exception ex) when (WindowCapture.IsWindowsSaying(ex) || ex is SharpGenException)
+                {
+                    FallBackToTheOlderWay(OlderWayReason.CouldNotStart, ex, start);
+                }
+            }
 
             var framesPerLeg = Math.Max(2, (long)(length.TotalSeconds * FramesPerSecond));
 
@@ -766,6 +821,7 @@ internal sealed class ScreenRecording : IDisposable
             WindowFound = false;
             WindowMinimised = false;
             AnyPictureTaken = false;
+            ChooseSource(null);
 
             // Nothing is being written any more, so nothing can be handed over.
             _spans = [];
@@ -788,6 +844,7 @@ internal sealed class ScreenRecording : IDisposable
             staging?.Dispose();
             windowView?.Dispose();
             windowCopy?.Dispose();
+            capture?.Dispose();
             duplication?.Dispose();
             context?.Dispose();
             device?.Dispose();
@@ -1209,72 +1266,9 @@ internal sealed class ScreenRecording : IDisposable
         {
             using var desktopPicture = desktop.QueryInterface<ID3D11Texture2D>();
 
-            MakeWindowCopy(device, box.Width, box.Height, ref windowCopy, ref windowView);
-
-            context.CopySubresourceRegion(
-                windowCopy!, 0, 0, 0, 0, desktopPicture, 0,
-                new Vortice.Mathematics.Box(box.X, box.Y, 0, box.X + box.Width, box.Y + box.Height, 1));
-
-            context.GenerateMips(windowView!);
-
-            // Where VRChat's picture goes in the frame, and which of the card's ready-made smaller
-            // copies to read it from. The card halves as far as it can for free; the last step —
-            // less than a halving, and none at all when the window has not changed size — is the
-            // processor's, in ClipPicture.
-            var fit = ClipWindowRule.Fit(box.Width, box.Height, width, height);
-
-            MakeStaging(device, fit.SourceWidth, fit.SourceHeight, ref staging);
-
-            context.CopySubresourceRegion(
-                staging!, 0, 0, 0, 0, windowCopy!, (uint)fit.Level,
-                new Vortice.Mathematics.Box(0, 0, 0, fit.SourceWidth, fit.SourceHeight, 1));
-
-            // A window whose shape no longer matches the frame's leaves a strip over. It is
-            // painted black once, when it moves, rather than on every turn.
-            if (drawnAt != fit)
-            {
-                Array.Clear(pixels);
-                drawnAt = fit;
-
-                // Once a second at most: a window being dragged by its corner changes this fifteen
-                // times a second and a line each would bury everything else in the file.
-                if (frame >= _sayTheFitAtFrame)
-                {
-                    _sayTheFitAtFrame = frame + FramesPerSecond;
-
-                    _log(
-                        $"VRChat's window is {box.Width}×{box.Height}; drawing it {fit.Width}×{fit.Height} "
-                        + $"at ({fit.Left}, {fit.Top}) in a {width}×{height} frame, "
-                        + $"from a {fit.SourceWidth}×{fit.SourceHeight} copy",
-                        null);
-                }
-            }
-
-            var mapped = context.Map(staging!, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
-            try
-            {
-                unsafe
-                {
-                    var copy = new ReadOnlySpan<byte>(
-                        (void*)mapped.DataPointer, (int)mapped.RowPitch * fit.SourceHeight);
-
-                    ClipPicture.DrawInto(
-                        copy,
-                        (int)mapped.RowPitch,
-                        fit.SourceWidth,
-                        fit.SourceHeight,
-                        pixels,
-                        width * 4,
-                        fit.Left,
-                        fit.Top,
-                        fit.Width,
-                        fit.Height);
-                }
-            }
-            finally
-            {
-                context.Unmap(staging!, 0);
-            }
+            TakeBox(
+                context, device, desktopPicture, box, frame, width, height, pixels,
+                ref windowCopy, ref windowView, ref staging, ref drawnAt);
         }
         finally
         {
@@ -1295,6 +1289,177 @@ internal sealed class ScreenRecording : IDisposable
         }
 
         return Grabbed.Picture;
+    }
+
+    /// <summary>
+    /// One frame, the new way: the newest picture Windows has handed over of VRChat's own window,
+    /// cut down to the part inside its title bar and borders.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Grabbed.Picture"/> and <see cref="Grabbed.Held"/> mean what they mean for
+    /// <see cref="Grab"/>. Whether VRChat is in front does not come into it: what Windows hands
+    /// over is the window's own picture, which is not what is drawn over it. A window that is
+    /// minimised, or that has not changed since the last turn, is held.
+    /// </remarks>
+    private Grabbed GrabFromWindow(
+        WindowCapture capture,
+        ID3D11DeviceContext context,
+        ID3D11Device device,
+        GameWindowLook window,
+        long frame,
+        int width,
+        int height,
+        byte[] pixels,
+        ref ID3D11Texture2D? windowCopy,
+        ref ID3D11ShaderResourceView? windowView,
+        ref ID3D11Texture2D? staging,
+        ref ClipFit? drawnAt)
+    {
+        if (ClipWindowRule.Decide(window.Window, ClipPictureSource.WindowCapture) is ClipFrame.HoldLastPicture
+            || !capture.TryGetPicture(out var picture))
+        {
+            _framesHeld++;
+            return Grabbed.Held;
+        }
+
+        try
+        {
+            // The texture is one reference this turn owns, let go of with the picture.
+            using var texture = new ID3D11Texture2D(picture.Texture);
+            var description = texture.Description;
+
+            // VRChat's own picture sits inside the window's, past the title bar and the borders.
+            // The window's picture can be bigger than what Windows says is in it after a resize,
+            // so the box is kept to the smaller of the two.
+            var box = ClipWindowRule.BoxOnMonitor(
+                window.ClientInsetX,
+                window.ClientInsetY,
+                window.Window.Width,
+                window.Window.Height,
+                0,
+                0,
+                Math.Min(picture.Width, (int)description.Width),
+                Math.Min(picture.Height, (int)description.Height));
+
+            if (box.Width < 2 || box.Height < 2)
+            {
+                _framesHeld++;
+                return Grabbed.Held;
+            }
+
+            TakeBox(
+                context, device, texture, box, frame, width, height, pixels,
+                ref windowCopy, ref windowView, ref staging, ref drawnAt);
+
+            _picturesCopied++;
+
+            if (_picturesCopied == 1)
+            {
+                _log(
+                    $"Windows handed over {picture.Width}×{picture.Height} of VRChat's window; its own "
+                    + $"picture is {window.Window.Width}×{window.Window.Height}, starting "
+                    + $"({window.ClientInsetX}, {window.ClientInsetY}) inside it; copying {box.Width}×{box.Height} from ({box.X}, {box.Y})",
+                    null);
+            }
+
+            return Grabbed.Picture;
+        }
+        finally
+        {
+            capture.Done(picture);
+        }
+    }
+
+    /// <summary>
+    /// The one step both ways of getting a picture share: the part of VRChat's window inside
+    /// <paramref name="box"/> is copied out of <paramref name="source"/>, shrunk by the graphics card,
+    /// and drawn into <paramref name="pixels"/> where <see cref="ClipWindowRule.Fit"/> puts it.
+    /// </summary>
+    /// <remarks>
+    /// The caller says where VRChat's own picture is in <paramref name="source"/>: a place on the
+    /// screen's copy for the older way, or a place inside the picture of the window itself, past its
+    /// title bar, for the window capture. Nothing outside that box is read.
+    /// </remarks>
+    private void TakeBox(
+        ID3D11DeviceContext context,
+        ID3D11Device device,
+        ID3D11Texture2D source,
+        (int X, int Y, int Width, int Height) box,
+        long frame,
+        int width,
+        int height,
+        byte[] pixels,
+        ref ID3D11Texture2D? windowCopy,
+        ref ID3D11ShaderResourceView? windowView,
+        ref ID3D11Texture2D? staging,
+        ref ClipFit? drawnAt)
+    {
+        MakeWindowCopy(device, box.Width, box.Height, ref windowCopy, ref windowView);
+
+        context.CopySubresourceRegion(
+            windowCopy!, 0, 0, 0, 0, source, 0,
+            new Vortice.Mathematics.Box(box.X, box.Y, 0, box.X + box.Width, box.Y + box.Height, 1));
+
+        context.GenerateMips(windowView!);
+
+        // Where VRChat's picture goes in the frame, and which of the card's ready-made smaller
+        // copies to read it from. The card halves as far as it can for free; the last step —
+        // less than a halving, and none at all when the window has not changed size — is the
+        // processor's, in ClipPicture.
+        var fit = ClipWindowRule.Fit(box.Width, box.Height, width, height);
+
+        MakeStaging(device, fit.SourceWidth, fit.SourceHeight, ref staging);
+
+        context.CopySubresourceRegion(
+            staging!, 0, 0, 0, 0, windowCopy!, (uint)fit.Level,
+            new Vortice.Mathematics.Box(0, 0, 0, fit.SourceWidth, fit.SourceHeight, 1));
+
+        // A window whose shape no longer matches the frame's leaves a strip over. It is
+        // painted black once, when it moves, rather than on every turn.
+        if (drawnAt != fit)
+        {
+            Array.Clear(pixels);
+            drawnAt = fit;
+
+            // Once a second at most: a window being dragged by its corner changes this fifteen
+            // times a second and a line each would bury everything else in the file.
+            if (frame >= _sayTheFitAtFrame)
+            {
+                _sayTheFitAtFrame = frame + FramesPerSecond;
+
+                _log(
+                    $"VRChat's window is {box.Width}×{box.Height}; drawing it {fit.Width}×{fit.Height} "
+                    + $"at ({fit.Left}, {fit.Top}) in a {width}×{height} frame, "
+                    + $"from a {fit.SourceWidth}×{fit.SourceHeight} copy",
+                    null);
+            }
+        }
+
+        var mapped = context.Map(staging!, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
+        try
+        {
+            unsafe
+            {
+                var copy = new ReadOnlySpan<byte>(
+                    (void*)mapped.DataPointer, (int)mapped.RowPitch * fit.SourceHeight);
+
+                ClipPicture.DrawInto(
+                    copy,
+                    (int)mapped.RowPitch,
+                    fit.SourceWidth,
+                    fit.SourceHeight,
+                    pixels,
+                    width * 4,
+                    fit.Left,
+                    fit.Top,
+                    fit.Width,
+                    fit.Height);
+            }
+        }
+        finally
+        {
+            context.Unmap(staging!, 0);
+        }
     }
 
     /// <summary>Puts one frame into one rolling file.</summary>
@@ -1643,4 +1808,392 @@ internal sealed class ScreenRecording : IDisposable
 
     /// <summary>The moment a clip was saved, for whoever wants to name it. Never the system clock.</summary>
     public DateTimeOffset Now => _clock.UtcNow;
+
+    // <window-capture>
+    /// <summary>
+    /// Windows' own way of handing over one window's picture, with nothing between this file and
+    /// Windows' parts for it.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>What it reads.</strong> The picture of the one window it is given, which
+    /// Windows draws for it whether or not another window covers that one and on whichever screen
+    /// it is on. Nothing of what covers the window is in it, which is the point.</para>
+    /// <para><strong>Why the calls are written out.</strong> The client is one program for every
+    /// system it runs on, so it does not carry Windows' own wrappers for these parts. They are
+    /// called straight through their tables of functions, which is all those wrappers do. Every
+    /// pointer that comes back is let go of, every picture is closed after it has been copied out,
+    /// and <see cref="Dispose"/> closes and lets go of all that is left.</para>
+    /// <para><strong>What it needs.</strong> Windows 10 version 1903 or newer
+    /// (<see cref="ClipPictureSourceRule.CanCapture"/>). Windows draws a yellow border round a window
+    /// while it is handed over, and a program like this one cannot switch that off.</para>
+    /// </remarks>
+    private sealed unsafe class WindowCapture : IDisposable
+    {
+        /// <summary>How many pictures Windows may be keeping for this at once.</summary>
+        private const int PicturesKept = 3;
+
+        /// <summary>The pixel layout Windows hands pictures over in: blue, green, red, alpha, one byte each.</summary>
+        private const int PixelLayout = 87;
+
+        private static readonly Guid ItemMaker = new("3628E81B-3CAC-4C60-B7F4-23CE0E0C3356");
+        private static readonly Guid Item = new("79C3F95B-31F7-4EC2-A464-632EF5D30760");
+        private static readonly Guid PoolMaker = new("589B103F-6BBC-5DF5-A991-02E28B3B66D5");
+        private static readonly Guid SessionFacts = new("2224A540-5974-49AA-B232-0882536F4CB5");
+        private static readonly Guid SessionMore = new("2C39AE40-7D2E-5044-804E-8B6799D4CF9E");
+        private static readonly Guid GraphicsDevice = new("A37624AB-8D5F-4650-9D3E-9EAE3D9BC670");
+        private static readonly Guid SurfaceAccess = new("A9B3D012-3DF2-4EE3-B8D1-8695F457D3C1");
+        private static readonly Guid Closable = new("30D5A829-7FA4-4026-83BB-D75BAE4EA99E");
+        private static readonly Guid TextureId = new("6F15AAF2-D208-4E89-9AB4-489535D34F9C");
+
+        private void* _item;
+        private void* _device;
+        private void* _pool;
+        private void* _session;
+        private SizeInt32 _poolSize;
+
+        private WindowCapture()
+        {
+        }
+
+        /// <summary>One window's size, the way Windows writes it down.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SizeInt32
+        {
+            public int Width;
+            public int Height;
+        }
+
+        /// <summary>One picture of the window, as handed over by <see cref="TryGetPicture"/>.</summary>
+        /// <param name="Texture">
+        /// The picture on the graphics card. One reference to it belongs to whoever holds this, who
+        /// lets it go before calling <see cref="Done"/>.
+        /// </param>
+        /// <param name="Width">How wide what is in it is. The texture can be bigger after a resize.</param>
+        /// <param name="Height">How tall what is in it is.</param>
+        /// <param name="Frame">Windows' own handle for this picture, for <see cref="Done"/>.</param>
+        public readonly record struct Picture(nint Texture, int Width, int Height, nint Frame);
+
+        /// <summary>Whether Windows says it can hand over a single window's picture here.</summary>
+        public static bool IsSupported()
+        {
+            void* facts = null;
+
+            try
+            {
+                facts = Factory("Windows.Graphics.Capture.GraphicsCaptureSession", SessionFacts);
+                byte yes = 0;
+                var result = ((delegate* unmanaged<void*, byte*, int>)Slot(facts, 6))(facts, &yes);
+                return result >= 0 && yes != 0;
+            }
+            catch (Exception ex) when (IsWindowsSaying(ex))
+            {
+                return false;
+            }
+            finally
+            {
+                Release(facts);
+            }
+        }
+
+        /// <summary>Whether this is a way Windows' parts can fail, as opposed to a bug here.</summary>
+        public static bool IsWindowsSaying(Exception ex)
+            => ex is InvalidOperationException or COMException or DllNotFoundException or EntryPointNotFoundException;
+
+        /// <summary>
+        /// Starts being handed pictures of <paramref name="window"/>. Throws, having let go of
+        /// everything it had made, when Windows will not.
+        /// </summary>
+        /// <param name="window">Windows' handle for VRChat's window.</param>
+        /// <param name="graphicsDevice">
+        /// The graphics card's device, as Windows' graphics interface knows it, so pictures arrive
+        /// on the card the recorder is already using.
+        /// </param>
+        public static WindowCapture Open(nint window, nint graphicsDevice)
+        {
+            var capture = new WindowCapture();
+
+            try
+            {
+                capture.Start(window, graphicsDevice);
+                return capture;
+            }
+            catch
+            {
+                capture.Dispose();
+                throw;
+            }
+        }
+
+        private void Start(nint window, nint graphicsDevice)
+        {
+            void* maker = null;
+
+            try
+            {
+                maker = Factory("Windows.Graphics.Capture.GraphicsCaptureItem", ItemMaker);
+                var wanted = Item;
+                void* item;
+                Check(
+                    ((delegate* unmanaged<void*, nint, Guid*, void**, int>)Slot(maker, 3))(maker, window, &wanted, &item),
+                    "Windows would not hand over VRChat's window");
+                _item = item;
+            }
+            finally
+            {
+                Release(maker);
+            }
+
+            SizeInt32 size;
+            Check(
+                ((delegate* unmanaged<void*, SizeInt32*, int>)Slot(_item, 7))(_item, &size),
+                "Windows would not say how big VRChat's window is");
+            _poolSize = size;
+
+            void* plain;
+            Check(CreateDirect3D11DeviceFromDXGIDevice(graphicsDevice, &plain), "Windows would not share the graphics device");
+
+            try
+            {
+                Check(Query(plain, GraphicsDevice, out _device), "Windows would not share the graphics device");
+            }
+            finally
+            {
+                Release(plain);
+            }
+
+            void* poolMaker = null;
+
+            try
+            {
+                poolMaker = Factory("Windows.Graphics.Capture.Direct3D11CaptureFramePool", PoolMaker);
+                void* pool;
+                Check(
+                    ((delegate* unmanaged<void*, void*, int, int, SizeInt32, void**, int>)Slot(poolMaker, 6))(
+                        poolMaker, _device, PixelLayout, PicturesKept, size, &pool),
+                    "Windows would not set up the pictures of VRChat's window");
+                _pool = pool;
+            }
+            finally
+            {
+                Release(poolMaker);
+            }
+
+            void* session;
+            Check(
+                ((delegate* unmanaged<void*, void*, void**, int>)Slot(_pool, 10))(_pool, _item, &session),
+                "Windows would not start the pictures of VRChat's window");
+            _session = session;
+
+            // The mouse pointer is not part of the window and is left out. Windows older than
+            // version 2004 has no switch for it, which is not worth stopping for.
+            if (Query(_session, SessionMore, out var more) >= 0)
+            {
+                try
+                {
+                    _ = ((delegate* unmanaged<void*, byte, int>)Slot(more, 7))(more, 0);
+                }
+                finally
+                {
+                    Release(more);
+                }
+            }
+
+            Check(
+                ((delegate* unmanaged<void*, int>)Slot(_session, 6))(_session),
+                "Windows would not start the pictures of VRChat's window");
+        }
+
+        /// <summary>
+        /// The newest picture Windows has handed over since the last call, or false when there is
+        /// none. Older ones that arrived in between are closed unused.
+        /// </summary>
+        public bool TryGetPicture(out Picture picture)
+        {
+            picture = default;
+
+            if (_pool is null)
+                return false;
+
+            void* newest = null;
+
+            while (true)
+            {
+                void* next;
+                Check(
+                    ((delegate* unmanaged<void*, void**, int>)Slot(_pool, 7))(_pool, &next),
+                    "Windows would not hand over a picture of VRChat's window");
+
+                if (next is null)
+                    break;
+
+                CloseFrame(newest);
+                newest = next;
+            }
+
+            if (newest is null)
+                return false;
+
+            try
+            {
+                SizeInt32 content;
+                Check(
+                    ((delegate* unmanaged<void*, SizeInt32*, int>)Slot(newest, 8))(newest, &content),
+                    "Windows would not say how big the picture of VRChat's window is");
+
+                void* surface;
+                Check(
+                    ((delegate* unmanaged<void*, void**, int>)Slot(newest, 6))(newest, &surface),
+                    "Windows would not hand over a picture of VRChat's window");
+
+                void* texture;
+
+                try
+                {
+                    Check(Query(surface, SurfaceAccess, out var access), "Windows would not hand over a picture of VRChat's window");
+
+                    try
+                    {
+                        var wanted = TextureId;
+                        Check(
+                            ((delegate* unmanaged<void*, Guid*, void**, int>)Slot(access, 3))(access, &wanted, &texture),
+                            "Windows would not hand over a picture of VRChat's window");
+                    }
+                    finally
+                    {
+                        Release(access);
+                    }
+                }
+                finally
+                {
+                    Release(surface);
+                }
+
+                picture = new Picture((nint)texture, content.Width, content.Height, (nint)newest);
+                return true;
+            }
+            catch
+            {
+                CloseFrame(newest);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Closes a picture after it has been copied out. A window that has changed size gets
+        /// pictures at its new size from then on.
+        /// </summary>
+        public void Done(Picture picture)
+        {
+            CloseFrame((void*)picture.Frame);
+
+            if (_pool is null
+                || picture.Width < 1
+                || picture.Height < 1
+                || (picture.Width == _poolSize.Width && picture.Height == _poolSize.Height))
+            {
+                return;
+            }
+
+            var size = new SizeInt32 { Width = picture.Width, Height = picture.Height };
+            Check(
+                ((delegate* unmanaged<void*, void*, int, int, SizeInt32, int>)Slot(_pool, 6))(
+                    _pool, _device, PixelLayout, PicturesKept, size),
+                "Windows would not follow VRChat's window being resized");
+            _poolSize = size;
+        }
+
+        /// <summary>Stops the pictures and lets go of everything this made.</summary>
+        public void Dispose()
+        {
+            CloseAndRelease(ref _session);
+            CloseAndRelease(ref _pool);
+            Release(_item);
+            _item = null;
+            Release(_device);
+            _device = null;
+        }
+
+        private static void CloseFrame(void* frame) => CloseAndRelease(ref frame);
+
+        /// <summary>Closes something Windows lets be closed, then lets go of it.</summary>
+        private static void CloseAndRelease(ref void* thing)
+        {
+            if (thing is null)
+                return;
+
+            var held = thing;
+            thing = null;
+
+            try
+            {
+                if (Query(held, Closable, out var closable) >= 0)
+                {
+                    try
+                    {
+                        _ = ((delegate* unmanaged<void*, int>)Slot(closable, 6))(closable);
+                    }
+                    finally
+                    {
+                        Release(closable);
+                    }
+                }
+            }
+            finally
+            {
+                Release(held);
+            }
+        }
+
+        /// <summary>The way into one of Windows' parts by name.</summary>
+        private static void* Factory(string name, Guid wanted)
+        {
+            Check(WindowsCreateString(name, name.Length, out var text), "Windows has no " + name);
+
+            try
+            {
+                void* factory;
+                Check(RoGetActivationFactory(text, &wanted, &factory), "Windows has no " + name);
+                return factory;
+            }
+            finally
+            {
+                _ = WindowsDeleteString(text);
+            }
+        }
+
+        private static void* Slot(void* self, int index) => (*(void***)self)[index];
+
+        private static int Query(void* self, Guid wanted, out void* found)
+        {
+            void* answer = null;
+            var result = ((delegate* unmanaged<void*, Guid*, void**, int>)Slot(self, 0))(self, &wanted, &answer);
+            found = answer;
+            return result;
+        }
+
+        private static void Release(void* self)
+        {
+            if (self is not null)
+                _ = ((delegate* unmanaged<void*, uint>)Slot(self, 2))(self);
+        }
+
+        private static void Check(int result, string what)
+        {
+            if (result < 0)
+                throw new InvalidOperationException($"{what} (Windows said 0x{result:X8}).");
+        }
+
+        [DllImport("combase.dll", ExactSpelling = true)]
+        private static extern int RoGetActivationFactory(nint className, Guid* wanted, void** factory);
+
+        [DllImport("combase.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+        private static extern int WindowsCreateString(string text, int length, out nint handle);
+
+        [DllImport("combase.dll", ExactSpelling = true)]
+        private static extern int WindowsDeleteString(nint handle);
+
+        [DllImport("d3d11.dll", ExactSpelling = true)]
+        private static extern int CreateDirect3D11DeviceFromDXGIDevice(nint dxgiDevice, void** graphicsDevice);
+    }
+    // </window-capture>
 }
