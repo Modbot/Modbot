@@ -28,6 +28,7 @@ public sealed class ClipSenderTests : IDisposable
     private bool _sendIsOn = true;
     private bool _clipsAreOn = true;
     private TimeSpan? _cutLimit;
+    private Action? _onDelay;
     private ClipSender? _sender;
 
     public ClipSenderTests()
@@ -58,6 +59,7 @@ public sealed class ClipSenderTests : IDisposable
         delay: (span, _) =>
         {
             _waits.Add(span);
+            _onDelay?.Invoke();
             return Task.CompletedTask;
         },
         cutLimit: _cutLimit);
@@ -128,6 +130,33 @@ public sealed class ClipSenderTests : IDisposable
         Assert.Equal(0, _cutter.Calls);
         Assert.Equal(0, _source.Copies);
         Assert.EndsWith("the request had already closed when it arrived.", Assert.Single(_notes));
+    }
+
+    [Fact]
+    public async Task ARequestThatClosesWhileWaitingIsNoted()
+    {
+        _clock.UtcNow = Action + TimeSpan.FromSeconds(5);
+        _onDelay = () => _clock.UtcNow = Action + TimeSpan.FromSeconds(40);
+
+        await Sender().Ask(_pairing, Request(expiresAfterAction: TimeSpan.FromSeconds(33)));
+
+        Assert.Empty(_uploader.Uploads);
+        Assert.Empty(_uploader.Answers);
+        Assert.Equal(0, _source.Copies);
+        Assert.EndsWith("but the request closed while the companion was waiting to take it.", Assert.Single(_notes));
+    }
+
+    [Fact]
+    public async Task AnAnswerForARequestThatClosedMeanwhileIsNotedAndNotSent()
+    {
+        _source.WholeBytes = Max * 2;
+        _cutter.Default = CutFailed();
+        _source.OnCopy = () => _clock.UtcNow = Action + TimeSpan.FromMinutes(11);
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.Empty(_uploader.Answers);
+        Assert.EndsWith("but the request had closed before it could be answered: it did not fit, and the whole recording is too big to send.", Assert.Single(_notes));
     }
 
     [Fact]

@@ -425,15 +425,58 @@ The request names the action and the moment it happened, and nothing else.
 - **Both are on but nothing is being recorded, or the action is not in the recording:** the
   companion answers **Not recording**, and nothing is cut. A server that has not been updated to
   take that answer is told **Clips was off** instead.
+- **Every answer says why.** Along with the answer the companion sends a few plain words saying
+  why, and they are the detail you see beside the status on the action. See
+  [When a clip is missing](#when-a-clip-is-missing) for the list.
 - **Otherwise** it waits until it has 30 seconds recorded after the action, finds the moment in the
   longer of its two rolling recordings, and cuts a copy: **30 seconds after the action, and as much
   before it as fits under 100 MB**. It checks the copy opens and is as long as expected, then sends
   it.
 - **If it cannot cut one,** it sends the whole recording if that is under 100 MB. If it is not, it
   says **Clip couldn't be cut**.
+- **Copying and cutting get 3 minutes.** If they take longer the companion gives up on that one
+  request, says **Clip couldn't be cut** with the reason *The cut took too long*, and goes on to the
+  next, so one stuck clip does not hold up the ones behind it.
 
 Each clip it sends is written to the companion's **Audit Log** page, like every other thing it
-sends.
+sends. So is every request it answers without a clip, with the reason, and every request it let go
+of: one that had already closed when it arrived, one that closed while the companion was waiting
+or while the clip was being sent.
+
+### When a clip is missing
+
+These are the reasons the companion gives. The reason is shown beside the status on the action and
+in the line on the companion's **Audit Log** page. It never holds a file name, an address or a sign-in.
+
+| Reason | What it means |
+|---|---|
+| **Clips is off** | Clips was switched off. |
+| **Send clips for my actions automatically is off** | The box was not ticked. |
+| **Clips is not running** | Clips is on but the recorder is not going, for example because it stopped with a problem. The **Clips** card says which. |
+| **VRChat's window was not found** | VRChat was not running, or the companion could not find its window. |
+| **VRChat is minimised** | VRChat's window was minimised. |
+| **VRChat's window has not been in front yet, so nothing has been recorded** | The companion only records VRChat's window while it is the window in front, so nothing had been recorded yet. |
+| **No recording was being kept** | There was no recording to look in. |
+| **The action was before the recording began** | The recordings it had started after the action. |
+| **The action was after the recording ended** | The recordings it had ended before the action. |
+| **The recording could not be taken out of the recorder** | The companion could not take the recording out to cut it. |
+| **The cut took too long** | Copying and cutting took more than 3 minutes. |
+| **…, and the whole recording is too big to send** | The cut could not be made, or came out too big, and the whole recording is over 100 MB. The words before the comma say which. |
+| **HTTP 500 Internal Server Error** (or another number and its words) | The clip was cut but your Modbot answered the upload with that. |
+| **No connection** | The companion could not reach your Modbot. |
+| **Timed out** | The upload to your Modbot timed out. |
+| **The companion hit an unexpected error** | Something else went wrong; the companion's **Audit Log** page has the details. |
+
+**VRChat's window must have been in front, and not minimised, at least once since the companion
+started.** Until then nothing is recorded and every request is answered **Not recording**. Press
+Alt-Tab to VRChat for a moment after you start the companion. While you work in another program
+nothing new is recorded, as [above](#when-a-clip-cannot-be-made).
+
+**When a clip is missing and the reason does not explain it,** send the companion's log. It is in
+`%AppData%\Modbot\logs`, one file a day named `companion-<date>.log`. Once a minute it writes a line
+like *Keeping the last few minutes: 240 pictures copied, 12 held, 228 written. VRChat's window is
+there, in front*. The numbers, and whether the window is *there*, *not there*, *in front* or *not
+in front*, say what the recorder was seeing.
 
 ### How the server takes it
 
@@ -464,7 +507,7 @@ and on the ban's [case file](/moderation/evidence):
 |---|---|---|
 | **Companion didn't answer** | **Never reached the PC** | Modbot never sent the request to that PC: it was not running, not connected, or no longer signed in. Requests made before Modbot began recording this show no detail. |
 | **Companion didn't answer** | **Reached the PC, no answer** | The PC was sent the request and said nothing back inside 15 minutes. Requests made before Modbot began recording this show no detail. |
-| **Clip failed to upload**, **Clip couldn't be cut**, **Not recording** | The companion's own words | Why the companion gave for that miss, when it gave one. |
+| **Clip failed to upload**, **Clip couldn't be cut**, **Not recording**, **Clips was off** | The companion's own words | The reason the companion gave, when it gave one. [The list is below.](#when-a-clip-is-missing) |
 
 Four of those count as a missed clip: **Clip failed to upload**, **Clip couldn't be cut**,
 **Companion didn't answer** and **Not recording**. **Clips was off** does not count. A group's

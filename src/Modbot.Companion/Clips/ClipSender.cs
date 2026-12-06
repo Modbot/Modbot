@@ -183,7 +183,10 @@ public sealed class ClipSender : IDisposable
             await _delay(wait, ct).ConfigureAwait(false);
 
         if (Past(expires))
+        {
+            _note($"A clip of the {request.Action} was asked for by {pairing.OverlayLabel}, but the request closed while the companion was waiting to take it.");
             return;
+        }
 
         if (!CanSend)
         {
@@ -375,7 +378,10 @@ public sealed class ClipSender : IDisposable
         ServerPairing pairing, ClipRequestMessage request, string word, string reason, DateTimeOffset expires, CancellationToken ct)
     {
         if (Past(expires))
+        {
+            _note($"A clip of the {request.Action} was asked for by {pairing.OverlayLabel}, but the request had closed before it could be answered: {reason}.");
             return;
+        }
 
         var result = await _uploader.AnswerAsync(pairing, request.RequestId, word, reason, ct).ConfigureAwait(false);
 

@@ -54,9 +54,87 @@ public sealed class HttpClipUploaderTests
         }
     }
 
-    private sealed class Handler(HttpStatusCode status) : HttpMessageHandler
+    [Fact]
+    public async Task TheAnswerCarriesTheWordAndTheReason()
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            => Task.FromResult(new HttpResponseMessage(status));
+        var handler = new Handler(HttpStatusCode.OK);
+        using var http = new HttpClient(handler);
+
+        await new HttpClipUploader(http).AnswerAsync(
+            Pairing, Guid.NewGuid(), ClipRequestWire.NotRecording, "VRChat is minimised", TestContext.Current.CancellationToken);
+
+        using var body = System.Text.Json.JsonDocument.Parse(handler.Body!);
+        Assert.Equal(ClipRequestWire.NotRecording, body.RootElement.GetProperty("outcome").GetString());
+        Assert.Equal("VRChat is minimised", body.RootElement.GetProperty("reason").GetString());
+    }
+
+    [Fact]
+    public async Task AFailedUploadSaysWhichHttpAnswerCame()
+    {
+        var detail = await FailedUploadDetail(new Handler(HttpStatusCode.InternalServerError));
+
+        Assert.Equal("HTTP 500 Internal Server Error", detail);
+    }
+
+    [Fact]
+    public async Task AFailedUploadWithNoConnectionSaysSo()
+    {
+        var detail = await FailedUploadDetail(new Handler(new HttpRequestException("secret detail about a host")));
+
+        Assert.Equal("No connection", detail);
+    }
+
+    [Fact]
+    public async Task AFailedUploadThatTimedOutSaysSo()
+    {
+        var detail = await FailedUploadDetail(new Handler(new TaskCanceledException("timed out")));
+
+        Assert.Equal("Timed out", detail);
+    }
+
+    private static async Task<string?> FailedUploadDetail(Handler handler)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"modbot-clip-upload-{Guid.NewGuid():N}.mp4");
+        await File.WriteAllBytesAsync(path, [1, 2, 3], TestContext.Current.CancellationToken);
+
+        try
+        {
+            using var http = new HttpClient(handler);
+            string? detail = null;
+
+            var result = await new HttpClipUploader(http).UploadAsync(
+                Pairing, Guid.NewGuid(), path, TestContext.Current.CancellationToken, why => detail = why);
+
+            Assert.Equal(ClipUploadResult.Failed, result);
+            return detail;
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private sealed class Handler : HttpMessageHandler
+    {
+        private readonly HttpStatusCode _status;
+        private readonly Exception? _throws;
+
+        public Handler(HttpStatusCode status) => _status = status;
+
+        public Handler(Exception throws) => _throws = throws;
+
+        /// <summary>What the last request carried, when it carried text.</summary>
+        public string? Body { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (_throws is not null)
+                throw _throws;
+
+            if (request.Content is not null && request.Content.Headers.ContentType?.MediaType == "application/json")
+                Body = await request.Content.ReadAsStringAsync(cancellationToken);
+
+            return new HttpResponseMessage(_status);
+        }
     }
 }
