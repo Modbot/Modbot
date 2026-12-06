@@ -2,7 +2,9 @@ using Modbot.Companion.Ingest;
 using Modbot.Companion.Instances;
 using Modbot.Companion.Overlay;
 using Modbot.Overlay.Driving;
+using Modbot.Overlay.Interaction;
 using Modbot.Overlay.Views;
+using Modbot.Shared.HeadsUps;
 using Modbot.TestSupport;
 
 namespace Modbot.Overlay.Tests.Driving;
@@ -26,6 +28,21 @@ public class OverlayListenerTests
         public void AlertShown(FlaggedJoinAlert alert) => Alerts.Add(alert.SubjectId);
 
         public void TokenRejected(string label) => Rejections.Add(label);
+
+        public int HelpCalls { get; private set; }
+
+        public void HelpAsked() => HelpCalls++;
+    }
+
+    private sealed class Sender : IHeadsUpClient
+    {
+        public HeadsUpSent Answer { get; set; } = new(HeadsUpSendOutcome.Done);
+
+        public Task<HeadsUpSent> PlaceAsync(ServerPairing pairing, string instanceId, string? worldId, HeadsUpDraft draft, CancellationToken cancellationToken)
+            => Task.FromResult(Answer);
+
+        public Task<HeadsUpSent> ClearAsync(ServerPairing pairing, string id, CancellationToken cancellationToken)
+            => Task.FromResult(Answer);
     }
 
     private sealed class QuietPresenter : IOverlayPresenter
@@ -127,6 +144,81 @@ public class OverlayListenerTests
             await driver.TickAsync(Ct);
 
         Assert.Equal(["Cat Lounge"], heard.Rejections);
+    }
+
+    private static async Task<(OverlayDriver Driver, Heard Heard, Sender Sender)> BuildForHelp()
+    {
+        var clock = new FakeClock();
+        var reads = new ScriptedReads();
+        var heard = new Heard();
+        var sender = new Sender();
+        var driver = new OverlayDriver(new QuietPresenter(), reads, clock, heard, headsUps: sender);
+
+        driver.Add(new ServerPairing("cats", new Uri("https://cats.example"), "token", Group), "Cat Lounge");
+        driver.EnteredInstance(Location());
+        reads.Contexts.Enqueue(new ReadResult<InstanceContext>(
+            ReadOutcome.Fetched,
+            new InstanceContext(Instance, [new RosterMember("usr_Kai", "Kai", RosterStanding.Member, 0, [])])));
+        await driver.TickAsync(Ct);
+
+        return (driver, heard, sender);
+    }
+
+    [Fact]
+    public async Task TheModeratorsOwnAskForHelpIsPassedOn()
+    {
+        var (driver, heard, _) = await BuildForHelp();
+
+        driver.Tap(new OverlayTarget.AddHeadsUp("usr_Kai"));
+        driver.Tap(new OverlayTarget.HeadsUpKindPick(HeadsUpKind.AskForHelp));
+        driver.Tap(new OverlayTarget.HeadsUpPlacePick("Bar"));
+        await driver.PlaceHeadsUpAsync();
+
+        Assert.Equal(1, heard.HelpCalls);
+    }
+
+    [Fact]
+    public async Task OtherHeadsUpsAndRefusedOnesAreNotPassedOnAsHelp()
+    {
+        var (driver, heard, sender) = await BuildForHelp();
+
+        // A message, placed and taken.
+        driver.Tap(new OverlayTarget.AddHeadsUp("usr_Kai"));
+        driver.SetHeadsUpText("hello there");
+        await driver.PlaceHeadsUpAsync();
+
+        // An Ask for help the server refused.
+        sender.Answer = new HeadsUpSent(HeadsUpSendOutcome.Refused, "No.");
+        driver.Tap(new OverlayTarget.AddHeadsUp("usr_Kai"));
+        driver.Tap(new OverlayTarget.HeadsUpKindPick(HeadsUpKind.AskForHelp));
+        driver.Tap(new OverlayTarget.HeadsUpPlacePick("Bar"));
+        await driver.PlaceHeadsUpAsync();
+
+        Assert.Equal(0, heard.HelpCalls);
+    }
+
+    [Fact]
+    public async Task ATeammatesAskForHelpOnTheRosterIsNotPassedOnAsHelp()
+    {
+        // Only placing one from this panel is the moderator's own; one that arrives with the
+        // roster, placed by somebody else, is never reported to the listener.
+        var clock = new FakeClock();
+        var reads = new ScriptedReads();
+        var heard = new Heard();
+        var driver = new OverlayDriver(new QuietPresenter(), reads, clock, heard, headsUps: new Sender());
+        driver.Add(new ServerPairing("cats", new Uri("https://cats.example"), "token", Group), "Cat Lounge");
+        driver.EnteredInstance(Location());
+        reads.Contexts.Enqueue(new ReadResult<InstanceContext>(
+            ReadOutcome.Fetched,
+            new InstanceContext(
+                Instance,
+                [],
+                [new HeadsUp("a", "ask_for_help", null, null, "need backup", "Bar", "Mira", DateTimeOffset.UnixEpoch)])));
+
+        await driver.TickAsync(Ct);
+        await driver.TickAsync(Ct);
+
+        Assert.Equal(0, heard.HelpCalls);
     }
 
     [Fact]

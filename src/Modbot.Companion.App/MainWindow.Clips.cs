@@ -33,6 +33,8 @@ public sealed partial class MainWindow
     private readonly CheckBox _clipsDiscordSound = new();
     private readonly CheckBox _clipsTellServer = new();
     private readonly CheckBox _clipsSendForActions = new();
+    private readonly CheckBox _clipsSaveOnCrash = new();
+    private readonly CheckBox _clipsSaveOnHelp = new();
 
     private readonly SliderRow _clipsMinutes = new(
         ClipSettings.MinMinutes, ClipSettings.MaxMinutes, 1, v => $"{(int)v}", buttonStep: 1);
@@ -98,6 +100,14 @@ public sealed partial class MainWindow
         _clipsSendForActions.Content = Ui.Text("Send clips for my actions automatically", Ui.T.Density.TextSmall, Ui.T.TextBrush);
         _clipsSendForActions.IsCheckedChanged += (_, _) => ClipsChanged();
 
+        // Each one presses Clip for the moderator at the moment it names; both do nothing while
+        // the Clips switch is off.
+        _clipsSaveOnCrash.Content = Ui.Text("Save a clip on a possible crash", Ui.T.Density.TextSmall, Ui.T.TextBrush);
+        _clipsSaveOnCrash.IsCheckedChanged += (_, _) => ClipsChanged();
+
+        _clipsSaveOnHelp.Content = Ui.Text("Save a clip when I ask for help", Ui.T.Density.TextSmall, Ui.T.TextBrush);
+        _clipsSaveOnHelp.IsCheckedChanged += (_, _) => ClipsChanged();
+
         _clipsMinutes.Slider.ValueChanged += (_, _) => ClipsChanged();
 
         _clipsFolder = new FolderField(
@@ -123,6 +133,8 @@ public sealed partial class MainWindow
             DiscordSound = _clipsDiscordSound.IsChecked == true,
             TellServer = _clipsTellServer.IsChecked == true,
             SendForActions = _clipsSendForActions.IsChecked == true,
+            SaveOnCrash = _clipsSaveOnCrash.IsChecked == true,
+            SaveOnHelp = _clipsSaveOnHelp.IsChecked == true,
         });
     }
 
@@ -133,6 +145,8 @@ public sealed partial class MainWindow
         _clipsDiscordSound.IsChecked = clips.Settings.DiscordSound;
         _clipsTellServer.IsChecked = clips.Settings.TellServer;
         _clipsSendForActions.IsChecked = clips.Settings.SendForActions;
+        _clipsSaveOnCrash.IsChecked = clips.Settings.SaveOnCrash;
+        _clipsSaveOnHelp.IsChecked = clips.Settings.SaveOnHelp;
 
         _clipsMinutes.Follow(ClipSettings.ClampMinutes(clips.Settings.Minutes));
 
@@ -150,6 +164,8 @@ public sealed partial class MainWindow
         _clipsDiscordSound.IsEnabled = clips.Supported;
         _clipsTellServer.IsEnabled = clips.Supported;
         _clipsSendForActions.IsEnabled = clips.Supported;
+        _clipsSaveOnCrash.IsEnabled = clips.Supported;
+        _clipsSaveOnHelp.IsEnabled = clips.Supported;
         _clipsMinutes.Slider.IsEnabled = clips.Supported;
         _clipsFolder.IsEnabled = clips.Supported;
 
@@ -168,6 +184,7 @@ public sealed partial class MainWindow
         foreach (var control in new Control[]
         {
             _clipsWhat, _clipsDiscordSound, _clipsTellServer, _clipsSendForActions,
+            _clipsSaveOnCrash, _clipsSaveOnHelp,
             _clipsSave, _clipsLine, _clipsProblem,
         })
         {
@@ -187,6 +204,8 @@ public sealed partial class MainWindow
                 _clipsDiscordSound,
                 _clipsTellServer,
                 _clipsSendForActions,
+                _clipsSaveOnCrash,
+                _clipsSaveOnHelp,
                 _clipsMinutes.Build("Minutes"),
                 new StackPanel
                 {

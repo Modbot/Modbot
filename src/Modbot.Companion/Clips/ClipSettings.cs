@@ -55,6 +55,16 @@ namespace Modbot.Companion.Clips;
 /// made (2026-10-24; this narrows the old promise that a clip never leaves the PC). False unless a
 /// person turned it on; without it every request is answered "Clips was off".
 /// </param>
+/// <param name="SaveOnCrash">
+/// Whether a possible-crash card saves the last few minutes without a press (2026-12-05). False
+/// unless a person turned it on, and it does nothing while <paramref name="On"/> is false. The clip
+/// stays on this PC, as one saved by a press does.
+/// </param>
+/// <param name="SaveOnHelp">
+/// Whether the moderator's own Ask for help saves the last few minutes without a press
+/// (2026-12-05). A teammate's does not count. False unless a person turned it on, and it does
+/// nothing while <paramref name="On"/> is false.
+/// </param>
 public sealed record ClipSettings(
     bool On = false,
     int Minutes = ClipSettings.DefaultMinutes,
@@ -62,7 +72,9 @@ public sealed record ClipSettings(
     int KeepGigabytes = ClipSettings.DefaultKeepGigabytes,
     bool DiscordSound = false,
     bool TellServer = false,
-    bool SendForActions = false)
+    bool SendForActions = false,
+    bool SaveOnCrash = false,
+    bool SaveOnHelp = false)
 {
     /// <summary>The shortest length on offer. Below this a clip rarely holds what happened.</summary>
     public const int MinMinutes = 2;

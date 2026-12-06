@@ -790,7 +790,9 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             ClipSettings.ClampKeepGigabytes(clips.KeepGigabytes ?? ClipSettings.DefaultKeepGigabytes),
             clips.DiscordSound ?? false,
             clips.TellServer ?? false,
-            clips.SendForActions ?? false);
+            clips.SendForActions ?? false,
+            clips.SaveOnCrash ?? false,
+            clips.SaveOnHelp ?? false);
 
     /// <summary>
     /// Writes the whole <c>clips</c> object, keeping every other field in the file. The same rules
@@ -818,6 +820,10 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
 
             // The same again for the one switch that lets a clip leave the PC.
             ["sendForActions"] = clips.SendForActions,
+
+            // And again for the two that save a clip without a press.
+            ["saveOnCrash"] = clips.SaveOnCrash,
+            ["saveOnHelp"] = clips.SaveOnHelp,
         };
 
         if (!string.IsNullOrWhiteSpace(clips.Folder))
@@ -1209,7 +1215,9 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         [property: JsonPropertyName("keepGigabytes")] int? KeepGigabytes,
         [property: JsonPropertyName("discordSound")] bool? DiscordSound,
         [property: JsonPropertyName("tellServer")] bool? TellServer = null,
-        [property: JsonPropertyName("sendForActions")] bool? SendForActions = null);
+        [property: JsonPropertyName("sendForActions")] bool? SendForActions = null,
+        [property: JsonPropertyName("saveOnCrash")] bool? SaveOnCrash = null,
+        [property: JsonPropertyName("saveOnHelp")] bool? SaveOnHelp = null);
 
     private sealed record ListeningShape(
         [property: JsonPropertyName("on")] bool? On,
