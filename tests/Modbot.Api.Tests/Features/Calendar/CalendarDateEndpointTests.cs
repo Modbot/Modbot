@@ -99,7 +99,8 @@ public class CalendarDateEndpointTests(PostgresFixture db)
                 ["endsAt"] = Iso(planned.AddHours(2)),
                 ["title"] = null,
                 ["description"] = null,
-                ["values"] = values,
+                // A copy: a JSON node can sit under one parent only, and a test saves the same values twice.
+                ["values"] = values.DeepClone(),
             },
             cookie,
             Ct);

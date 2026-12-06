@@ -195,15 +195,16 @@ public class DiscordGateSettingsTests
         await using var host = await ApiTestHost.StartAsync(_db);
         var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
         await SetPublicAddressAsync(host, "https://modbot.example.com");
-        await host.SendJsonAsync(HttpMethod.Put, Path, Update(removeAfterMinutes: 120), cookie, Ct);
+        // 60 is one of the choices Remove after may be (120 is not, and is refused); halfway is 30.
+        await host.SendJsonAsync(HttpMethod.Put, Path, Update(removeAfterMinutes: 60), cookie, Ct);
         var waiting = await AddAsync(minutesCounted: 100, warned: true);
 
         var response = await host.SendJsonAsync(
-            HttpMethod.Put, Path, Update(true, "site-key", "turnstile-secret", removeAfterMinutes: 120), cookie, Ct);
+            HttpMethod.Put, Path, Update(true, "site-key", "turnstile-secret", removeAfterMinutes: 60), cookie, Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var entry = await ReadAsync(waiting);
-        Assert.Equal(60, entry.MinutesCounted);
+        Assert.Equal(30, entry.MinutesCounted);
         Assert.Null(entry.WarnedAt);
     }
 
