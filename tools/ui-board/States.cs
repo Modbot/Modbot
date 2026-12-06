@@ -388,6 +388,8 @@ internal static class States
             new("nomic", "Waiting for the microphone"),
             new("listening", "Listening"),
             new("heard", "Listening, last heard shown"),
+            new("level", "Listening, microphone level shown"),
+            new("nosound", "Listening, no sound from the microphone"),
             new("command", "Listening for what to do"),
         ],
         Card: "Listening"),
