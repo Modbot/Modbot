@@ -16,9 +16,10 @@ namespace Modbot.Companion.App;
 /// <remarks>
 /// <para><strong>What this reads and writes.</strong> The installer's own folder,
 /// <c>%LOCALAPPDATA%\Modbot</c>: the installed program files, and a <c>packages</c> folder where
-/// a downloaded update waits until it is installed. Nothing under <c>%APPDATA%\Modbot</c> — the
-/// pairings, the queues, the record of what has been sent, the logs — is touched by an update,
-/// which is why updating keeps every pairing.</para>
+/// a downloaded update waits until it is installed. Under <c>%APPDATA%\Modbot</c> the client keeps its
+/// pairings, the queues, the record of what has been sent, the logs and <c>update-record.json</c>
+/// (see below). An update never deletes or rewrites any of them but that last small record, which
+/// is why updating keeps every pairing.</para>
 /// <para><strong>What leaves the machine.</strong> A request to the release feed — by default
 /// Modbot Cloud, which answers with the list of releases the project published to GitHub — asking
 /// what the newest version is, and then, if there is one, the download, which comes from GitHub
@@ -206,7 +207,14 @@ internal sealed class Updates
         switch (verdict.Install)
         {
             case UpdateInstall.Pending when pending is not null:
-                file.Write(UpdateRecords.Installing(record, running, pending.Version.ToString(), back: false));
+                // Without the record a failed update could not be told from a fresh start, and the
+                // same update would be tried again on every start. So no record, no install.
+                if (!file.Write(UpdateRecords.Installing(record, running, pending.Version.ToString(), back: false)))
+                {
+                    Log.Warning("Could not save the update record, so Modbot {Version} is not installed this time", pending.Version);
+                    return verdict with { Install = UpdateInstall.None };
+                }
+
                 Log.Information(
                     "Installing Modbot {Version}, downloaded earlier, before starting. The companion reopens when it is done",
                     pending.Version);
@@ -218,7 +226,12 @@ internal sealed class Updates
                 break;
 
             case UpdateInstall.GoBack when record is not null:
-                file.Write(UpdateRecords.Installing(record, running, record.To, back: true));
+                if (!file.Write(UpdateRecords.Installing(record, running, record.To, back: true)))
+                {
+                    Log.Warning("Could not save the update record, so going back to Modbot {Version} is not done this time", record.To);
+                    return verdict with { Install = UpdateInstall.None };
+                }
+
                 if (VelopackLocator.Current.GetLatestLocalFullPackage() is { } older
                     && UpdateVersion.Same(older.Version.ToString(), record.To))
                 {

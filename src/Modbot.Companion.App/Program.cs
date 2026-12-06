@@ -42,9 +42,10 @@ namespace Modbot.Companion.App;
 /// shared, and never writes to them. Anybody suspicious can open the same file in Notepad and see
 /// exactly what Modbot is looking at.</para>
 /// <para><strong>What it writes to your disk.</strong> Its own folder under your user profile,
-/// holding three things: which servers you paired with and their tokens (the tokens encrypted to
-/// your Windows account), observations queued to send, and the plain-English record of what has
-/// been sent — and, once you turn the voice on, the downloaded voice under <c>voices</c>; once
+/// holding four things: which servers you paired with and their tokens (the tokens encrypted to
+/// your Windows account), observations queued to send, the plain-English record of what has
+/// been sent, and <c>update-record.json</c> — only version names and a date, written before an
+/// update installs so a failed one can be told apart (see <c>Updates.cs</c>) — and, once you turn the voice on, the downloaded voice under <c>voices</c>; once
 /// you turn Clips on, two rolling recordings — VRChat's window and VRChat's sound — under
 /// <c>clips</c> that are deleted as they are replaced and when recording stops; and, once you turn
 /// Listening on, the small phrase model under <c>phrases</c>. No sound from your microphone is ever
@@ -769,7 +770,9 @@ internal sealed partial class CompanionHost : IOverlayListener
             _desktopNotifySwitch.StartIfOn();
         }
 
-        StartDashboard();
+        // The window only on a safe start: no tab in SteamVR either.
+        if (!_state.SafeStart)
+            StartDashboard();
 
         // Only in a test copy started in debug mode; anywhere else nothing listens.
         StartTestRemote();
