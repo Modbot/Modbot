@@ -339,7 +339,7 @@ public sealed class GroupAutoInvites
             groupId, settings.VRChatSessionUserId, settings.GroupAutoInviteAgainAfterDays, [userId], now, ct)
             .ConfigureAwait(false);
 
-        if (blocked.Count > 0)
+        if (blocked.Contains(userId))
             return LinkInviteResult.NotNow;
 
         // A person is waiting on the link page, so this call goes ahead of the background ones.
