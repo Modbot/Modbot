@@ -49,7 +49,7 @@ public sealed record SetupResult(IReadOnlyList<SetupRow> Rows)
 
     /// <summary>
     /// The headset cards for this result: one for each part that failed, with how to fix it, and
-    /// last one that sums it up, which the pop-ups show on top.
+    /// a last one that sums it up, which the pop-ups show on top.
     /// </summary>
     /// <remarks>
     /// The pop-ups keep only a few at once and drop the oldest, so the summary, which names every

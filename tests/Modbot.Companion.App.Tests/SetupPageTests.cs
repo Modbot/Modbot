@@ -1,0 +1,162 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using Modbot.Companion.Ingest;
+using Modbot.Companion.Presentation;
+
+namespace Modbot.Companion.App.Tests;
+
+/// <summary>
+/// The Check my setup page: one button, nothing under it until it is pressed, then one card for
+/// each part with Passed or Failed and how to fix it.
+/// </summary>
+public sealed class SetupPageTests
+{
+    private static readonly string[] PartNames =
+        ["Log reading", "Microphone", "Clips", "Overlay", "Link to the site"];
+
+    private sealed class Harness
+    {
+        public MainWindow Window { get; } = new();
+
+        public int Checks { get; private set; }
+
+        public List<string> Writes { get; } = [];
+
+        public CompanionAppSnapshot Snapshot { get; private set; } = CompanionAppSnapshot.Empty;
+
+        public MainWindowActions Actions { get; }
+
+        public Harness()
+        {
+            Actions = MainWindowActions.None with
+            {
+                CheckSetup = () => Checks++,
+                SetClips = _ => Writes.Add("clips"),
+                SetListening = _ => Writes.Add("listening"),
+                SetOverlayOn = _ => Writes.Add("overlay on"),
+                SetLogFolder = _ => Writes.Add("log folder"),
+            };
+        }
+
+        public void Open()
+        {
+            Window.Show();
+            Window.Render(Snapshot, Actions);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        /// <summary>Opens the page from the sidebar, the way a person gets to it.</summary>
+        public void OpenPage()
+        {
+            Open();
+
+            var row = Window.GetLogicalDescendants()
+                .OfType<Button>()
+                .First(button => button.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == SetupCheck.Title));
+
+            row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        /// <summary>The client's answer to a press: the result goes into the snapshot and the window is drawn again.</summary>
+        public void Answer(SetupResult result)
+        {
+            Snapshot = Snapshot with { Setup = result };
+            Window.Render(Snapshot, Actions);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        public Button CheckButton()
+            => Card(SetupCheck.Title).GetLogicalDescendants().OfType<Button>().Single();
+
+        public Border Card(string title)
+            => Window.GetLogicalDescendants()
+                .OfType<Border>()
+                .First(border => border.Tag is CardMark mark && mark.Title == title);
+
+        public IReadOnlyList<string> CardTitles()
+            => [.. Window.GetLogicalDescendants().OfType<Border>().Select(b => b.Tag).OfType<CardMark>().Select(m => m.Title)];
+
+        public IReadOnlyList<string> TextIn(Control control)
+            => [.. control.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "")];
+    }
+
+    private static SetupResult Result(params bool[] passed)
+    {
+        var rows = SetupCheck.Parts
+            .Select((part, i) => passed[i]
+                ? new SetupRow(part, true, "Working.", null)
+                : new SetupRow(part, false, "Not working.", "Do this."))
+            .ToList();
+
+        return new SetupResult(rows);
+    }
+
+    [Fact]
+    public void TheButtonIsThereAndNoResultIsShownBeforeItIsPressed()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.OpenPage();
+
+            Assert.Equal(SetupCheck.Title, Assert.Single(harness.TextIn(harness.CheckButton())));
+            Assert.Equal([SetupCheck.Title], harness.CardTitles());
+        });
+    }
+
+    [Fact]
+    public void PressingTheButtonAsksTheApplicationToCheck()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.OpenPage();
+
+            harness.CheckButton().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(1, harness.Checks);
+        });
+    }
+
+    [Fact]
+    public void AResultShowsOneCardForEachPartWithPassedOrFailedAndHowToFixIt()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.OpenPage();
+
+            harness.Answer(Result(true, false, true, false, true));
+
+            Assert.Equal([SetupCheck.Title, .. PartNames], harness.CardTitles());
+
+            bool[] passes = [true, false, true, false, true];
+
+            for (var i = 0; i < PartNames.Length; i++)
+            {
+                var name = PartNames[i];
+                var passed = passes[i];
+                var text = harness.TextIn(harness.Card(name));
+                Assert.Contains(passed ? "Passed" : "Failed", text);
+                Assert.Equal(!passed, text.Any(t => t.StartsWith("How to fix:", StringComparison.Ordinal)));
+            }
+        });
+    }
+
+    [Fact]
+    public void OpeningThePageForTheFirstTimeWritesNothing()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.OpenPage();
+            harness.Answer(Result(true, true, true, true, true));
+
+            Assert.Empty(harness.Writes);
+        });
+    }
+}

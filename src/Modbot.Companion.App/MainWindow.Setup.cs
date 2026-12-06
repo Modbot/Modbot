@@ -20,7 +20,7 @@ public sealed partial class MainWindow
         check.HorizontalAlignment = HorizontalAlignment.Left;
         check.Click += (_, _) => _actions.CheckSetup();
 
-        _body.Children.Add(Ui.Card(check, SetupCheck.Title));
+        _body.Children.Add(Ui.Card(check, SetupCheck.Title, showTitle: false));
 
         if (_snapshot.Setup is not { } result)
             return;
@@ -39,7 +39,7 @@ public sealed partial class MainWindow
         body.Children.Add(Ui.Text(row.Detail, Ui.T.Density.TextSmall, Ui.T.TextDimBrush));
 
         if (row.Fix is { } fix)
-            body.Children.Add(Ui.Note("How to fix: " + fix,Ui.T.Palette.Warn));
+            body.Children.Add(Ui.Note("How to fix: " + fix, Ui.T.Palette.Warn));
 
         return Ui.Card(body, row.Name, pill);
     }
