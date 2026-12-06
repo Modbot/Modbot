@@ -1,4 +1,5 @@
 using Modbot.Companion.App.Listening;
+using Modbot.Companion.Clips;
 using Modbot.Companion.Dictation;
 using Modbot.Companion.Listening;
 using SherpaOnnx;
@@ -39,7 +40,7 @@ namespace Modbot.Companion.App.Dictation;
 /// <see cref="DictationModel"/> gives, when a recording is written out. Nothing else on the
 /// disk.</para>
 /// </remarks>
-internal sealed class DictationListening : IDictationRecorder, IDictationRecognizer, IDisposable
+internal sealed class DictationListening : IDictationRecorder, IDictationRecognizer, IPieceRecognizer, IDisposable
 {
     /// <summary>How much sound Windows collects before handing it over. A fifth of a second.</summary>
     private const int BufferMilliseconds = 200;
@@ -143,6 +144,18 @@ internal sealed class DictationListening : IDictationRecorder, IDictationRecogni
     {
         ArgumentNullException.ThrowIfNull(samples);
 
+        return RecognizeAll([samples])[0];
+    }
+
+    /// <summary>
+    /// Writes each of a saved clip's pieces out as text. The engine is loaded once for all of them
+    /// and let go of straight afterwards, so a clip of several minutes does not load it again for
+    /// every piece. The sound comes from a clip already saved on this PC, never from a microphone.
+    /// </summary>
+    public IReadOnlyList<string> RecognizeAll(IReadOnlyList<float[]> pieces)
+    {
+        ArgumentNullException.ThrowIfNull(pieces);
+
         var config = new OfflineRecognizerConfig();
         config.ModelConfig.Moonshine.Preprocessor = _model.PathOf(_folder, DictationModel.PreprocessorFile);
         config.ModelConfig.Moonshine.Encoder = _model.PathOf(_folder, DictationModel.EncoderFile);
@@ -154,12 +167,19 @@ internal sealed class DictationListening : IDictationRecorder, IDictationRecogni
         config.ModelConfig.Debug = 0;
 
         using var recognizer = new OfflineRecognizer(config);
-        using var stream = recognizer.CreateStream();
+        var texts = new List<string>(pieces.Count);
 
-        stream.AcceptWaveform(_model.SampleRate, samples);
-        recognizer.Decode(stream);
+        foreach (var samples in pieces)
+        {
+            using var stream = recognizer.CreateStream();
 
-        return stream.Result.Text?.Trim() ?? string.Empty;
+            stream.AcceptWaveform(_model.SampleRate, samples);
+            recognizer.Decode(stream);
+
+            texts.Add(stream.Result.Text?.Trim() ?? string.Empty);
+        }
+
+        return texts;
     }
 
     public void Dispose() => Close();
