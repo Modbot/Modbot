@@ -24,7 +24,7 @@ public sealed class HttpClipUploaderTests
         using var http = new HttpClient(new Handler(status));
 
         var result = await new HttpClipUploader(http).AnswerAsync(
-            Pairing, Guid.NewGuid(), ClipRequestWire.NotRecording, TestContext.Current.CancellationToken);
+            Pairing, Guid.NewGuid(), ClipRequestWire.NotRecording, "Clips was not recording", TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, result);
     }

@@ -24,9 +24,18 @@ public enum ClipUploadResult
 /// <summary>Sends the clip for a request, or the word that there is none.</summary>
 public interface IClipUploader
 {
-    /// <summary>Sends the file at <paramref name="path"/> as the answer to one request.</summary>
-    Task<ClipUploadResult> UploadAsync(ServerPairing pairing, Guid requestId, string path, CancellationToken ct);
+    /// <summary>
+    /// Sends the file at <paramref name="path"/> as the answer to one request. When it ends
+    /// <see cref="ClipUploadResult.Failed"/>, <paramref name="failed"/> is called with a few plain words
+    /// saying how (a status, no connection, timed out): never the token, the address or a path.
+    /// </summary>
+    Task<ClipUploadResult> UploadAsync(
+        ServerPairing pairing, Guid requestId, string path, CancellationToken ct, Action<string>? failed = null);
 
-    /// <summary>Answers one request with a word instead of a file (see <c>ClipRequestWire</c>).</summary>
-    Task<ClipUploadResult> AnswerAsync(ServerPairing pairing, Guid requestId, string outcome, CancellationToken ct);
+    /// <summary>
+    /// Answers one request with a word instead of a file (see <c>ClipRequestWire</c>), and
+    /// <paramref name="reason"/>, a few plain words saying why, when there is one.
+    /// </summary>
+    Task<ClipUploadResult> AnswerAsync(
+        ServerPairing pairing, Guid requestId, string outcome, string? reason, CancellationToken ct);
 }

@@ -242,6 +242,9 @@ internal sealed class ScreenRecording : IDisposable
     /// </summary>
     public bool WindowFound { get; private set; }
 
+    /// <summary>Whether VRChat's window was minimised the last time it was looked at.</summary>
+    public bool WindowMinimised { get; private set; }
+
     /// <summary>
     /// Whether one picture of VRChat's window has ever been captured this run.
     /// </summary>
@@ -356,6 +359,7 @@ internal sealed class ScreenRecording : IDisposable
         _waitedForTheThread = false;
         IsRecording = false;
         WindowFound = false;
+        WindowMinimised = false;
         AnyPictureTaken = false;
         _soundRate = 0;
         EmptyTemporaryFolder();
@@ -618,6 +622,7 @@ internal sealed class ScreenRecording : IDisposable
                 }
 
                 WindowFound = window.Window.Found;
+                WindowMinimised = window.Window.Minimised;
 
                 var grabbed = Grab(
                     duplication!,
@@ -752,6 +757,7 @@ internal sealed class ScreenRecording : IDisposable
         {
             IsRecording = false;
             WindowFound = false;
+            WindowMinimised = false;
             AnyPictureTaken = false;
 
             // Nothing is being written any more, so nothing can be handed over.

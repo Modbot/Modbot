@@ -16,6 +16,12 @@ public interface IClipSource
     /// <summary>Whether Clips is on and recording right now.</summary>
     bool IsRecording { get; }
 
+    /// <summary>
+    /// In plain words, why <see cref="IsRecording"/> is false, most specific first; null when it is
+    /// true or when nothing more is known.
+    /// </summary>
+    string? WhyNotRecording { get; }
+
     /// <summary>The recorder's picture and sound together, in bits a second.</summary>
     long BitsPerSecond { get; }
 

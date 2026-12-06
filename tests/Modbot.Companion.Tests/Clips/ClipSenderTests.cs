@@ -27,6 +27,7 @@ public sealed class ClipSenderTests : IDisposable
 
     private bool _sendIsOn = true;
     private bool _clipsAreOn = true;
+    private TimeSpan? _cutLimit;
     private ClipSender? _sender;
 
     public ClipSenderTests()
@@ -58,7 +59,8 @@ public sealed class ClipSenderTests : IDisposable
         {
             _waits.Add(span);
             return Task.CompletedTask;
-        });
+        },
+        cutLimit: _cutLimit);
 
     private ClipRequestMessage Request(Guid? id = null, TimeSpan? expiresAfterAction = null) => new(
         ClipRequestWire.Kind,
@@ -125,6 +127,7 @@ public sealed class ClipSenderTests : IDisposable
         Assert.Empty(_uploader.Answers);
         Assert.Equal(0, _cutter.Calls);
         Assert.Equal(0, _source.Copies);
+        Assert.EndsWith("the request had already closed when it arrived.", Assert.Single(_notes));
     }
 
     [Fact]
@@ -135,6 +138,7 @@ public sealed class ClipSenderTests : IDisposable
         await Sender().Ask(_pairing, Request());
 
         Assert.Equal(ClipRequestWire.ClipsOff, Assert.Single(_uploader.Answers));
+        Assert.Equal("Send clips for my actions automatically is off", Assert.Single(_uploader.Reasons));
         Assert.Empty(_uploader.Uploads);
         Assert.Equal(0, _source.Copies);
     }
@@ -148,6 +152,7 @@ public sealed class ClipSenderTests : IDisposable
         await Sender().Ask(_pairing, Request());
 
         Assert.Equal(ClipRequestWire.ClipsOff, Assert.Single(_uploader.Answers));
+        Assert.Equal("Clips is off", Assert.Single(_uploader.Reasons));
         Assert.Empty(_uploader.Uploads);
     }
 
@@ -159,7 +164,21 @@ public sealed class ClipSenderTests : IDisposable
         await Sender().Ask(_pairing, Request());
 
         Assert.Equal(ClipRequestWire.NotRecording, Assert.Single(_uploader.Answers));
+        Assert.Equal("Clips was not recording", Assert.Single(_uploader.Reasons));
         Assert.Empty(_uploader.Uploads);
+    }
+
+    [Fact]
+    public async Task NotRecordingCarriesTheRecordersOwnReason()
+    {
+        _source.Recording = false;
+        _source.Why = "VRChat is minimised";
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.Equal(ClipRequestWire.NotRecording, Assert.Single(_uploader.Answers));
+        Assert.Equal("VRChat is minimised", Assert.Single(_uploader.Reasons));
+        Assert.EndsWith("but none was sent: VRChat is minimised.", Assert.Single(_notes));
     }
 
     [Fact]
@@ -171,7 +190,20 @@ public sealed class ClipSenderTests : IDisposable
         await Sender().Ask(_pairing, Request());
 
         Assert.Equal(ClipRequestWire.NotRecording, Assert.Single(_uploader.Answers));
+        Assert.Equal("The action was after the recording ended", Assert.Single(_uploader.Reasons));
         Assert.Equal(0, _source.Copies);
+    }
+
+    [Fact]
+    public async Task AnActionFromBeforeTheRecordingBeganSaysSo()
+    {
+        _source.Live.Clear();
+        _source.Live.Add(new RecordingSpan("late", Action + TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5)));
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.Equal(ClipRequestWire.NotRecording, Assert.Single(_uploader.Answers));
+        Assert.Equal("The action was before the recording began", Assert.Single(_uploader.Reasons));
     }
 
     [Fact]
@@ -183,7 +215,7 @@ public sealed class ClipSenderTests : IDisposable
         await Sender().Ask(_pairing, Request());
 
         Assert.Equal(ClipRequestWire.NotRecording, Assert.Single(_uploader.Answers));
-        Assert.EndsWith("but none was sent: the action was not in the recording.", Assert.Single(_notes));
+        Assert.EndsWith("but none was sent: The action was after the recording ended.", Assert.Single(_notes));
         Assert.Empty(_uploader.Uploads);
         Assert.Equal(1, _source.Copies);
         Assert.Equal(0, _cutter.Calls);
@@ -246,6 +278,7 @@ public sealed class ClipSenderTests : IDisposable
         await Sender().Ask(_pairing, Request());
 
         Assert.Equal([ClipRequestWire.NotRecording, ClipRequestWire.ClipsOff], _uploader.Answers);
+        Assert.Equal(["Clips was not recording", "Clips was not recording"], _uploader.Reasons);
         Assert.Single(_notes);
     }
 
@@ -300,7 +333,28 @@ public sealed class ClipSenderTests : IDisposable
         await Sender().Ask(_pairing, Request());
 
         Assert.Equal(ClipRequestWire.CouldNotCut, Assert.Single(_uploader.Answers));
+        Assert.Equal("It did not fit, and the whole recording is too big to send", Assert.Single(_uploader.Reasons));
         Assert.Empty(_uploader.Uploads);
+    }
+
+    [Fact]
+    public async Task ACutThatTakesLongerThanTheLimitIsAnsweredCouldNotCut_AndTheNextClipIsNotHeldUp()
+    {
+        _cutLimit = TimeSpan.FromMilliseconds(100);
+        _cutter.Hang = true;
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.Equal(ClipRequestWire.CouldNotCut, Assert.Single(_uploader.Answers));
+        Assert.Equal("The cut took too long", Assert.Single(_uploader.Reasons));
+        Assert.Empty(_uploader.Uploads);
+
+        _cutter.Hang = false;
+        _cutter.Results.Enqueue(CutOf(300));
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.Equal(300, Assert.Single(_uploader.Uploads).Bytes);
     }
 
     [Fact]
@@ -327,6 +381,7 @@ public sealed class ClipSenderTests : IDisposable
         await Sender().Ask(_pairing, Request());
 
         Assert.Equal(ClipRequestWire.CouldNotCut, Assert.Single(_uploader.Answers));
+        Assert.Equal("The recording could not be taken out of the recorder", Assert.Single(_uploader.Reasons));
         Assert.Equal(2, _source.Copies);
     }
 
@@ -335,10 +390,48 @@ public sealed class ClipSenderTests : IDisposable
     {
         _cutter.Results.Enqueue(CutOf(300));
         _uploader.UploadResult = ClipUploadResult.Failed;
+        _uploader.FailureDetail = "HTTP 502 Bad Gateway";
 
         await Sender().Ask(_pairing, Request());
 
         Assert.Equal(ClipRequestWire.UploadFailed, Assert.Single(_uploader.Answers));
+        Assert.Equal("HTTP 502 Bad Gateway", Assert.Single(_uploader.Reasons));
+    }
+
+    [Fact]
+    public async Task AnUploadThatFailedWithNoDetailStillGivesAReason()
+    {
+        _cutter.Results.Enqueue(CutOf(300));
+        _uploader.UploadResult = ClipUploadResult.Failed;
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.Equal("It could not be sent", Assert.Single(_uploader.Reasons));
+    }
+
+    [Fact]
+    public async Task AnUploadCutOffBecauseTheRequestClosedIsNoted()
+    {
+        _cutter.Results.Enqueue(CutOf(300));
+        _uploader.UploadThrows = new OperationCanceledException();
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.Empty(_uploader.Answers);
+        Assert.EndsWith("but the request closed while it was being sent.", Assert.Single(_notes));
+    }
+
+    [Fact]
+    public async Task SomethingUnexpectedIsNotedAndAnsweredCouldNotCut()
+    {
+        _cutter.Results.Enqueue(CutOf(300));
+        _uploader.UploadThrows = new InvalidOperationException("boom");
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.Equal(ClipRequestWire.CouldNotCut, Assert.Single(_uploader.Answers));
+        Assert.Equal("The companion hit an unexpected error", Assert.Single(_uploader.Reasons));
+        Assert.Contains("something went wrong", Assert.Single(_notes));
     }
 
     [Fact]
@@ -417,7 +510,11 @@ public sealed class ClipSenderTests : IDisposable
         public int Copies { get; private set; }
         public List<RecordingSpan> Live { get; } = [];
 
+        /// <summary>What the recorder says is wrong while it is not recording.</summary>
+        public string? Why { get; set; }
+
         public bool IsRecording => Recording;
+        public string? WhyNotRecording => Recording ? null : Why;
         public long BitsPerSecond { get; set; } = 1_820_000;
         public IReadOnlyList<RecordingSpan> Spans() => Live.ToList();
 
@@ -442,11 +539,17 @@ public sealed class ClipSenderTests : IDisposable
         public int Calls { get; private set; }
         public List<TimeSpan> Starts { get; } = [];
 
+        /// <summary>A cut that never finishes by itself, so only its token ends it.</summary>
+        public bool Hang { get; set; }
+
         public async Task<ClipCut> CutAsync(
             string sourcePath, TimeSpan start, TimeSpan end, long maxBytes, string destinationPath, CancellationToken ct)
         {
             Calls++;
             Starts.Add(start);
+            if (Hang)
+                await Task.Delay(Timeout.Infinite, ct);
+
             var result = Results.Count > 0 ? Results.Dequeue() : Default;
             if (result.Succeeded)
                 await File.WriteAllBytesAsync(destinationPath, new byte[result.Bytes], ct);
@@ -459,6 +562,14 @@ public sealed class ClipSenderTests : IDisposable
     {
         public List<(Guid Id, long Bytes)> Uploads { get; } = [];
         public List<string> Answers { get; } = [];
+        public List<string?> Reasons { get; } = [];
+
+        /// <summary>What a failed upload says went wrong.</summary>
+        public string? FailureDetail { get; set; }
+
+        /// <summary>Thrown by an upload, as a cut-off or a bug would.</summary>
+        public Exception? UploadThrows { get; set; }
+
         public ClipUploadResult UploadResult { get; set; } = ClipUploadResult.Accepted;
         public ClipUploadResult AnswerResult { get; set; } = ClipUploadResult.Accepted;
 
@@ -468,15 +579,24 @@ public sealed class ClipSenderTests : IDisposable
         /// <summary>Run as a word is refused, such as moving the clock on.</summary>
         public Action? OnRefused { get; set; }
 
-        public Task<ClipUploadResult> UploadAsync(ServerPairing pairing, Guid requestId, string path, CancellationToken ct)
+        public Task<ClipUploadResult> UploadAsync(
+            ServerPairing pairing, Guid requestId, string path, CancellationToken ct, Action<string>? failed = null)
         {
             Uploads.Add((requestId, new FileInfo(path).Length));
+            if (UploadThrows is not null)
+                throw UploadThrows;
+
+            if (UploadResult is ClipUploadResult.Failed && FailureDetail is not null)
+                failed?.Invoke(FailureDetail);
+
             return Task.FromResult(UploadResult);
         }
 
-        public Task<ClipUploadResult> AnswerAsync(ServerPairing pairing, Guid requestId, string outcome, CancellationToken ct)
+        public Task<ClipUploadResult> AnswerAsync(
+            ServerPairing pairing, Guid requestId, string outcome, string? reason, CancellationToken ct)
         {
             Answers.Add(outcome);
+            Reasons.Add(reason);
             if (!Refused.Contains(outcome))
                 return Task.FromResult(AnswerResult);
 
