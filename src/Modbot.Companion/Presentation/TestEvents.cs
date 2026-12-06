@@ -1,6 +1,7 @@
 using Modbot.Companion.Instances;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.Sounds;
+using Modbot.Companion.Updating;
 using Modbot.Core.Time;
 using Modbot.Core.Users;
 using Modbot.Shared.HeadsUps;
@@ -23,6 +24,9 @@ public enum TestEventKind
     Message,
     AskForHelp,
     UpdateReady,
+    UpdateFailed,
+    UpdateDidNotStart,
+    UpdateGoBackFailed,
 }
 
 /// <summary>One test event, as the Debug page's card reads.</summary>
@@ -80,6 +84,9 @@ public sealed class TestEvents
     /// <summary>The version a test update card names.</summary>
     public const string TestUpdateVersion = "9.9.9-test";
 
+    /// <summary>The version the running copy is said to be on, in a test update failure.</summary>
+    public const string TestRunningVersion = "9.9.8-test";
+
     /// <summary>Whether a pop-up is the test update card: the update card, naming <see cref="TestUpdateVersion"/>.</summary>
     public static bool IsTestUpdateCard(PopUp card)
     {
@@ -99,6 +106,8 @@ public sealed class TestEvents
     private readonly Func<LiveEvent, bool>? _live;
     private readonly Action<FlaggedJoinAlert>? _alertShown;
     private readonly Action<string>? _updateReady;
+    private readonly Action<UpdateTrouble?>? _updateFailed;
+    private bool _troubleUp;
     private readonly Dictionary<string, PersonInfo> _people = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
     private int _sent;
@@ -113,6 +122,10 @@ public sealed class TestEvents
     /// </param>
     /// <param name="alertShown">The sound and voice for a flagged join, when the overlay's loop did not take it.</param>
     /// <param name="updateReady">Puts up the update card with a made-up version, apart from the updater's own state.</param>
+    /// <param name="updateFailed">
+    /// Puts up a made-up failed update, in the sidebar and the pop-up; given null it takes the made-up
+    /// one away again, which happens when the next test event of any other kind is sent.
+    /// </param>
     public TestEvents(
         bool debugMode,
         IModbotClock clock,
@@ -121,7 +134,8 @@ public sealed class TestEvents
         Func<InstanceLocation?> here,
         Func<LiveEvent, bool>? live = null,
         Action<FlaggedJoinAlert>? alertShown = null,
-        Action<string>? updateReady = null)
+        Action<string>? updateReady = null,
+        Action<UpdateTrouble?>? updateFailed = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(notices);
@@ -135,6 +149,7 @@ public sealed class TestEvents
         _live = live;
         _alertShown = alertShown;
         _updateReady = updateReady;
+        _updateFailed = updateFailed;
     }
 
     /// <summary>Whether sending does anything: only with a Debug page.</summary>
@@ -188,6 +203,12 @@ public sealed class TestEvents
         lock (_gate)
             _people[subject] = info;
 
+        if (_troubleUp && test.Kind is not (TestEventKind.UpdateFailed or TestEventKind.UpdateDidNotStart or TestEventKind.UpdateGoBackFailed))
+        {
+            _troubleUp = false;
+            _updateFailed?.Invoke(null);
+        }
+
         switch (test.Kind)
         {
             case TestEventKind.Joined:
@@ -235,9 +256,28 @@ public sealed class TestEvents
             case TestEventKind.UpdateReady:
                 _updateReady?.Invoke(TestUpdateVersion);
                 break;
+
+            case TestEventKind.UpdateFailed:
+                UpdateTroubleOf(UpdateTroubleKind.InstallFailed);
+                break;
+
+            case TestEventKind.UpdateDidNotStart:
+                UpdateTroubleOf(UpdateTroubleKind.DidNotStart);
+                break;
+
+            case TestEventKind.UpdateGoBackFailed:
+                UpdateTroubleOf(UpdateTroubleKind.GoBackFailed);
+                break;
         }
 
         return true;
+    }
+
+    /// <summary>A made-up failed update of one kind, marked as made up so no button of it starts a real install.</summary>
+    private void UpdateTroubleOf(UpdateTroubleKind kind)
+    {
+        _troubleUp = true;
+        _updateFailed?.Invoke(new UpdateTrouble(kind, TestUpdateVersion, TestRunningVersion) { IsTest = true });
     }
 
     /// <summary>

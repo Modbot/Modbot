@@ -302,4 +302,96 @@ public class UpdatePromptTests
 
         Assert.NotNull(rig.Card);
     }
+
+    [Fact]
+    public void AFailedUpdateLinePutsUpAProblemCardWithNoButtons()
+    {
+        var rig = new Rig();
+
+        rig.Prompt.TellFailed("Update 2026.9.3 failed, still on 2026.9.2");
+
+        var card = rig.Card!;
+        Assert.Equal(UpdatePrompt.FailedCardId, card.Id);
+        Assert.Equal("Update 2026.9.3 failed, still on 2026.9.2", card.Body);
+        Assert.Equal(PopUpTone.Problem, card.Tone);
+        Assert.Null(card.Ask);
+    }
+
+    [Fact]
+    public void NoFailedLineAsksNothing()
+    {
+        var rig = new Rig();
+
+        rig.Prompt.TellFailed(null);
+        rig.Prompt.TellFailed("");
+
+        Assert.Null(rig.Card);
+    }
+
+    [Fact]
+    public void ALineThatStaysIsToldOnceNotEveryTick()
+    {
+        var rig = new Rig();
+        rig.Prompt.TellFailed("2026.9.3 did not start properly");
+        rig.PopUps.Clear(UpdatePrompt.FailedCardId);
+
+        rig.Prompt.TellFailed("2026.9.3 did not start properly");
+
+        Assert.Null(rig.Card);
+    }
+
+    [Fact]
+    public void ADifferentLineIsToldAgainAndSoIsTheSameOneAfterNoLine()
+    {
+        var rig = new Rig();
+        rig.Prompt.TellFailed("2026.9.3 did not start properly");
+        rig.PopUps.Clear(UpdatePrompt.FailedCardId);
+
+        rig.Prompt.TellFailed("Could not go back to 2026.9.2");
+        Assert.Equal("Could not go back to 2026.9.2", rig.Card!.Body);
+        rig.PopUps.Clear(UpdatePrompt.FailedCardId);
+
+        rig.Prompt.TellFailed(null);
+        rig.Prompt.TellFailed("Could not go back to 2026.9.2");
+
+        Assert.NotNull(rig.Card);
+    }
+
+    [Fact]
+    public void ShowFailedPutsTheCardUpEvenForALineAlreadyTold()
+    {
+        var rig = new Rig();
+        rig.Prompt.ShowFailed("Update 9.9.9-test failed, still on 9.9.8-test");
+        rig.PopUps.Clear(UpdatePrompt.FailedCardId);
+
+        rig.Prompt.ShowFailed("Update 9.9.9-test failed, still on 9.9.8-test");
+
+        Assert.NotNull(rig.Card);
+    }
+
+    [Fact]
+    public void ALineShownByTheTestIsNotToldAgainByTheTick()
+    {
+        var rig = new Rig();
+        rig.Prompt.ShowFailed("Update 9.9.9-test failed, still on 9.9.8-test");
+        rig.PopUps.Clear(UpdatePrompt.FailedCardId);
+
+        rig.Prompt.TellFailed("Update 9.9.9-test failed, still on 9.9.8-test");
+
+        Assert.Null(rig.Card);
+    }
+
+    [Fact]
+    public void TheFailedCardAndTheReadyQuestionAreTwoCardsAndEachKeepsItsOwnWay()
+    {
+        var rig = new Rig();
+        rig.Prompt.Tick("2026.10.3");
+        rig.Prompt.TellFailed("Could not go back to 2026.9.2");
+
+        var cards = rig.PopUps.Current();
+
+        Assert.Equal(2, cards.Count);
+        Assert.NotNull(cards.Single(c => c.Id == UpdatePrompt.CardId).Ask);
+        Assert.Null(cards.Single(c => c.Id == UpdatePrompt.FailedCardId).Ask);
+    }
 }

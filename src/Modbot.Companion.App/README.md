@@ -47,7 +47,7 @@ client starts.
 | Setting | Where | What it does |
 |---|---|---|
 | `ModbotRelease` | MSBuild (`-p:ModbotRelease=2026.9.0`) | The release version stamped on the client, `YYYY.M.PATCH`, or `YYYY.M.PATCH-preview.N` for a preview. The client release workflow sets it. |
-| `ModbotUpdateFeed` | MSBuild (`-p:ModbotUpdateFeed=…`) | Where an installed copy asks what the newest version is. Modbot Cloud by default; see `Updates.cs`. |
+| `ModbotUpdateFeed` | MSBuild (`-p:ModbotUpdateFeed=…`) | Where an installed copy asks what the newest version is. Modbot Cloud by default; see `Updates.cs`. The client also writes `update-record.json` (version names and a date) in its data folder, and **Go back** makes one extra request to GitHub releases. |
 
 ## Try a change on your own PC
 

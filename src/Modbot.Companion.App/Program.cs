@@ -18,6 +18,7 @@ using Modbot.Companion.Startup;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.TestRemote;
 using Modbot.Companion.Time;
+using Modbot.Companion.Updating;
 using Modbot.Companion.Voice;
 using Modbot.Companion.App.Voice;
 using Modbot.Core;
@@ -41,9 +42,10 @@ namespace Modbot.Companion.App;
 /// shared, and never writes to them. Anybody suspicious can open the same file in Notepad and see
 /// exactly what Modbot is looking at.</para>
 /// <para><strong>What it writes to your disk.</strong> Its own folder under your user profile,
-/// holding three things: which servers you paired with and their tokens (the tokens encrypted to
-/// your Windows account), observations queued to send, and the plain-English record of what has
-/// been sent — and, once you turn the voice on, the downloaded voice under <c>voices</c>; once
+/// holding four things: which servers you paired with and their tokens (the tokens encrypted to
+/// your Windows account), observations queued to send, the plain-English record of what has
+/// been sent, and <c>update-record.json</c> — only version names and a date, written before an
+/// update installs so a failed one can be told apart (see <c>Updates.cs</c>) — and, once you turn the voice on, the downloaded voice under <c>voices</c>; once
 /// you turn Clips on, two rolling recordings — VRChat's window and VRChat's sound — under
 /// <c>clips</c> that are deleted as they are replaced and when recording stops; and, once you turn
 /// Listening on, the small phrase model under <c>phrases</c>. No sound from your microphone is ever
@@ -184,6 +186,9 @@ internal sealed class ModbotCompanionApp : Application
     /// <summary>Where this copy keeps everything, and whether it is a test copy. Set by <c>Main</c>.</summary>
     internal static DataFolder Data { get; set; } = new(
         DataFolder.Real(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)), IsTestCopy: false);
+
+    /// <summary>What the update record said at this start. Set by <c>Main</c>, read once the host is up.</summary>
+    internal static UpdateVerdict StartVerdict { get; set; } = UpdateVerdict.Nothing;
 
     /// <summary>
     /// Avalonia draws a templated control -- a text box, a button, a check box -- only through a
@@ -481,6 +486,12 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// </summary>
     private CancellationTokenSource _testRunStop = new();
     private Updates? _updates;
+
+    /// <summary>
+    /// Fires once a minute after start: the version has run that long, which is what makes an
+    /// update count as working. Not started in a test copy or in a safe start.
+    /// </summary>
+    private readonly DispatcherTimer _healthMark = new() { Interval = TimeSpan.FromSeconds(60) };
     private CloudCredits? _credits;
     private CloudEventBackup? _cloudBackup;
     private VoiceHost? _voice;
@@ -634,6 +645,13 @@ internal sealed partial class CompanionHost : IOverlayListener
                 DpapiPairingStore.DefaultPath(_directory),
                 log: note => Log.Information("{Note}", note)));
 
+        // What the update record said before the window opened: a failed update to show, a version
+        // to go back to, and whether two starts in a row did not last.
+        var verdict = ModbotCompanionApp.StartVerdict;
+        _state.UpdateTrouble = verdict.Trouble;
+        _state.GoBackTo = verdict.GoBackTo;
+        _state.SafeStart = verdict.SafeStart;
+
         // MODBOT_DEBUG_MODE=1 keeps the Debug page on (the overlay's picture in a window, sample
         // screens to pin into it), which the Settings page's Debug page switch otherwise turns on
         // and off. Read once, at start, like the other environment switches, and it alone opens
@@ -703,7 +721,8 @@ internal sealed partial class CompanionHost : IOverlayListener
 
         StartCloudBackup(_directory);
         StartCredits(_directory);
-        StartVoice();
+        if (!_state.SafeStart)
+            StartVoice();
         StartEngine();
 
         // A pairing whose token will not decrypt is shown by name rather than retried or hidden.
@@ -743,15 +762,22 @@ internal sealed partial class CompanionHost : IOverlayListener
         _desktopSwitch = new OverlaySwitch(StartDesktopOverlay, StopDesktopOverlay, _state.Settings.DesktopOverlay.On);
         _desktopNotifySwitch = new OverlaySwitch(
             StartDesktopNotifyOverlay, StopDesktopNotifyOverlay, _state.Settings.DesktopNotifyOverlay.On);
-        _overlaySwitch.StartIfOn();
-        _notifySwitch.StartIfOn();
-        _desktopSwitch.StartIfOn();
-        _desktopNotifySwitch.StartIfOn();
-        StartDashboard();
+        if (!_state.SafeStart)
+        {
+            _overlaySwitch.StartIfOn();
+            _notifySwitch.StartIfOn();
+            _desktopSwitch.StartIfOn();
+            _desktopNotifySwitch.StartIfOn();
+        }
+
+        // The window only on a safe start: no tab in SteamVR either.
+        if (!_state.SafeStart)
+            StartDashboard();
 
         // Only in a test copy started in debug mode; anywhere else nothing listens.
         StartTestRemote();
-        StartTalk();
+        if (!_state.SafeStart)
+            StartTalk();
 
         InstallTray();
         ListenForLinks();
@@ -762,6 +788,14 @@ internal sealed partial class CompanionHost : IOverlayListener
         _refresh.Start();
         _listeningLevel.Tick += (_, _) => CrashGuard.Run("showing the microphone level", ShowListeningLevel);
         Render();
+
+        // A minute with the window open is what makes a new version count as working. Runs even
+        // when update checks are off, because a version that was installed earlier needs it too.
+        if (!_data.IsTestCopy && !_state.SafeStart)
+        {
+            _healthMark.Tick += (_, _) => CrashGuard.Run("marking this version as working", MarkRunning);
+            _healthMark.Start();
+        }
 
         // Started by a browser link: the whole reason this process exists is to pair, so do that
         // now, in front of the moderator, rather than sitting in the tray waiting to be found.
@@ -1058,7 +1092,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// </remarks>
     private void ApplyClips()
     {
-        if (_state is null)
+        if (_state is null || _state.SafeStart)
             return;
 
         // A recorder whose thread died — no encoder, a monitor unplugged mid-session — has said so
@@ -1441,7 +1475,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// </remarks>
     private void ApplyListening()
     {
-        if (_state is null)
+        if (_state is null || _state.SafeStart)
             return;
 
         var settings = _state.Settings.Listening;
@@ -4250,6 +4284,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 // the wait ran out, still has them written onto it if they come while it is up.
                 _notices?.TellWaiting();
                 _updatePrompt?.Tick(_state?.UpdateReady);
+                _updatePrompt?.TellFailed(_state?.UpdateTrouble?.Line);
                 var overlay = _overlay;
                 EventNotifier.AddInfo(_popUps, (subjectId, instance) => overlay.InfoOf(subjectId, instance));
                 ShowPopUps();
@@ -4391,6 +4426,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         StopInputLoop();
         _voiceLoop.Stop();
         _updates?.Stop();
+        _healthMark.Stop();
         _inboxStop.Cancel();
         _backupStop.Cancel();
         _testRunStop.Cancel();
@@ -4496,8 +4532,58 @@ internal sealed partial class CompanionHost : IOverlayListener
             return;
         }
 
-        _updates = new Updates(_state);
+        _updates = new Updates(_state, UpdateRecordFile.In(_directory));
         _state.CanCheckForUpdates = _updates.Start();
+    }
+
+    /// <summary>
+    /// The version has run for a minute with its window open: the update record says it works, the
+    /// failed-update line goes, and Go back is offered for 14 days.
+    /// </summary>
+    private void MarkRunning()
+    {
+        _healthMark.Stop();
+        if (_state is null)
+            return;
+
+        var record = Updates.ConfirmRunning(UpdateRecordFile.In(_directory), _clock);
+        if (record is null)
+            return;
+
+        if (_state.UpdateTrouble is not { IsTest: true })
+            _state.UpdateTrouble = null;
+
+        _state.GoBackTo = UpdateDecision.GoBackOffer(record, _clock.UtcNow);
+    }
+
+    /// <summary>
+    /// The sidebar's Try again: downloads the update that did not install once more, or after a
+    /// go-back that failed goes back again, and restarts to install it.
+    /// </summary>
+    /// <returns>True once the restart is on its way.</returns>
+    private async Task<bool> TryUpdateAgainAsync()
+    {
+        if (_data.IsTestCopy || _state?.UpdateTrouble is not { IsTest: false } trouble)
+            return false;
+
+        _updates ??= new Updates(_state, UpdateRecordFile.In(_directory));
+
+        var downloaded = trouble.Kind == UpdateTroubleKind.GoBackFailed
+            ? await _updates.GoBackAsync(trouble.Version)
+            : await _updates.TryAgainAsync();
+
+        return downloaded && await RestartAsync();
+    }
+
+    /// <summary>The sidebar's Go back: downloads the earlier version and restarts to install it.</summary>
+    /// <returns>True once the restart is on its way.</returns>
+    private async Task<bool> GoBackAsync()
+    {
+        if (_data.IsTestCopy || _state?.UpdateTrouble is { IsTest: true } || _state?.GoBackTo is not { } version)
+            return false;
+
+        _updates ??= new Updates(_state, UpdateRecordFile.In(_directory));
+        return await _updates.GoBackAsync(version) && await RestartAsync();
     }
 
     /// <summary>
@@ -4656,6 +4742,8 @@ internal sealed partial class CompanionHost : IOverlayListener
                 Quit = QuitNow,
                 RestartAsync = RestartAsync,
                 CheckForUpdatesAsync = () => _updates?.CheckNowAsync() ?? Task.FromResult(UpdateCheckOutcome.CannotCheck),
+                TryUpdateAgainAsync = TryUpdateAgainAsync,
+                GoBackAsync = GoBackAsync,
                 SetDesktopOverlay = SetDesktopOverlay,
                 ShowDesktopOverlay = ShowDesktopOverlay,
                 SetNotifyOverlay = SetNotifyOverlay,
@@ -5028,7 +5116,22 @@ internal sealed partial class CompanionHost : IOverlayListener
             () => _overlay?.ShownInstance ?? CurrentInstance,
             live => _overlay?.TakeTestEvent(live) == true,
             alert => ((IOverlayListener)this).AlertShown(alert),
-            version => _updatePrompt?.ShowTest(version));
+            version => _updatePrompt?.ShowTest(version),
+            ShowTestUpdateTrouble);
+    }
+
+    /// <summary>
+    /// The Debug page's made-up failed update: the red line and buttons in the sidebar and the
+    /// pop-up, or null to take them away. A real failure that is up is never replaced or cleared.
+    /// </summary>
+    private void ShowTestUpdateTrouble(UpdateTrouble? trouble)
+    {
+        if (_state is not { } state || state.UpdateTrouble is { IsTest: false })
+            return;
+
+        state.UpdateTrouble = trouble;
+        if (trouble is not null)
+            _updatePrompt?.ShowFailed(trouble.Line);
     }
 
     /// <summary>What the Debug page needs besides its row in the window, when it is switched on mid-run.</summary>
@@ -5061,6 +5164,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _testRunStop.Cancel();
         _testRunStop = new CancellationTokenSource();
         _testEvents = null;
+        ShowTestUpdateTrouble(null);
 
         _preview?.Close();
         _escapeBubble?.Close();
@@ -5346,7 +5450,7 @@ internal static class Program
         // and a second copy started by a browser link never swaps the files under the first. A test
         // copy installs nothing.
         if (!data.IsTestCopy)
-            Updates.InstallDownloadedUpdate(args);
+            ModbotCompanionApp.StartVerdict = Updates.InstallDownloadedUpdate(args, UpdateRecordFile.In(data.Path), new SystemModbotClock());
 
         ModbotCompanionApp.StartupMessage = link;
         ModbotCompanionApp.StartHidden = startHidden && link is null;
@@ -5357,6 +5461,10 @@ internal static class Program
                 .UsePlatformDetect()
                 .ConfigureFonts(Brand.RegisterFonts)
                 .StartWithClassicDesktopLifetime(args);
+
+            // Quit on purpose: a version opened and closed again within the minute did not fail to start.
+            if (!data.IsTestCopy)
+                Updates.AfterCleanExit(UpdateRecordFile.In(data.Path));
         }
         catch (Exception ex)
         {

@@ -9,6 +9,7 @@ using Modbot.Companion.Pipeline;
 using Modbot.Companion.Sounds;
 using Modbot.Companion.Startup;
 using Modbot.Companion.Talk;
+using Modbot.Companion.Updating;
 using Modbot.Companion.Voice;
 using Modbot.Core.Time;
 
@@ -243,6 +244,15 @@ public sealed record CompanionAppSnapshot(
 
     /// <summary>Whether this copy looks for updates, so the sidebar can offer a check now.</summary>
     public bool CanCheckForUpdates { get; init; }
+
+    /// <summary>An update that failed, for the sidebar's foot and the pop-up, or null.</summary>
+    public UpdateTrouble? UpdateTrouble { get; init; }
+
+    /// <summary>The version the sidebar offers to go back to, or null.</summary>
+    public string? GoBackTo { get; init; }
+
+    /// <summary>True when this start skipped the overlay, recorder and speech after two starts that did not last.</summary>
+    public bool SafeStart { get; init; }
 
     /// <summary>Whether the window's X hides it to the tray, for the Settings page's Close to tray box and the Quit button.</summary>
     public bool CloseToTray { get; init; } = true;
@@ -548,6 +558,22 @@ public sealed class CompanionAppState
     /// </summary>
     public bool CanCheckForUpdates { get; set; }
 
+    /// <summary>
+    /// An update that did not install, a version that did not start properly or a go-back that
+    /// failed, or null. Set from the update record at start; cleared once the running version has
+    /// run for a minute.
+    /// </summary>
+    public UpdateTrouble? UpdateTrouble { get; set; }
+
+    /// <summary>The older version the sidebar offers to go back to, or null.</summary>
+    public string? GoBackTo { get; set; }
+
+    /// <summary>
+    /// True when the last two starts of this version did not last, so this start opened only the
+    /// window: no overlay, no recorder, no speech.
+    /// </summary>
+    public bool SafeStart { get; set; }
+
     public CompanionAppSnapshot Snapshot()
     {
         var logStatus = LogHealth.Evaluate(_clock.UtcNow, LogSilenceThreshold);
@@ -583,6 +609,9 @@ public sealed class CompanionAppState
             UpdateFound = UpdateFound,
             UpdateReady = UpdateReady,
             CanCheckForUpdates = CanCheckForUpdates,
+            UpdateTrouble = UpdateTrouble,
+            GoBackTo = GoBackTo,
+            SafeStart = SafeStart,
             CloseToTray = Settings.CloseToTray,
             DebugPage = DebugPageOn,
             OverlayEditMode = Settings.OverlayEditMode,
