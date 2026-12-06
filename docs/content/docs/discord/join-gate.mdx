@@ -139,8 +139,8 @@ captcha again**: it is a step of every time through the gate.
 If Cloudflare cannot be reached or refuses your secret key, nobody can pass by themselves, and the page
 says "The captcha check is not working." **Time at the gate does not count** while the check is failing
 or is not set up, so nobody is removed because of it. A failure is forgotten when a later check works,
-when you save the captcha's settings, or after an hour if nobody tries again; a refused secret key
-stays until it is fixed and a check works, or you save new keys.
+when you change the Captcha switch or the keys, or after an hour if nobody tries again; a refused
+secret key stays until a check works, or you change the keys.
 
 **Health** shows it under **Join gate** as **captcha not set up** or **captcha check failing**, while the
 gate is **On** and asks for the captcha.
@@ -293,5 +293,5 @@ widget's answer and your secret key to check it, and nothing about the person.
 | **Link VRChat account** cannot be turned on | Set up [account linking](/discord/account-linking) first. |
 | **Captcha** cannot be saved | Save a **Public address** under **Settings → Server**, and both Turnstile keys. |
 | The captcha page does not show a widget | List your Modbot's hostname under **Hostname management** on the Turnstile widget in Cloudflare, and check the site key. |
-| **Health** says **captcha check failing** | Check the secret key matches the widget, and that your server can reach Cloudflare. Saving the card clears the failure so the next try shows whether it is fixed. |
+| **Health** says **captcha check failing** | Check the secret key matches the widget, and that your server can reach Cloudflare. Changing the keys clears the failure so the next try shows whether it is fixed. |
 | New members are not seen | Turn on the **Server Members Intent** (see [Intents the bot asks for](/discord/bot-setup#intents-the-bot-asks-for)). |
