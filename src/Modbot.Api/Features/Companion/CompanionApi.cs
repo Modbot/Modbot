@@ -15,6 +15,7 @@ using Modbot.Api.Features.Companion.HeadsUps;
 using Modbot.Api.Features.Companion.Live;
 using Modbot.Api.Features.Companion.Pair;
 using Modbot.Api.Features.Companion.PairingCodes;
+using Modbot.Api.Features.Companion.Standing;
 using Modbot.Api.Features.Events;
 using Modbot.Api.Features.Feedback;
 using Modbot.Api.Features.Live.Stream;
@@ -288,8 +289,8 @@ public static class CompanionApi
                 "The same events as the WebSocket, for the same `instanceId` and optional `worldId`: "
                 + "those after `after`, at once when there are any, "
                 + "otherwise after waiting up to `wait` seconds for one. Send the returned `cursor` "
-                + "back as `after`. `clipsOn`, `clipsRecording`, `clipsMinutes`, `clipsSendForActions` and `clipsDiscordSound` "
-                + "tell the server the device's Clips settings, the first four or none; a missing `clipsDiscordSound` counts as off.")
+                + "back as `after`. `clipsOn`, `clipsRecording`, `clipsMinutes`, `clipsSendForActions`, `clipsDiscordSound` and `clipsTestClip` "
+                + "tell the server the device's Clips settings, the first four or none; a missing `clipsDiscordSound` or `clipsTestClip` counts as off.")
             .Produces<LivePollResponse>()
             .Produces<CompanionError>(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status429TooManyRequests)
@@ -426,6 +427,20 @@ public static class CompanionApi
             .Produces<CompanionError>(StatusCodes.Status400BadRequest)
             .Produces<CompanionError>(StatusCodes.Status401Unauthorized)
             .Produces<CompanionError>(StatusCodes.Status403Forbidden)
+            .AllowAnonymous();
+
+        // Where you stand: the website's ticks and crosses for the automatic roles, each cross with the
+        // press that fixes it, and the roles Modbot took in the last few minutes.
+        companion.MapGet("/standing", CompanionStandingEndpoints.ReadAsync)
+            .WithName("GetClientStanding")
+            .WithSummary("Where the owner stands on the automatic roles")
+            .WithDescription(
+                "The rules that apply to the device's owner, each condition with whether it is met, "
+                + "the numbers behind it and, for a cross a press fixes, what to press (`fix`, and "
+                + "`fixKey` for the companion window). `taken` lists the roles Modbot took from the "
+                + "owner in the last ten minutes, newest first. Both are empty when nothing applies.")
+            .Produces<Modbot.Shared.Standing.Standing>()
+            .Produces<CompanionError>(StatusCodes.Status401Unauthorized)
             .AllowAnonymous();
 
         // Mark avatar on the person card: the avatar a person was last seen wearing goes on the

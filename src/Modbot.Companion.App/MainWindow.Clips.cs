@@ -41,6 +41,7 @@ public sealed partial class MainWindow
     // Made in SetUpClips: it needs the window, which a field cannot name yet.
     private FolderField _clipsFolder = null!;
     private readonly Button _clipsSave = ClipsSaveButton();
+    private readonly Button _clipsTest = Ui.Button("Test clip");
     private readonly Border _clipsPill = new() { VerticalAlignment = VerticalAlignment.Center };
     // The switch names what it does, sound included. A moderator turning this on is turning on a
     // recording of what people say in the instance, and finding that out afterwards would be the
@@ -116,6 +117,7 @@ public sealed partial class MainWindow
             () => _actions.SetClips(_snapshot.ClipsOrNone.Settings with { Folder = null }));
 
         _clipsSave.Click += (_, _) => _actions.SaveClip();
+        _clipsTest.Click += (_, _) => _actions.TestClip();
 
         _clipsProblem.Foreground = Ui.T.DangerBrush;
     }
@@ -154,6 +156,7 @@ public sealed partial class MainWindow
         _clipsFolder.Show(clips.Settings.Folder, clips.Folder.Path);
 
         _clipsSave.IsEnabled = clips.CanSave;
+        _clipsTest.IsEnabled = clips.CanSave;
         _clipsPill.Child = StatePill(clips.State);
         _clipsLine.Text = Describe(clips);
         _clipsLine.IsVisible = _clipsLine.Text.Length > 0;
@@ -185,7 +188,7 @@ public sealed partial class MainWindow
         {
             _clipsWhat, _clipsDiscordSound, _clipsTellServer, _clipsSendForActions,
             _clipsSaveOnCrash, _clipsSaveOnHelp,
-            _clipsSave, _clipsLine, _clipsProblem,
+            _clipsSave, _clipsTest, _clipsLine, _clipsProblem,
         })
         {
             DetachFromParent(control);
@@ -201,6 +204,7 @@ public sealed partial class MainWindow
             {
                 _clipsWhat,
                 Ui.WithStatus(_clipsSave, _clipsLine),
+                _clipsTest,
                 _clipsDiscordSound,
                 _clipsTellServer,
                 _clipsSendForActions,

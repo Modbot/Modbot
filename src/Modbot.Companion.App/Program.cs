@@ -14,6 +14,7 @@ using Modbot.Companion.Pairing;
 using Modbot.Companion.Pipeline;
 using Modbot.Companion.Presentation;
 using Modbot.Companion.Sounds;
+using Modbot.Companion.Standing;
 using Modbot.Companion.Startup;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.TestRemote;
@@ -382,6 +383,10 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// </summary>
     private ClipLinks? _clipLinks;
     private ClipSender? _clipSender;
+    private ClipTest? _clipTest;
+    private StandingWatcher? _standing;
+    private IReadOnlyList<ServerPairing> _livePairings = [];
+    private readonly CancellationTokenSource _clipTestStop = new();
     private HttpClient? _uploadHttp;
 
     private readonly DispatcherTimer _clipLinkLoop = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -694,8 +699,22 @@ internal sealed partial class CompanionHost : IOverlayListener
             note: text => _journal?.RecordNote("this PC", text),
             folder: Path.Combine(_directory, "clips", "sending"));
         _clipLinks.ClipRequested += (pairing, request) => _ = _clipSender.Ask(pairing, request);
+
+        // The test clip behind "Clips ready": records a few seconds, cuts them and plays them back.
+        // It runs from ApplyClips once the recorder keeps, and tells the server through the settings.
+        _clipTest = new ClipTest(
+            new RecorderClipSource(() => _recorder),
+            new WindowsClipCutter(),
+            new WindowsClipPlayback(),
+            _clock,
+            Path.Combine(_directory, "clips", "testing"));
         _clipLinkLoop.Tick += async (_, _) =>
             await CrashGuard.RunAsync("keeping the clip link", () => _clipLinks.PumpAsync());
+        _clipLinkLoop.Tick += async (_, _) =>
+        {
+            if (_standing is { } standing)
+                await CrashGuard.RunAsync("reading where the owner stands", () => standing.PumpAsync(_livePairings, _clipTestStop.Token));
+        };
         _clipLinkLoop.Start();
         Window.Pictures = new GroupPictures(_http, () =>
         {
@@ -754,6 +773,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             Wanted = kind => _state!.Settings.NotificationFilters.PopUpShows(kind),
         };
         _updatePrompt = new UpdatePrompt(_popUps, _clock, RestartAsync);
+        _standing = new StandingWatcher(new HttpStandingClient(_http), _popUps, _clock);
 
         if (_state.DebugPageOn)
             StartTestEvents();
@@ -1198,15 +1218,22 @@ internal sealed partial class CompanionHost : IOverlayListener
             _recorder?.LastProblem ?? _clipsProblem,
             ScreenRecording.Supported);
 
+        var keeping = ClipRecordingRule.IsKeeping(wanted);
+        if (_clipTest is not null)
+            _ = CrashGuard.RunAsync("testing a clip", () => _clipTest.RunIfDueAsync(keeping, _clipTestStop.Token));
+
         _clipSettingsFeed.Set(new ClipSettingsReport(
-            settings.On, ClipRecordingRule.IsKeeping(wanted), settings.Minutes, settings.SendForActions, settings.DiscordSound));
+            settings.On, keeping, settings.Minutes, settings.SendForActions, settings.DiscordSound,
+            _clipTest?.Passed == true));
 
         // Each live paired server gets its own link the whole time the companion runs, panel or no
         // panel, so the server sees it as open. A clip request on it is acted on only while the
         // switch is on (see ClipSender).
-        _clipLinks?.Want(_state.Connections
+        _livePairings = _state.Connections
             .Where(c => !c.IsPaused && c.State is not (ConnectionState.Stopped or ConnectionState.NeedsRenegotiation))
-            .Select(c => c.Pairing));
+            .Select(c => c.Pairing)
+            .ToList();
+        _clipLinks?.Want(_livePairings);
 
         // What the overlay's Save a clip control shows. Worked out here rather than in the overlay
         // because this is the half that owns the recorder; the panel is only told the answer.
@@ -2739,7 +2766,10 @@ internal sealed partial class CompanionHost : IOverlayListener
             headsUps: new HttpHeadsUpClient(_http!),
 
             // Mark avatar goes out only when it is pressed on a person's card.
-            avatars: new HttpProblemAvatarClient(_http!));
+            avatars: new HttpProblemAvatarClient(_http!),
+
+            // What the Standing tab shows: the last read for that server, or nothing yet.
+            standing: id => _standing?.Latest(id));
 
         // Save a clip on either panel. The loop only says that somebody asked; this half owns the
         // recorder, the folder and the limit on it, so this is where a clip is actually written.
@@ -4479,6 +4509,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _overlayLoop.Stop();
         _clipLinkLoop.Stop();
         _clipLinks?.Dispose();
+        _clipTestStop.Cancel();
         _clipSender?.Dispose();
         _uploadHttp?.Dispose();
         StopInputLoop();
@@ -4810,6 +4841,8 @@ internal sealed partial class CompanionHost : IOverlayListener
                 ChoosePopUpSpot = ChoosePopUpSpot,
                 SetClips = SetClips,
                 SaveClip = SaveClip,
+                StandingFor = id => _standing?.Latest(id),
+                TestClip = () => { if (_clipTest is not null) _ = CrashGuard.RunAsync("testing a clip", () => _clipTest.RunAsync(_clipTestStop.Token)); },
                 SetListening = SetListening,
                 SetTalk = SetTalk,
                 SetTalkRecording = SetTalkRecording,

@@ -46,6 +46,9 @@ public enum OverlayPage
     /// <summary>What the live link has heard here, newest first.</summary>
     Events,
 
+    /// <summary>Where the wearer stands on the automatic roles: a tick or a cross for each condition.</summary>
+    Standing,
+
     /// <summary>One person, opened by tapping their row.</summary>
     Person,
 
@@ -217,7 +220,8 @@ public sealed record OverlayScreen(
     FindBox? Find = null,
     IReadOnlyList<RuleItem>? Rules = null,
     RuleItem? OpenRule = null,
-    string? RulesProblem = null)
+    string? RulesProblem = null,
+    Modbot.Shared.Standing.Standing? Standing = null)
 {
     private static readonly IReadOnlyDictionary<string, DateTimeOffset?> NoArrivals = new Dictionary<string, DateTimeOffset?>();
 
@@ -337,6 +341,7 @@ public sealed record OverlayScreen(
             && PinOwnRow == other.PinOwnRow
             && Cursor == other.Cursor
             && Page == other.Page
+            && SameStanding(Standing, other.Standing)
             && NoKeyboard == other.NoKeyboard
             && CanPlaceHeadsUps == other.CanPlaceHeadsUps
             && CanMarkAvatar == other.CanMarkAvatar
@@ -397,6 +402,22 @@ public sealed record OverlayScreen(
             return true;
 
         return Now.UtcTicks / TimeSpan.TicksPerMinute == other.Now.UtcTicks / TimeSpan.TicksPerMinute;
+    }
+
+    /// <summary>Whether two standing reports would draw the same: the records compare by content, their lists do not.</summary>
+    private static bool SameStanding(Modbot.Shared.Standing.Standing? left, Modbot.Shared.Standing.Standing? right)
+    {
+        if (ReferenceEquals(left, right))
+            return true;
+
+        if (left is null || right is null)
+            return false;
+
+        return left.Rules.Count == right.Rules.Count
+            && left.Rules.Zip(right.Rules).All(pair => pair.First.Name == pair.Second.Name
+                && pair.First.Met == pair.Second.Met
+                && pair.First.Conditions.SequenceEqual(pair.Second.Conditions))
+            && left.Taken.SequenceEqual(right.Taken);
     }
 
     /// <summary>

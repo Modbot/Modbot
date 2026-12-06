@@ -1432,6 +1432,8 @@ public sealed partial class MainWindow : Window
             "General",
             showTitle: false));
 
+        AddStandingSection();
+
         _body.Children.Add(SectionHeading("Clips"));
         _body.Children.Add(Ui.Card(ClipsCard(), "Clips", PillAndSwitch(_clipsPill, _clipsOn)));
 
@@ -1461,6 +1463,7 @@ public sealed partial class MainWindow : Window
         _debugPageBox.IsChecked = _snapshot.DebugPage;
         _debugPageBox.IsEnabled = !_snapshot.DebugMode;
 
+        RefreshStanding();
         RefreshClipControls(_snapshot.ClipsOrNone);
         RefreshListeningControls(_snapshot.ListeningOrNone);
         RefreshTalkControls();
@@ -2009,6 +2012,15 @@ public sealed record MainWindowActions(
     /// nothing at all when nothing is being kept.
     /// </summary>
     public Action SaveClip { get; init; } = () => { };
+
+    /// <summary>
+    /// What was last read of where a paired server's owner stands on its automatic roles, by server
+    /// id. Null when nothing has been read.
+    /// </summary>
+    public Func<string, Modbot.Shared.Standing.Standing?> StandingFor { get; init; } = _ => null;
+
+    /// <summary><strong>Test clip</strong>: record and play back a short test clip now.</summary>
+    public Action TestClip { get; init; } = () => { };
 
     /// <summary>
     /// The Listening card's switch changed. Added after the positional list the same way the

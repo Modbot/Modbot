@@ -259,4 +259,19 @@ public class PopUpsTests
         Assert.Equal(PopUpTone.Flagged, popUp.Tone);
         Assert.Null(popUp.SubjectId);
     }
+
+    [Fact]
+    public void ARoleTakenPopUpNamesTheRoleAndSaysWhy_OnePerTake()
+    {
+        var taken = new Modbot.Shared.Standing.StandingTaken("g1", "Mod", "Clips not ready", DateTimeOffset.UnixEpoch);
+
+        var popUp = PopUp.RoleTaken(taken, "Cat Lounge");
+
+        Assert.Equal("role-taken:g1", popUp.Id);
+        Assert.Equal("Role taken · Cat Lounge", popUp.Heading);
+        Assert.Equal("Mod", popUp.Body);
+        Assert.Equal("Clips not ready", popUp.Detail);
+        Assert.Equal(PopUpTone.Problem, popUp.Tone);
+        Assert.Equal("Role taken", PopUp.RoleTaken(taken, null).Heading);
+    }
 }

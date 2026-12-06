@@ -18,7 +18,14 @@ public class ClipSettingsReportsTests
     [InlineData(true, true, 10, true, false, false)]
     public void IsReady_NeedsTheFourSettings_WhetherOrNotItIsRecording(
         bool on, bool recording, int minutes, bool sendForActions, bool discordSound, bool expected)
-        => Assert.Equal(expected, new ClipSettingsReport(on, recording, minutes, sendForActions, discordSound).IsReady);
+        => Assert.Equal(expected, new ClipSettingsReport(on, recording, minutes, sendForActions, discordSound, TestClip: true).IsReady);
+
+    [Fact]
+    public void IsReady_NeedsATestClipThatPlayed_EvenWithEveryBoxTicked()
+    {
+        Assert.False(new ClipSettingsReport(true, true, 10, true, true).IsReady);
+        Assert.True(new ClipSettingsReport(true, true, 10, true, true, TestClip: true).IsReady);
+    }
 
     [Fact]
     public void ADeviceThatNeverReported_HasNoReport_AndIsNotReady()
@@ -36,8 +43,8 @@ public class ClipSettingsReportsTests
         var reports = new ClipSettingsReports();
         var device = Guid.NewGuid();
 
-        reports.Record(device, new ClipSettingsReport(true, true, 10, true, true));
-        reports.Record(device, new ClipSettingsReport(true, true, 10, true, false));
+        reports.Record(device, new ClipSettingsReport(true, true, 10, true, true, true));
+        reports.Record(device, new ClipSettingsReport(true, true, 10, true, false, true));
 
         Assert.False(reports.IsReady([device]));
     }
@@ -50,8 +57,8 @@ public class ClipSettingsReportsTests
         var notReady = Guid.NewGuid();
         var silent = Guid.NewGuid();
 
-        reports.Record(ready, new ClipSettingsReport(true, true, 10, true, true));
-        reports.Record(notReady, new ClipSettingsReport(true, true, 10, false, true));
+        reports.Record(ready, new ClipSettingsReport(true, true, 10, true, true, true));
+        reports.Record(notReady, new ClipSettingsReport(true, true, 10, false, true, true));
 
         Assert.True(reports.IsReady([silent, notReady, ready]));
         Assert.False(reports.IsReady([silent, notReady]));
