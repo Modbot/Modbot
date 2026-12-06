@@ -173,6 +173,17 @@ public sealed record CalendarEventRequest(
     bool AgreedToDrop = false);
 
 /// <summary>
+/// Why a calendar event was not changed (409). Only the refusal for dates that would be lost also has
+/// <paramref name="DroppedDates"/>; send the same request again with <c>agreedToDrop</c> true to save anyway.
+/// </summary>
+/// <param name="Error">What is wrong, in a sentence.</param>
+/// <param name="DroppedDates">
+/// The dates changed on their own (cancelled, or given their own times, words or values) that the new times
+/// cannot keep, each with its planned start before the change. Null for any other refusal.
+/// </param>
+public sealed record CalendarConflict(string Error, IReadOnlyList<Modbot.Core.Calendar.DroppedDate>? DroppedDates = null);
+
+/// <summary>
 /// The GIF of an event's Bluesky post: its address on Klipy's media host as Klipy gave it, and its alt text.
 /// An empty address, in a request, takes the GIF away.
 /// </summary>

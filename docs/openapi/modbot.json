@@ -33933,7 +33933,7 @@
           "Calendar"
         ],
         "summary": "Update calendar event",
-        "description": "Publishing follows on its own. Several changes close together are sent to VRChat as one. A place that failed goes back to waiting and is sent again, even when nothing it is sent changed; a VRChat event that got no answer is the exception, and keeps its Try again. A refusal (400) lists everything wrong at once, as for a new event.\n\nNeeds the `ManageCalendar` permission.",
+        "description": "Publishing follows on its own. Several changes close together are sent to VRChat as one. A place that failed goes back to waiting and is sent again, even when nothing it is sent changed; a VRChat event that got no answer is the exception, and keeps its Try again. A refusal (400) lists everything wrong at once, as for a new event. When the new times leave dates that were changed on their own with nowhere to go, the save is refused (409) with droppedDates, and nothing is saved until the same request is sent again with agreedToDrop true.\n\nNeeds the `ManageCalendar` permission.",
         "operationId": "UpdateCalendarEvent",
         "parameters": [
           {
@@ -34000,9 +34000,9 @@
           "409": {
             "description": "Conflict",
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/CalendarConflict"
                 }
               }
             }
@@ -48012,6 +48012,26 @@
           }
         }
       },
+      "CalendarConflict": {
+        "required": [
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "droppedDates": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DroppedDate"
+            }
+          }
+        }
+      },
       "CalendarCoverView": {
         "required": [
           "coverId"
@@ -56221,6 +56241,26 @@
             "items": {
               "$ref": "#/components/schemas/DiscordWelcomeDefault"
             }
+          }
+        }
+      },
+      "DroppedDate": {
+        "required": [
+          "plannedStartsAt",
+          "cancelled",
+          "ownChanges"
+        ],
+        "type": "object",
+        "properties": {
+          "plannedStartsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cancelled": {
+            "type": "boolean"
+          },
+          "ownChanges": {
+            "type": "boolean"
           }
         }
       },

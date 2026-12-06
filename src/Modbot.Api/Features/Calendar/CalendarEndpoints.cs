@@ -341,11 +341,8 @@ public static class CalendarEndpoints
 
                 if (dropped.Count > 0 && !body.AgreedToDrop)
                 {
-                    return Results.Conflict(new
-                    {
-                        error = "Some dates changed on their own would be lost.",
-                        droppedDates = dropped,
-                    });
+                    return Results.Conflict(new CalendarConflict(
+                        "Some dates changed on their own would be lost.", dropped));
                 }
 
                 if (!body.Draft)
@@ -399,12 +396,15 @@ public static class CalendarEndpoints
                 "Publishing follows on its own. Several changes close together are sent to VRChat as one. "
                 + "A place that failed goes back to waiting and is sent again, even when nothing it is "
                 + "sent changed; a VRChat event that got no answer is the exception, and keeps its "
-                + "Try again. A refusal (400) lists everything wrong at once, as for a new event.")
+                + "Try again. A refusal (400) lists everything wrong at once, as for a new event. "
+                + "When the new times leave dates that were changed on their own with nowhere to go, "
+                + "the save is refused (409) with droppedDates, and nothing is saved until the same "
+                + "request is sent again with agreedToDrop true.")
             .Produces<CalendarEventView>()
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
-            .Produces(StatusCodes.Status409Conflict);
+            .Produces<CalendarConflict>(StatusCodes.Status409Conflict);
 
         group.MapPost("/events/{id:guid}/open", async (
                 HttpContext http,
