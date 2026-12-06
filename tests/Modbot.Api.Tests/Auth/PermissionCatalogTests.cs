@@ -16,7 +16,7 @@ public class PermissionCatalogTests
         var described = PermissionCatalog.All.Select(p => (ModbotPermissions)p.Value).ToHashSet();
 
         var missing = Enum.GetValues<ModbotPermissions>()
-            .Where(flag => flag != ModbotPermissions.None && !described.Contains(flag))
+            .Where(flag => flag != ModbotPermissions.None && flag != ModbotPermissions.Warn && !described.Contains(flag))
             .Select(flag => flag.ToString())
             .ToList();
 
@@ -24,17 +24,49 @@ public class PermissionCatalogTests
     }
 
     /// <summary>
-    /// Nothing in Modbot checks these two permissions yet, so the Roles page must not promise
-    /// what they do. When a feature starts using one, this test is the place to change.
+    /// Nothing in Modbot checks this permission yet, so the Roles page must not promise what it
+    /// does. When a feature starts using it, this test is the place to change.
     /// </summary>
-    [Theory]
-    [InlineData(nameof(ModbotPermissions.Warn))]
-    [InlineData(nameof(ModbotPermissions.BulkAction))]
-    public void APermissionNothingUsesYetSaysItDoesNothing(string name)
+    [Fact]
+    public void APermissionNothingUsesYetSaysItDoesNothing()
     {
-        var permission = PermissionCatalog.All.Single(p => p.Name == name);
+        var permission = PermissionCatalog.All.Single(p => p.Name == nameof(ModbotPermissions.BulkAction));
 
         Assert.Equal("Does nothing.", permission.Description);
+    }
+
+    [Fact]
+    public void WarnIsNotOnTheRoleScreens()
+    {
+        Assert.DoesNotContain(PermissionCatalog.All, p => p.Name == nameof(ModbotPermissions.Warn));
+    }
+
+    [Fact]
+    public void TheOldWarnNameIsAcceptedAndIgnored()
+    {
+        var parsed = PermissionCatalog.Parse(["Warn"], out var error);
+
+        Assert.Null(error);
+        Assert.Equal(ModbotPermissions.None, parsed);
+
+        var withOthers = PermissionCatalog.Parse(["Warn", "Kick"], out var otherError);
+
+        Assert.Null(otherError);
+        Assert.Equal(ModbotPermissions.Kick, withOthers);
+    }
+
+    [Fact]
+    public void AStoredWarnBitIsNotListed()
+    {
+        var names = PermissionCatalog.NamesOf(ModbotPermissions.Warn | ModbotPermissions.Kick);
+
+        Assert.Equal([nameof(ModbotPermissions.Kick)], names);
+    }
+
+    [Fact]
+    public void TheModeratorPresetHasNoWarnBit()
+    {
+        Assert.False(BuiltInRoles.ModeratorPermissions.HasFlag(ModbotPermissions.Warn));
     }
 
     [Fact]

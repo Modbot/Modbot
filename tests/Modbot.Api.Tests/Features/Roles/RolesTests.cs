@@ -65,7 +65,7 @@ public class RolesTests
         var created = await host.SendJsonAsync(
             HttpMethod.Post,
             "/api/roles",
-            new { name = UniqueName(), description = "Greeters", permissions = new[] { "ViewMembers", "Warn" } },
+            new { name = UniqueName(), description = "Greeters", permissions = new[] { "ViewMembers", "Kick" } },
             cookie,
             Ct);
         Assert.Equal(HttpStatusCode.OK, created.StatusCode);

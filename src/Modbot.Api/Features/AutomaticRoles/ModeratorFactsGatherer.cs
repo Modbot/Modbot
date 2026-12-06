@@ -18,7 +18,7 @@ namespace Modbot.Api.Features.AutomaticRoles;
 /// <remarks>
 /// <para>
 /// <strong>Who is a moderator.</strong> An enabled, not deleted account that holds Administrator or
-/// any of Kick, Ban, Warn and Pair a companion (<see cref="ModeratorPermissions"/>). Every enabled
+/// any of Kick, Ban and Pair a companion (<see cref="ModeratorPermissions"/>). Every enabled
 /// account gets facts, because a rule can also be for the members of chosen Discord or VRChat
 /// roles, and those need not hold any of them.
 /// </para>
@@ -43,7 +43,7 @@ public sealed class ModeratorFactsGatherer
 {
     /// <summary>What makes an account part of the moderator team, besides Administrator.</summary>
     public const ModbotPermissions ModeratorPermissions =
-        ModbotPermissions.Kick | ModbotPermissions.Ban | ModbotPermissions.Warn | ModbotPermissions.PairCompanion;
+        ModbotPermissions.Kick | ModbotPermissions.Ban | ModbotPermissions.PairCompanion;
 
     private static readonly string[] BanTypes = [FactType.ActionBan, FactType.MemberBanned];
 

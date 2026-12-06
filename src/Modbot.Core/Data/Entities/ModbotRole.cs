@@ -122,7 +122,6 @@ public static class BuiltInRoles
         | ModbotPermissions.Kick
         | ModbotPermissions.Ban
         | ModbotPermissions.Unban
-        | ModbotPermissions.Warn
         | ModbotPermissions.ViewEvidence
         | ModbotPermissions.UploadEvidence
         | ModbotPermissions.PairCompanion
@@ -140,7 +139,7 @@ public static class BuiltInRoles
     public static IReadOnlyList<(Guid Id, string Name, string Description, ModbotPermissions Permissions)> All { get; } =
     [
         (AdministratorId, "Administrator", "Can do everything, including things added in future versions.", AdministratorPermissions),
-        (ModeratorId, "Moderator", "Kick, ban, warn and unban; attach and view evidence; read the audit log.", ModeratorPermissions),
+        (ModeratorId, "Moderator", "Kick, ban and unban; attach and view evidence; read the audit log.", ModeratorPermissions),
         (ViewerId, "Viewer", "Can look at members, history and analytics, and change nothing.", ViewerPermissions),
     ];
 }

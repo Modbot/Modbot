@@ -14,7 +14,7 @@ Three roles exist from the start:
 | Role | What it allows |
 |---|---|
 | **Administrator** | Everything, including things added in future versions. |
-| **Moderator** | Kick, ban, warn and unban; attach and view evidence; read the audit log; see members and analytics. |
+| **Moderator** | Kick, ban and unban; attach and view evidence; read the audit log; see members and analytics. |
 | **Viewer** | See members, history and analytics. Change nothing. |
 
 You can change what Moderator and Viewer allow, and you can make your own roles on the **Roles**

@@ -40,7 +40,6 @@ public static class PermissionCatalog
         Describe(ModbotPermissions.UploadEvidence, "Upload evidence", "Attach screenshots and video to a case.", "Evidence"),
         Describe(ModbotPermissions.DestroyEvidence, "Destroy evidence", "Permanently remove the files from a case. The record that they existed stays.", "Evidence"),
         Describe(ModbotPermissions.Kick, "Kick", "Remove somebody from an instance or the group.", "Moderation"),
-        Describe(ModbotPermissions.Warn, "Warn", "Does nothing.", "Moderation"),
         Describe(ModbotPermissions.Ban, "Ban", "Ban somebody from the group. Needs a written report.", "Moderation"),
         Describe(ModbotPermissions.Unban, "Unban", "Lift a ban.", "Moderation"),
         Describe(ModbotPermissions.DiscordKick, "Remove from Discord", "Remove somebody from the Discord server.", "Moderation"),
@@ -97,6 +96,15 @@ public static class PermissionCatalog
         ["ViewLiveRooms"] = nameof(ModbotPermissions.ViewLiveInstances),
     };
 
+    /// <summary>
+    /// Names of permissions that no longer exist. A script that still sends one is not refused;
+    /// the name is skipped and no bit is set.
+    /// </summary>
+    private static readonly HashSet<string> Retired = new(StringComparer.Ordinal)
+    {
+        nameof(ModbotPermissions.Warn),
+    };
+
     /// <summary>The names of every permission <paramref name="held"/> includes, in catalogue order.</summary>
     public static IReadOnlyList<string> NamesOf(ModbotPermissions held)
         => All.Where(p => held.HasFlag((ModbotPermissions)p.Value)).Select(p => p.Name).ToList();
@@ -114,6 +122,11 @@ public static class PermissionCatalog
 
         foreach (var name in names)
         {
+            if (Retired.Contains(name))
+            {
+                continue;
+            }
+
             var match = All.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.Ordinal))
                 ?? (Renamed.TryGetValue(name, out var current) ? All.First(p => p.Name == current) : null);
             if (match is null)

@@ -49,6 +49,11 @@ public enum ModbotPermissions : long
     Kick = 1L << 8,
     Ban = 1L << 9,
     Unban = 1L << 10,
+    /// <summary>
+    /// Retired. It never did anything and is no longer on the role screens. The bit stays so
+    /// stored values keep their meaning; it is never given a new use. Roles that still hold it
+    /// are unaffected, and nothing reads it.
+    /// </summary>
     Warn = 1L << 11,
     BulkAction = 1L << 12,
 
