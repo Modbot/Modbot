@@ -128,6 +128,21 @@ public class FlaggedJoinIsOneAlertTests
         Assert.Equal(["Joined", "Flagged user joined"], Headings(popUps));
     }
 
+    [Fact]
+    public void ALeaveAndQuickRejoinIsAPlainJoinAgain()
+    {
+        var popUps = new PopUps(_clock) { Dwell = TimeSpan.FromMinutes(5) };
+        var notifier = Notifier(popUps);
+
+        ServerAlert(popUps, Alert("usr_rin", "Rin"));
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        notifier.Offer([new ObservedPresence(PresenceKind.Left, _clock.UtcNow.DateTime, "usr_rin", "Rin", Instance())]);
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        notifier.Offer([Joined("usr_rin", "Rin")]);
+
+        Assert.Contains("Joined", Headings(popUps));
+    }
+
     // Voice
 
     [Fact]
@@ -191,6 +206,19 @@ public class FlaggedJoinIsOneAlertTests
         Assert.Equal("Rin joined your world", queue.Next());
     }
 
+    [Fact]
+    public void VoiceSaysAPlainJoinAgainWhenTheyLeftAndCameBack()
+    {
+        var queue = new AnnouncementQueue(_clock);
+
+        queue.Add(AnnouncementKind.FlaggedJoin, "Flagged user Rin joined", "usr_rin");
+        Assert.NotNull(queue.Next());
+        queue.Left("usr_rin");
+        queue.Add(AnnouncementKind.Joined, "Rin", "usr_rin");
+
+        Assert.Equal("Rin joined your world", queue.Next());
+    }
+
     // Sound
 
     [Fact]
@@ -233,6 +261,18 @@ public class FlaggedJoinIsOneAlertTests
 
         Assert.Equal(Tune.Alert, rule.Ask(NotificationKind.FlaggedJoin, "usr_rin"));
         _clock.Advance(FlaggedJoinMemory.Window + TimeSpan.FromSeconds(1));
+
+        Assert.Equal(Tune.Chime, rule.Ask(NotificationKind.Joined, "usr_rin"));
+    }
+
+    [Fact]
+    public void SoundIsAPlainChimeAgainWhenTheyLeftAndCameBack()
+    {
+        var rule = new BleepRule(_clock);
+
+        Assert.Equal(Tune.Alert, rule.Ask(NotificationKind.FlaggedJoin, "usr_rin"));
+        _clock.Advance(TimeSpan.FromSeconds(6));
+        rule.Left("usr_rin");
 
         Assert.Equal(Tune.Chime, rule.Ask(NotificationKind.Joined, "usr_rin"));
     }

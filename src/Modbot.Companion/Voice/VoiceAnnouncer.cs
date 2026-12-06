@@ -119,7 +119,13 @@ public sealed class VoiceAnnouncer : IObservationSink
                 continue;
             }
 
-            if (NotificationFilters.KindOf(observation.Kind) is not { } kind || !Says(settings, kind))
+            if (NotificationFilters.KindOf(observation.Kind) is not { } kind)
+                continue;
+
+            if (kind is NotificationKind.Left)
+                _queue.Left(observation.SubjectId);
+
+            if (!Says(settings, kind))
                 continue;
 
             var name = _names.Spoken(observation.DisplayName);

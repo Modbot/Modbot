@@ -200,6 +200,14 @@ public sealed class PopUps
     {
         ArgumentNullException.ThrowIfNull(popUp);
 
+        // A leave is seen whether or not the moderator wants its card: the next join is a new
+        // arrival, not the one a flagged alert already told.
+        if (kind is NotificationKind.Left && popUp.SubjectId is { Length: > 0 } leaver)
+        {
+            lock (_gate)
+                _flaggedJoins.Forget(leaver);
+        }
+
         if (kind is { } asked && Wanted is { } wanted && !wanted(asked))
             return;
 

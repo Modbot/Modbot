@@ -91,6 +91,7 @@ public sealed class BleepRule
     private readonly IModbotClock _clock;
     private readonly Dictionary<string, DateTimeOffset> _heard = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _flagged = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTimeOffset> _flaggedArrivals = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
 
     private DateTimeOffset? _quietUntil;
@@ -126,7 +127,10 @@ public sealed class BleepRule
             if (kind is NotificationKind.FlaggedJoin)
             {
                 Forget(_flagged, now, ManyFlaggedWindow);
+                Forget(_flaggedArrivals, now, ManyFlaggedWindow);
                 _flagged[about ?? ""] = now;
+                if (about is not null)
+                    _flaggedArrivals[about] = now;
 
                 if (_flagged.Count >= ManyFlagged)
                     tune = Tune.AlertTwice;
@@ -137,7 +141,7 @@ public sealed class BleepRule
             // moderator who has the flagged sound off still hears the plain one.
             if (kind is NotificationKind.Joined
                 && about is not null
-                && _flagged.TryGetValue(about, out var flaggedAt)
+                && _flaggedArrivals.TryGetValue(about, out var flaggedAt)
                 && now - flaggedAt < ManyFlaggedWindow)
             {
                 return null;
@@ -158,6 +162,16 @@ public sealed class BleepRule
             Sounded(now, tune);
             return tune;
         }
+    }
+
+    /// <summary>
+    /// Somebody left: their next plain join is a new arrival and sounds, even if a flagged alert
+    /// sounded for them a moment ago.
+    /// </summary>
+    public void Left(string about)
+    {
+        lock (_gate)
+            _flaggedArrivals.Remove(about);
     }
 
     /// <summary>

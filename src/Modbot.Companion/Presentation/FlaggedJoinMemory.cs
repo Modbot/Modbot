@@ -44,6 +44,16 @@ public sealed class FlaggedJoinMemory
         }
     }
 
+    /// <summary>
+    /// Forgets this person: they left, so the next plain join is a new arrival and is told, even if
+    /// it comes inside the window.
+    /// </summary>
+    public void Forget(string subjectId)
+    {
+        lock (_gate)
+            _told.Remove(subjectId);
+    }
+
     /// <summary>Whether a flagged alert about this person was told within <see cref="Window"/>.</summary>
     public bool Recent(string subjectId)
     {

@@ -134,6 +134,19 @@ public sealed class AnnouncementQueue
         }
     }
 
+    /// <summary>
+    /// Somebody left: their next join is a new arrival, so it is said even if a flagged join about
+    /// them was said a moment ago.
+    /// </summary>
+    public void Left(string subjectId)
+    {
+        if (string.IsNullOrEmpty(subjectId))
+            return;
+
+        lock (_gate)
+            _flaggedJoins.Forget(subjectId);
+    }
+
     public void Clear()
     {
         lock (_gate)
