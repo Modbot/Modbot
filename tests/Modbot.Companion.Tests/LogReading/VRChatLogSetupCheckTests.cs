@@ -98,6 +98,27 @@ public sealed class VRChatLogSetupCheckTests : IDisposable
     }
 
     [Fact]
+    public void ALongStartUpWithCorrectSettingsAndNoWorldYetGivesNoWarning()
+    {
+        // Real logs write their first Behaviour line at line 43; a log one line short of the limit
+        // with none yet is a slow start-up, not a wrong setting.
+        Write("output_log_a.txt", Lines(VRChatLogSetupCheck.LinesNeededToJudge - 1, Other));
+
+        var result = Check().Look(_directory);
+
+        Assert.Equal(LogSetupResult.TooEarly, result);
+        Assert.False(result.IsProblem());
+    }
+
+    [Fact]
+    public void ABehaviourLineAtTheRealPositionAfterAShortStartUpIsFine()
+    {
+        Write("output_log_a.txt", Lines(42, Other) + Behaviour(1) + "\n" + Lines(500, Other));
+
+        Assert.Equal(LogSetupResult.Fine, Check().Look(_directory));
+    }
+
+    [Fact]
     public void ALogThatHasJustBegunIsNotJudged()
     {
         Write("output_log_a.txt", Lines(5, Other));

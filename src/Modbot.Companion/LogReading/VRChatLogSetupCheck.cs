@@ -64,8 +64,12 @@ public sealed class VRChatLogSetupCheck(IModbotClock clock, TimeSpan runningWith
     /// <summary>The most of a log's beginning that is read. Startup lines come first in the file.</summary>
     public const int HeadBytes = 1024 * 1024;
 
-    /// <summary>How many lines a log needs before its lack of <c>[Behaviour]</c> lines means something.</summary>
-    public const int LinesNeededToJudge = 200;
+    /// <summary>
+    /// How many lines a log needs before its lack of <c>[Behaviour]</c> lines means something. Measured
+    /// on four real logs from a correctly set up VRChat: the first <c>[Behaviour]</c> line is line 43
+    /// (byte 3930) in every one, so 1000 lines is more than twenty times what start-up needs.
+    /// </summary>
+    public const int LinesNeededToJudge = 1000;
 
     private const string BehaviourTag = "Behaviour";
 
