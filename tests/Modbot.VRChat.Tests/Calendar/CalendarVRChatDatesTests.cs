@@ -454,8 +454,8 @@ public class CalendarVRChatDatesTests(PostgresFixture fixture) : CalendarTestBas
         var dates = VRChat.Calendar.Updates.Skip(1).Select(u => u.Body).ToList();
         Assert.All(dates, body => Assert.Equal(NewWords, body.Description));
         Assert.All(dates, body => Assert.Null(body.Recurrence));
-        Assert.Equal(e.StartsAt.UtcDateTime, dates[0].StartsAt!.Value, TimeSpan.FromSeconds(1));
-        Assert.Equal((e.StartsAt + TimeSpan.FromDays(7)).UtcDateTime, dates[1].StartsAt!.Value, TimeSpan.FromSeconds(1));
+        Assert.Equal(e.StartsAt.UtcDateTime, dates[0].StartsAt, TimeSpan.FromSeconds(1));
+        Assert.Equal((e.StartsAt + TimeSpan.FromDays(7)).UtcDateTime, dates[1].StartsAt, TimeSpan.FromSeconds(1));
     }
 
     [Fact]
