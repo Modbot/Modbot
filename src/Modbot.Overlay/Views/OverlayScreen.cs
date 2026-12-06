@@ -49,6 +49,12 @@ public enum OverlayPage
     /// <summary>One person, opened by tapping their row.</summary>
     Person,
 
+    /// <summary>The group's rules by number and title.</summary>
+    Rules,
+
+    /// <summary>One rule, opened by tapping its row.</summary>
+    Rule,
+
     /// <summary>
     /// Four big lines for a panel worn on a wrist. Not a tab: the panel is on this screen exactly
     /// while it is worn on a hand, and on one of the other three the rest of the time.
@@ -168,6 +174,9 @@ public enum OverlayPage
 /// while there are fewer than two of them.
 /// </param>
 /// <param name="Find">The Find box: whether it is open, what is typed in it and the people it found. Null is closed.</param>
+/// <param name="Rules">The group's rules in order, or null while none have been read.</param>
+/// <param name="OpenRule">The rule opened by tapping its row, or null.</param>
+/// <param name="RulesProblem">Why the rules could not be read, in words, or null.</param>
 public sealed record OverlayScreen(
     string? GroupLabel,
     Cached<InstanceContext> Roster,
@@ -205,7 +214,10 @@ public sealed record OverlayScreen(
     bool CanMarkAvatar = false,
     ButtonScreen? Dictate = null,
     IReadOnlyList<InstanceChoice>? Instances = null,
-    FindBox? Find = null)
+    FindBox? Find = null,
+    IReadOnlyList<RuleItem>? Rules = null,
+    RuleItem? OpenRule = null,
+    string? RulesProblem = null)
 {
     private static readonly IReadOnlyDictionary<string, DateTimeOffset?> NoArrivals = new Dictionary<string, DateTimeOffset?>();
 
@@ -230,6 +242,9 @@ public sealed record OverlayScreen(
 
     /// <summary>The Audit Log's filters, never null.</summary>
     public ListFilters EventFiltersOrNone => EventFilters ?? ListFilters.None;
+
+    /// <summary>The group's rules, never null.</summary>
+    public IReadOnlyList<RuleItem> RulesOrNone => Rules ?? [];
 
     /// <summary>The heads-ups standing here, never null.</summary>
     public IReadOnlyList<HeadsUp> HeadsUpsOrNone => HeadsUps ?? [];
@@ -342,6 +357,9 @@ public sealed record OverlayScreen(
             && Person?.AvatarName == other.Person?.AvatarName
             && Person?.AvatarListed == other.Person?.AvatarListed
             && AvatarProblem == other.AvatarProblem
+            && RulesProblem == other.RulesProblem
+            && OpenRule == other.OpenRule
+            && RulesOrNone.SequenceEqual(other.RulesOrNone)
             && Freshness == other.Freshness
             && Health == other.Health
             && Alert?.AlertId == other.Alert?.AlertId
