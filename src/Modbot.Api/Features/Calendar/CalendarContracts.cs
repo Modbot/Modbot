@@ -77,6 +77,10 @@ namespace Modbot.Api.Features.Calendar;
 /// <c>busy</c> or <c>free</c>: whether the event makes the calendar's owner busy on Google Calendar. Null keeps what the
 /// event has; a new event starts with free.
 /// </param>
+/// <param name="AgreedToDrop">
+/// Save even when dates changed on their own (cancelled, or given their own times or words) cannot follow the series to its
+/// new times and are lost. Without it such a save is refused with 409 and droppedDates, and nothing is saved.
+/// </param>
 /// <param name="PublishToBluesky">
 /// Post each date of the event on the Bluesky account in Settings. Null keeps what the event has;
 /// a new event starts with it off.
@@ -165,7 +169,19 @@ public sealed record CalendarEventRequest(
     CalendarBlueskyVideoChoice? BlueskyVideo = null,
     CalendarBlueskyGifChoice? BlueskyGif = null,
     string? GoogleColour = null,
-    string? GoogleShowAs = null);
+    string? GoogleShowAs = null,
+    bool AgreedToDrop = false);
+
+/// <summary>
+/// Why a calendar event was not changed (409). Only the refusal for dates that would be lost also has
+/// <paramref name="DroppedDates"/>; send the same request again with <c>agreedToDrop</c> true to save anyway.
+/// </summary>
+/// <param name="Error">What is wrong, in a sentence.</param>
+/// <param name="DroppedDates">
+/// The dates changed on their own (cancelled, or given their own times, words or values) that the new times
+/// cannot keep, each with its planned start before the change. Null for any other refusal.
+/// </param>
+public sealed record CalendarConflict(string Error, IReadOnlyList<Modbot.Core.Calendar.DroppedDate>? DroppedDates = null);
 
 /// <summary>
 /// The GIF of an event's Bluesky post: its address on Klipy's media host as Klipy gave it, and its alt text.
@@ -357,6 +373,10 @@ public sealed record CalendarDateRequest(
 /// Also post in the event's channel that this date is cancelled, once, as a whole-event cancel can.
 /// </param>
 public sealed record CalendarDateCancelRequest(DateTimeOffset PlannedStartsAt, bool PostInChannel = false);
+
+/// <summary>Bring back one cancelled date of a repeating event.</summary>
+/// <param name="PlannedStartsAt">The date as the repeat plans it.</param>
+public sealed record CalendarDateBringBackRequest(DateTimeOffset PlannedStartsAt);
 
 /// <summary>A picture uploaded to VRChat for an event's VRChat calendar entry.</summary>
 /// <param name="FileId">The <c>file_…</c> id VRChat gave it, to save as the event's <c>vrChatImageId</c>.</param>

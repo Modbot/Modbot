@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Tabs } from '@/components/ui/tabs'
 import { ApiError } from '@/lib/api'
+import { droppedFrom, droppedLine } from '@/lib/calendarDropped'
 import {
   blankEvent,
   blueskyVideoAddress,
@@ -51,8 +52,9 @@ import { dateRequest } from '@/lib/calendarDate'
 import { calendarTemplateApi } from '@/lib/calendarTemplateApi'
 import { useCanManageSettings } from '@/lib/manageSettings'
 import { AUTO_LINKS, autoLinkOf, cleanFillInName, FILL_IN_TEXTS, fillInKey, fillInMarker, fillInsIn } from '@/lib/calendarFillIns'
+import { endsAfterStart, repeatDaysAfterStart, weeklyDays } from '@/lib/calendarGrid'
 import { addMinutes, fieldsFromInput, joinLength, splitLength } from '@/lib/calendarTemplates'
-import { around as aroundOf, countOf, OWN_KEYS, OWN_TEXT, ownKeysWithText, placeholderOf, postAround, sharedWords, textShown, type OwnKey } from '@/lib/calendarOwnText'
+import { around as aroundOf, countOf, followedBy, OWN_KEYS, OWN_TEXT, ownKeysWithText, placeholderOf, postAround, sharedWords, textShown, type OwnKey } from '@/lib/calendarOwnText'
 import { saveWarnings } from '@/lib/calendarWarnings'
 import type { CardEditing, CardField } from './CardText'
 import { EventPreview } from './EventPreview'
@@ -240,6 +242,8 @@ export function CalendarEventForm({
   const [error, setError] = useState<string[] | null>(null)
   // What a save found worth a second look, one line each. The next save of the same form goes through.
   const [warnings, setWarnings] = useState<string[]>([])
+  // The dates a refused save said it would lose, and the form as it was then: the same form saved again agrees.
+  const [dropped, setDropped] = useState<{ key: string; lines: string[] } | null>(null)
   const [tab, setTab] = useState<CalendarTab>('event')
   // Kept apart from the input, so "On a date" stays picked while its date is still empty.
   const [repeatEnd, setRepeatEnd] = useState<RepeatEnd>(() =>
@@ -305,6 +309,16 @@ export function CalendarEventForm({
   const set = <K extends keyof CalendarEventInput>(key: K, value: CalendarEventInput[K]) =>
     setInput((current) => ({ ...current, [key]: value }))
 
+  // Ends keeps its length, and a weekly event's weekdays move with the start; a date's own start leaves
+  // its series' repeat alone.
+  const changeStart = (startsAt: string) =>
+    setInput((current) => ({
+      ...current,
+      startsAt,
+      endsAt: endsAfterStart(current.startsAt, startsAt, current.endsAt),
+      repeatDays: !dated && current.repeat === 'weekly' ? repeatDaysAfterStart(current.repeatDays, current.startsAt, startsAt) : current.repeatDays,
+    }))
+
   const toggle = (key: 'repeatDays' | 'platforms' | 'categoryIds', value: string) =>
     setInput((current) => ({
       ...current,
@@ -333,8 +347,7 @@ export function CalendarEventForm({
 
   const body = (draft: boolean): CalendarEventInput => ({
     ...input,
-    // The form has no box for the event's own title and description: each place's words are typed on its
-    // tab, and the server's (which it asks for) come from them.
+    // The event's own title and description are the Shared info boxes; blank, the first place's words stand in.
     ...sharedNow(),
     // What the chip shows is what is saved, a new event's starting tick included.
     publishToGoogle: isNew ? googleTicked(input, roleIds, ready, true) : input.publishToGoogle,
@@ -523,15 +536,28 @@ export function CalendarEventForm({
       return
     }
 
+    // Dates changed on their own that cannot follow were named by the last save: this save, of the same
+    // form, agrees to lose them.
+    if (agreesToDrop) saving = { ...saving, agreedToDrop: true }
+
     const request = event ? calendarApi.update(event.id, saving) : calendarApi.create(saving)
 
     request
       .then(onSaved)
-      .catch((e: unknown) => setError(e instanceof ApiError ? problemsOf(e) : ['Could not save the event.']))
+      .catch((e: unknown) => {
+        const lost = droppedFrom(e)
+
+        // Nothing was saved; the dates are said, and the next Save goes ahead.
+        if (lost.length > 0) setDropped({ key: JSON.stringify(input), lines: lost.map((d) => droppedLine(d, saving.timeZone)) })
+        else setError(e instanceof ApiError ? problemsOf(e) : ['Could not save the event.'])
+      })
       .finally(() => setBusy(false))
   }
 
   const isDraft = !dated && (!event || event.state === 'draft')
+
+  const agreesToDrop = dropped !== null && dropped.key === JSON.stringify(input)
+  const notices = agreesToDrop ? [...warnings, ...dropped.lines.map((line) => `Lost: ${line}`)] : warnings
 
   // Anything typed or picked since the form opened, a crop not uploaded yet included.
   const unsaved =
@@ -756,14 +782,14 @@ export function CalendarEventForm({
     const keys = OWN_TEXT[place]
 
     const field = (key: OwnKey, isTitle: boolean): CardField => {
-      // No shared title or description box: each place holds only its own words.
+      // The box holds the place's own words; the Shared info boxes hold the event's.
       const value = input[key] ?? ''
 
       return {
         value,
         onChange: (next) => {
           setEdited((current) => new Set(current).add(key))
-          set(key, next)
+          setInput((current) => ({ ...current, ...followedBy(current, key, edited, next), [key]: next }))
         },
         onActive: (insert) => {
           setPutFillIn({ insert })
@@ -930,9 +956,9 @@ export function CalendarEventForm({
                 ))}
               </span>
             )}
-            {!error && warnings.length > 0 && (
+            {!error && notices.length > 0 && (
               <span role="status" className="mr-auto flex min-w-0 basis-full flex-col text-warn [overflow-wrap:anywhere] sm:basis-auto" style={{ fontSize: 'var(--text-small)' }}>
-                {warnings.map((line) => (
+                {notices.map((line) => (
                   <span key={line}>{line}</span>
                 ))}
               </span>
@@ -947,7 +973,7 @@ export function CalendarEventForm({
             )}
             <Button size="sm" disabled={busy || uploading} onClick={() => void save(false)}>
               {isDraft && !template ? 'Schedule' : 'Save'}
-              {warnings.length > 0 && ' anyway'}
+              {notices.length > 0 && ' anyway'}
             </Button>
           </DialogFoot>
         }
@@ -969,6 +995,30 @@ export function CalendarEventForm({
             <div className="flex min-w-0 flex-col gap-4">
               {template && <Field label="Name" value={templateName} onChange={setTemplateName} />}
               {insertRows}
+
+              <div className="flex min-w-0 flex-col gap-1" style={{ fontSize: 'var(--text-small)' }}>
+                <span className="text-muted-foreground">Title</span>
+                <FillInText
+                  label="Title"
+                  links={false}
+                  value={input.title}
+                  onChange={(v) => set('title', v)}
+                  onActive={(insert) => setPutFillIn({ insert })}
+                />
+              </div>
+              <div className="flex min-w-0 flex-col gap-1" style={{ fontSize: 'var(--text-small)' }}>
+                <span className="text-muted-foreground">Description</span>
+                <FillInText
+                  multiline
+                  label="Description"
+                  value={input.description}
+                  onChange={(v) => set('description', v)}
+                  onActive={(insert) => {
+                    setPutFillIn({ insert })
+                    setPutLink({ insert })
+                  }}
+                />
+              </div>
 
               {!dated && categoryChoices.length > 0 && (
                 <Section title="Categories">
@@ -1013,7 +1063,7 @@ export function CalendarEventForm({
                   ) : (
                     <>
                       <Labelled label="Starts">
-                        <Input type="datetime-local" value={input.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
+                        <Input type="datetime-local" value={input.startsAt} onChange={(e) => changeStart(e.target.value)} />
                       </Labelled>
                       <Labelled label="Ends">
                         <Input type="datetime-local" value={input.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
@@ -1034,7 +1084,17 @@ export function CalendarEventForm({
                   )}
                   {!dated && (
                     <Labelled label="Repeat">
-                      <Select value={input.repeat} onChange={(v) => set('repeat', v as CalendarRepeat)} aria-label="Repeat">
+                      <Select
+                        value={input.repeat}
+                        onChange={(v) =>
+                          setInput((current) => ({
+                            ...current,
+                            repeat: v as CalendarRepeat,
+                            repeatDays: v === 'weekly' ? weeklyDays(current.repeatDays, current.startsAt) : current.repeatDays,
+                          }))
+                        }
+                        aria-label="Repeat"
+                      >
                         <option value="none">Does not repeat</option>
                         <option value="daily">Daily</option>
                         <option value="weekly">Weekly</option>

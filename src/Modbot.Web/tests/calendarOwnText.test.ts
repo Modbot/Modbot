@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { around, countOf, OWN_KEYS, OWN_TEXT, ownKeysWithText, placeholderOf, postAround, sharedWords, textShown, type OwnKey } from '../src/lib/calendarOwnText.ts'
+import { around, countOf, followedBy, OWN_KEYS, OWN_TEXT, ownKeysWithText, placeholderOf, postAround, sharedWords, textShown, type OwnKey } from '../src/lib/calendarOwnText.ts'
 
 /**
  * A service's own words, edited in place on its card (calendar design §2.1, step 2b): which fields a
@@ -97,6 +97,29 @@ test('a Bluesky post whose description was cut draws nothing around it', () => {
   })
 })
 
+test('retyping a place\'s copy of the event\'s words renames the event too', () => {
+  const copy = { ...event, vrChatTitle: 'Movie night', vrChatDescription: 'Bring snacks' }
+  assert.deepEqual(followedBy(copy, 'vrChatTitle', none, 'Film night'), { title: 'Film night' })
+  assert.deepEqual(followedBy(copy, 'vrChatDescription', none, 'Bring tea'), { description: 'Bring tea' })
+})
+
+test('a place with no words of its own shows the event\'s, so typing in it renames the event', () => {
+  assert.deepEqual(followedBy(event, 'discordTitle', none, 'Film night'), { title: 'Film night' })
+})
+
+test('a place whose words differ from the event\'s keeps its typing to itself', () => {
+  const own = { ...event, googleTitle: 'Movie night (Google)' }
+  assert.deepEqual(followedBy(own, 'googleTitle', none, 'Google film night'), {})
+  assert.deepEqual(followedBy(own, 'googleDescription', none, 'Bring tea'), { description: 'Bring tea' })
+})
+
+test('clearing a place\'s copy to retype it clears the event\'s words with it, and retyping goes on from there', () => {
+  const copy = { ...event, vrChatTitle: 'Movie night' }
+  assert.deepEqual(followedBy(copy, 'vrChatTitle', none, ''), { title: '' })
+  const cleared = { ...copy, title: '', vrChatTitle: '' }
+  assert.deepEqual(followedBy(cleared, 'vrChatTitle', new Set<OwnKey>(['vrChatTitle']), 'F'), { title: 'F' })
+})
+
 const blank = { ...event, title: '', description: '' }
 
 test('an event with a title keeps it, whatever the places hold', () => {
@@ -109,6 +132,10 @@ test('an event with no title is sent the first place’s words, the places switc
   assert.deepEqual(sharedWords(typed, ['vrchat', 'discordEvent']), { title: 'VRChat night', description: 'Come along' })
   // With no place on, a draft still has a title: the first place that holds words.
   assert.deepEqual(sharedWords(typed, []), { title: 'VRChat night', description: 'Come along' })
+})
+
+test('an event named in Shared info with no place switched on keeps its title and description', () => {
+  assert.deepEqual(sharedWords(event, []), { title: 'Movie night', description: 'Bring snacks' })
 })
 
 test('blank words in a place are not words, and no words anywhere stay blank for the server to refuse', () => {

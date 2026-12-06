@@ -388,6 +388,50 @@ export function shiftDays(days: string[], by: number): string[] {
   return WEEK_DAYS.filter((d) => moved.includes(d))
 }
 
+const FORM_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
+
+/**
+ * The weekday boxes after Starts is changed in the form: they move with the start's weekday, as a drag
+ * on the grid moves them, so a Tuesday event started on a Wednesday is on Wednesdays, not on both.
+ * A start that is not a whole date and time leaves them as they are.
+ */
+export function repeatDaysAfterStart(days: string[], was: string, now: string): string[] {
+  if (!FORM_TIME.test(was) || !FORM_TIME.test(now)) return days
+
+  const byDays = Math.round((naiveMinutes(now.slice(0, 10) + 'T00:00') - naiveMinutes(was.slice(0, 10) + 'T00:00')) / MINUTES_PER_DAY)
+  return byDays % 7 === 0 ? days : shiftDays(days, byDays)
+}
+
+/** How long a new event lasts: what a blank form starts with, and what an end with nothing sensible to keep gets. */
+const NEW_EVENT_MINUTES = 120
+
+/**
+ * Ends after Starts is changed in the form: it moves with the start and keeps the length the event had,
+ * so it is never before the start. With no length to keep (the end was not after the old start, or a
+ * time is not a whole date and time) the end stays if it is still after the new start, else it is two
+ * hours after it.
+ */
+export function endsAfterStart(was: string, now: string, ends: string): string {
+  if (!FORM_TIME.test(now)) return ends
+
+  const length = FORM_TIME.test(was) && FORM_TIME.test(ends) ? naiveMinutes(ends) - naiveMinutes(was) : 0
+  if (length > 0) return shiftLocal(now, length)
+  if (FORM_TIME.test(ends) && naiveMinutes(ends) > naiveMinutes(now)) return ends
+
+  return shiftLocal(now, NEW_EVENT_MINUTES)
+}
+
+/**
+ * The weekday boxes when Weekly is chosen: the ones already ticked, or with none the weekday of the
+ * start, which the server would add anyway. A start that is not a whole date and time ticks none.
+ */
+export function weeklyDays(days: string[], startsAt: string): string[] {
+  if (days.length > 0 || !FORM_TIME.test(startsAt)) return days
+
+  // 0 is Sunday for Date; the week here starts on Monday.
+  return [WEEK_DAYS[(new Date(naiveMinutes(startsAt) * MINUTE_MS).getUTCDay() + 6) % 7]]
+}
+
 /** A `yyyy-MM-dd` date moved by so many days. */
 export function shiftDate(date: string, by: number): string {
   return shiftLocal(`${date}T00:00`, by * MINUTES_PER_DAY).slice(0, 10)

@@ -184,6 +184,72 @@ public sealed class CalendarCancellations
     }
 
     /// <summary>
+    /// Brings a cancelled date of a repeating event back, at the times it had (a date that was moved
+    /// before it was cancelled comes back moved). A date that is not cancelled changes nothing.
+    /// </summary>
+    public async Task<CalendarCancelResult> BringBackDateAsync(
+        Guid id, DateTimeOffset planned, Actor? actor, CancellationToken ct)
+    {
+        var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.Id == id && e.DeletedAt == null, ct);
+        if (calendarEvent is null)
+            return new CalendarCancelResult(CalendarCancelStatus.NotFound);
+
+        var now = _clock.UtcNow;
+
+        if (DateProblem(calendarEvent, planned, now) is { } problem)
+            return Refused(problem.Status, problem.Error, calendarEvent.Title);
+
+        var change = calendarEvent.DateChanges.FirstOrDefault(c => c.PlannedStartsAt == planned);
+        if (change is not { Cancelled: true })
+            return new CalendarCancelResult(CalendarCancelStatus.AlreadyCancelled, Title: calendarEvent.Title);
+
+        var length = CalendarRepeat.LengthOf(calendarEvent);
+        var startsAt = change.StartsAt ?? planned;
+        var endsAt = change.EndsAt ?? startsAt + length;
+
+        if (endsAt <= now)
+            return Refused(StatusCodes.Status409Conflict, "That date has already ended.", calendarEvent.Title);
+
+        change.Cancelled = false;
+        change.UpdatedAt = now;
+
+        // A cancel post that was never sent is not sent now; one that is up stays, and keeps its row to be taken down.
+        if (string.IsNullOrEmpty(change.CancelPostId))
+            change.CancelPostChannelId = null;
+
+        // The places that took the date off are sent it again by their own passes, as for any date
+        // that comes back into the repeat; the row stays while VRChat or Google may still hold it.
+        if (CalendarDates.CanForget(change, length) && string.IsNullOrEmpty(change.CancelPostId))
+            calendarEvent.DateChanges.Remove(change);
+
+        MovedOn(calendarEvent, now);
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        await _db.SaveChangesAsync(ct);
+
+        await _facts.RecordAsync(
+            FactType.PlannedDateChanged,
+            calendarEvent.Id.ToString(),
+            actor,
+            new JsonObject
+            {
+                ["title"] = calendarEvent.Title,
+                ["date"] = planned.ToString("O", CultureInfo.InvariantCulture),
+                ["before"] = new JsonObject(),
+                ["after"] = new JsonObject
+                {
+                    ["startsAt"] = startsAt.ToString("O", CultureInfo.InvariantCulture),
+                    ["endsAt"] = endsAt.ToString("O", CultureInfo.InvariantCulture),
+                },
+            },
+            ct);
+
+        await transaction.CommitAsync(ct);
+
+        return new CalendarCancelResult(CalendarCancelStatus.Done, Title: calendarEvent.Title);
+    }
+
+    /// <summary>
     /// Every check <see cref="CancelDateAsync"/> makes before it changes anything, in its order,
     /// without changing anything. Null means the date would be cancelled now.
     /// </summary>

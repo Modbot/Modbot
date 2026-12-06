@@ -544,6 +544,8 @@ export type CalendarEventInput = {
   googleColour?: string
   /** Busy or free on Google Calendar. Left out keeps what the event has; a new event starts free. */
   googleShowAs?: GoogleShowAs
+  /** Save although dates changed on their own cannot follow the series and are lost; sent after the 409 that named them. */
+  agreedToDrop?: boolean
   /** Post each date on Bluesky. Left out keeps what the event has; a new event starts off. */
   publishToBluesky?: boolean
   /** How long before a date starts its Bluesky post goes: 60, 1440, 4320 or 10080. */
@@ -671,9 +673,14 @@ export const calendarApi = {
   /** Cancels one date of a repeating event; the other dates stay. `postInChannel` as for `cancel`. */
   cancelDate: (id: string, plannedStartsAt: string, postInChannel = false) =>
     http.post<void>(`${base}/events/${id}/dates/cancel`, { plannedStartsAt, postInChannel }),
+  /** Brings back one cancelled date of a repeating event, at the times it had. */
+  bringBackDate: (id: string, plannedStartsAt: string) =>
+    http.post<void>(`${base}/events/${id}/dates/bring-back`, { plannedStartsAt }),
   /** Opens the instance for the event's current or next time now. Answers with the event. */
   openNow: (id: string) => http.post<CalendarEvent>(`${base}/events/${id}/open`),
   remove: (id: string) => http.del<void>(`${base}/events/${id}`),
+  /** Brings back an event that was just deleted. */
+  restore: (id: string) => http.post<void>(`${base}/events/${id}/restore`),
   /**
    * Uploads a picture to VRChat for the event's VRChat calendar entry and answers with its file id,
    * to save as `vrChatImageId`. `eventId`: the event, when it is already saved.

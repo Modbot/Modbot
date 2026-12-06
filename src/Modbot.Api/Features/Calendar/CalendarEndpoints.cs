@@ -317,6 +317,7 @@ public static class CalendarEndpoints
                 var before = Describe(calendarEvent);
                 var now = clock.UtcNow;
                 var zoneBefore = CalendarRepeat.ZoneOf(calendarEvent);
+                var firstBefore = calendarEvent.StartsAt;
                 var keptMention = calendarEvent.MentionRoleId;
                 var coverBefore = calendarEvent.CoverPictureId;
                 var videoBefore = calendarEvent.BlueskyVideoId;
@@ -333,8 +334,16 @@ public static class CalendarEndpoints
                     return problems;
 
                 // Dates cancelled or changed on their own follow the series to its new times, by the
-                // day they fall on (calendar design §2.2).
-                CalendarDates.Rematch(calendarEvent, zoneBefore, now);
+                // day they fall on, moved along when the series moved to another day (calendar design
+                // §2.2). A date that cannot follow is said first: nothing is saved until it is agreed.
+                var dropped = CalendarDates.Rematch(
+                    calendarEvent, zoneBefore, now, CalendarDates.DayShift(calendarEvent, firstBefore, zoneBefore));
+
+                if (dropped.Count > 0 && !body.AgreedToDrop)
+                {
+                    return Results.Conflict(new CalendarConflict(
+                        "Some dates changed on their own would be lost.", dropped));
+                }
 
                 if (!body.Draft)
                 {
@@ -387,12 +396,15 @@ public static class CalendarEndpoints
                 "Publishing follows on its own. Several changes close together are sent to VRChat as one. "
                 + "A place that failed goes back to waiting and is sent again, even when nothing it is "
                 + "sent changed; a VRChat event that got no answer is the exception, and keeps its "
-                + "Try again. A refusal (400) lists everything wrong at once, as for a new event.")
+                + "Try again. A refusal (400) lists everything wrong at once, as for a new event. "
+                + "When the new times leave dates that were changed on their own with nowhere to go, "
+                + "the save is refused (409) with droppedDates, and nothing is saved until the same "
+                + "request is sent again with agreedToDrop true.")
             .Produces<CalendarEventView>()
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
-            .Produces(StatusCodes.Status409Conflict);
+            .Produces<CalendarConflict>(StatusCodes.Status409Conflict);
 
         group.MapPost("/events/{id:guid}/open", async (
                 HttpContext http,
@@ -712,6 +724,31 @@ public static class CalendarEndpoints
             .Produces(StatusCodes.Status404NotFound)
             .Produces(StatusCodes.Status409Conflict);
 
+        group.MapPost("/events/{id:guid}/dates/bring-back", async (
+                HttpContext http,
+                [FromRoute] Guid id,
+                [FromBody] CalendarDateBringBackRequest body,
+                [FromServices] CalendarCancellations cancellations,
+                CancellationToken ct) =>
+            {
+                ArgumentNullException.ThrowIfNull(body);
+
+                var result = await cancellations.BringBackDateAsync(id, body.PlannedStartsAt, Actor.Of(http), ct);
+                return CancelAnswer(result);
+            })
+            .RequiresFlag(ModbotPermissions.ManageCalendar)
+            .WithName("BringBackCalendarDate")
+            .WithSummary("Bring back a cancelled date of an event")
+            .WithDescription(
+                "Brings back one cancelled date of a repeating event, at the times it had. It goes back "
+                + "on VRChat's calendar, its Discord event is made again, and the calendar feed lists it. "
+                + "A date that is not cancelled changes nothing. 409 once the date has ended.")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict);
+
         // Any failed place, sent again without an edit (calendar design §17.4, added 2026-10-02).
         // Until then only a VRChat create that got no answer and was not on VRChat's calendar had
         // it, at /events/{id}/vrchat/try-again, which is this route with place "vrchat". That one
@@ -832,6 +869,53 @@ public static class CalendarEndpoints
             .WithName("DeleteCalendarEvent")
             .WithSummary("Delete calendar event")
             .WithDescription("Delete an event. It is taken off everywhere it was published.")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
+
+        // The Undo after a delete. A delete is only a mark on the row (DeletedAt), so taking it off brings the
+        // event back; a live event the delete cancelled is cancelled at the very moment it was deleted, which
+        // is how it is told from one that was cancelled before.
+        group.MapPost("/events/{id:guid}/restore", async (
+                HttpContext http,
+                [FromRoute] Guid id,
+                [FromServices] ModbotContext db,
+                [FromServices] AccountFacts facts,
+                [FromServices] IModbotClock clock,
+                CancellationToken ct) =>
+            {
+                var calendarEvent = await db.CalendarEvents.FirstOrDefaultAsync(e => e.Id == id && e.DeletedAt != null, ct);
+                if (calendarEvent is null)
+                    return Results.NotFound();
+
+                var now = clock.UtcNow;
+
+                if (calendarEvent.State == CalendarEventStates.Cancelled && calendarEvent.CancelledAt == calendarEvent.DeletedAt)
+                {
+                    calendarEvent.State = CalendarEventStates.Scheduled;
+                    calendarEvent.CancelledAt = null;
+                    calendarEvent.OccurrenceStartsAt = null;
+                }
+
+                calendarEvent.DeletedAt = null;
+                CalendarCancellations.MovedOn(calendarEvent, now);
+
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+                await db.SaveChangesAsync(ct);
+                await facts.RecordAsync(
+                    FactType.PlannedEventChanged, calendarEvent.Id.ToString(), Actor.Of(http),
+                    new JsonObject { ["title"] = calendarEvent.Title, ["restored"] = true }, ct);
+                await transaction.CommitAsync(ct);
+
+                return Results.NoContent();
+            })
+            .RequiresFlag(ModbotPermissions.ManageCalendar)
+            .WithName("RestoreCalendarEvent")
+            .WithSummary("Bring back a deleted calendar event")
+            .WithDescription(
+                "Brings back an event that was just deleted, as it was: an event the delete cancelled is "
+                + "scheduled again. Its Discord picture and Bluesky video went with the delete and do not come back. "
+                + "404 when no deleted event has that id.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
