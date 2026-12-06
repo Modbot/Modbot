@@ -1141,6 +1141,15 @@ public class Settings
     /// <summary>The role that opens the server. Modbot gives it when the steps are done.</summary>
     public string? DiscordGateMemberRoleId { get; set; }
 
+    /// <summary>
+    /// The role that hides the server until somebody passes: Modbot takes it away when the steps are
+    /// done. Either this or <see cref="DiscordGateMemberRoleId"/> may be set, or both.
+    /// </summary>
+    public string? DiscordGateLockRoleId { get; set; }
+
+    /// <summary>Modbot itself puts <see cref="DiscordGateLockRoleId"/> on each new member. Off by default.</summary>
+    public bool DiscordGatePutsOnLockRole { get; set; }
+
     /// <summary>The one channel everybody can see, where the gate's message with its button sits.</summary>
     public string? DiscordGateChannelId { get; set; }
 

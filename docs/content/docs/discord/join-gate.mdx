@@ -7,6 +7,10 @@ The join gate decides when somebody who joins your Discord server gets in. Until
 you ask for, they see one channel, the **gate channel**. When they are done, the bot gives them the
 **member role**, the role that opens the rest of the server.
 
+Some servers work the other way round: every new member gets a **lock role** when they join, from
+Discord's onboarding or from another bot, and the lock role hides the server. For those, set **Role to
+take away on a pass**. You can set the member role, the lock role, or both.
+
 It can replace a captcha bot. **I agree** is a button, and a button does not prove a person is human.
 To ask for that as well, turn on the **Captcha** step ([The captcha step](#the-captcha-step)).
 Discord's own verification level and Raid Protection keep doing their job alongside it.
@@ -42,6 +46,8 @@ Open **Settings → Discord** and find the **Join gate** card.
 |---|---|
 | **Join gate** | **Off**, **Watch only** or **On**. See [Running it beside another bot](#running-it-beside-another-bot) for Watch only. |
 | **Member role** | The role the bot gives when somebody is done. A role the bot cannot give is marked **Bot cannot assign** and is not saved. |
+| **Role to take away on a pass** | The lock role the bot takes away when somebody is done. Set it with or without a member role, but not the same role as the member role. Marked **Bot cannot assign** and not saved when the bot cannot manage it. |
+| **Put the lock role on new members** | Off by default, and only usable once a lock role is set. On: the bot puts the lock role on each new member when they join, with the gate **On**. Off: something else, such as onboarding or another bot, puts it on. |
 | **Gate channel** | Where the bot posts one message with a **Get in** button, and keeps it there. |
 | **Message** | Your own words above the button, such as your rules. Empty shows your server's name. |
 | **Link VRChat account** | A step: link a VRChat account on the [link page](/discord/account-linking). Needs account linking to be set up. |
@@ -53,7 +59,10 @@ Open **Settings → Discord** and find the **Join gate** card.
 | **Hold new joiners on a join spike** | See [Join spikes](#join-spikes). |
 | **Allow pausing invites** | See [Join spikes](#join-spikes). Needs **Manage Server** for the bot. |
 
-**I agree** is always a step. Press **Save join gate**.
+**I agree** is always a step. With the gate **On** or **Watch only** you need the member role, the
+lock role or both. Press **Save join gate**.
+
+With a lock role, the bot needs **Manage Roles** and its own role above the lock role too.
 
 </Step>
 
@@ -79,7 +88,8 @@ and the server's owner are not gated.
 2. **Get in** (in the message, or in the gate channel) shows them, privately, each step and whether
    it is done: **Rules**, and if you ask for them **VRChat account**, **18+** and **Captcha**. Buttons for what is
    left: **I agree**, **Link VRChat account**, **Solve captcha**, and **Check** to look again after linking.
-3. When the last step is done, they get the member role and see "You're in."
+3. When the last step is done, they get the member role and the lock role is taken away, whichever
+   you set, and they see "You're in."
 
 If your server has Discord's own rules screening, they accept that first; the bot waits for it.
 Somebody who got in through the gate before and comes back has already agreed.
@@ -178,7 +188,8 @@ there are always at least 10 minutes.
 
 At the end, the bot removes them from the server. They are not banned, and can join again. Just
 before removing anybody, the bot looks at them in Discord as they are at that moment, and leaves
-them alone if they have the member role by then, are a bot or the server's owner, hold a role that
+them alone if they are let in by then (they have the member role, or with no member role set, no
+longer have the lock role), are a bot or the server's owner, hold a role that
 moderates, are connected to a Modbot staff account, or have done every step and accepted your
 server's rules in Discord by then (they get the role instead).
 
@@ -230,6 +241,12 @@ The same four things are in Discord as `/gate waiting`, `/gate let-in`, `/gate h
 
 **Giving the member role by hand in Discord counts as let in.** The person leaves the list, recorded
 as let in in Discord.
+
+With only a lock role set, **taking the lock role away by hand counts as let in** the same way, once
+the person has been in the server for 2 minutes. Until then somebody without the lock role is not
+counted as in, because the role that locks them may still be on its way from onboarding or another
+bot. Somebody who still holds the lock role counts as never having passed: they are waited on, warned
+and removed like anybody else who never finishes.
 
 ## Join spikes
 

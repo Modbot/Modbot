@@ -7,6 +7,7 @@ using Modbot.Core.Data.Entities;
 using Modbot.Core.Discord;
 using Modbot.Core.Time;
 using Modbot.Discord.Cards;
+using Modbot.Discord.Gate;
 using Modbot.Discord.Gateway;
 using Npgsql;
 
@@ -155,14 +156,15 @@ public sealed class SmartWelcome
         return await SendAsync(gateway, settings, guildId, member.UserId, member.RoleIds, ct).ConfigureAwait(false);
     }
 
-    /// <summary>The join gate is off, has no member role to give, or has given it to this member.</summary>
+    /// <summary>The join gate is off, has no role to give or take away, or has let this member in.</summary>
     private static bool GateIsDone(Settings settings, IReadOnlyList<string> roleIds)
     {
-        var gateRole = settings.DiscordGateMemberRoleId;
+        var memberRole = settings.DiscordGateMemberRoleId;
+        var lockRole = settings.DiscordGateLockRoleId;
 
         return settings.DiscordGateMode != DiscordGateModes.On
-               || gateRole is null
-               || roleIds.Contains(gateRole, StringComparer.Ordinal);
+               || (memberRole is null && lockRole is null)
+               || JoinGate.IsLetIn(memberRole, lockRole, roleIds);
     }
 
     /// <summary>Up to three steps for a member who holds these roles: matching rules, then defaults (design §4).</summary>

@@ -73,6 +73,8 @@ function JoinGateForm({
 }) {
   const [mode, setMode] = useState<DiscordGateMode>(settings.mode)
   const [memberRoleId, setMemberRoleId] = useState(settings.memberRoleId ?? '')
+  const [lockRoleId, setLockRoleId] = useState(settings.lockRoleId ?? '')
+  const [putsOnLockRole, setPutsOnLockRole] = useState(settings.putsOnLockRole)
   const [channelId, setChannelId] = useState(settings.channelId ?? '')
   const [message, setMessage] = useState(settings.message ?? '')
   const [needsLink, setNeedsLink] = useState(settings.needsLink)
@@ -97,6 +99,8 @@ function JoinGateForm({
       .setDiscordGateSettings({
         mode,
         memberRoleId,
+        lockRoleId,
+        putsOnLockRole: lockRoleId !== '' && putsOnLockRole,
         channelId,
         message,
         needsLink,
@@ -150,6 +154,10 @@ function JoinGateForm({
           </Select>
         </label>
         <RolePicker label="Member role" value={memberRoleId} onChange={setMemberRoleId} needsAssign />
+        <RolePicker label="Role to take away on a pass" value={lockRoleId} onChange={setLockRoleId} needsAssign />
+        <Switch checked={lockRoleId !== '' && putsOnLockRole} disabled={lockRoleId === ''} onChange={setPutsOnLockRole}>
+          Put the lock role on new members
+        </Switch>
         <ChannelPicker label="Gate channel" value={channelId} onChange={setChannelId} needs={GATE_NEEDS} />
         <LongField label="Message" value={message} onChange={setMessage} placeholder="" rows={4} />
       </div>
