@@ -272,10 +272,11 @@ public sealed class MembersAndStaff
 
         foreach (var roleId in moderationRoles)
         {
-            // The text search only narrows the list; HoldsAny reads the roles properly.
+            var roleJson = JsonSerializer.Serialize(new[] { roleId });
+            // The jsonb match only narrows the list; HoldsAny reads the roles properly.
             var holders = await database.GroupMembers
                 .AsNoTracking()
-                .Where(m => m.GroupId == groupId && m.LeftAt == null && m.Roles.Contains(roleId))
+                .Where(m => m.GroupId == groupId && m.LeftAt == null && EF.Functions.JsonContains(m.Roles, roleJson))
                 .Select(m => new { m.UserId, m.MembershipStatus, m.Roles })
                 .ToListAsync(ct);
 
