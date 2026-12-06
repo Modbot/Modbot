@@ -11,6 +11,10 @@ public sealed record ReleaseFile(string Version, bool IsFull);
 public sealed record GoBackChoice(ReleaseFile File, bool IsDowngrade);
 
 /// <summary>Picks the file Go back installs out of what a release feed lists. Pure.</summary>
+/// <remarks>
+/// What this reads: nothing from your disk and nothing from the network, only the list it is given.
+/// Nothing leaves the machine and nothing is written to your disk from here.
+/// </remarks>
 public static class GoBack
 {
     /// <summary>
