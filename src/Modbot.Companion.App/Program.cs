@@ -2015,7 +2015,8 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (alert.IsCrash)
         {
             _voice?.Announcer.Problem("Possible crash");
-            SaveClipByItself(ClipAutomaticReason.PossibleCrash);
+            Dispatcher.UIThread.Post(() => CrashGuard.Run(
+                "saving a clip for a possible crash", () => SaveClipByItself(ClipAutomaticReason.PossibleCrash)));
         }
         else
         {
