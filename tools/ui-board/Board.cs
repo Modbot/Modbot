@@ -30,15 +30,33 @@ internal static class Board
     /// </summary>
     private sealed record DrawnState(string Tile, Drawn Picture, StateOf State, bool SameAsDefault);
 
-    private sealed record Manifest(Dictionary<string, Drawn> Tiles);
+    /// <summary>A switch position as a manifest records it.</summary>
+    private sealed record SavedState(int Width, int Height, string Hash, string? Error, StateOf? State, bool SameAsDefault);
+
+    private sealed record Manifest(Dictionary<string, Drawn> Tiles, Dictionary<string, SavedState>? States);
+
+    /// <summary>One side's picture of a tile: its file in the board folder, without .png, and what was drawn.</summary>
+    private sealed record Shot(string File, Drawn Picture)
+    {
+        public string Src => $"{File}.png?h={Picture.Hash}";
+    }
+
+    /// <summary>One position on a row's strip. <paramref name="Key"/> is <c>switch/position</c>, or empty for a switch's first one, the base picture.</summary>
+    private sealed record RowPosition(string Key, string Name, bool Removed = false, bool Reserve = true);
+
+    /// <summary>One switch on a row's strip. <paramref name="Removed"/>: only the before pictures have it.</summary>
+    private sealed record RowSwitch(string Id, string Name, bool Removed, List<RowPosition> Positions);
 
     /// <summary>A file in the board folder while a draw is under way: left behind, the pictures and the manifest may not match.</summary>
     public const string Unfinished = "drawing.unfinished";
 
     /// <summary>The tiles a draw's <c>manifest.json</c> in <paramref name="folder"/> names.</summary>
-    public static Dictionary<string, Drawn> ReadManifest(string folder)
-        => JsonSerializer.Deserialize<Manifest>(File.ReadAllText(Path.Combine(folder, "manifest.json")), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })?.Tiles
-            ?? throw new JsonException("The manifest names no tiles.");
+    public static Dictionary<string, Drawn> ReadManifest(string folder) => Read(folder).Tiles;
+
+    private static Manifest Read(string folder)
+        => JsonSerializer.Deserialize<Manifest>(File.ReadAllText(Path.Combine(folder, "manifest.json")), new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) is { Tiles: not null } manifest
+            ? manifest
+            : throw new JsonException("The manifest names no tiles.");
 
     /// <summary>
     /// Draws every tile and writes the page, then draws every switch position, naming each tab's in the manifest as they are
@@ -189,10 +207,13 @@ internal static class Board
     /// <summary>Writes <c>board.html</c>, then <c>manifest.json</c>, and returns the version both carry.</summary>
     private static string WritePage(string folder, Dictionary<string, Drawn> drawn, Dictionary<string, DrawnState> states)
     {
-        // The page is part of the version, so a change to a tab, a size or the page's own script shows too.
-        var body = Body(folder, drawn);
+        // The page is part of the version, so a change to a tab, a size or the page's own script shows too. So are the
+        // switch positions, so an open page picks up each batch of them.
+        var body = Body(folder, drawn, states);
         var version = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            string.Join('|', Names.Tiles.Select(t => $"{t.Id}={drawn[t.Id].Hash}")) + body + Template)))[..12];
+            string.Join('|', Names.Tiles.Select(t => $"{t.Id}={drawn[t.Id].Hash}"))
+            + string.Join('|', states.Select(s => $"{s.Key}={s.Value.Picture.Hash}"))
+            + body + Template)))[..12];
 
         var places = Names.Tabs
             .SelectMany(tab => tab.Rows.SelectMany(row => row.Tiles.Select(t => (t.Id, At: new Place(tab.Name, tab.Panel, tab.DefaultPercent, row.Name, t.Name, t.Side, t.Colours)))))
@@ -226,16 +247,17 @@ internal static class Board
     }
 
     /// <summary>The page inside <c>#board</c>: the header (tabs, colours switch, before switch, marks switch, size slider) and one page per tab. The live refresh swaps all of it.</summary>
-    private static string Body(string folder, Dictionary<string, Drawn> drawn)
+    private static string Body(string folder, Dictionary<string, Drawn> drawn, Dictionary<string, DrawnState> states)
     {
         var body = new StringBuilder();
         var beforeFolder = Path.Combine(folder, Before.Folder);
-        var saved = ReadBefore(beforeFolder);
+        var (saved, savedStates) = ReadBefore(beforeFolder);
 
         // A picture named in the before manifest but missing, or one that had failed to draw, counts as none.
         var before = saved
             .Where(p => p.Value is { Error: null } && File.Exists(Path.Combine(beforeFolder, p.Key + ".png")))
             .ToDictionary(p => p.Key, p => p.Value);
+        var beforeStates = BeforeStates(beforeFolder, savedStates, before);
 
         // The board's own tabs, with the tiles only the before pictures have put back in their before places.
         var tabs = Before.WithRemoved(Names.Tabs, before);
@@ -263,7 +285,18 @@ internal static class Board
 
             foreach (var row in tab.Rows)
             {
-                body.Append("<section class=\"row\"><h3>").Append(Html(row.Name)).Append("</h3><div class=\"tiles\">\n");
+                // A row with switches has a strip beside its name. Its tiles are those drawn now: one the before pictures
+                // alone have keeps its one picture.
+                var current = row.Tiles.Where(t => drawn.ContainsKey(t.Id)).ToList();
+                var switches = current.Count == 0 ? [] : RowSwitches(row, current, savedStates, beforeStates);
+                var views = new Dictionary<string, Dictionary<string, object>>();
+                var positions = new Dictionary<string, List<(Shot? Now, Shot? Old, bool Changed)>>();
+
+                if (switches.Count == 0)
+                    body.Append("<section class=\"row\"><h3>").Append(Html(row.Name)).Append("</h3><div class=\"tiles\">\n");
+                else
+                    body.Append("<section class=\"row\" data-row=\"").Append(Html(current[0].Id)).Append("\"><div class=\"head\"><h3>")
+                        .Append(Html(row.Name)).Append("</h3><div class=\"strip\"></div></div><div class=\"tiles\">\n");
 
                 // The tiles of one colour set stay together, so the VR picture and the desktop one of a surface are side by side.
                 foreach (var pair in row.Tiles.GroupBy(t => t.Colours))
@@ -272,36 +305,94 @@ internal static class Board
 
                     foreach (var tile in pair)
                     {
-                        var old = before.GetValueOrDefault(tile.Id);
-                        var now = drawn.GetValueOrDefault(tile.Id);
-
-                        // With no before pictures at all there is nothing to differ from. A tile that failed to draw has
-                        // nothing to compare; new and removed tiles count as changed.
-                        var changed = saved.Count > 0 && now?.Error is null && (old is null || now is null || old.Hash != now.Hash);
-
-                        // Card marks need a picture and a layout file on both sides; without them the caption's mark is all.
-                        var compare = old is not null && now is { Error: null };
-                        var cards = compare ? Layouts.Read(folder, tile.Id) : null;
-                        var oldCards = compare ? Layouts.Read(beforeFolder, tile.Id) : null;
-                        var nowMarks = "";
-                        var beforeMarks = "";
-
-                        if (cards is not null && oldCards is not null)
-                        {
-                            nowMarks = MarksOver(Layouts.Compare(cards, oldCards, "New", "Removed", now!.Height), now);
-                            beforeMarks = MarksOver(Layouts.Compare(oldCards, cards, "Removed", "New", old!.Height), old);
-                        }
+                        var oldId = $"{Before.Folder}/{tile.Id}";
+                        var old = before.TryGetValue(tile.Id, out var b) ? new Shot(oldId, b) : null;
+                        var now = drawn.TryGetValue(tile.Id, out var d) ? new Shot(tile.Id, d) : null;
+                        var (changed, nowMarks, beforeMarks) = Compare(folder, saved.Count > 0, now, old);
 
                         body.Append("<div class=\"slot\" data-name=\"").Append(Html(tile.Name)).Append("\">");
-                        BeforeFigure(body, tile, tab.Panel, old, now, changed, beforeMarks);
-                        Figure(body, tile, tab.Panel, now, old, changed, nowMarks);
+
+                        if (switches.Count == 0 || now is null)
+                        {
+                            // The other side's picture holds each box open.
+                            Shot[] nowOnly = now is { Picture.Error: null } ? [now] : [];
+                            Shot[] oldOnly = old is null ? [] : [old];
+
+                            Figure(body, tile, "before", oldId, Key(tile, tab.Panel, old?.Picture.Hash ?? "new", now, beforeMarks), StyleOf(tile, tab.Panel, old),
+                                Inside(tile, tab.Panel, "Before", old, "New", changed ? true : null, beforeMarks, nowOnly, boxError: true));
+                            Figure(body, tile, "now", tile.Id, Key(tile, tab.Panel, now?.Picture.Hash ?? "removed", old, nowMarks), StyleOf(tile, tab.Panel, now),
+                                Inside(tile, tab.Panel, "Now", now, "Removed", changed ? true : null, nowMarks, oldOnly, boxError: false));
+                            body.Append("</div>");
+                            continue;
+                        }
+
+                        // The tile's pictures in each position: the base one under no key, then every position that is drawn
+                        // or only in the before pictures. One still to be drawn has none yet.
+                        var shots = new List<(string Key, bool Reserve, Shot? Now, Shot? Old, bool Changed, string NowMarks, string BeforeMarks)>
+                        {
+                            ("", true, now, old, changed, nowMarks, beforeMarks),
+                        };
+
+                        foreach (var position in switches.SelectMany(s => s.Positions).Where(p => p.Key.Length > 0))
+                        {
+                            var id = $"{tile.Id}~{position.Key.Replace('/', '~')}";
+                            var then = beforeStates.GetValueOrDefault(id);
+                            var today = !position.Removed && states.TryGetValue(id, out var s)
+                                ? new Shot(s.SameAsDefault ? tile.Id : id, s.Picture)
+                                : null;
+
+                            if (!position.Removed && today is null)
+                                continue;
+
+                            var (differs, marks, oldMarks) = Compare(folder, saved.Count > 0, today, then);
+                            shots.Add((position.Key, position.Reserve, today, then, differs, marks, oldMarks));
+
+                            if (!positions.TryGetValue(position.Key, out var drawnIn))
+                                positions[position.Key] = drawnIn = [];
+
+                            drawnIn.Add((today, then, differs));
+                        }
+
+                        if (!positions.TryGetValue("", out var bases))
+                            positions[""] = bases = [];
+
+                        bases.Add((now, old, changed));
+
+                        // One set of unseen pictures for every position and both sides, so a flip moves nothing.
+                        var spacers = Largest(tile, tab.Panel, shots.Where(s => s.Reserve).SelectMany(s => new[] { s.Now, s.Old }));
+                        var any = shots.Any(s => s.Changed);
+
+                        var beforeViews = shots.ToDictionary(s => s.Key, s => (object)new
+                        {
+                            style = StyleOf(tile, tab.Panel, s.Old),
+                            html = Inside(tile, tab.Panel, "Before", s.Old, "New", any ? s.Changed : null, s.BeforeMarks, spacers, boxError: true),
+                        });
+                        var nowViews = shots.ToDictionary(s => s.Key, s => (object)new
+                        {
+                            style = StyleOf(tile, tab.Panel, s.Now),
+                            html = Inside(tile, tab.Panel, "Now", s.Now, "Removed", any ? s.Changed : null, s.NowMarks, spacers, boxError: true),
+                        });
+
+                        views[oldId] = beforeViews;
+                        views[tile.Id] = nowViews;
+
+                        // Only the base picture is in the page; the figure's key also covers the positions, so a redrawn one repaints it.
+                        Figure(body, tile, "before", oldId, $"{Key(tile, tab.Panel, old?.Picture.Hash ?? "new", now, beforeMarks)}-{Short(JsonSerializer.Serialize(beforeViews))}",
+                            StyleOf(tile, tab.Panel, old), Inside(tile, tab.Panel, "Before", old, "New", any ? changed : null, beforeMarks, spacers, boxError: true));
+                        Figure(body, tile, "now", tile.Id, $"{Key(tile, tab.Panel, now.Picture.Hash, old, nowMarks)}-{Short(JsonSerializer.Serialize(nowViews))}",
+                            StyleOf(tile, tab.Panel, now), Inside(tile, tab.Panel, "Now", now, "Removed", any ? changed : null, nowMarks, spacers, boxError: true));
                         body.Append("</div>");
                     }
 
                     body.Append("</div>\n");
                 }
 
-                body.Append("</div></section>\n");
+                body.Append("</div>");
+
+                if (switches.Count > 0)
+                    RowData(body, switches, views, positions, current.Count);
+
+                body.Append("</section>\n");
             }
 
             body.Append("</section>\n");
@@ -310,101 +401,214 @@ internal static class Board
         return body.ToString();
     }
 
-    /// <summary>The before pictures' tiles. None when there are none, or their manifest cannot be read: the draw carries on.</summary>
-    private static Dictionary<string, Drawn> ReadBefore(string folder)
+    /// <summary>
+    /// What the page needs to flip a row, as JSON in the page: each switch and its positions, and what each figure holds in
+    /// each of them. The serializer escapes angle brackets, so nothing in it ends the script element.
+    /// </summary>
+    private static void RowData(
+        StringBuilder body,
+        List<RowSwitch> switches,
+        Dictionary<string, Dictionary<string, object>> views,
+        Dictionary<string, List<(Shot? Now, Shot? Old, bool Changed)>> positions,
+        int tiles)
+    {
+        var data = new
+        {
+            switches = switches.Select(s => new
+            {
+                id = s.Id,
+                name = s.Name,
+                removed = s.Removed,
+                positions = s.Positions.Select(p =>
+                {
+                    var drawnIn = positions.GetValueOrDefault(p.Key) ?? [];
+
+                    return new
+                    {
+                        key = p.Key,
+                        name = p.Name,
+                        removed = p.Removed,
+                        drawing = !p.Removed && drawnIn.Count < tiles,
+                        differs = !p.Removed && drawnIn.Any(d => d.Changed),
+                        error = drawnIn.Select(d => d.Now?.Picture.Error).FirstOrDefault(e => e is not null),
+                    };
+                }),
+            }),
+            views,
+        };
+
+        body.Append("<script type=\"application/json\" class=\"states\">").Append(JsonSerializer.Serialize(data)).Append("</script>");
+    }
+
+    /// <summary>The row's switches, then after them the switches and positions that only the before pictures have.</summary>
+    private static List<RowSwitch> RowSwitches(Row row, List<Tile> tiles, Dictionary<string, SavedState> saved, Dictionary<string, Shot> beforeStates)
+    {
+        var switches = (row.Switches ?? [])
+            .Select(s => new RowSwitch(s.Id, s.Name, false,
+                [.. s.Positions.Select((p, i) => new RowPosition(i == 0 ? "" : $"{s.Id}/{p.Id}", p.Name, Reserve: p.Reserve))]))
+            .ToList();
+        var known = (row.Switches ?? []).SelectMany(s => s.Positions.Select(p => $"{s.Id}/{p.Id}")).ToHashSet();
+
+        var gone = beforeStates.Keys
+            .Where(id => tiles.Any(t => id.StartsWith(t.Id + "~", StringComparison.Ordinal)))
+            .Select(id => saved[id].State!)
+            .Where(s => !known.Contains($"{s.Switch}/{s.Position}"))
+            .DistinctBy(s => (s.Switch, s.Position))
+            .OrderBy(s => s.Order);
+
+        foreach (var state in gone)
+        {
+            var at = switches.FindIndex(s => s.Id == state.Switch);
+
+            if (at < 0)
+            {
+                at = switches.Count;
+                switches.Add(new RowSwitch(state.Switch, state.SwitchName, true, []));
+            }
+
+            switches[at].Positions.Add(new RowPosition($"{state.Switch}/{state.Position}", state.PositionName, Removed: true));
+        }
+
+        return switches;
+    }
+
+    /// <summary>
+    /// The before pictures' switch positions. One that looked like its tile's own has no file: the tile's before picture
+    /// stands for it. A position with neither, or one that had failed to draw, counts as none.
+    /// </summary>
+    private static Dictionary<string, Shot> BeforeStates(string folder, Dictionary<string, SavedState> saved, Dictionary<string, Drawn> tiles)
+    {
+        var shots = new Dictionary<string, Shot>();
+
+        foreach (var (id, state) in saved)
+        {
+            if (state is not { Error: null, State: not null })
+                continue;
+
+            var tile = id.Split('~')[0];
+            var file = state.SameAsDefault ? tile : id;
+
+            if (state.SameAsDefault ? tiles.ContainsKey(tile) : File.Exists(Path.Combine(folder, id + ".png")))
+                shots[id] = new Shot($"{Before.Folder}/{file}", new Drawn(state.Width, state.Height, state.Hash, null));
+        }
+
+        return shots;
+    }
+
+    /// <summary>
+    /// Whether a tile's picture differs from its before one, and the card marks over each side. With no before pictures at
+    /// all there is nothing to differ from. A picture that failed has nothing to compare; new and removed ones count as changed.
+    /// </summary>
+    private static (bool Changed, string NowMarks, string BeforeMarks) Compare(string folder, bool anySaved, Shot? now, Shot? old)
+    {
+        var changed = anySaved && now?.Picture.Error is null && (old is null || now is null || old.Picture.Hash != now.Picture.Hash);
+
+        // Card marks need a picture and a layout file on both sides; without them the caption's mark is all.
+        var compare = old is not null && now is { Picture.Error: null };
+        var cards = compare ? Layouts.Read(folder, now!.File) : null;
+        var oldCards = compare ? Layouts.Read(folder, old!.File) : null;
+
+        return cards is null || oldCards is null
+            ? (changed, "", "")
+            : (changed,
+                MarksOver(Layouts.Compare(cards, oldCards, "New", "Removed", now!.Picture.Height), now.Picture),
+                MarksOver(Layouts.Compare(oldCards, cards, "Removed", "New", old!.Picture.Height), old.Picture));
+    }
+
+    /// <summary>The before pictures' tiles and switch positions. None when there are none, or their manifest cannot be read: the draw carries on.</summary>
+    private static (Dictionary<string, Drawn> Tiles, Dictionary<string, SavedState> States) ReadBefore(string folder)
     {
         if (!File.Exists(Path.Combine(folder, "manifest.json")))
-            return [];
+            return ([], []);
 
         try
         {
-            return ReadManifest(folder);
+            var manifest = Read(folder);
+            return (manifest.Tiles, manifest.States ?? []);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"Could not read the before pictures: {ex.Message}");
-            return [];
+            return ([], []);
         }
     }
 
-    /// <summary>The tile's picture of today, or a "Removed" box when <paramref name="d"/> is null: only the before pictures have it.</summary>
-    private static void Figure(StringBuilder body, Tile tile, Panel panel, Drawn? d, Drawn? old, bool changed, string marks)
+    private static void Figure(StringBuilder body, Tile tile, string when, string id, string hash, string style, string inside)
+        => body.Append("<figure class=\"tile ").Append(tile.Side.ToString().ToLowerInvariant()).Append(' ').Append(when).Append("\" data-id=\"").Append(Html(id))
+            .Append("\" data-hash=\"").Append(Html(hash)).Append("\" style=\"").Append(style).Append("\">")
+            .Append(inside).Append("</figure>\n");
+
+    private static string StyleOf(Tile tile, Panel panel, Shot? shot) => shot is null ? "" : "--w:" + Shown(tile, panel, shot.Picture.Width);
+
+    /// <summary>
+    /// A figure's caption and box. <paramref name="label"/> (Before or Now) shows only when both are up. With no
+    /// <paramref name="shot"/> the box says <paramref name="none"/> (New or Removed). <paramref name="changed"/> false
+    /// keeps the Changed mark's room unseen, for a figure that shows it in another position; null leaves it out.
+    /// <paramref name="boxError"/> says an error stands in a box, held open by <paramref name="spacers"/> like a picture.
+    /// </summary>
+    private static string Inside(Tile tile, Panel panel, string label, Shot? shot, string none, bool? changed, string marks, IReadOnlyList<Shot> spacers, bool boxError)
     {
-        var size = d is null ? "" : d.Width > 0 ? $"{d.Width}x{d.Height}" : "not drawn";
-        var style = d is null ? "" : "--w:" + Shown(tile, panel, d.Width);
-        var other = old is null ? null : $"{Before.Folder}/{tile.Id}";
+        var side = tile.Side switch { Side.Vr => "VR", Side.Desktop => "Desktop", _ => "Companion app" };
+        var size = shot is null ? "" : shot.Picture.Width > 0 ? $"{shot.Picture.Width}x{shot.Picture.Height}" : "not drawn";
+        var caption = string.Join(" · ", new[] { side, tile.Colours, size }.Where(s => s.Length > 0));
+        var inside = new StringBuilder();
 
-        OpenFigure(body, tile, "now", tile.Id, Key(tile, panel, d?.Hash ?? "removed", old, marks), style, "Now", size, changed);
+        inside.Append("<figcaption><span class=\"label\">").Append(label).Append(" · </span>").Append(Html(caption))
+            .Append(changed switch { true => "<span class=\"changed\">Changed</span>", false => "<span class=\"changed unseen\">Changed</span>", null => "" })
+            .Append("</figcaption>");
 
-        if (d?.Error is { } error)
-            body.Append("<p class=\"error\">").Append(Html(error)).Append("</p>");
+        var error = shot?.Picture.Error;
+
+        if (error is not null && (!boxError || spacers.Count == 0))
+            return inside.Append("<p class=\"error\">").Append(Html(error)).Append("</p>").ToString();
+
+        inside.Append("<div class=\"box\">");
+
+        if (shot is null)
+            inside.Append("<p class=\"new\">").Append(none).Append("</p>");
+        else if (error is not null)
+            inside.Append("<p class=\"error\">").Append(Html(error)).Append("</p>");
         else
-        {
-            body.Append("<div class=\"box\">");
+            Picture(inside, tile, shot.Src, marks);
 
-            if (d is null)
-                body.Append("<p class=\"new\">Removed</p>");
-            else
-                Picture(body, tile, $"{tile.Id}.png?h={d.Hash}", marks);
+        foreach (var spacer in spacers)
+            inside.Append("<img class=\"space\" style=\"").Append(StyleOf(tile, panel, spacer)).Append("\" src=\"").Append(Html(spacer.Src)).Append("\" alt=\"\">");
 
-            Space(body, tile, panel, other, old);
-            body.Append("</div>");
-        }
-
-        body.Append("</figure>\n");
-    }
-
-    /// <summary>The tile's before picture, or a "New" box when there is none.</summary>
-    private static void BeforeFigure(StringBuilder body, Tile tile, Panel panel, Drawn? old, Drawn? now, bool changed, string marks)
-    {
-        var id = $"{Before.Folder}/{tile.Id}";
-        var style = old is null ? "" : "--w:" + Shown(tile, panel, old.Width);
-        var size = old is null ? "" : $"{old.Width}x{old.Height}";
-
-        OpenFigure(body, tile, "before", id, Key(tile, panel, old?.Hash ?? "new", now, marks), style, "Before", size, changed);
-        body.Append("<div class=\"box\">");
-
-        if (old is null)
-            body.Append("<p class=\"new\">New</p>");
-        else
-            Picture(body, tile, $"{id}.png?h={old.Hash}", marks);
-
-        Space(body, tile, panel, tile.Id, now);
-        body.Append("</div></figure>\n");
+        return inside.Append("</div>").ToString();
     }
 
     /// <summary>
-    /// The other side's picture, unseen: it holds the box open, so both boxes are as wide as the wider picture and as
-    /// tall as the taller one, and a "New" or "Removed" box is as big as the picture on the other side.
+    /// The widest and the tallest of <paramref name="shots"/> as the board shows them, usually one picture. The first of
+    /// equals wins, which is the base picture.
     /// </summary>
-    private static void Space(StringBuilder body, Tile tile, Panel panel, string? id, Drawn? other)
+    private static List<Shot> Largest(Tile tile, Panel panel, IEnumerable<Shot?> shots)
     {
-        if (id is not null && other is { Error: null })
-            body.Append("<img class=\"space\" style=\"--w:").Append(Shown(tile, panel, other.Width)).Append("\" src=\"").Append(Html($"{id}.png?h={other.Hash}")).Append("\" alt=\"\">");
+        var drawn = shots.OfType<Shot>().Where(s => s.Picture is { Error: null, Width: > 0 }).ToList();
+
+        if (drawn.Count == 0)
+            return [];
+
+        var widest = drawn.MaxBy(s => Sizes.Shown(tile, panel, s.Picture.Width))!;
+        var tallest = drawn.MaxBy(s => Sizes.Shown(tile, panel, s.Picture.Width) * s.Picture.Height / s.Picture.Width)!;
+
+        return Sizes.Shown(tile, panel, widest.Picture.Width) * widest.Picture.Height / widest.Picture.Width
+            >= Sizes.Shown(tile, panel, tallest.Picture.Width) * tallest.Picture.Height / tallest.Picture.Width
+            ? [widest]
+            : [widest, tallest];
     }
 
     /// <summary>
     /// What a figure holds, so the live refresh keeps it only while its own picture, the one holding its box open and its
     /// card marks have not changed.
     /// </summary>
-    private static string Key(Tile tile, Panel panel, string own, Drawn? other, string marks)
+    private static string Key(Tile tile, Panel panel, string own, Shot? other, string marks)
     {
-        var key = other is { Error: null } ? $"{own}-{other.Hash}-{Shown(tile, panel, other.Width)}" : own;
+        var key = other is { Picture.Error: null } ? $"{own}-{other.Picture.Hash}-{Shown(tile, panel, other.Picture.Width)}" : own;
 
-        return marks.Length == 0 ? key : $"{key}-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(marks)))[..8]}";
+        return marks.Length == 0 ? key : $"{key}-{Short(marks)}";
     }
 
-    /// <summary>A figure's start and caption. <paramref name="label"/> (Before or Now) shows only when both are up.</summary>
-    private static void OpenFigure(StringBuilder body, Tile tile, string when, string id, string hash, string style, string label, string size, bool changed)
-    {
-        var side = tile.Side switch { Side.Vr => "VR", Side.Desktop => "Desktop", _ => "Companion app" };
-        var caption = string.Join(" · ", new[] { side, tile.Colours, size }.Where(s => s.Length > 0));
-
-        body.Append("<figure class=\"tile ").Append(tile.Side.ToString().ToLowerInvariant()).Append(' ').Append(when).Append("\" data-id=\"").Append(Html(id))
-            .Append("\" data-hash=\"").Append(Html(hash)).Append("\" style=\"").Append(style).Append("\">")
-            .Append("<figcaption><span class=\"label\">").Append(label).Append(" · </span>").Append(Html(caption))
-            .Append(changed ? "<span class=\"changed\">Changed</span>" : "").Append("</figcaption>");
-    }
+    private static string Short(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..8];
 
     /// <summary>A tile's picture, with its card marks over it when it has any.</summary>
     private static void Picture(StringBuilder body, Tile tile, string src, string marks)
@@ -483,6 +687,7 @@ internal static class Board
         /* Beside a picture the word takes no room of its own, so the box is the picture's size even when that is smaller than the word. */
         .box > .new:not(:only-child) { min-width: 0; min-height: 0; contain: size; }
         .changed { margin-left: 6px; padding: 0 5px; border: 1px solid #8a6d2f; border-radius: 4px; color: #e6c36a; }
+        .changed.unseen { visibility: hidden; }
         /* Card marks over a whole-page picture: New and Removed in the New box's grey, Changed in the caption's amber. Clicks go through to the picture. */
         .marked { position: relative; }
         .mark { position: absolute; box-sizing: border-box; border: 2px solid #888; border-radius: 4px; color: #888; pointer-events: none; }
