@@ -1981,6 +1981,37 @@ internal sealed partial class CompanionHost : IOverlayListener
         Render();
     }
 
+    /// <summary>
+    /// Check my setup: every part checked against what the window shows right now, the answer kept
+    /// for the page and put up in the headset.
+    /// </summary>
+    /// <remarks>
+    /// Drawn first so what is checked is what is current, then drawn again with the answer in. The
+    /// last answer's cards are taken away before the new ones go up, so a part that now passes does
+    /// not keep a failed card. Shown to the pop-ups without a kind, so the Tell me about card never
+    /// hides it: somebody pressed the button to see it.
+    /// </remarks>
+    private void CheckSetup()
+    {
+        if (_state is null)
+            return;
+
+        Render();
+        var result = SetupCheck.Run(_state.Snapshot());
+        _state.Setup = result;
+
+        if (_popUps is not null)
+        {
+            foreach (var id in SetupCheck.CardIds())
+                _popUps.Clear(id);
+
+            foreach (var card in result.Cards())
+                _popUps.Show(card);
+        }
+
+        Render();
+    }
+
     private void TestVoice()
     {
         _voice?.Test();
@@ -4774,6 +4805,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 TogglePause, Unpair, PairAsync, OpenPairingPageAsync, SetStartWithWindows, SetLogFolder,
                 AttachSteamVr, ShowOverlayWindow, PinOverlaySample, PlaceOverlay, AnchorOverlay, SetVoice, TestVoice)
             {
+                CheckSetup = CheckSetup,
                 ShowEscapeBubble = ShowEscapeBubble,
                 SetEventsFilters = SetEventsFilters,
                 SendTestEvent = SendTestEvent,

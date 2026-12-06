@@ -142,6 +142,7 @@ public sealed partial class MainWindow
             new("g r", "Alerts", ShortcutGroup.GoTo, () => GoTo(Page.Alerts)),
             new("g o", "Overlay", ShortcutGroup.GoTo, () => GoTo(Page.Overlay)),
             new("g t", "Settings", ShortcutGroup.GoTo, () => GoTo(Page.Settings)),
+            new("g m", SetupCheck.Title, ShortcutGroup.GoTo, () => GoTo(Page.Setup)),
             new("g l", "VRChat log", ShortcutGroup.GoTo, () => GoTo(Page.Log)),
         };
 
@@ -364,6 +365,7 @@ public sealed partial class MainWindow
             (Page.Alerts, "Alerts"),
             (Page.Overlay, "Overlay"),
             (Page.Settings, "Settings"),
+            (Page.Setup, SetupCheck.Title),
             (Page.Log, "VRChat log"),
             (Page.Debug, "Debug"),
             (Page.Credits, "Credits"),

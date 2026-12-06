@@ -294,6 +294,12 @@ public sealed record CompanionAppSnapshot(
     /// <summary>What went wrong with the Talk feature last, in one sentence, or null. Shown on the Settings card.</summary>
     public string? TalkProblem { get; init; }
 
+    /// <summary>Why the last attempt to read VRChat's log failed, or null while reading works. For the Check my setup page.</summary>
+    public string? ReadingFault { get; init; }
+
+    /// <summary>What the last press of Check my setup found, or null before the first press.</summary>
+    public SetupResult? Setup { get; init; }
+
     /// <summary>The desktop overlay row, never null: <see cref="DesktopOverlayStatus.None"/> until the host has said.</summary>
     public DesktopOverlayStatus DesktopOverlayOrNone => DesktopOverlay ?? DesktopOverlayStatus.None;
 
@@ -632,8 +638,13 @@ public sealed class CompanionAppState
             OverlayButtonShortcut = Settings.OverlayButtonShortcut,
             Talk = Settings.Talk,
             TalkProblem = TalkProblem,
+            ReadingFault = ReadingFault,
+            Setup = Setup,
         };
     }
+
+    /// <summary>What the last press of Check my setup found, or null before the first press. Set by the host.</summary>
+    public SetupResult? Setup { get; set; }
 
     /// <summary>What went wrong with the Talk feature last, or null. Set by the host from the controller's readout.</summary>
     public string? TalkProblem { get; set; }
