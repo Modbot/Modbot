@@ -2763,7 +2763,10 @@ internal sealed partial class CompanionHost : IOverlayListener
             headsUps: new HttpHeadsUpClient(_http!),
 
             // Mark avatar goes out only when it is pressed on a person's card.
-            avatars: new HttpProblemAvatarClient(_http!));
+            avatars: new HttpProblemAvatarClient(_http!),
+
+            // What the Standing tab shows: the last read for that server, or nothing yet.
+            standing: id => _standing?.Latest(id));
 
         // Save a clip on either panel. The loop only says that somebody asked; this half owns the
         // recorder, the folder and the limit on it, so this is where a clip is actually written.

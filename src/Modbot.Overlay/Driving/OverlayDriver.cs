@@ -11,6 +11,7 @@ using Modbot.Core.Users;
 using Modbot.Shared.HeadsUps;
 using Modbot.Overlay.Interaction;
 using Modbot.Overlay.Views;
+using StandingReport = Modbot.Shared.Standing.Standing;
 
 namespace Modbot.Overlay.Driving;
 
@@ -192,6 +193,8 @@ public sealed class OverlayDriver : IDisposable
     // filters), so a panel that scrolls by pixels knows to go back to the top as well.
     private int _rosterListId;
     private int _eventListId;
+    private readonly Func<string, StandingReport?>? _standing;
+
     private OverlayPage _page = OverlayPage.Instance;
 
     // The screen the open person was opened from, which Back goes to. The roster or the events list.
@@ -294,6 +297,10 @@ public sealed class OverlayDriver : IDisposable
     /// Marks a person's avatar as a problem avatar from their card. Null leaves the card without the
     /// button, which is what the tests that are not about it get.
     /// </param>
+    /// <param name="standing">
+    /// The last standing read for a server, by its id, or null when nothing has been read. Null leaves the
+    /// Standing tab empty, which is what the tests that are not about it get.
+    /// </param>
     public OverlayDriver(
         IOverlayPresenter presenter,
         IOverlayReadClient reads,
@@ -302,7 +309,8 @@ public sealed class OverlayDriver : IDisposable
         ILiveSocketFactory? sockets = null,
         PopUps? popUps = null,
         IHeadsUpClient? headsUps = null,
-        IProblemAvatarClient? avatars = null)
+        IProblemAvatarClient? avatars = null,
+        Func<string, StandingReport?>? standing = null)
     {
         ArgumentNullException.ThrowIfNull(presenter);
 
@@ -314,6 +322,7 @@ public sealed class OverlayDriver : IDisposable
         _popUps = popUps;
         _headsUpClient = headsUps;
         _avatarClient = avatars;
+        _standing = standing;
         _state = new InstanceState(clock);
     }
 
@@ -2248,7 +2257,8 @@ public sealed class OverlayDriver : IDisposable
             ModeratorArrived: ModeratorArrived(),
             ModeratorId: ModeratorId,
             Instances: InstanceChoices(),
-            Find: FindBoxNow());
+            Find: FindBoxNow(),
+            Standing: _standing?.Invoke(server.Pairing.ServerId));
     }
 
     /// <summary>

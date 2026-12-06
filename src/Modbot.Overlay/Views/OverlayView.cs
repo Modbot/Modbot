@@ -322,6 +322,7 @@ public sealed partial class OverlayView
             OverlayPage.Events => EventsPanel(screen),
             OverlayPage.Rules => RulesPanel(screen),
             OverlayPage.Rule when screen.OpenRule is { } rule => RulePanel(screen, rule),
+            OverlayPage.Standing => StandingPanel(screen),
             OverlayPage.Person when screen.Person is { } person => PersonPanel(screen, person),
             _ => RosterPanel(screen),
         });
@@ -781,6 +782,7 @@ public sealed partial class OverlayView
 
             // Chosen while a rule is open too: the open rule is a part of the Rules list, as the Person tab's card is not.
             VRChatTab(v, "Rules", RulesIcon, OverlayPage.Rules, screen.Page is OverlayPage.Rule ? OverlayPage.Rules : screen.Page),
+            VRChatTab(v, "Standing", PersonIcon, OverlayPage.Standing, screen.Page),
         };
 
         if (screen.Person is { } person)
@@ -1648,6 +1650,86 @@ public sealed partial class OverlayView
 
         return arrivals.TryGetValue(member.SubjectId, out var at) && ListFiltering.IsNew(at, screen.Now);
     }
+
+    /// <summary>
+    /// Where the wearer stands on the automatic roles: one card per rule, a tick or a cross for each of
+    /// its conditions, the words of the press that fixes a cross beside it, and under them what was taken.
+    /// Short enough to read without scrolling.
+    /// </summary>
+    private Control StandingPanel(OverlayScreen screen)
+    {
+        var rows = new StackPanel { Spacing = CardGap };
+        var standing = screen.Standing;
+
+        if (standing is null || (standing.Rules.Count == 0 && standing.Taken.Count == 0))
+        {
+            rows.Children.Add(InfoCard("Nothing yet."));
+            return rows;
+        }
+
+        foreach (var rule in standing.Rules)
+        {
+            var lines = new StackPanel { Spacing = 6 };
+            lines.Children.Add(Text(rule.Name, 19, V.Text, FontWeight.Bold));
+
+            foreach (var condition in rule.Conditions)
+            {
+                var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+                line.Children.Add(TickOrCross(condition.Met));
+                line.Children.Add(Text(condition.Label, 17, V.Text));
+
+                if (!condition.Met && condition.Fix is { } fix)
+                    line.Children.Add(Text(fix, 17, V.Subtext));
+
+                lines.Children.Add(line);
+            }
+
+            rows.Children.Add(StandingCard(lines));
+        }
+
+        if (standing.Taken.Count > 0)
+        {
+            var lines = new StackPanel { Spacing = 6 };
+            lines.Children.Add(Text("Taken", 19, V.Text, FontWeight.Bold));
+
+            foreach (var taken in standing.Taken)
+            {
+                var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+                line.Children.Add(TickOrCross(false));
+                line.Children.Add(Text(taken.Role, 17, V.Text));
+                line.Children.Add(Text(taken.Reason, 17, V.Subtext));
+                lines.Children.Add(line);
+            }
+
+            rows.Children.Add(StandingCard(lines));
+        }
+
+        return rows;
+    }
+
+    private Control StandingCard(Control content) => new Border
+    {
+        Background = V.Button,
+        BorderBrush = V.RaisedEdge,
+        BorderThickness = new Thickness(VRChatLook.EdgeWidth),
+        CornerRadius = new CornerRadius(VRChatLook.CardRadius),
+        BoxShadow = V.CardShadow,
+        Padding = new Thickness(14, 12),
+        Child = content,
+    };
+
+    /// <summary>A tick in the OK colour or a cross in the danger colour, drawn as lines so no font is needed.</summary>
+    private Control TickOrCross(bool met) => new Avalonia.Controls.Shapes.Path
+    {
+        Data = Geometry.Parse(met ? "M 1,10 L 7,16 L 19,2" : "M 2,2 L 18,18 M 18,2 L 2,18"),
+        Stroke = met ? T.OkBrush : T.DangerBrush,
+        StrokeThickness = 3,
+        StrokeLineCap = PenLineCap.Round,
+        StrokeJoin = PenLineJoin.Round,
+        Width = 20,
+        Height = 20,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
 
     /// <summary>
     /// A card that says one thing large: "Nothing yet", or why the list is empty.
