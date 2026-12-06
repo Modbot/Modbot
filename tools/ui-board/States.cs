@@ -294,6 +294,37 @@ internal static class States
         ],
         Card: "General"),
         new("debug", "Debug page", "General", [new("off", "Off"), new("on", "On"), new("kept", "On and kept there")], Card: "General"),
+        new("clips", "Clips status", "Clips",
+        [
+            new("recording", "Recording"),
+            new("off", "Off"),
+            new("waiting", "Waiting for VRChat"),
+            new("nowindow", "Waiting for VRChat's window"),
+            new("nothingyet", "Nothing recorded yet"),
+            new("notmachine", "Not available on this machine"),
+            new("failed", "Stopped"),
+        ],
+        Card: "Clips"),
+        new("lastclip", "Last clip line", "Clips", [new("shown", "A clip saved"), new("none", "None saved yet")], Card: "Clips"),
+        new("folder", "Clips folder", "Clips", [new("usual", "The usual folder"), new("set", "A folder set")], Card: "Clips"),
+        new("folderproblem", "Clips folder problem", "Clips",
+        [
+            new("none", "None"),
+            new("notfull", "Not a full path"),
+            new("couldnotmake", "Could not be made"),
+            new("cannotwrite", "Nothing can be written there"),
+        ],
+        Card: "Clips"),
+        new("clipsproblem", "Clips problem line", "Clips",
+        [
+            new("none", "None"),
+            new("nowindow", "Nothing from VRChat's window yet"),
+            new("nothingyet", "Nothing recorded yet"),
+            new("notstopped", "Last recording has not stopped"),
+            new("notallowed", "Not allowed to write"),
+            new("missingparts", "Missing Windows parts"),
+        ],
+        Card: "Clips"),
     ];
 
     public static Switch[] Log { get; } =

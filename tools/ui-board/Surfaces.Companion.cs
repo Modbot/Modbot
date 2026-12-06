@@ -424,6 +424,49 @@ internal static partial class Surfaces
         SettingsAre("debug/on", s => s with { DebugPage = true });
         SettingsAre("debug/kept", s => s with { DebugPage = true, DebugMode = true });
 
+        // The Clips card (MainWindow.Clips.cs): the header's pill is the recorder's state (ClipRecordingRule.Decide); a machine that
+        // cannot record also says why and greys the controls. Only Recording can press Clip.
+        void ClipsAre(string key, Func<ClipsStatus, ClipsStatus> change)
+            => SettingsAre(key, s => s with { Clips = change(s.ClipsOrNone) });
+
+        ClipsAre("clips/off", c => c with { Settings = c.Settings with { On = false }, State = ClipRecordingState.Off });
+        ClipsAre("clips/waiting", c => c with { State = ClipRecordingState.Waiting });
+        ClipsAre("clips/nowindow", c => c with { State = ClipRecordingState.NoWindow });
+        ClipsAre("clips/nothingyet", c => c with { State = ClipRecordingState.NothingRecordedYet });
+        ClipsAre("clips/notmachine", c => c with { State = ClipRecordingState.NotOnThisMachine, Supported = false });
+        ClipsAre("clips/failed", c => c with { State = ClipRecordingState.Failed });
+
+        // The line beside Clip is the last clip, and only while Recording.
+        SettingsAre("lastclip/none", s => s with { Clips = s.ClipsOrNone with { LastSaved = null } });
+
+        // A folder typed in or picked is in the box; with none the box is empty and the usual folder is where clips go.
+        ClipsAre("folder/set", c => c with { Settings = c.Settings with { Folder = c.Folder.Path } });
+
+        // The red line under the folder (ClipsFolder.cs Check): the recorder is then FolderUnusable. A path that is not full, and the
+        // two ways a folder fails when it is tried; the last words are the system's own for the failure.
+        void FolderIs(string key, string path, string problem)
+            => ClipsAre($"folderproblem/{key}", c => c with
+            {
+                Settings = c.Settings with { Folder = path },
+                State = ClipRecordingState.FolderUnusable,
+                Folder = new ClipsFolderCheck(path, problem),
+            });
+
+        FolderIs("notfull", "Videos\\Clips", "That is not a full folder path.");
+        FolderIs("couldnotmake", "Z:\\Clips", "That folder could not be made: Could not find a part of the path 'Z:\\Clips'.");
+        FolderIs("cannotwrite", "C:\\Program Files\\Clips", "Nothing can be written to that folder: Access to the path 'C:\\Program Files\\Clips' is denied.");
+
+        // The last thing that went wrong (ScreenRecording.cs), as the recorder words it.
+        void ClipsSay(string key, string problem, ClipRecordingState? state = null)
+            => ClipsAre($"clipsproblem/{key}", c => c with { LastProblem = problem, State = state ?? c.State });
+
+        // Said while the recorder has a window and no picture of it yet (ScreenRecording.cs, where it sets this line).
+        ClipsSay("nowindow", "Nothing has been recorded from VRChat's window yet.", ClipRecordingState.NothingRecordedYet);
+        ClipsSay("nothingyet", "Nothing has been recorded yet.");
+        ClipsSay("notstopped", "The last recording has not stopped yet.");
+        ClipsSay("notallowed", "Modbot is not allowed to write where clips are kept.");
+        ClipsSay("missingparts", "This machine is missing the Windows parts Modbot records with.");
+
         // The Audit Log's rows: with none, and with a filter that lets none through (the page's own two lines).
         OnPage("companion-audit-log/rows/empty", "Audit Log", s => s with { Events = [] });
         OnPage("companion-audit-log/rows/nothing", "Audit Log", s => s with { EventsFilters = Filters(EventFilters.Text, EventFilterOperator.Contains, "zebra") });
