@@ -335,11 +335,15 @@ public sealed class ClipSender : IDisposable
                 return new Prepared(
                     null,
                     ClipRequestWire.CouldNotCut,
-                    $"{(cut.Succeeded ? "The cut was too big" : (cut.Failure ?? "The cut failed").TrimEnd('.'))}, and the whole recording is too big to send",
+                    $"{StartWithCapital(cut.Succeeded ? "The cut was too big" : (cut.Failure ?? "The cut failed").TrimEnd('.'))}, and the whole recording is too big to send",
                     copy,
                     null);
         }
     }
+
+    /// <summary>The cutter words its failure as it likes; the reason sent to the server starts like a sentence.</summary>
+    private static string StartWithCapital(string text) =>
+        text.Length > 0 && char.IsLower(text[0]) ? char.ToUpperInvariant(text[0]) + text[1..] : text;
 
     private async Task SendAsync(
         ServerPairing pairing, ClipRequestMessage request, string path, DateTimeOffset expires, CancellationToken ct)

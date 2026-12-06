@@ -136,9 +136,11 @@ public sealed class ClipSenderTests : IDisposable
     public async Task ARequestThatClosesWhileWaitingIsNoted()
     {
         _clock.UtcNow = Action + TimeSpan.FromSeconds(5);
-        _onDelay = () => _clock.UtcNow = Action + TimeSpan.FromSeconds(40);
+        // The sender leaves two minutes to send in, so a request this long still has time to wait;
+        // the wait then runs on (a sleeping PC, say) until the request has closed.
+        _onDelay = () => _clock.UtcNow = Action + TimeSpan.FromMinutes(4);
 
-        await Sender().Ask(_pairing, Request(expiresAfterAction: TimeSpan.FromSeconds(33)));
+        await Sender().Ask(_pairing, Request(expiresAfterAction: TimeSpan.FromMinutes(3)));
 
         Assert.Empty(_uploader.Uploads);
         Assert.Empty(_uploader.Answers);
@@ -156,7 +158,7 @@ public sealed class ClipSenderTests : IDisposable
         await Sender().Ask(_pairing, Request());
 
         Assert.Empty(_uploader.Answers);
-        Assert.EndsWith("but the request had closed before it could be answered: it did not fit, and the whole recording is too big to send.", Assert.Single(_notes));
+        Assert.EndsWith("but the request had closed before it could be answered: It did not fit, and the whole recording is too big to send.", Assert.Single(_notes));
     }
 
     [Fact]
