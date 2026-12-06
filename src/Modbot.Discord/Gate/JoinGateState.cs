@@ -91,6 +91,29 @@ public sealed class JoinGateState
     /// <summary>When the gate message was last rewritten or checked, so a deleted one is noticed within the hour.</summary>
     public DateTimeOffset? MessageCheckedAt { get; set; }
 
+    private readonly Dictionary<Guid, (string Ticket, DateTimeOffset At)> _captchaTickets = [];
+
+    /// <summary>
+    /// The captcha ticket last sent for this gate row, or null. It may have stopped working since:
+    /// ask <see cref="Core.Captcha.CaptchaTickets"/>. Only used under <see cref="LockAsync"/>.
+    /// </summary>
+    /// <remarks>
+    /// Kept in memory only, never written down, so that a press on I agree or Check can show the
+    /// same link again instead of ending the one somebody may have open. The database holds the
+    /// ticket's hash alone. After a restart the next press makes a new ticket.
+    /// </remarks>
+    public string? SentCaptchaTicket(Guid entryId)
+        => _captchaTickets.TryGetValue(entryId, out var sent) ? sent.Ticket : null;
+
+    /// <summary>Remembers the ticket just sent, and forgets the ones that have run out.</summary>
+    public void KeepCaptchaTicket(Guid entryId, string ticket, DateTimeOffset now)
+    {
+        foreach (var old in _captchaTickets.Where(t => now - t.Value.At >= Core.Captcha.CaptchaTickets.Lifetime).Select(t => t.Key).ToList())
+            _captchaTickets.Remove(old);
+
+        _captchaTickets[entryId] = (ticket, now);
+    }
+
     public async Task<IDisposable> LockAsync(CancellationToken ct)
     {
         await _lock.WaitAsync(ct).ConfigureAwait(false);

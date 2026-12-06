@@ -113,6 +113,7 @@ public sealed class JoinGate
     public const string CouldNotGiveRole = "Modbot could not give you the role. Staff can see why.";
     public const string AskStaff = "Ask the server's staff to let you in.";
     public const string TooBusy = "Lots of people are getting in right now. You will be let in within a few minutes.";
+    public const string CaptchaButtonLabel = "Solve captcha";
 
     private readonly ModbotContext _db;
     private readonly IFactWriter _facts;
@@ -120,6 +121,7 @@ public sealed class JoinGate
     private readonly IModbotClock _clock;
     private readonly JoinGateState _state;
     private readonly CaptchaCheckState _captcha;
+    private readonly CaptchaTickets _tickets;
 
     public JoinGate(
         ModbotContext db,
@@ -142,6 +144,7 @@ public sealed class JoinGate
         _clock = clock;
         _state = state;
         _captcha = captcha;
+        _tickets = new CaptchaTickets(db, clock);
     }
 
     // ── Joining ──────────────────────────────────────────────────────────────────────────────
@@ -587,7 +590,7 @@ public sealed class JoinGate
 
             if (!StepsDone(settings, entry, link))
             {
-                reply = await StepsReplyAsync(settings, entry, link, ct).ConfigureAwait(false);
+                reply = await StepsReplyAsync(settings, entry, link, id == JoinGateButtons.GetIn, ct).ConfigureAwait(false);
             }
             else if (member?.IsPending ?? entry.Pending)
             {
@@ -1261,7 +1264,7 @@ public sealed class JoinGate
                 .ConfigureAwait(false);
 
     /// <summary>The private answer to Get in: each step, done or not, with a button for what is left.</summary>
-    private async Task<DiscordReply> StepsReplyAsync(GateSettings settings, DiscordGateEntry entry, (bool Linked, bool EighteenPlus) link, CancellationToken ct)
+    private async Task<DiscordReply> StepsReplyAsync(GateSettings settings, DiscordGateEntry entry, (bool Linked, bool EighteenPlus) link, bool getIn, CancellationToken ct)
     {
         var server = await ServerNameAsync(settings.GuildId, ct).ConfigureAwait(false);
         var guild = settings.GuildId!;
@@ -1289,6 +1292,12 @@ public sealed class JoinGate
         if (settings.NeedsLink && !link.Linked && DiscordInvite.LinkPageFor(settings.PublicAddress) is { } page)
             links.Add(new DiscordLinkButton(LinkPrompt.ButtonLabel, page));
 
+        if (settings.NeedsCaptcha && settings.CaptchaReady && entry.CaptchaPassedAt is null
+            && await CaptchaLinkAsync(settings, entry, getIn, ct).ConfigureAwait(false) is { } captchaPage)
+        {
+            links.Add(new DiscordLinkButton(CaptchaButtonLabel, captchaPage));
+        }
+
         var embed = new DiscordEmbedContent(
             string.IsNullOrWhiteSpace(server) ? "Getting in" : CardText.Plain($"Getting in to {server}", 256),
             // The way in for anybody who cannot solve the captcha.
@@ -1300,6 +1309,27 @@ public sealed class JoinGate
             null);
 
         return new DiscordReply(null, [embed], links, Actions: actions);
+    }
+
+    /// <summary>
+    /// The captcha page with this person's own ticket, for the private reply only. Get in makes a
+    /// new ticket, which ends the one before. I agree and Check show the one already sent while it
+    /// still works, so they use up none of the hour's tickets and end nobody's open page. Null
+    /// when no ticket can be had.
+    /// </summary>
+    private async Task<string?> CaptchaLinkAsync(GateSettings settings, DiscordGateEntry entry, bool getIn, CancellationToken ct)
+    {
+        if (!getIn && _state.SentCaptchaTicket(entry.Id) is { } sent
+            && (await _tickets.ReadAsync(sent, ct).ConfigureAwait(false)).State == CaptchaTicketState.Open)
+        {
+            return CaptchaTickets.PageFor(settings.PublicAddress, sent);
+        }
+
+        if (await _tickets.IssueAsync(entry.Id, ct).ConfigureAwait(false) is not { } ticket)
+            return null;
+
+        _state.KeepCaptchaTicket(entry.Id, ticket, _clock.UtcNow);
+        return CaptchaTickets.PageFor(settings.PublicAddress, ticket);
     }
 
     /// <summary>

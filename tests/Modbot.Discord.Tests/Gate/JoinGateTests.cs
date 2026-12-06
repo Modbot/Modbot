@@ -991,6 +991,145 @@ public class JoinGateTests
         Assert.Equal(5, (await EntryAsync(services, "4006")).MinutesCounted);
     }
 
+    // ── The captcha link ─────────────────────────────────────────────────────────────────────
+
+    private const string CaptchaPage = "https://modbot.example/verify#";
+
+    /// <summary>The captcha link's ticket in a reply, or null when the reply has no such link.</summary>
+    private static string? CaptchaTicketIn(DiscordReply reply)
+    {
+        var link = (reply.Links ?? []).SingleOrDefault(l => l.Label == JoinGate.CaptchaButtonLabel);
+
+        if (link is null)
+            return null;
+
+        Assert.StartsWith(CaptchaPage, link.Url);
+        return link.Url[CaptchaPage.Length..];
+    }
+
+    private static async Task<CaptchaTicketState> TicketStateAsync(TestServices services, string? ticket)
+    {
+        using var scope = services.Scope();
+        return (await scope.ServiceProvider.GetRequiredService<CaptchaTickets>().ReadAsync(ticket, Ct)).State;
+    }
+
+    [Fact]
+    public async Task GetIn_GivesTheCaptchaLink_AndIAgreeAndCheckKeepIt()
+    {
+        await using var services = await SetUpAsync(_db, more: AsksForCaptcha);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "4101");
+
+        var first = CaptchaTicketIn(await PressAsync(services, gateway, "4101", JoinGateButtons.GetIn));
+        var agreed = CaptchaTicketIn(await PressAsync(services, gateway, "4101", JoinGateButtons.Agree));
+
+        for (var i = 0; i < CaptchaTickets.MostTicketsAnHour + 2; i++)
+            Assert.Equal(first, CaptchaTicketIn(await PressAsync(services, gateway, "4101", JoinGateButtons.Check)));
+
+        Assert.Equal(first, agreed);
+        Assert.Equal(CaptchaTicketState.Open, await TicketStateAsync(services, first));
+        Assert.Equal(1, (await EntryAsync(services, "4101")).CaptchaTickets);
+
+        var second = CaptchaTicketIn(await PressAsync(services, gateway, "4101", JoinGateButtons.GetIn));
+
+        Assert.NotEqual(first, second);
+        Assert.Equal(CaptchaTicketState.Unknown, await TicketStateAsync(services, first));
+        Assert.Equal(CaptchaTicketState.Open, await TicketStateAsync(services, second));
+    }
+
+    [Fact]
+    public async Task Check_AfterTheLinkRanOut_GivesANewOne()
+    {
+        await using var services = await SetUpAsync(_db, more: AsksForCaptcha);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "4102");
+        var first = CaptchaTicketIn(await PressAsync(services, gateway, "4102", JoinGateButtons.GetIn));
+
+        services.Clock.Advance(CaptchaTickets.Lifetime);
+        var later = CaptchaTicketIn(await PressAsync(services, gateway, "4102", JoinGateButtons.Check));
+
+        Assert.NotNull(later);
+        Assert.NotEqual(first, later);
+        Assert.Equal(CaptchaTicketState.Open, await TicketStateAsync(services, later));
+    }
+
+    [Fact]
+    public async Task WithNoTicketsLeftThisHour_ThereIsNoLink_OnlyAskStaff()
+    {
+        await using var services = await SetUpAsync(_db, more: AsksForCaptcha);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "4103");
+
+        for (var i = 0; i < CaptchaTickets.MostTicketsAnHour; i++)
+            Assert.NotNull(CaptchaTicketIn(await PressAsync(services, gateway, "4103", JoinGateButtons.GetIn)));
+
+        var reply = await PressAsync(services, gateway, "4103", JoinGateButtons.GetIn);
+
+        Assert.Null(CaptchaTicketIn(reply));
+        Assert.Equal(JoinGate.AskStaff, Assert.Single(reply.Embeds).Description);
+    }
+
+    [Fact]
+    public async Task OnceTheCaptchaIsDone_ThereIsNoLink()
+    {
+        await using var services = await SetUpAsync(_db, more: AsksForCaptcha);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "4104");
+        await SolveAsync(services, "4104");
+
+        var reply = await PressAsync(services, gateway, "4104", JoinGateButtons.GetIn);
+
+        Assert.Equal("Done", CaptchaLine(reply));
+        Assert.Null(CaptchaTicketIn(reply));
+    }
+
+    [Theory]
+    [InlineData("step off")]
+    [InlineData("no address")]
+    [InlineData("no site key")]
+    public async Task WithoutTheCaptchaStepSetUp_ThereIsNoLink(string missing)
+    {
+        await using var services = await SetUpAsync(_db, more: s =>
+        {
+            AsksForCaptcha(s);
+
+            if (missing == "step off")
+                s.DiscordGateNeedsCaptcha = false;
+            else if (missing == "no address")
+                s.PublicAddress = null;
+            else
+                s.DiscordGateTurnstileSiteKey = null;
+        });
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "4105");
+
+        var reply = await PressAsync(services, gateway, "4105", JoinGateButtons.GetIn);
+
+        Assert.Null(CaptchaTicketIn(reply));
+        Assert.Equal(0, (await EntryAsync(services, "4105")).CaptchaTickets);
+    }
+
+    [Fact]
+    public async Task InWatchOnly_NobodyIsGivenALink()
+    {
+        await using var services = await SetUpAsync(_db, DiscordGateModes.Watch, more: AsksForCaptcha);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "4106");
+
+        var reply = await PressAsync(services, gateway, "4106", JoinGateButtons.GetIn);
+
+        Assert.Equal(JoinGate.GateOff, reply.Text);
+        Assert.Null(reply.Links);
+    }
+
+    [Theory]
+    [InlineData("https://modbot.example", "https://modbot.example/verify#abc")]
+    [InlineData(" https://modbot.example/ ", "https://modbot.example/verify#abc")]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void TheCaptchaPagesAddress_PutsTheTicketAfterTheHash(string? publicAddress, string? page)
+        => Assert.Equal(page, CaptchaTickets.PageFor(publicAddress, "abc"));
+
     [Theory]
     [InlineData(0.5, 0)]
     [InlineData(1, 1)]

@@ -178,6 +178,15 @@ public sealed class CaptchaTickets(ModbotContext db, IModbotClock clock)
         return changed == 1;
     }
 
+    /// <summary>
+    /// The captcha page's address for a ticket, built from the public address only; null without
+    /// one. The ticket goes after the <c>#</c>, which a browser never sends to a server.
+    /// </summary>
+    public static string? PageFor(string? publicAddress, string ticket)
+        => string.IsNullOrWhiteSpace(publicAddress)
+            ? null
+            : publicAddress.Trim().TrimEnd('/') + "/verify#" + ticket;
+
     /// <summary>What is stored for a ticket: its SHA-256 as lower-case hex.</summary>
     public static string Hash(string ticket)
         => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(ticket)));
