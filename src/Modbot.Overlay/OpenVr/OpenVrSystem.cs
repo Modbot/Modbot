@@ -171,9 +171,9 @@ internal sealed unsafe class OpenVrSystem
     }
 
     /// <summary>The system interface of the SteamVR this process is initialised against, or null.</summary>
-    public static OpenVrSystem? Open()
+    internal static OpenVrSystem? Open(IOpenVrApi api)
     {
-        var table = OpenVrInterop.GetGenericInterface(InterfaceVersion, out var error);
+        var table = api.GetGenericInterface(InterfaceVersion, out var error);
         if (table == 0 || error != VrInitError.None)
             return null;
 
@@ -183,7 +183,7 @@ internal sealed unsafe class OpenVrSystem
         string? reason;
         try
         {
-            input = OpenVrInput.Open(OpenVrInput.ManifestPath, out var why);
+            input = OpenVrInput.Open(api, OpenVrInput.ManifestPath, out var why);
             reason = why;
         }
         catch (Exception ex)

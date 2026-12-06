@@ -84,9 +84,9 @@ internal sealed unsafe class OpenVrInput
     /// The input interface with Modbot's manifest loaded and every handle got, or null with the
     /// reason, in which case the legacy read is used.
     /// </summary>
-    public static OpenVrInput? Open(string manifestPath, out string reason)
+    internal static OpenVrInput? Open(IOpenVrApi api, string manifestPath, out string reason)
     {
-        var table = OpenVrInterop.GetGenericInterface(InterfaceVersion, out var error);
+        var table = api.GetGenericInterface(InterfaceVersion, out var error);
         if (table == 0 || error != VrInitError.None)
         {
             reason = $"SteamVR does not have {InterfaceVersion}";
