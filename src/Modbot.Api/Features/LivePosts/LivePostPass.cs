@@ -240,17 +240,16 @@ public sealed class LivePostPass
     private async Task<CalendarEvent?> EventOfAsync(VRChatInstance instance, CancellationToken ct)
     {
         var candidates = await _db.CalendarEvents.AsNoTracking()
-            .Where(e => e.WorldId == instance.WorldId && e.DeletedAt == null)
+            .Where(e => e.DeletedAt == null && (e.WorldId == instance.WorldId || e.DateChanges.Any(c => c.OwnValues != null)))
             .ToListAsync(ct).ConfigureAwait(false);
 
-        return candidates.FirstOrDefault(e =>
-        {
-            if (!CalendarEventStates.IsLive(e.State))
-                return false;
-
-            var occurrence = CalendarRepeat.Current(e);
-            return instance.OpenedAt >= occurrence.StartsAt - EarlyOpening && instance.OpenedAt < occurrence.EndsAt;
-        });
+        // The event as it is on its current date: a date may name a world and words of its own.
+        return candidates
+            .Where(e => CalendarEventStates.IsLive(e.State))
+            .Select(e => (Event: e, Occurrence: CalendarRepeat.Current(e)))
+            .Where(c => instance.OpenedAt >= c.Occurrence.StartsAt - EarlyOpening && instance.OpenedAt < c.Occurrence.EndsAt)
+            .Select(c => CalendarDateValues.OnDate(c.Event, c.Occurrence))
+            .FirstOrDefault(e => e.WorldId == instance.WorldId);
     }
 
     /// <summary>What to call an instance that is not an event: its own name, else its world's.</summary>

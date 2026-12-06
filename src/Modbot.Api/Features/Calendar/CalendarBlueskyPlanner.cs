@@ -211,10 +211,6 @@ public sealed class CalendarBlueskyPlanner
             return wants;
         }
 
-        var world = calendarEvent.WorldListId is null && calendarEvent.WorldId is { } id
-            ? worldNames.GetValueOrDefault(id)
-            : null;
-
         var tags = CalendarBlueskyText.TagsOf(calendarEvent, everyPostTags);
         var horizon = now + TimeSpan.FromMinutes(CalendarBlueskyText.BeforeChoices.Max()) + TimeSpan.FromTicks(1);
 
@@ -223,16 +219,23 @@ public sealed class CalendarBlueskyPlanner
             if (occurrence.StartsAt <= now)
                 continue;
 
+            // The event as it is on this date: its own values when it has some, else the series itself.
+            var onDate = CalendarDateValues.OnDate(calendarEvent, occurrence);
+
+            var world = onDate.WorldListId is null && onDate.WorldId is { } id
+                ? worldNames.GetValueOrDefault(id)
+                : null;
+
             var text = CalendarBlueskyText.For(calendarEvent, occurrence, world, tags);
 
             var title = CalendarBlueskyText.TitleOf(calendarEvent, occurrence);
 
             // The event's own list of pictures, or the cover alone when it has none.
-            var pictures = CalendarBlueskyText.PicturesOf(calendarEvent, title);
-            var picture = pictures is null ? calendarEvent.CoverPictureId : pictures.FirstOrDefault()?.PictureId;
+            var pictures = CalendarBlueskyText.PicturesOf(onDate, title);
+            var picture = pictures is null ? onDate.CoverPictureId : pictures.FirstOrDefault()?.PictureId;
 
             // With a video the post has no pictures and not the cover: Bluesky allows none beside a video.
-            var video = CalendarBlueskyText.VideoOf(calendarEvent, title);
+            var video = CalendarBlueskyText.VideoOf(onDate, title);
             if (video is not null)
             {
                 pictures = null;
@@ -240,7 +243,7 @@ public sealed class CalendarBlueskyPlanner
             }
 
             // The same for a GIF, which goes out as a link card of its own.
-            var gif = CalendarBlueskyText.GifOf(calendarEvent, title);
+            var gif = CalendarBlueskyText.GifOf(onDate, title);
             if (gif is not null)
             {
                 pictures = null;
@@ -248,9 +251,9 @@ public sealed class CalendarBlueskyPlanner
             }
 
             // Who may reply, quote posts and languages: none chosen is the post as it always was.
-            var whoCanReply = BlueskyPostGates.Normalize(calendarEvent.BlueskyWhoCanReply);
-            var quotesOff = calendarEvent.BlueskyQuotesOff;
-            var languages = BlueskyLanguages.Clean(calendarEvent.BlueskyLanguages)?.Take(BlueskyLanguages.Most).ToList();
+            var whoCanReply = BlueskyPostGates.Normalize(onDate.BlueskyWhoCanReply);
+            var quotesOff = onDate.BlueskyQuotesOff;
+            var languages = BlueskyLanguages.Clean(onDate.BlueskyLanguages)?.Take(BlueskyLanguages.Most).ToList();
 
             wants[occurrence.StartsAt] = new Want(
                 occurrence.StartsAt,

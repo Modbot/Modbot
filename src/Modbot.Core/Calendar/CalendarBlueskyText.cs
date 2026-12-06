@@ -85,7 +85,7 @@ public static class CalendarBlueskyText
     public static DateTimeOffset SendAt(CalendarEvent calendarEvent, CalendarOccurrence occurrence)
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
-        return occurrence.StartsAt - TimeSpan.FromMinutes(calendarEvent.BlueskyPostBeforeMinutes);
+        return occurrence.StartsAt - TimeSpan.FromMinutes(CalendarDateValues.OnDate(calendarEvent, occurrence).BlueskyPostBeforeMinutes);
     }
 
     /// <summary>
