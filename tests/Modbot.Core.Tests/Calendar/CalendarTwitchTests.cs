@@ -63,6 +63,40 @@ public class CalendarTwitchTests
     }
 
     [Fact]
+    public void TheSettingsRowIsReadIntoTheSameRules()
+    {
+        var row = new Settings
+        {
+            TwitchClientId = "client",
+            TwitchClientSecretEncrypted = "sealed",
+            TwitchCheckedAt = Sep20,
+            TwitchUserTokenEncrypted = "sealed",
+            TwitchChannelKind = "affiliate",
+            TwitchScheduleOn = true,
+            TwitchScheduleCategoryId = "509658",
+        };
+
+        var read = CalendarTwitchSettings.Of(row);
+        Assert.Equal(CalendarTwitchChannelKind.Affiliate, read.ChannelKind);
+        Assert.Equal("509658", read.CategoryId);
+        Assert.True(CalendarTwitch.SetUp(row));
+        Assert.True(CalendarTwitch.Ready(row));
+        Assert.True(CalendarTwitch.TicksByDefault(row, Event()));
+
+        row.TwitchScheduleOn = false;
+        Assert.True(CalendarTwitch.SetUp(row));
+        Assert.False(CalendarTwitch.Ready(row));
+
+        row.TwitchScheduleOn = true;
+        row.TwitchScheduleRemoving = true;
+        Assert.False(CalendarTwitch.Ready(row));
+
+        row.TwitchScheduleProblem = "Sign in again.";
+        Assert.False(CalendarTwitch.SetUp(row));
+        Assert.False(CalendarTwitch.TicksByDefault(row, Event()));
+    }
+
+    [Fact]
     public void LiveEventsGo_FinishedOnesStay_DraftsDeletedAndUntickedOnesDoNot()
     {
         var e = Event();

@@ -27,7 +27,7 @@ namespace Modbot.Api.Features.Calendar;
 public static class CalendarReadiness
 {
     public static CalendarReadyView Of(Modbot.Core.Data.Entities.Settings? settings, IDiscordBotStatus? bot) =>
-        new(VRChat(settings), Discord(settings, bot), Google(settings), Bluesky(settings));
+        new(VRChat(settings), Discord(settings, bot), Google(settings), Bluesky(settings), Twitch(settings));
 
     /// <summary>
     /// Google Calendar (added 2026-10-03): a key and a calendar, a Check that passed and found Modbot
@@ -43,6 +43,13 @@ public static class CalendarReadiness
     public static bool Bluesky(Modbot.Core.Data.Entities.Settings? settings) =>
         settings is { BlueskyPostingOn: true } && Modbot.Core.Posts.PostSites.BlueskyReady(settings);
 
+    /// <summary>
+    /// Twitch schedule (added 2026-12-06): the channel is set up and Keep Twitch schedule updated is on. Off,
+    /// no event goes to the schedule, so a ticked event says so.
+    /// </summary>
+    public static bool Twitch(Modbot.Core.Data.Entities.Settings? settings) =>
+        settings is not null && Modbot.Core.Calendar.CalendarTwitch.Ready(settings);
+
     public static bool VRChat(Modbot.Core.Data.Entities.Settings? settings) =>
         settings is not null
         && !string.IsNullOrWhiteSpace(settings.ManagedGroupId)
@@ -56,7 +63,7 @@ public static class CalendarReadiness
 
     /// <summary>
     /// The places live events want that are not set up: <c>vrchat</c>, <c>instance</c>,
-    /// <c>discordEvent</c>, <c>channelPost</c>, <c>googleCalendar</c> and <c>bluesky</c>, in that order.
+    /// <c>discordEvent</c>, <c>channelPost</c>, <c>googleCalendar</c>, <c>bluesky</c> and <c>twitchSchedule</c>, in that order.
     /// </summary>
     public static IReadOnlyList<string> NotSetUp(
         CalendarReadyView ready,
@@ -65,7 +72,8 @@ public static class CalendarReadiness
         bool wantsDiscordEvent,
         bool wantsChannelPost,
         bool wantsGoogle = false,
-        bool wantsBluesky = false)
+        bool wantsBluesky = false,
+        bool wantsTwitch = false)
     {
         ArgumentNullException.ThrowIfNull(ready);
 
@@ -88,6 +96,9 @@ public static class CalendarReadiness
 
         if (!ready.Bluesky && wantsBluesky)
             missing.Add(CalendarPlaces.Bluesky);
+
+        if (!ready.Twitch && wantsTwitch)
+            missing.Add(CalendarPlaces.TwitchSchedule);
 
         return missing;
     }

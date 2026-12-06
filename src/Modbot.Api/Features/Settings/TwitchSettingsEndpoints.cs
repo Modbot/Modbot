@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Modbot.Api.Auth;
 using Modbot.Api.Features.Posts;
 using Modbot.Api.Features.Twitch;
+using Modbot.Core.Calendar;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Posts;
@@ -35,6 +36,11 @@ namespace Modbot.Api.Features.Settings;
 /// <param name="PostText">The "live" post's text, with the same placeholders.</param>
 /// <param name="Places">Where a "live" post goes: the sites ticked, with their own choices. Nothing is ticked to start.</param>
 /// <param name="VRChatRoles">The VRChat group's roles as the last group read found them, for choosing who a VRChat post is for.</param>
+/// <param name="ScheduleOn">Keep Twitch schedule updated is on: ticked events go to the channel's schedule.</param>
+/// <param name="ScheduleRemoving">Every entry Modbot put on the schedule is being deleted (Delete Modbot's entries from Twitch).</param>
+/// <param name="CanSchedule">The channel is checked and the owner is signed in with the schedule scope: Keep Twitch schedule updated may be turned on.</param>
+/// <param name="ScheduleCategoryId">The Twitch category every schedule entry gets, or null for none.</param>
+/// <param name="ScheduleCategoryName">The chosen category's name, for showing.</param>
 public sealed record TwitchSettingsView(
     string? ClientId,
     bool SecretStored,
@@ -54,7 +60,12 @@ public sealed record TwitchSettingsView(
     string PostTitle,
     string PostText,
     TwitchPostPlaces Places,
-    IReadOnlyList<PostRoleChoice> VRChatRoles);
+    IReadOnlyList<PostRoleChoice> VRChatRoles,
+    bool ScheduleOn = false,
+    bool ScheduleRemoving = false,
+    bool CanSchedule = false,
+    string? ScheduleCategoryId = null,
+    string? ScheduleCategoryName = null);
 
 /// <summary>What the last Check found.</summary>
 /// <param name="ChannelName">The channel's display name on Twitch.</param>
@@ -70,6 +81,9 @@ public sealed record TwitchCheckView(DateTimeOffset At, string? ChannelName, str
 /// <param name="PostTitle">The post's title template. Null keeps it; empty goes back to the built-in one.</param>
 /// <param name="PostText">The post's text template. Null keeps it; empty goes back to the built-in one.</param>
 /// <param name="Places">Where a "live" post goes. Null keeps it. Each site ticked is checked as the Marketing tab checks a post.</param>
+/// <param name="ScheduleOn">Turn Keep Twitch schedule updated on or off. Null keeps it. On needs a Check that passed and the owner signed in.</param>
+/// <param name="ScheduleCategoryId">The category every schedule entry gets. Null keeps it; empty removes it and its name.</param>
+/// <param name="ScheduleCategoryName">The category's name, kept for showing. Null keeps it.</param>
 public sealed record TwitchSettingsUpdate(
     string? ClientId = null,
     string? ClientSecret = null,
@@ -79,7 +93,10 @@ public sealed record TwitchSettingsUpdate(
     int? PostEveryHours = null,
     string? PostTitle = null,
     string? PostText = null,
-    TwitchPostPlaces? Places = null);
+    TwitchPostPlaces? Places = null,
+    bool? ScheduleOn = null,
+    string? ScheduleCategoryId = null,
+    string? ScheduleCategoryName = null);
 
 /// <summary>
 /// Settings → Twitch (Twitch design, step 1 and 2): the Twitch app's client id and secret, the
@@ -108,6 +125,8 @@ public static class TwitchSettingsEndpoints
     public const int MaxClientSecretLength = 200;
     public const int MaxTemplateTitleLength = Post.MaxTitleLength;
     public const int MaxTemplateTextLength = 2000;
+    public const int MaxCategoryIdLength = 40;
+    public const int MaxCategoryNameLength = 200;
 
     public static IEndpointRouteBuilder MapTwitchSettings(this IEndpointRouteBuilder app)
     {
@@ -179,6 +198,14 @@ public static class TwitchSettingsEndpoints
                 if (text is { Length: > MaxTemplateTextLength })
                     problems.Add($"The text is longer than {MaxTemplateTextLength} characters.");
 
+                var categoryId = body.ScheduleCategoryId?.Trim();
+                if (categoryId is not null && (categoryId.Length > MaxCategoryIdLength || categoryId.Any(char.IsWhiteSpace)))
+                    problems.Add("This is not a category id.");
+
+                var categoryName = body.ScheduleCategoryName?.Trim();
+                if (categoryName is { Length: > MaxCategoryNameLength })
+                    problems.Add($"The category name is longer than {MaxCategoryNameLength} characters.");
+
                 var now = clock.UtcNow;
 
                 // Each site ticked is checked the way the Marketing tab checks a post: the channel
@@ -211,6 +238,23 @@ public static class TwitchSettingsEndpoints
                 if (liveAfter && !liveBefore && (idChanged || secretChanged || channelChanged || !TwitchRules.SetUp(settings)))
                     return Results.BadRequest(new { error = "Check Twitch first." });
 
+                var scheduleBefore = settings.TwitchScheduleOn;
+                var scheduleAfter = body.ScheduleOn ?? scheduleBefore;
+
+                // The schedule goes on only over a Check that passed for this very app and channel, with the owner signed in.
+                if (scheduleAfter && !scheduleBefore
+                    && (appOrChannelChanged || !CalendarTwitch.SetUp(settings)))
+                {
+                    return Results.BadRequest(new { error = "Check Twitch first." });
+                }
+
+                var categoryIdBefore = settings.TwitchScheduleCategoryId;
+                var categoryNameBefore = settings.TwitchScheduleCategoryName;
+                var categoryIdAfter = categoryId is null ? categoryIdBefore : (categoryId.Length == 0 ? null : categoryId);
+                var categoryNameAfter = categoryId is { Length: 0 }
+                    ? null
+                    : categoryName is null ? categoryNameBefore : (categoryName.Length == 0 ? null : categoryName);
+
                 var placesBefore = settings.TwitchPostPlaces;
                 var placesAfter = body.Places is { } given ? given.Write() : placesBefore;
 
@@ -229,6 +273,9 @@ public static class TwitchSettingsEndpoints
                     .Field("postEveryHours", settings.TwitchPostEveryHours, everyHours)
                     .Field("postTitle", settings.TwitchPostTitle, titleAfter)
                     .Field("postText", settings.TwitchPostText, textAfter)
+                    .Field("twitchScheduleOn", scheduleBefore, scheduleAfter)
+                    .Field("twitchScheduleCategoryId", categoryIdBefore, categoryIdAfter)
+                    .Field("twitchScheduleCategoryName", categoryNameBefore, categoryNameAfter)
                     .Document(placesBefore, placesAfter);
 
                 if (change.IsEmpty)
@@ -256,6 +303,14 @@ public static class TwitchSettingsEndpoints
                 settings.TwitchPostText = textAfter;
                 settings.TwitchPostPlaces = placesAfter;
 
+                settings.TwitchScheduleOn = scheduleAfter;
+                settings.TwitchScheduleCategoryId = categoryIdAfter;
+                settings.TwitchScheduleCategoryName = categoryNameAfter;
+
+                // Turning the schedule on again ends a removal that was under way.
+                if (scheduleAfter && !scheduleBefore)
+                    settings.TwitchScheduleRemoving = false;
+
                 await db.SaveChangesAsync(ct);
                 await change.RecordAsync(http, ct);
                 await transaction.CommitAsync(ct);
@@ -271,7 +326,8 @@ public static class TwitchSettingsEndpoints
                 "Save the Twitch app's client id and secret, the channel, whether the poll is on, or the "
                 + "\"We're live on Twitch\" post's template, timings and sites, or any of them. The secret "
                 + "is kept encrypted. Saving the app or the channel clears what the last Check found. "
-                + "The poll on needs a Check that passed. A refusal (400) lists everything wrong at once, "
+                + "The poll on needs a Check that passed. Keep Twitch schedule updated on needs a Check that "
+                + "passed and the owner signed in; the schedule's category is saved with it. A refusal (400) lists everything wrong at once, "
                 + "in `problems`.")
             .Accepts<TwitchSettingsUpdate>("application/json")
             .Produces<TwitchSettingsView>()
@@ -292,7 +348,9 @@ public static class TwitchSettingsEndpoints
                     .Secret("twitchClientSecret", settings.TwitchClientSecretEncrypted is not null)
                     .Field("twitchChannel", settings.TwitchChannelLogin, null)
                     .Secret("twitchSignIn", settings.TwitchUserTokenEncrypted is not null)
-                    .Field("twitchLive", settings.TwitchLiveOn, false);
+                    .Field("twitchLive", settings.TwitchLiveOn, false)
+                    .Field("twitchScheduleOn", settings.TwitchScheduleOn, false)
+                    .Field("twitchScheduleRemoving", settings.TwitchScheduleRemoving, false);
 
                 await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
@@ -304,6 +362,8 @@ public static class TwitchSettingsEndpoints
 
                 // A secret put back later starts with the poll off, as a first one does.
                 settings.TwitchLiveOn = false;
+                settings.TwitchScheduleOn = false;
+                settings.TwitchScheduleRemoving = false;
                 settings.TwitchPolledAt = null;
                 settings.TwitchPollProblem = null;
 
@@ -321,8 +381,49 @@ public static class TwitchSettingsEndpoints
             .WithSummary("Forget Twitch settings")
             .WithDescription(
                 "Remove the client id, the secret, the channel and what Check found, and turn the poll "
-                + "off. The post's template, timings and sites are kept.")
+                + "and Keep Twitch schedule updated off. The post's template, timings and sites are kept.")
             .Produces<TwitchSettingsView>()
+            .Produces(StatusCodes.Status403Forbidden);
+
+        // Delete Modbot's entries from Twitch: Keep Twitch schedule updated goes off, and the loop deletes every entry
+        // Modbot put on the schedule, one call at a time.
+        group.MapPost("/remove-entries", async (
+                HttpContext http,
+                [FromServices] ModbotContext db,
+                [FromServices] IModbotClock clock,
+                CancellationToken ct) =>
+            {
+                var settings = await db.GetSettingsAsync(ct);
+
+                if (!CalendarTwitch.SetUp(settings))
+                    return Results.BadRequest(new { error = "Check Twitch first." });
+
+                if (settings.TwitchScheduleRemoving)
+                    return Results.Ok(View(settings, clock.UtcNow));
+
+                var change = new SettingsChange("twitch")
+                    .Field("twitchScheduleOn", settings.TwitchScheduleOn, false)
+                    .Field("removingEntries", false, true);
+
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+                settings.TwitchScheduleOn = false;
+                settings.TwitchScheduleRemoving = true;
+
+                await db.SaveChangesAsync(ct);
+                await change.RecordAsync(http, ct);
+                await transaction.CommitAsync(ct);
+
+                return Results.Ok(View(settings, clock.UtcNow));
+            })
+            .WithName("RemoveModbotEntriesFromTwitch")
+            .WithSummary("Delete Modbot's entries from Twitch")
+            .WithDescription(
+                "Turn Keep Twitch schedule updated off and delete every entry Modbot put on the channel's "
+                + "schedule, through the sending loop, a few each pass. Entries the channel's owner made are left "
+                + "alone. The events stay ticked in Modbot. Needs a Check that passed and the owner signed in.")
+            .Produces<TwitchSettingsView>()
+            .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden);
 
         group.MapPost("/check", async (
@@ -523,6 +624,11 @@ public static class TwitchSettingsEndpoints
             settings.TwitchPostTitle ?? TwitchRules.DefaultTitle,
             settings.TwitchPostText ?? TwitchRules.DefaultText,
             TwitchPostPlaces.Parse(settings.TwitchPostPlaces),
-            PostRequests.VRChatRoles(settings));
+            PostRequests.VRChatRoles(settings),
+            settings.TwitchScheduleOn,
+            settings.TwitchScheduleRemoving,
+            CalendarTwitch.SetUp(settings),
+            settings.TwitchScheduleCategoryId,
+            settings.TwitchScheduleCategoryName);
     }
 }

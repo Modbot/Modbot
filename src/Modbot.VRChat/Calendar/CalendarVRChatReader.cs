@@ -665,6 +665,9 @@ public sealed class CalendarVRChatReader
         // only, as a new event made in Modbot is (Google Calendar design decision 6).
         calendarEvent.PublishToGoogle = _settings is { } settings && CalendarGoogle.TicksByDefault(settings, calendarEvent);
 
+        // The same for the Twitch schedule (decision Q3 A).
+        calendarEvent.PublishToTwitch = _settings is { } twitchSettings && CalendarTwitch.TicksByDefault(twitchSettings, calendarEvent);
+
         _db.CalendarEvents.Add(calendarEvent);
         _db.CalendarEventPlaces.Add(new CalendarEventPlace
         {

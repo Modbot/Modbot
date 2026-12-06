@@ -401,6 +401,98 @@ public class TwitchSettingsTests
         Assert.Null(settings.TwitchPostText);
     }
 
+    private async Task SignedInAsync()
+    {
+        await using var context = _db.NewContext();
+        var settings = await context.GetSettingsAsync(Ct);
+        settings.TwitchUserTokenEncrypted = "sealed";
+        settings.TwitchScheduleProblem = null;
+        await context.SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task TheScheduleSwitchNeedsACheckAndTheOwnerSignedIn_AndTheCategoryIsKept()
+    {
+        var (host, _, cookie) = await StartAsync();
+        await using var running = host;
+        await SetUpAsync(host, cookie);
+
+        var early = await host.SendJsonAsync(HttpMethod.Put, Path, new { scheduleOn = true }, cookie, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, early.StatusCode);
+        Assert.Equal("Check Twitch first.", (await ApiTestHost.BodyOf(early, Ct)).GetProperty("error").GetString());
+
+        await OkAsync(await host.SendJsonAsync(HttpMethod.Post, Path + "/check", null, cookie, Ct));
+
+        // Checked, but the owner has not signed in.
+        Assert.Equal(HttpStatusCode.BadRequest, (await host.SendJsonAsync(HttpMethod.Put, Path, new { scheduleOn = true }, cookie, Ct)).StatusCode);
+
+        await SignedInAsync();
+        var on = await OkAsync(await host.SendJsonAsync(
+            HttpMethod.Put, Path, new { scheduleOn = true, scheduleCategoryId = "509658", scheduleCategoryName = "Just Chatting" }, cookie, Ct));
+
+        Assert.True(on.GetProperty("scheduleOn").GetBoolean());
+        Assert.True(on.GetProperty("canSchedule").GetBoolean());
+        Assert.Equal("509658", on.GetProperty("scheduleCategoryId").GetString());
+        Assert.Equal("Just Chatting", on.GetProperty("scheduleCategoryName").GetString());
+
+        // Not saying keeps it; an empty id removes the category and its name.
+        var kept = await OkAsync(await host.SendJsonAsync(HttpMethod.Put, Path, new { live = false }, cookie, Ct));
+        Assert.Equal("509658", kept.GetProperty("scheduleCategoryId").GetString());
+
+        var cleared = await OkAsync(await host.SendJsonAsync(HttpMethod.Put, Path, new { scheduleCategoryId = "" }, cookie, Ct));
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("scheduleCategoryId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("scheduleCategoryName").ValueKind);
+    }
+
+    [Fact]
+    public async Task DeletingModbotsEntriesTurnsTheScheduleOffAndStartsRemoving_AndIsAudited()
+    {
+        var (host, _, cookie) = await StartAsync();
+        await using var running = host;
+        await SetUpAsync(host, cookie);
+
+        // Needs a Check that passed and the owner signed in.
+        Assert.Equal(HttpStatusCode.BadRequest, (await host.SendJsonAsync(HttpMethod.Post, Path + "/remove-entries", null, cookie, Ct)).StatusCode);
+
+        await OkAsync(await host.SendJsonAsync(HttpMethod.Post, Path + "/check", null, cookie, Ct));
+        await SignedInAsync();
+        await OkAsync(await host.SendJsonAsync(HttpMethod.Put, Path, new { scheduleOn = true }, cookie, Ct));
+
+        var removing = await OkAsync(await host.SendJsonAsync(HttpMethod.Post, Path + "/remove-entries", null, cookie, Ct));
+        Assert.False(removing.GetProperty("scheduleOn").GetBoolean());
+        Assert.True(removing.GetProperty("scheduleRemoving").GetBoolean());
+
+        // A second press changes nothing and is not audited again.
+        await OkAsync(await host.SendJsonAsync(HttpMethod.Post, Path + "/remove-entries", null, cookie, Ct));
+
+        var facts = await host.FactsAsync(FactType.SettingsChanged, "settings", Ct);
+        var removed = facts.Select(ApiTestHost.DataOf)
+            .Where(d => d.GetProperty("changed").TryGetProperty("removingEntries", out _))
+            .ToList();
+        Assert.Single(removed);
+
+        // Turning the schedule on again ends the removal.
+        var again = await OkAsync(await host.SendJsonAsync(HttpMethod.Put, Path, new { scheduleOn = true }, cookie, Ct));
+        Assert.True(again.GetProperty("scheduleOn").GetBoolean());
+        Assert.False(again.GetProperty("scheduleRemoving").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ForgetTurnsTheScheduleOffAndEndsARemoval()
+    {
+        var (host, _, cookie) = await StartAsync();
+        await using var running = host;
+        await SetUpAsync(host, cookie);
+        await OkAsync(await host.SendJsonAsync(HttpMethod.Post, Path + "/check", null, cookie, Ct));
+        await SignedInAsync();
+        await OkAsync(await host.SendJsonAsync(HttpMethod.Put, Path, new { scheduleOn = true }, cookie, Ct));
+
+        var body = await OkAsync(await host.SendJsonAsync(HttpMethod.Delete, Path, null, cookie, Ct));
+
+        Assert.False(body.GetProperty("scheduleOn").GetBoolean());
+        Assert.False(body.GetProperty("scheduleRemoving").GetBoolean());
+    }
+
     [Fact]
     public async Task SettingsNeedManageSettings()
     {
