@@ -11,7 +11,13 @@ namespace Modbot.VRChat.Calendar;
 /// </remarks>
 public sealed class CalendarVRChatSeriesChecks
 {
-    /// <summary>How long after the series was updated its dates are still looked at.</summary>
+    /// <summary>How far ahead the dates are looked at.</summary>
+    public const int MonthsAhead = 12;
+
+    /// <summary>
+    /// How long after the series was updated its dates are still looked at. A year of a daily series
+    /// at one write a minute is about 6 hours.
+    /// </summary>
     public static readonly TimeSpan GiveUpAfter = TimeSpan.FromHours(24);
 
     private readonly Dictionary<Guid, CalendarVRChatSeriesCheck> _waiting = [];
@@ -35,6 +41,9 @@ internal sealed class CalendarVRChatSeriesCheck(string fingerprint, DateTimeOffs
 
     public DateTimeOffset NotBefore { get; set; } = writtenAt + CalendarVRChatPublisher.SettleFor;
 
-    /// <summary>The planned starts of the dates already written to, so none is written to twice.</summary>
+    /// <summary>The planned starts of the dates VRChat has answered a write of, so none is written to twice.</summary>
     public HashSet<DateTimeOffset> Sent { get; } = [];
+
+    /// <summary>The months before this one were found as they should be, and are not read again.</summary>
+    public DateOnly? FromMonth { get; set; }
 }

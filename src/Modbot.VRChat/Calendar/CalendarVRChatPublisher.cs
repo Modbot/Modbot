@@ -7,6 +7,7 @@ using Modbot.Core.Logging;
 using Modbot.Core.Time;
 using Modbot.VRChat.Sync;
 using Serilog;
+using CalendarEventAccess = VRChat.API.Model.CalendarEventAccess;
 using CalendarEventOccurrenceKind = VRChat.API.Model.CalendarEventOccurrenceKind;
 using PaginatedCalendarEventList = VRChat.API.Model.PaginatedCalendarEventList;
 using VRChatCalendarEvent = VRChat.API.Model.CalendarEvent;
@@ -742,13 +743,14 @@ public sealed class CalendarVRChatPublisher
 
     // ── The dates of a series just updated (§3.1) ────────────────────────────────────────
     //
-    // An update of the series goes to the series' id. Whether VRChat then gives the new words to
+    // An update of the series goes to the series' id. Whether VRChat then gives what it says to
     // the dates it already lists apart is not measured, so they are looked at: each one to come
-    // that does not say what it should is updated by its own id, one write a pass, and at most
-    // once for each update of the series. A date changed on its own is left to the code above.
+    // that differs from what a write of it would send is updated by its own id, one write a pass,
+    // and answered at most once for each update of the series. A date changed on its own is left
+    // to the code above.
 
     /// <summary>
-    /// One look, and at most one write, for the first series update whose dates are still waiting.
+    /// One month's look, and at most one write, for the first series update whose dates are still waiting.
     /// Null when there was nothing to write.
     /// </summary>
     private async Task<CalendarPublishResult?> CheckSeriesDatesAsync(
@@ -790,9 +792,12 @@ public sealed class CalendarVRChatPublisher
     }
 
     /// <remarks>
-    /// Reads the month of the next date and the one after it (a third when that date is at a month's
-    /// edge), each as <see cref="CalendarVRChatReader.ReadMonthPagesAsync"/> reads one. Dates later
-    /// than that are not looked at. The id written to is the one found by this very read.
+    /// Reads one month a pass, as <see cref="CalendarVRChatReader.ReadMonthPagesAsync"/> reads one:
+    /// the first month a coming date may be listed in that is not yet found as it should be, as far
+    /// as <see cref="CalendarVRChatSeriesChecks.MonthsAhead"/> months ahead. A month the repeat has
+    /// no date in is not read. The check ends after the last of them, or at a month VRChat lists no
+    /// date of the series in although the repeat has one well inside it. The id written to is the
+    /// one found by this very read.
     /// </remarks>
     private async Task<CalendarPublishResult?> CheckDatesAsync(
         CalendarEvent calendarEvent,
@@ -803,113 +808,135 @@ public sealed class CalendarVRChatPublisher
         DateTimeOffset now,
         CancellationToken ct)
     {
-        if (CalendarRepeat.PlannedBetween(calendarEvent, now).Select(o => (DateTimeOffset?)o.StartsAt).FirstOrDefault()
-            is not { } next)
+        var coming = CalendarRepeat.PlannedBetween(calendarEvent, now, now.AddMonths(CalendarVRChatSeriesChecks.MonthsAhead))
+            .Select(o => o.StartsAt)
+            .ToList();
+
+        var months = coming
+            .SelectMany(CalendarVRChatReader.MonthsListing)
+            .Distinct()
+            .Where(m => check.FromMonth is not { } from || m >= from)
+            .Order()
+            .ToList();
+
+        if (months.Count == 0)
         {
             _seriesChecks.Done(calendarEvent.Id);
             return null;
         }
 
-        var months = CalendarVRChatReader.MonthsListing(next)
-            .Append(CalendarVRChatReader.MonthOf(next).AddMonths(1))
-            .Distinct()
-            .Order()
-            .ToList();
+        var month = months[0];
+        var look = await CalendarVRChatReader
+            .ReadMonthPagesAsync(_gate, groupId, month, VRChatCallPriority.Background, ct)
+            .ConfigureAwait(false);
 
-        foreach (var month in months)
+        if (look.Failed is { } failed)
         {
-            var look = await CalendarVRChatReader
-                .ReadMonthPagesAsync(_gate, groupId, month, VRChatCallPriority.Background, ct)
-                .ConfigureAwait(false);
+            // A rate limit is never retried here: the limiter decides when anything is sent again.
+            if (failed.Kind is VRChatFailureKind.RateLimited or VRChatFailureKind.SignInWaiting)
+                return new CalendarPublishResult(CalendarPublishOutcome.RateLimited, calendarEvent.Id, "date");
 
-            if (look.Failed is { } failed)
-            {
-                // A rate limit is never retried here: the limiter decides when anything is sent again.
-                if (failed.Kind is VRChatFailureKind.RateLimited or VRChatFailureKind.SignInWaiting)
-                    return new CalendarPublishResult(CalendarPublishOutcome.RateLimited, calendarEvent.Id, "date");
+            check.NotBefore = now + RetryUnansweredAfter;
 
-                check.NotBefore = now + RetryUnansweredAfter;
+            _log.Warning(
+                "Could not read VRChat's calendar for the dates of the event {EventId}: {Status} {Reason}",
+                calendarEvent.Id, failed.StatusCode, Reason(failed.Kind, failed.RawResponse, failed.ErrorMessage, failed.StatusCode));
 
-                _log.Warning(
-                    "Could not read VRChat's calendar for the dates of the event {EventId}: {Status} {Reason}",
-                    calendarEvent.Id, failed.StatusCode, Reason(failed.Kind, failed.RawResponse, failed.ErrorMessage, failed.StatusCode));
-
-                return new CalendarPublishResult(CalendarPublishOutcome.Failed, calendarEvent.Id, "date");
-            }
-
-            foreach (var row in DatesOfSeries(look.Rows, place.ExternalId!).OrderBy(r => r.StartsAt))
-            {
-                // A date with a change of its own keeps it, and is sent by the date's own path.
-                if (HasOwnChange(calendarEvent, row))
-                    continue;
-
-                // Only a date the repeat has too, so no time is ever made up from VRChat's row.
-                if (CalendarRepeat.PlannedBetween(calendarEvent, now, AsUtc(row.StartsAt) + TimeSpan.FromSeconds(1))
-                        .Where(o => SameTime(row.StartsAt, o.StartsAt))
-                        .Select(o => (DateTimeOffset?)o.StartsAt)
-                        .FirstOrDefault() is not { } planned
-                    || check.Sent.Contains(planned))
-                {
-                    continue;
-                }
-
-                // Not a row of the database: only what UpdateDate needs to build the date's words.
-                var change = new CalendarDateChange { EventId = calendarEvent.Id, PlannedStartsAt = planned };
-
-                if (SaysTheSame(row, calendarEvent, change))
-                    continue;
-
-                var result = await SendDateAsync(calendarEvent, change, row.Id, groupId, settings, now, ct).ConfigureAwait(false);
-
-                if (result.Kind is VRChatFailureKind.RateLimited or VRChatFailureKind.SignInWaiting)
-                    return new CalendarPublishResult(CalendarPublishOutcome.RateLimited, calendarEvent.Id, "date");
-
-                check.Sent.Add(planned);
-
-                if (result.Success)
-                {
-                    // As for a date's own change: a read of the calendar should not take this write
-                    // for a change made on VRChat.
-                    if (CalendarVRChatCopy.UpdatedAt(result.Value) is { } updatedAt
-                        && (place.VRChatUpdatedAt is null || updatedAt > place.VRChatUpdatedAt))
-                    {
-                        place.VRChatUpdatedAt = updatedAt;
-                    }
-
-                    _log.Information("VRChat calendar update for one date of the series {EventId}", calendarEvent.Id);
-                    return new CalendarPublishResult(CalendarPublishOutcome.Written, calendarEvent.Id, "date");
-                }
-
-                var error = Trim(Reason(result.Kind, result.RawResponse, result.ErrorMessage, result.StatusCode));
-
-                _log.Warning(
-                    "VRChat calendar write for one date of the series {EventId} failed: {Status} {Reason}",
-                    calendarEvent.Id, result.StatusCode, error);
-
-                await _facts.RecordAsync(
-                    FactType.PlannedEventPublishFailed,
-                    calendarEvent,
-                    new JsonObject
-                    {
-                        ["place"] = CalendarPlaces.VRChat,
-                        ["action"] = "date",
-                        ["date"] = planned.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-                        ["error"] = error,
-                    },
-                    ct: ct).ConfigureAwait(false);
-
-                return new CalendarPublishResult(CalendarPublishOutcome.Failed, calendarEvent.Id, "date");
-            }
-
-            if (!look.Whole)
-            {
-                _log.Warning(
-                    "Not every date of the series {EventId} was looked at: that month has more events than Modbot reads at once",
-                    calendarEvent.Id);
-            }
+            return new CalendarPublishResult(CalendarPublishOutcome.Failed, calendarEvent.Id, "date");
         }
 
-        _seriesChecks.Done(calendarEvent.Id);
+        var listed = DatesOfSeries(look.Rows, place.ExternalId!).OrderBy(r => r.StartsAt).ToList();
+
+        foreach (var row in listed)
+        {
+            // A date with a change of its own keeps it, and is sent by the date's own path.
+            if (HasOwnChange(calendarEvent, row))
+                continue;
+
+            // Only a date the repeat has too, so no time is ever made up from VRChat's row.
+            if (CalendarRepeat.PlannedBetween(calendarEvent, now, AsUtc(row.StartsAt) + TimeSpan.FromSeconds(1))
+                    .Where(o => SameTime(row.StartsAt, o.StartsAt))
+                    .Select(o => (DateTimeOffset?)o.StartsAt)
+                    .FirstOrDefault() is not { } planned
+                || check.Sent.Contains(planned))
+            {
+                continue;
+            }
+
+            // Not a row of the database: only what UpdateDate needs to build the date's write.
+            var change = new CalendarDateChange { EventId = calendarEvent.Id, PlannedStartsAt = planned };
+            var wanted = CalendarVRChatRequests.UpdateDate(calendarEvent, change, CalendarVRChatRequests.CanFeature(settings, now));
+
+            if (SaysTheSame(row, calendarEvent, wanted))
+                continue;
+
+            var result = await SendDateAsync(calendarEvent, change, row.Id, groupId, settings, now, ct).ConfigureAwait(false);
+
+            if (result.Kind is VRChatFailureKind.RateLimited or VRChatFailureKind.SignInWaiting)
+                return new CalendarPublishResult(CalendarPublishOutcome.RateLimited, calendarEvent.Id, "date");
+
+            // Counted as sent only when VRChat answered: taken, or refused. No answer or a 5xx is
+            // tried again later, as other writes are.
+            if (result.Success || result.IsRefusal)
+                check.Sent.Add(planned);
+            else
+                check.NotBefore = now + RetryUnansweredAfter;
+
+            if (result.Success)
+            {
+                // As for a date's own change: a read of the calendar should not take this write
+                // for a change made on VRChat.
+                if (CalendarVRChatCopy.UpdatedAt(result.Value) is { } updatedAt
+                    && (place.VRChatUpdatedAt is null || updatedAt > place.VRChatUpdatedAt))
+                {
+                    place.VRChatUpdatedAt = updatedAt;
+                }
+
+                _log.Information("VRChat calendar update for one date of the series {EventId}", calendarEvent.Id);
+                return new CalendarPublishResult(CalendarPublishOutcome.Written, calendarEvent.Id, "date");
+            }
+
+            var error = Trim(Reason(result.Kind, result.RawResponse, result.ErrorMessage, result.StatusCode));
+
+            _log.Warning(
+                "VRChat calendar write for one date of the series {EventId} failed: {Status} {Reason}",
+                calendarEvent.Id, result.StatusCode, error);
+
+            await _facts.RecordAsync(
+                FactType.PlannedEventPublishFailed,
+                calendarEvent,
+                new JsonObject
+                {
+                    ["place"] = CalendarPlaces.VRChat,
+                    ["action"] = "date",
+                    ["date"] = planned.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                    ["error"] = error,
+                },
+                ct: ct).ConfigureAwait(false);
+
+            return new CalendarPublishResult(CalendarPublishOutcome.Failed, calendarEvent.Id, "date");
+        }
+
+        if (!look.Whole)
+        {
+            _log.Warning(
+                "Not every date of the series {EventId} was looked at: that month has more events than Modbot reads at once",
+                calendarEvent.Id);
+        }
+
+        check.FromMonth = month.AddMonths(1);
+
+        // VRChat has listed the series no further: a date the repeat has well inside this month, not
+        // cancelled or moved on its own, would be here.
+        var listedNoFurther = look.Whole
+            && listed.Count == 0
+            && coming.Any(start => CalendarVRChatReader.MonthsListing(start) is [var only]
+                && only == month
+                && !calendarEvent.DateChanges.Any(c => c.PlannedStartsAt == start));
+
+        if (listedNoFurther || months.Count == 1)
+            _seriesChecks.Done(calendarEvent.Id);
+
         return null;
     }
 
@@ -921,19 +948,37 @@ public sealed class CalendarVRChatPublisher
             || (c.VRChatSentStartsAt is { } sentTo && SameTime(row.StartsAt, sentTo)));
 
     /// <summary>
-    /// Whether a listed date already has the title and description it should, as VRChat may have
-    /// rewritten them: only letters and digits are compared (<see cref="CalendarVRChatMatch.PlainTitle"/>).
-    /// A description with the Discord event's address counts both with it, as the series has it, and
-    /// without it, as a date sent on its own has it.
+    /// Whether a listed date already has everything a write of it would send, as far as VRChat's row
+    /// carries it: the words (<see cref="CalendarVRChatMatch.SameWords"/>), category, tags, languages,
+    /// platforms, who sees it, the length, and, where the write sends them, the picture, Featured, the
+    /// roles and VRChat's own minutes. A description with the Discord event's address counts both with
+    /// it, as the series has it, and without it, as a date sent on its own has it.
     /// </summary>
-    private static bool SaysTheSame(VRChatCalendarEvent row, CalendarEvent calendarEvent, CalendarDateChange change)
+    private static bool SaysTheSame(VRChatCalendarEvent row, CalendarEvent calendarEvent, CalendarUpdateBody wanted)
     {
-        var date = CalendarRepeat.Changed(change, CalendarRepeat.LengthOf(calendarEvent));
+        var ends = row.EndsAt > row.StartsAt ? row.EndsAt - row.StartsAt : TimeSpan.FromMilliseconds(row.DurationInMs);
 
-        return CalendarVRChatMatch.SameTitle(row.Title, CalendarRepeat.TitleOf(calendarEvent, date, CalendarSite.VRChat))
-            && (CalendarVRChatMatch.SameTitle(row.Description, CalendarSiteText.Description(calendarEvent, CalendarSite.VRChat))
-                || CalendarVRChatMatch.SameTitle(row.Description, CalendarRepeat.DescriptionOf(calendarEvent, date, CalendarSite.VRChat)));
+        return CalendarVRChatMatch.SameWords(row.Title, wanted.Title)
+            && (CalendarVRChatMatch.SameWords(row.Description, wanted.Description)
+                || CalendarVRChatMatch.SameWords(row.Description, CalendarSiteText.Description(calendarEvent, CalendarSite.VRChat)))
+            && CalendarVRChatCopy.CategoryWord(row.Category) == wanted.Category
+            && SameSet(row.Tags, wanted.Tags)
+            && SameSet(row.Languages, wanted.Languages)
+            && SameSet(row.Platforms?.Select(CalendarVRChatCopy.PlatformWord), wanted.Platforms)
+            && (row.AccessType == CalendarEventAccess.Public) == (wanted.AccessType == "public")
+            && (ends - CalendarRepeat.LengthOf(calendarEvent)).Duration() < TimeSpan.FromSeconds(1)
+            && (wanted.ImageId is not { } picture || row.ImageId == picture)
+            && (wanted.Featured is not { } featured || row.Featured == featured)
+            && (wanted.RoleIds is not { } roles || SameSet(row.RoleIds, roles))
+            && row.UsesInstanceOverflow == wanted.UsesInstanceOverflow
+            // Minutes of 0 are left out of the write (see Update), so VRChat keeps its own.
+            && (wanted.HostEarlyJoinMinutes == 0 || row.HostEarlyJoinMinutes == wanted.HostEarlyJoinMinutes)
+            && (wanted.GuestEarlyJoinMinutes == 0 || row.GuestEarlyJoinMinutes == wanted.GuestEarlyJoinMinutes)
+            && (wanted.CloseInstanceAfterEndMinutes == 0 || row.CloseInstanceAfterEndMinutes == wanted.CloseInstanceAfterEndMinutes);
     }
+
+    private static bool SameSet(IEnumerable<string>? vrchat, IEnumerable<string>? modbot) =>
+        new HashSet<string>(vrchat ?? [], StringComparer.Ordinal).SetEquals(modbot ?? []);
 
     private static bool SameTime(DateTime vrchat, DateTimeOffset modbot) =>
         Math.Abs((AsUtc(vrchat) - modbot.UtcDateTime).TotalSeconds) < 1;

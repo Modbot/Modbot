@@ -189,14 +189,21 @@ event finishing and cancelling: each changes what the place should say.
   last date is cancelled, and that date's delete has to go out. Settling (20 s), one write a pass,
   and the rules for refusals and no answers are the series' own.
 - **After the series is updated, its listed dates are looked at** (added 2026-12-05). The update
-  goes to the series' id, and whether VRChat gives the new words to the dates it already lists apart
+  goes to the series' id, and whether VRChat gives what it says to the dates it already lists apart
   is not measured; a moderator reported a new VRChat description that did not reach them. So after
-  an update of a repeating series, the month of the next date and the one after it (a third at a
-  month's edge) are read on `calendar.read`, and each coming date with no change of its own whose
-  title or description differ (letters and digits compared, since VRChat rewrites punctuation) is
-  updated by its own id: one write a pass on `calendar.write`, at most once per date for each series
-  update, never after 24 hours. Dates in later months are not looked at. What is still to be looked
-  at is kept in memory, so a restart forgets it until the series is next updated.
+  an update of a repeating series, the coming months are read on `calendar.read`, one a pass, up to
+  12 months ahead, skipping months the repeat has no date in, and stopping early at a month VRChat
+  lists no date of the series in although the repeat has one well inside it. Each coming date with
+  no change of its own that differs from what a write of it would send is updated by its own id:
+  title and description (compared after folding look-alike characters, dropping dashes and running
+  spaces together, since VRChat rewrites those), category, tags, languages, platforms, who sees it,
+  length, and, where the write sends them, picture, Featured, roles and VRChat's own settings. One
+  write a pass on `calendar.write`. A write VRChat takes or refuses is the date's only one for that
+  series update; a 429 is not counted and waits for the limiter; no answer or a 5xx is tried again
+  after 15 minutes. A month found as it should be is not read again. Nothing is looked at after 24
+  hours, which is enough for a year of a daily series (about 6 hours of writes) but not for several
+  such series updated at once. What is still to be looked at is kept in memory, so a restart forgets
+  it until the series is next updated.
 - **An update carries `accessType`** (added 2026-10-01). The SDK's `UpdateCalendarEventRequest` has
   no such field, so until then every update -- on master too -- went without one and VRChat refused
   it with a 400, "Can't unpublish or change access type once the calendar entry is published".

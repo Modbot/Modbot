@@ -188,7 +188,7 @@ public static class CalendarVRChatCopy
         _ => "hangout",
     };
 
-    private static string PlatformWord(CalendarEventPlatform platform) => platform switch
+    internal static string PlatformWord(CalendarEventPlatform platform) => platform switch
     {
         CalendarEventPlatform.Android => "android",
         CalendarEventPlatform.Ios => "ios",

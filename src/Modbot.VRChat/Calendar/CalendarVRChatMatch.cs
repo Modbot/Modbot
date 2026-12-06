@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Modbot.Core.Calendar;
@@ -62,6 +63,40 @@ public static class CalendarVRChatMatch
     /// <summary>Whether two titles are the same once VRChat's changes to the text are set aside.</summary>
     public static bool SameTitle(string? a, string? b) =>
         string.Equals(PlainTitle(a), PlainTitle(b), StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether two texts are the same once only VRChat's known changes are set aside: look-alike
+    /// characters folded to their plain form, dashes dropped, and spaces and line endings run
+    /// together. Closer than <see cref="SameTitle"/>, so an edit of punctuation or an emoji counts.
+    /// </summary>
+    internal static bool SameWords(string? a, string? b) =>
+        string.Equals(Words(a), Words(b), StringComparison.Ordinal);
+
+    private static string Words(string? text)
+    {
+        var words = new StringBuilder();
+        var gap = false;
+
+        foreach (var rune in (text ?? string.Empty).Normalize(NormalizationForm.FormKC).EnumerateRunes())
+        {
+            if (Rune.GetUnicodeCategory(rune) == UnicodeCategory.DashPunctuation)
+                continue;
+
+            if (Rune.IsWhiteSpace(rune))
+            {
+                gap = words.Length > 0;
+                continue;
+            }
+
+            if (gap)
+                words.Append(' ');
+
+            gap = false;
+            words.Append(rune.ToString());
+        }
+
+        return words.ToString();
+    }
 
     /// <summary>
     /// Whether <paramref name="row"/>, from a read of the group's calendar, is what a create of
