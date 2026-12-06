@@ -1081,8 +1081,9 @@ internal static class Board
           const cards = named.length ? cardsOf(img.getAttribute('src')) : null;
           const pins = named.flatMap(sw => { const card = cards?.find(c => c.Name === sw.card); return card ? [{ sw, card }] : []; });
           // Until the layout file is in, those switches wait, so they do not flash in the header.
-          // A flip to a picture whose layout is still on its way keeps the rail and the header as they were until it lands.
-          if (cards === undefined && middle.querySelector('.rail')) return;
+          // A flip to a picture whose layout is still on its way keeps the rail and the header as they were until it lands,
+          // but only a rail of this tile: another tile's rail is not kept.
+          if (cards === undefined && middle.querySelector('.rail')?.dataset.tile === fullTile) return;
           const away = new Set(cards === undefined ? named.map(s => s.id) : pins.map(p => p.sw.id));
 
           holder.dataset.row = row?.dataset.row ?? '';
@@ -1094,6 +1095,7 @@ internal static class Board
           // A picture not yet loaded has no size to place them by.
           if (!img.naturalHeight) { img.addEventListener('load', fullStrip, { once: true }); return; }
           const rail = make('div', 'rail');
+          rail.dataset.tile = fullTile;
           for (const { sw, card } of pins.sort((a, b) => a.card.Y - b.card.Y)) {
             const pin = make('div', 'pin strip');
             pin.dataset.row = row.dataset.row;

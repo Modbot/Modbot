@@ -30,6 +30,11 @@ One draw whose pictures then become the before pictures:
 dotnet run --project tools/ui-board -c Release -- --save-before
 ```
 
+A draw has two passes. The first draws every tile's usual picture and writes the page, so the board is usable at once. The
+second draws each tab's state pictures (the switch positions) and writes the page again after every tab, so they appear
+tab by tab. Under `--watch` the tab the page has open goes first. A state picture that is not drawn yet shows
+**drawing** on its switch.
+
 ## What it shows
 
 One tab per area, across the top:
@@ -64,32 +69,56 @@ photographed, so their own top strip and frame are there. The companion tiles ar
   moved is not) or **Removed** (only in before). Where a side does not have the card, a dashed box marks the gap:
   **Removed** on the Now side, **New** on the Before side. Cards match by their heading. A before set saved without
   layout files shows no card marks, only the caption's.
-- **Save as before** replaces the before pictures with the current ones, after asking. The page shows them once
+- **States and before**: a state picture is compared with the before picture of the same state, by its tile, switch
+  and position. A different picture is **Changed**; one the before set does not have is **New**; one only the before set
+  has is **Removed**, as a position on the switch. A before set saved before states existed has none, so every state
+  shows New until the next save.
+- **Save as before** replaces the before pictures, states included, with the current ones, after asking. The page shows them once
   the tool has drawn again, a few seconds later. It needs `--watch` running, and works only from the board's own
   page on this PC.
 - **Size** scales the whole tab. Each tab starts at the share that fits it on one screen (`DefaultPercent`
   in `Names.cs`) and remembers where it was left.
 - A surface's headset picture and desktop picture are side by side in one row, under the surface's name.
-- Click a picture to see it at its own size, with its name above it; Escape or a click closes it. The **Left** and
-  **Right** keys, or the arrow buttons at the edges, go to the previous and next picture of the tab, in the order the
-  tiles show, and round from the last to the first.
-- **State switches** stand on the heading line of a row that has states. A row narrower than 320 pixels, or one whose
-  switches would take more than two lines, shows one **States** switch instead. The mouse wheel over a switch steps
-  through its positions.
-- **List** shows every position of every switch in sight: on one row, or with the header button on the whole tab.
-  **Pull tabs** (on at the start) hides all switches when off.
+- Click a picture to see it at its own size, with its name above it; Escape, or a click anywhere but on the switches,
+  closes it (a click on the switches keeps it open). The **Left** and **Right** keys, or the arrow buttons at the
+  edges, go to the previous and next picture of the tab, in the order the tiles show, and round from the last to the
+  first. They go from picture to picture and never change a state.
+- **Switches** are for a row's states: a screen that looks different when something is on, off or in another mode. They
+  stand in a strip on the row's heading line, one chip per switch, and a row shows one position at a time (every
+  picture of the row at once). The first position of a switch is the usual one: the base picture.
+  - A switch with two positions is a **toggle**: click it to flip. One with more opens a **list**: click a position
+    in it, or press its number.
+  - A chip is **lit** (blue) when it is not on the usual position; its **×** goes back. An **amber dot** on a
+    position or a chip means that position's pictures differ from the before pictures.
+  - A row narrower than 320 pixels, or one whose switches would take more than two lines, shows one **States** chip
+    instead; the number on it is how many states the row has. Click it to open every position of every switch.
+  - The mouse wheel over a chip steps through its positions.
+  - A position still being drawn says **drawing** and cannot be picked yet; one that failed to draw shows its error.
+  - A switch or position that only the before pictures have shows as **Removed**. Its **×** goes back.
+- **List** shows every position of every switch in sight instead of the chips: on one row (its own button at the end
+  of the strip), or with the header button on the whole tab. **Pull tabs** (on at the start) hides all switches when
+  off.
 - State keys, for the row under the pointer (marked by a bar beside its name) or the row of the enlarged picture:
   **]** and **[** go to the next and previous state (past the last, on to the next row), **0** goes back to the first.
   **N** and **Shift+N** jump to the next and previous state on the tab that differs from the before pictures.
-- The tab, the colours choice, the before choice, the marks, Pull tabs and List switches, each tab's size and each
-  row's switch position are kept in the browser and stay through the live refresh.
+- In the enlarged view the row's switches show in the bar above the picture with every position in sight. A switch that
+  belongs to one card of a whole-page picture is **pinned** instead: it hangs beside that card as a chip, level with the
+  card's top and held inside the view while the card is. A click on a switch there changes the picture on show, and
+  the view stays open.
+- The browser keeps: the tab, the colours choice, the before choice, the marks, Pull tabs, the tab's List switch and
+  each row's own, each tab's size, and each row's switch position. All of it stays through the live refresh and a
+  reload. A position that no longer exists falls back to the usual one.
 
 ## Before pictures
 
 They are in one folder, `before/` inside the output folder (`tools/ui-board/out/before/`, gitignored), with the
 `manifest.json` of the draw they came from, so pictures match tiles by name, and the layout file of each whole-page
-picture (`<id>.layout.json`: where each card is and a hash of its pixels). A draw never writes into it: only
-**Save as before** and `--save-before` do. When there is no `before/` yet and the output folder holds a
+picture (`<id>.layout.json`: where each card is and a hash of its pixels). The states are in the same folder and the
+same manifest: each one's picture and layout file are named `<tile id>~<switch>~<position>.png`, and its manifest entry
+keeps the names of the switch and the position, so a before picture still has them once the code that made it is
+gone. A position whose picture is the same as the tile's usual one has no file of its own (**same as default**). A
+file missing from an older before set means no before picture, which shows as **New**. A draw never writes into it:
+only **Save as before** and `--save-before` do. When there is no `before/` yet and the output folder holds a
 `before-2026-12-04/` copy, the first draw copies that in and leaves it as it is.
 
 Saving builds the new set in `before.tmp/` and keeps the old one in `before.old/` until the new one is in
@@ -100,12 +129,17 @@ A save is refused, and the before pictures stay as they are, when:
 
 - nothing has been drawn into the output folder yet;
 - the last draw stopped part-way (`drawing.unfinished` is still there): draw again;
-- a tile failed to draw or its picture is missing: fix it and draw again;
+- a tile or a state failed to draw or its picture is missing (one that is the same as default needs none): fix it and
+  draw again;
 - `before/`, `before.tmp/` or `before.old/` holds files but no `manifest.json`, so they are not the tool's own;
 - a file in `before/` is held open by another program.
 
 `--save-before` prints why and exits with 2; the page's button says it could not save, and the console where
 `--watch` runs says why.
+
+When a tile's states are folded into a switch, the new position can say `Was: "<old tile id>"` in `States.cs`. Until
+the before set has a picture of its own for that position, it is compared with the old tile's before picture, and the
+old tile is not shown as Removed. Only a position that is not its switch's first takes a `Was`.
 
 ## Real size
 
@@ -131,11 +165,25 @@ So the Hide and Show panel comes out small next to the main panel, as it is in t
 
 A tile that throws shows its error on the board and the others still draw.
 
+## Add a state
+
+1. Name it in `States.cs`: a `Position` (an id and its plain name) in a switch of the row's list, or a new `Switch`
+   handed to the row in `Names.cs`. The first position of a switch is the usual one and has no change.
+2. Add the change that draws it in the `Surfaces*.cs` file of the tile, under `"<tile id>/<switch id>/<position id>"`
+   (see `State(...)` in `Surfaces.Companion.cs`).
+
+The tool checks both lists when it starts and refuses to draw if a position has no change, a change has no position, or
+an id is used twice or has characters other than a to z, 0 to 9 and `-`.
+
 ## Limits
 
 - The data is made up. Nothing here reads a server, a log or VRChat.
 - Moving Dictate states: the VR tiles are drawn part-way round (step 2 of 8); the desktop tiles show the window's own picture at its first step, so a moving state can differ between the two only by that step.
 - The desktop Dictate tiles are the overlay window's title strip, cut where the strip ends.
+- A switch changes one thing at a time: there are no pictures of two switches together.
+- A state picture is drawn after the tile's own pictures, so it comes up a few seconds later than the usual ones.
+- A draw removes the pictures and layout files in its folder that no tile or state names any more, but only in a folder
+  that already holds its `manifest.json`.
 - The companion's pop-ups, tray menu and command palette are not on the board.
 - The headset's size on the page is a choice (1000 pixels per metre); only the sizes relative to each other are true.
 - The Alerts, Overlay, Settings and Debug windows have a fixed height (1830, 1490, 1420 and 660 pixels), so a page that grows past it is cut off, and so are its card marks.
