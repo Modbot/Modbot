@@ -68,7 +68,10 @@ photographed, so their own top strip and frame are there. The companion tiles ar
   label on each card that is **New** (only in now), **Changed** (in both, its own pixels differ; a card that only
   moved is not) or **Removed** (only in before). Where a side does not have the card, a dashed box marks the gap:
   **Removed** on the Now side, **New** on the Before side. Cards match by their heading. A before set saved without
-  layout files shows no card marks, only the caption's.
+  layout files shows no card marks, only the caption's. A **Changed** card that is as big on both sides is marked only
+  where its pixels differ: the board compares the two pictures inside the card, groups the rows that differ into bands (rows
+  up to 6 pixels apart are one band), splits a band where 12 pixels or more of columns are alike, and puts a small box round
+  each piece, on both sides. A card of another size is marked whole. The sidebar is never looked at (only card rectangles are).
 - **States and before**: a state picture is compared with the before picture of the same state, by its tile, switch
   and position. A different picture is **Changed**; one the before set does not have is **New**; one only the before set
   has is **Removed**, as a position on the switch. A before set saved before states existed has none, so every state
@@ -179,10 +182,12 @@ the sidebar is where its change shows; a change that is a strip above a page sta
 | Row | Switch: positions (the first is the usual one) |
 |---|---|
 | Sidebar | Open page: Servers, Alerts (its sections are listed). Health line: reading VRChat's log, VRChat not running, log not understood. Update: nothing new, ready to install, check for updates, checking, up to date, could not check, downloading, asks to confirm, restarting to update, could not restart to update. Feedback button: Feedback, hidden, sent, nothing heard, starting, listening, writing, tidying, sending, getting ready. Crash details: none, nothing to copy yet, could not reach the clipboard, copied. Restart: Restart, asks to confirm, restarting, could not restart. Debug row: hidden, shown |
-| Servers | The page's own changes: Server states, Group pictures, Paired servers, the pairing line, the strips (listening, log problem, server problem, server warning; each one at a time, none by default), Window (above) |
+| Servers | The page's own changes: Server states, Group pictures, Paired servers, the pairing line, the strips (listening, log problem, server problem, server warning, update; each one at a time, none by default), Window (above) |
 
 The base of every companion page has no update waiting, so no update strip and no update line in its sidebar: the Update switch
-of the Sidebar row holds those.
+of the Sidebar row holds the line, and the Servers row's "Strip: update" switch holds the strip above the page (the app's words,
+`CompanionWords.UpdateReady`). The strip reads the same while the Restart to update button is asking, restarting or failed, so it has no
+position for those; the sidebar's own positions show them.
 
 The last rows of the Companion app tab, "Pop-ups and tray", are the small windows outside the main one:
 

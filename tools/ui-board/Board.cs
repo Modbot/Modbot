@@ -592,11 +592,15 @@ internal static class Board
         var cards = compare ? Layouts.Read(folder, now!.File) : null;
         var oldCards = compare ? Layouts.Read(folder, old!.File) : null;
 
-        return cards is null || oldCards is null
-            ? (changed, "", "")
-            : (changed,
-                MarksOver(Layouts.Compare(cards, oldCards, "New", "Removed", now!.Picture.Height), now.Picture),
-                MarksOver(Layouts.Compare(oldCards, cards, "Removed", "New", old!.Picture.Height), old.Picture));
+        if (cards is null || oldCards is null)
+            return (changed, "", "");
+
+        // A Changed card is marked where its pixels differ, on both sides, when it is as big on both; otherwise all of it.
+        var within = Tight.Within(Path.Combine(folder, now!.File + ".png"), cards, Path.Combine(folder, old!.File + ".png"), oldCards);
+
+        return (changed,
+            MarksOver(Layouts.Compare(cards, oldCards, "New", "Removed", now.Picture.Height, within), now.Picture),
+            MarksOver(Layouts.Compare(oldCards, cards, "Removed", "New", old.Picture.Height, within), old.Picture));
     }
 
     /// <summary>

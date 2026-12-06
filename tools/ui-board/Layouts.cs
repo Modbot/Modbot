@@ -83,7 +83,14 @@ internal static class Layouts
     /// <param name="onlyHere">The label of a card the other side does not have.</param>
     /// <param name="onlyThere">The label of a card this side does not have, put in the gap where it would be.</param>
     /// <param name="pictureHeight">This side's picture's height.</param>
-    public static List<CardMarking> Compare(IReadOnlyList<CardSpot> here, IReadOnlyList<CardSpot> there, string onlyHere, string onlyThere, int pictureHeight)
+    /// <param name="within">Where inside a Changed card the pixels differ (<see cref="Tight"/>), by card name, in the card's own pixels. A card with none gets one mark over all of it.</param>
+    public static List<CardMarking> Compare(
+        IReadOnlyList<CardSpot> here,
+        IReadOnlyList<CardSpot> there,
+        string onlyHere,
+        string onlyThere,
+        int pictureHeight,
+        IReadOnlyDictionary<string, List<(int X, int Y, int Width, int Height)>>? within = null)
     {
         var marks = new List<CardMarking>();
 
@@ -91,7 +98,12 @@ internal static class Layouts
         {
             var other = there.FirstOrDefault(c => c.Name == card.Name);
 
-            if (other is null || other.Hash != card.Hash)
+            if (other is not null && other.Hash == card.Hash)
+                continue;
+
+            if (other is not null && within is not null && within.TryGetValue(card.Name, out var parts))
+                marks.AddRange(parts.Select(p => new CardMarking("Changed", card.X + p.X, card.Y + p.Y, p.Width, p.Height, false)));
+            else
                 marks.Add(new CardMarking(other is null ? onlyHere : "Changed", card.X, card.Y, card.Width, card.Height, false));
         }
 
