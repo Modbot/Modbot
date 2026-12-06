@@ -467,6 +467,40 @@ internal static partial class Surfaces
         ClipsSay("notallowed", "Modbot is not allowed to write where clips are kept.");
         ClipsSay("missingparts", "This machine is missing the Windows parts Modbot records with.");
 
+        // The Listening card (MainWindow.Listening.cs): the header's pill is the listener's state, and the line under the words is
+        // the download's progress or the last thing heard. A machine that cannot listen says why and greys the controls.
+        void ListeningIs(string key, Func<ListeningStatus, ListeningStatus> change)
+            => SettingsAre(key, s => s with { Listening = change(s.ListeningOrNone) });
+
+        ListeningIs("listening/off", l => l with { Settings = l.Settings with { On = false }, State = ListeningState.Off });
+        ListeningIs("listening/notmachine", l => l with { State = ListeningState.NotOnThisMachine, Supported = false });
+        ListeningIs("listening/downloading", l => l with { State = ListeningState.Getting, Progress = 0.42 });
+        ListeningIs("listening/notdownloaded", l => l with { State = ListeningState.NoModel });
+        ListeningIs("listening/nomic", l => l with { State = ListeningState.NoMicrophone });
+        ListeningIs("listening/listening", l => l with { State = ListeningState.Listening });
+        ListeningIs("listening/heard", l => l with { State = ListeningState.Listening, LastHeard = ListeningStatus.None.Phrases[0] });
+        ListeningIs("listening/command", l => l with { State = ListeningState.Listening, HeardItsName = true });
+
+        // The red line at the bottom (Program.cs and PhraseListening.cs word these): the download that failed two ways, and the
+        // microphone that stopped the listener.
+        void ListeningSays(string key, ListeningState state, string problem)
+            => ListeningIs($"listeningproblem/{key}", l => l with { State = state, LastProblem = problem });
+
+        ListeningSays("notfound", ListeningState.NoModel, "The phrase model could not be downloaded. The address answered 404.");
+        ListeningSays("wrongfile", ListeningState.NoModel, "The download was not the expected file and was thrown away. The archive did not hold the model's files.");
+        ListeningSays("stopped", ListeningState.NoMicrophone, "Listening stopped: The device is being used by another application.");
+
+        // The microphone list: the PC's own, one chosen, and a chosen one that is not plugged in (the line is the card's own).
+        SettingsAre("microphone/list", s => s with { Listening = s.ListeningOrNone with { Microphones = Microphones } }, window =>
+            window.GetLogicalDescendants().OfType<ComboBox>().First(box => box.ItemsSource is IEnumerable<string> names && names.Contains(Microphones[0].Name)).IsDropDownOpen = true);
+        ListeningIs("microphone/chosen", l => l with { Microphones = Microphones, Settings = l.Settings with { MicrophoneId = Microphones[1].Id } });
+        ListeningIs("microphone/notconnected", l => l with
+        {
+            Microphones = Microphones,
+            Settings = l.Settings with { MicrophoneId = "sample-unplugged" },
+            MicrophoneMissing = true,
+        });
+
         // The Audit Log's rows: with none, and with a filter that lets none through (the page's own two lines).
         OnPage("companion-audit-log/rows/empty", "Audit Log", s => s with { Events = [] });
         OnPage("companion-audit-log/rows/nothing", "Audit Log", s => s with { EventsFilters = Filters(EventFilters.Text, EventFilterOperator.Contains, "zebra") });
@@ -788,6 +822,14 @@ internal static partial class Surfaces
         new("sample-speakers", "Speakers (Sample Sound Card)"),
         new("sample-headphones", "Headphones (Sample USB Headset)"),
         new("sample-monitor", "Monitor (Sample HDMI Audio)"),
+    ];
+
+    /// <summary>The microphones a PC can have: the names Windows gives them.</summary>
+    private static readonly Microphone[] Microphones =
+    [
+        new("sample-headset", "Microphone (Sample USB Headset)"),
+        new("sample-webcam", "Microphone (Sample Webcam)"),
+        new("sample-line", "Line In (Sample Sound Card)"),
     ];
 
     /// <summary>Where a person might keep a sound of their own.</summary>

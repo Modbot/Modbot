@@ -325,6 +325,35 @@ internal static class States
             new("missingparts", "Missing Windows parts"),
         ],
         Card: "Clips"),
+        new("listening", "Listening status", "Listening",
+        [
+            new("waiting", "Waiting for VRChat"),
+            new("off", "Off"),
+            new("notmachine", "Not available on this machine"),
+            new("downloading", "Downloading"),
+            new("notdownloaded", "Not downloaded"),
+            new("nomic", "Waiting for the microphone"),
+            new("listening", "Listening"),
+            new("heard", "Listening, last heard shown"),
+            new("command", "Listening for what to do"),
+        ],
+        Card: "Listening"),
+        new("listeningproblem", "Listening problem line", "Listening",
+        [
+            new("none", "None"),
+            new("notfound", "Model could not be downloaded"),
+            new("wrongfile", "Download was not the expected file"),
+            new("stopped", "Listening stopped"),
+        ],
+        Card: "Listening"),
+        new("microphone", "Microphone", "Listening",
+        [
+            new("usual", "The Windows default"),
+            new("list", "A list of microphones"),
+            new("chosen", "One chosen"),
+            new("notconnected", "Chosen one not connected"),
+        ],
+        Card: "Listening"),
     ];
 
     public static Switch[] Log { get; } =
