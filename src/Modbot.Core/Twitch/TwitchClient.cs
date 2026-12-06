@@ -32,6 +32,62 @@ public sealed record TwitchLiveStream(
     int Viewers,
     DateTimeOffset StartedAt);
 
+/// <summary>One entry on a channel's schedule, as Get Schedule and the write calls give it.</summary>
+/// <param name="Id">Twitch's segment id. Opaque text, never parsed.</param>
+/// <param name="StartsAt">The entry's start (a weekly entry: the date Twitch gives this answer for).</param>
+/// <param name="EndsAt">The entry's end.</param>
+/// <param name="Title">The title; empty when Twitch has none.</param>
+/// <param name="CanceledUntil">Set when the entry is cancelled: the time its cancelling lasts to.</param>
+/// <param name="CategoryId">The category's id; null for none.</param>
+/// <param name="CategoryName">The category's name; null for none.</param>
+/// <param name="IsRecurring">Whether it repeats every week.</param>
+public sealed record TwitchScheduleEntry(
+    string Id,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    string Title,
+    DateTimeOffset? CanceledUntil,
+    string? CategoryId,
+    string? CategoryName,
+    bool IsRecurring);
+
+/// <summary>What Create Schedule Segment is sent. Twitch takes only these.</summary>
+/// <param name="StartsAt">The start; Twitch refuses one in the past.</param>
+/// <param name="TimeZone">The IANA zone a weekly entry keeps its time in.</param>
+/// <param name="Minutes">How long it lasts, 30 to 1380.</param>
+/// <param name="IsRecurring">Whether it repeats every week.</param>
+/// <param name="CategoryId">The category's id; null sends none.</param>
+/// <param name="Title">The title, at most 140 characters.</param>
+public sealed record TwitchSegmentToSend(
+    DateTimeOffset StartsAt,
+    string TimeZone,
+    int Minutes,
+    bool IsRecurring,
+    string? CategoryId,
+    string Title);
+
+/// <summary>
+/// What Update Schedule Segment is sent. A null field is left out and stays as it is on Twitch.
+/// </summary>
+/// <param name="StartsAt">A new start; only for Affiliates and Partners, only on a single entry.</param>
+/// <param name="Minutes">A new length. On a weekly entry it changes the whole series.</param>
+/// <param name="CategoryId">A new category; the empty text removes it.</param>
+/// <param name="Title">A new title. On a weekly entry it changes the whole series.</param>
+/// <param name="TimeZone">A new zone.</param>
+/// <param name="IsCanceled">True cancels the entry (on a weekly one, the next date); false lifts the cancel.</param>
+public sealed record TwitchSegmentChange(
+    DateTimeOffset? StartsAt = null,
+    int? Minutes = null,
+    string? CategoryId = null,
+    string? Title = null,
+    string? TimeZone = null,
+    bool? IsCanceled = null);
+
+/// <summary>A category (a game) from Search Categories.</summary>
+/// <param name="Id">Twitch's category id. Opaque text, never parsed.</param>
+/// <param name="Name">The name Twitch shows.</param>
+public sealed record TwitchCategory(string Id, string Name);
+
 /// <summary>An app access token, and how long Twitch says it lasts.</summary>
 public sealed record TwitchAppToken(string Value, TimeSpan LastsFor)
 {
@@ -56,9 +112,10 @@ public sealed record TwitchUserToken(string Access, string Refresh, TimeSpan Las
 /// </summary>
 /// <remarks>
 /// <para>
-/// Three calls, all with an app access token and the client id: the token request (client
-/// credentials), Get Users for the channel's id (Check) and Get Streams for whether it is live (the
-/// poll). Every call goes to Twitch's two fixed hosts on the named client <see cref="HttpClientName"/>,
+/// The token request (client credentials), Get Users for the channel's id (Check) and Get Streams for
+/// whether it is live (the poll) use an app access token and the client id. The schedule calls (create,
+/// change, delete, read, search categories) are the calendar's: writes take the channel owner's user token
+/// only and never fall back to an app token. Every call goes to Twitch's two fixed hosts on the named client <see cref="HttpClientName"/>,
 /// which follows no redirects, uses no proxy and only ever speaks https: no address in Modbot's
 /// settings is fetched, so the private-address guard the pictures and Bluesky need is not needed.
 /// </para>
@@ -81,6 +138,18 @@ public sealed class TwitchClient(IHttpClientFactory http)
 
     /// <summary>The largest login Twitch has.</summary>
     public const int MostLoginLength = 25;
+
+    /// <summary>The most ids Get Schedule takes in one call.</summary>
+    public const int MostIdsACall = 100;
+
+    /// <summary>The most entries Get Schedule gives on a page.</summary>
+    public const int PageSize = 25;
+
+    /// <summary>The most pages one read follows: 500 entries, over the 365 a schedule holds.</summary>
+    public const int MostPages = 20;
+
+    /// <summary>The most categories Search Categories gives in one call.</summary>
+    public const int MostCategories = 100;
 
     /// <summary>An app access token for the client id and secret (the client credentials grant).</summary>
     public async Task<TwitchResult<TwitchAppToken>> TokenAsync(string clientId, string clientSecret, CancellationToken ct)
@@ -312,11 +381,300 @@ public sealed class TwitchClient(IHttpClientFactory http)
         return TwitchResult<TwitchLiveStream?>.Ok(null);
     }
 
-    private async Task<TwitchResult<JsonElement>> GetAsync(string accessToken, string clientId, string path, CancellationToken ct)
+    /// <summary>
+    /// The schedule's entries for these ids (any number: asked 100 at a time, a page of 25 at a time). An id
+    /// Twitch does not know is left out of the answer. A channel with no schedule (404) gives an empty list.
+    /// Reads take an app or the owner's token; <paramref name="ownerToken"/> says which, for a 401's meaning.
+    /// </summary>
+    public async Task<TwitchResult<IReadOnlyList<TwitchScheduleEntry>>> ScheduleByIdsAsync(
+        string accessToken, string clientId, string broadcasterId, IReadOnlyCollection<string> ids, bool ownerToken, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(new Uri(ApiAddress), path));
+        ArgumentException.ThrowIfNullOrWhiteSpace(broadcasterId);
+        ArgumentNullException.ThrowIfNull(ids);
+
+        var found = new List<TwitchScheduleEntry>();
+
+        foreach (var group in ids.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Chunk(MostIdsACall))
+        {
+            var path = "schedule?first=" + PageSize + "&broadcaster_id=" + Uri.EscapeDataString(broadcasterId)
+                + string.Concat(group.Select(id => "&id=" + Uri.EscapeDataString(id)));
+
+            var page = await SchedulePagesAsync(accessToken, clientId, path, ownerToken, until: null, ct);
+
+            if (page.Failure is { } failure)
+                return TwitchResult<IReadOnlyList<TwitchScheduleEntry>>.Failed(failure);
+
+            found.AddRange(page.Value!);
+        }
+
+        return TwitchResult<IReadOnlyList<TwitchScheduleEntry>>.Ok(found);
+    }
+
+    /// <summary>
+    /// The schedule's entries that start from <paramref name="from"/> up to (not including)
+    /// <paramref name="until"/>, a page of 25 at a time. A channel with no schedule (404) gives an empty list.
+    /// </summary>
+    public Task<TwitchResult<IReadOnlyList<TwitchScheduleEntry>>> ScheduleWindowAsync(
+        string accessToken, string clientId, string broadcasterId, DateTimeOffset from, DateTimeOffset until, bool ownerToken, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(broadcasterId);
+
+        var path = "schedule?first=" + PageSize + "&broadcaster_id=" + Uri.EscapeDataString(broadcasterId)
+            + "&start_time=" + Uri.EscapeDataString(Stamp(from));
+
+        return SchedulePagesAsync(accessToken, clientId, path, ownerToken, until, ct);
+    }
+
+    /// <summary>
+    /// Create Schedule Segment: one entry, with the owner's token. Never with an app token: Twitch takes
+    /// none for a write, and nothing here falls back to one.
+    /// </summary>
+    public async Task<TwitchResult<TwitchScheduleEntry>> CreateSegmentAsync(
+        string ownerAccessToken, string clientId, string broadcasterId, TwitchSegmentToSend segment, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerAccessToken);
+        ArgumentException.ThrowIfNullOrWhiteSpace(broadcasterId);
+        ArgumentNullException.ThrowIfNull(segment);
+
+        var body = new Dictionary<string, object?>
+        {
+            ["start_time"] = Stamp(segment.StartsAt),
+            ["timezone"] = segment.TimeZone,
+            ["duration"] = segment.Minutes.ToString(CultureInfo.InvariantCulture),
+            ["is_recurring"] = segment.IsRecurring,
+            ["title"] = segment.Title,
+        };
+
+        if (!string.IsNullOrEmpty(segment.CategoryId))
+            body["category_id"] = segment.CategoryId;
+
+        var answer = await SendAsync(
+            HttpMethod.Post,
+            "schedule/segment?broadcaster_id=" + Uri.EscapeDataString(broadcasterId),
+            ownerAccessToken,
+            clientId,
+            JsonSerializer.Serialize(body),
+            Classifier(TwitchScheduleCall.Create, ownerToken: true),
+            ct);
+
+        return OneEntry(answer);
+    }
+
+    /// <summary>
+    /// Update Schedule Segment with the owner's token: a new title, length, category or zone, a cancel
+    /// (<see cref="TwitchSegmentChange.IsCanceled"/>) or a lifted cancel. On a weekly entry Twitch changes
+    /// the whole series, and a cancel hits the next date, not necessarily the one named (plan §3).
+    /// </summary>
+    public async Task<TwitchResult<TwitchScheduleEntry>> ChangeSegmentAsync(
+        string ownerAccessToken, string clientId, string broadcasterId, string segmentId, TwitchSegmentChange change, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerAccessToken);
+        ArgumentException.ThrowIfNullOrWhiteSpace(broadcasterId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(segmentId);
+        ArgumentNullException.ThrowIfNull(change);
+
+        var body = new Dictionary<string, object?>();
+
+        if (change.StartsAt is { } startsAt)
+            body["start_time"] = Stamp(startsAt);
+
+        if (change.Minutes is { } minutes)
+            body["duration"] = minutes.ToString(CultureInfo.InvariantCulture);
+
+        if (change.CategoryId is not null)
+            body["category_id"] = change.CategoryId;
+
+        if (change.Title is not null)
+            body["title"] = change.Title;
+
+        if (change.TimeZone is not null)
+            body["timezone"] = change.TimeZone;
+
+        if (change.IsCanceled is { } canceled)
+            body["is_canceled"] = canceled;
+
+        var answer = await SendAsync(
+            HttpMethod.Patch,
+            SegmentPath(broadcasterId, segmentId),
+            ownerAccessToken,
+            clientId,
+            JsonSerializer.Serialize(body),
+            Classifier(TwitchScheduleCall.Change, ownerToken: true),
+            ct);
+
+        return OneEntry(answer);
+    }
+
+    /// <summary>
+    /// Delete Schedule Segment with the owner's token. Deleting a weekly entry removes every date of it.
+    /// A 404 comes back as <see cref="TwitchProblem.NotFound"/>: the entry is already gone.
+    /// </summary>
+    public async Task<TwitchResult<bool>> DeleteSegmentAsync(
+        string ownerAccessToken, string clientId, string broadcasterId, string segmentId, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerAccessToken);
+        ArgumentException.ThrowIfNullOrWhiteSpace(broadcasterId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(segmentId);
+
+        var answer = await SendAsync(
+            HttpMethod.Delete,
+            SegmentPath(broadcasterId, segmentId),
+            ownerAccessToken,
+            clientId,
+            json: null,
+            Classifier(TwitchScheduleCall.Remove, ownerToken: true),
+            ct);
+
+        return answer.Failure is { } failure
+            ? TwitchResult<bool>.Failed(failure)
+            : TwitchResult<bool>.Ok(true);
+    }
+
+    /// <summary>
+    /// Search Categories: the categories whose names match <paramref name="query"/>, up to
+    /// <paramref name="first"/> (1 to 100). Takes an app or the owner's token.
+    /// </summary>
+    public async Task<TwitchResult<IReadOnlyList<TwitchCategory>>> SearchCategoriesAsync(
+        string accessToken, string clientId, string query, int first, bool ownerToken, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(query);
+
+        var path = "search/categories?first=" + Math.Clamp(first, 1, MostCategories) + "&query=" + Uri.EscapeDataString(query);
+        var answer = await SendAsync(HttpMethod.Get, path, accessToken, clientId, json: null, Classifier(TwitchScheduleCall.Read, ownerToken), ct);
+
+        if (answer.Failure is { } failure)
+            return TwitchResult<IReadOnlyList<TwitchCategory>>.Failed(failure);
+
+        var found = new List<TwitchCategory>();
+
+        foreach (var row in Rows(answer.Value))
+        {
+            if (Text(row, "id") is { Length: > 0 } id && Text(row, "name") is { Length: > 0 } name)
+                found.Add(new TwitchCategory(id, name));
+        }
+
+        return TwitchResult<IReadOnlyList<TwitchCategory>>.Ok(found);
+    }
+
+    private async Task<TwitchResult<IReadOnlyList<TwitchScheduleEntry>>> SchedulePagesAsync(
+        string accessToken, string clientId, string path, bool ownerToken, DateTimeOffset? until, CancellationToken ct)
+    {
+        var entries = new List<TwitchScheduleEntry>();
+        string? after = null;
+
+        for (var page = 0; page < MostPages; page++)
+        {
+            var answer = await SendAsync(
+                HttpMethod.Get,
+                after is null ? path : path + "&after=" + Uri.EscapeDataString(after),
+                accessToken,
+                clientId,
+                json: null,
+                Classifier(TwitchScheduleCall.Read, ownerToken),
+                ct);
+
+            // A channel that has set up no schedule answers 404: it has no entries, which is an answer.
+            if (answer.Failure is { Status: 404 })
+                break;
+
+            if (answer.Failure is { } failure)
+                return TwitchResult<IReadOnlyList<TwitchScheduleEntry>>.Failed(failure);
+
+            var passedTheEnd = false;
+
+            foreach (var entry in Segments(answer.Value))
+            {
+                if (until is { } end && entry.StartsAt >= end)
+                    passedTheEnd = true;
+                else
+                    entries.Add(entry);
+            }
+
+            var pagination = answer.Value.ValueKind == JsonValueKind.Object && answer.Value.TryGetProperty("pagination", out var own) ? own : default;
+            after = Text(pagination, "cursor");
+
+            if (passedTheEnd || string.IsNullOrEmpty(after))
+                break;
+        }
+
+        return TwitchResult<IReadOnlyList<TwitchScheduleEntry>>.Ok(entries);
+    }
+
+    private static TwitchResult<TwitchScheduleEntry> OneEntry(TwitchResult<JsonElement> answer)
+    {
+        if (answer.Failure is { } failure)
+            return TwitchResult<TwitchScheduleEntry>.Failed(failure);
+
+        // A 200 with no entry in it is not the answer Twitch documents; the outcome is not known.
+        return Segments(answer.Value).FirstOrDefault() is { } entry
+            ? TwitchResult<TwitchScheduleEntry>.Ok(entry)
+            : TwitchResult<TwitchScheduleEntry>.Failed(new TwitchFailure(TwitchProblem.Other, 200));
+    }
+
+    private static IEnumerable<TwitchScheduleEntry> Segments(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("data", out var data)
+            || data.ValueKind != JsonValueKind.Object
+            || !data.TryGetProperty("segments", out var segments)
+            || segments.ValueKind != JsonValueKind.Array)
+        {
+            yield break;
+        }
+
+        foreach (var row in segments.EnumerateArray())
+        {
+            var id = Text(row, "id");
+
+            if (string.IsNullOrEmpty(id) || Time(row, "start_time") is not { } start || Time(row, "end_time") is not { } end)
+                continue;
+
+            var category = row.ValueKind == JsonValueKind.Object && row.TryGetProperty("category", out var own) ? own : default;
+
+            yield return new TwitchScheduleEntry(
+                id,
+                start,
+                end,
+                Text(row, "title") ?? string.Empty,
+                Time(row, "canceled_until"),
+                Text(category, "id"),
+                Text(category, "name"),
+                row.TryGetProperty("is_recurring", out var recurring) && recurring.ValueKind == JsonValueKind.True);
+        }
+    }
+
+    private static DateTimeOffset? Time(JsonElement row, string name) =>
+        DateTimeOffset.TryParse(Text(row, name), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var time)
+            ? time
+            : null;
+
+    private static string Stamp(DateTimeOffset time) =>
+        time.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+    private static string SegmentPath(string broadcasterId, string segmentId) =>
+        "schedule/segment?broadcaster_id=" + Uri.EscapeDataString(broadcasterId) + "&id=" + Uri.EscapeDataString(segmentId);
+
+    private static Func<HttpStatusCode, string?, HttpResponseHeaders?, TwitchFailure> Classifier(TwitchScheduleCall call, bool ownerToken) =>
+        (status, body, headers) => TwitchErrors.FromSchedule(status, body, headers, call, ownerToken);
+
+    private Task<TwitchResult<JsonElement>> GetAsync(string accessToken, string clientId, string path, CancellationToken ct) =>
+        SendAsync(HttpMethod.Get, path, accessToken, clientId, json: null, TwitchErrors.FromApi, ct);
+
+    private async Task<TwitchResult<JsonElement>> SendAsync(
+        HttpMethod method,
+        string path,
+        string accessToken,
+        string clientId,
+        string? json,
+        Func<HttpStatusCode, string?, HttpResponseHeaders?, TwitchFailure> classify,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(method, new Uri(new Uri(ApiAddress), path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         request.Headers.Add("Client-Id", clientId);
+
+        if (json is not null)
+            request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
 
         try
         {
@@ -324,7 +682,11 @@ public sealed class TwitchClient(IHttpClientFactory http)
             var text = await response.Content.ReadAsStringAsync(ct);
 
             if (!response.IsSuccessStatusCode)
-                return TwitchResult<JsonElement>.Failed(TwitchErrors.FromApi(response.StatusCode, text, response.Headers));
+                return TwitchResult<JsonElement>.Failed(classify(response.StatusCode, text, response.Headers));
+
+            // A delete answers 204 with no body.
+            if (string.IsNullOrWhiteSpace(text))
+                return TwitchResult<JsonElement>.Ok(default);
 
             using var document = JsonDocument.Parse(text);
             return TwitchResult<JsonElement>.Ok(document.RootElement.Clone());
