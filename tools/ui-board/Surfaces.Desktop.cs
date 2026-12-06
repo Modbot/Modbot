@@ -68,6 +68,10 @@ internal static partial class Surfaces
         draws["bubble-off-desktop"] = () => Drawing.OfWindow(BubbleWindow(false, ready));
         draws["bubble-on-desktop"] = () => Drawing.OfWindow(BubbleWindow(true, ready with { Dictate = DictateState.Listening, Level = 5 }));
 
+        // AI Chat off: the button has no microphone beside it.
+        states["bubble-off-desktop/dictate/off"] = () => Drawing.OfWindow(BubbleWindow(false, null));
+        states["bubble-on-desktop/dictate/off"] = () => Drawing.OfWindow(BubbleWindow(true, null));
+
         Func<OverlayLook, RenderTargetBitmap> NotificationDraw(NotificationScreen cards)
             => look => Drawing.OfWindow(NotifyWindow(cards, look));
 
@@ -112,7 +116,7 @@ internal static partial class Surfaces
     }
 
     /// <summary>The desktop's show and hide button, with the default shortcut under it; lit while the overlay is open.</summary>
-    private static EscapeBubbleWindow BubbleWindow(bool lit, ButtonScreen dictate)
+    private static EscapeBubbleWindow BubbleWindow(bool lit, ButtonScreen? dictate)
     {
         var window = new EscapeBubbleWindow();
         window.SetLabel(EscapeBubbleLayout.Label(DesktopOverlaySettings.DefaultShortcut) ?? "");

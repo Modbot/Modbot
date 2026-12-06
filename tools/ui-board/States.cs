@@ -442,6 +442,33 @@ internal static class States
         ]),
     ];
 
+    /// <summary>The Hide / Show button panel's switches: what the stick hold says under the label, and the shortcut line. <paramref name="verb"/> is "Hide" or "Show".</summary>
+    public static Switch[] ButtonPanel(string verb) =>
+    [
+        new("hold", "Stick held", "Button",
+        [
+            new("none", "Not held"),
+            new("five", $"{verb} in 5"),
+            new("three", $"{verb} in 3"),
+            new("one", $"{verb} in 1"),
+        ]),
+        new("shortcut", "Shortcut line", "Button",
+        [
+            new("shown", "Shown"),
+            new("empty", "Off"),
+        ]),
+    ];
+
+    /// <summary>The desktop's show and hide button: with the Dictate microphone beside it, or without (AI Chat off).</summary>
+    public static Switch[] DesktopButton { get; } =
+    [
+        new("dictate", "Dictate button", "Button",
+        [
+            new("on", "With Dictate"),
+            new("off", "No Dictate"),
+        ]),
+    ];
+
     public static Switch[] Chat { get; } =
     [
         new("chat", "Chat", "Chat",

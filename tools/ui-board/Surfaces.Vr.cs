@@ -54,6 +54,15 @@ internal static partial class Surfaces
         Button("button-hide", ButtonScreen.Shown);
         Button("button-show", ButtonScreen.Hidden);
 
+        // The stick held under the label ("Hide in 3", in the steps the hold moves in) and the shortcut line left empty, on each.
+        foreach (var (id, screen) in new[] { ("button-hide", ButtonScreen.Shown), ("button-show", ButtonScreen.Hidden) })
+        {
+            StateBoth(id, "hold/five", ButtonDraw(screen with { Countdown = new ButtonCountdown(5, 0.05f) }));
+            StateBoth(id, "hold/three", ButtonDraw(screen with { Countdown = new ButtonCountdown(3, 0.4f) }));
+            StateBoth(id, "hold/one", ButtonDraw(screen with { Countdown = new ButtonCountdown(1, 0.9f) }));
+            StateBoth(id, "shortcut/empty", ButtonDraw(screen with { Shortcut = string.Empty }));
+        }
+
         // The Dictate button: each state is the button panel with the card in that state. The moving ones are drawn part-way round.
         const int Frame = 2;
         Button("button-dictate-idle", ButtonScreen.Shown with { Dictate = DictateState.Idle });
