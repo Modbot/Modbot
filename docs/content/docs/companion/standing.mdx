@@ -28,7 +28,7 @@ the days pass.
 **Clips ready** needs a clip that was recorded and played back, not only the Clips boxes ticked. The
 companion tests this by itself once it is recording and no test has passed, and tries again every five
 minutes after a failure. The **Test clip** button on the **Clips** card runs one at once. It needs
-something recorded: with Clips off it does nothing.
+something recorded: with Clips off it does nothing. A test that passed is remembered across restarts. When one fails, the cross says why in a few words, in the window and in the headset. A real clip request comes first: a test does not start while one is being answered, and stops before it takes the recording when one arrives.
 
 ## In the headset
 
@@ -37,7 +37,7 @@ The main panel has a **Standing** tab with the same rows. The same page is in th
 ## When a role is taken
 
 When Modbot takes an automatic role from you, a pop-up names the role and the condition that failed, in
-the words of the audit log. It shows once for each take. It is a pop-up like the others, so it has the
+the words of the audit log. It shows once for each take, also after the companion restarts. It is a pop-up like the others, so it has the
 bar with **Lock** and the hand, and can be grabbed and moved
 ([Overlay](/companion/overlay)).
 

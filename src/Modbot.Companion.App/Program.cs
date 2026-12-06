@@ -385,6 +385,9 @@ internal sealed partial class CompanionHost : IOverlayListener
     private ClipSender? _clipSender;
     private ClipTest? _clipTest;
     private StandingWatcher? _standing;
+
+    /// <summary>Why the last test clip did not pass, or null.</summary>
+    private string? TestClipFailure() => _clipTest is { State: ClipTestState.Failed } failed ? failed.Failure : null;
     private IReadOnlyList<ServerPairing> _livePairings = [];
     private readonly CancellationTokenSource _clipTestStop = new();
     private HttpClient? _uploadHttp;
@@ -707,7 +710,10 @@ internal sealed partial class CompanionHost : IOverlayListener
             new WindowsClipCutter(),
             new WindowsClipPlayback(),
             _clock,
-            Path.Combine(_directory, "clips", "testing"));
+            Path.Combine(_directory, "clips", "testing"),
+            passedAt: CompanionSettings.LoadClipTestPassed(_settingsPath),
+            remember: passedAt => CompanionSettings.SaveClipTestPassed(_settingsPath, passedAt),
+            realClipBusy: () => _clipSender?.IsBusy == true);
         _clipLinkLoop.Tick += async (_, _) =>
             await CrashGuard.RunAsync("keeping the clip link", () => _clipLinks.PumpAsync());
         _clipLinkLoop.Tick += async (_, _) =>
@@ -773,7 +779,10 @@ internal sealed partial class CompanionHost : IOverlayListener
             Wanted = kind => _state!.Settings.NotificationFilters.PopUpShows(kind),
         };
         _updatePrompt = new UpdatePrompt(_popUps, _clock, RestartAsync);
-        _standing = new StandingWatcher(new HttpStandingClient(_http), _popUps, _clock);
+        _standing = new StandingWatcher(
+            new HttpStandingClient(_http), _popUps, _clock,
+            CompanionSettings.LoadSeenTakes(_settingsPath),
+            ids => CompanionSettings.SaveSeenTakes(_settingsPath, ids));
 
         if (_state.DebugPageOn)
             StartTestEvents();
@@ -1216,7 +1225,8 @@ internal sealed partial class CompanionHost : IOverlayListener
             saved.Sum(c => c.Bytes),
             _recorder?.LastSaved ?? _clipsLastSaved,
             _recorder?.LastProblem ?? _clipsProblem,
-            ScreenRecording.Supported);
+            ScreenRecording.Supported,
+            _clipTest is { State: ClipTestState.Failed } failed ? failed.Failure : null);
 
         var keeping = ClipRecordingRule.IsKeeping(wanted);
         if (_clipTest is not null)
@@ -2769,7 +2779,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             avatars: new HttpProblemAvatarClient(_http!),
 
             // What the Standing tab shows: the last read for that server, or nothing yet.
-            standing: id => _standing?.Latest(id));
+            standing: id => StandingTestClip.WithFailure(_standing?.Latest(id), TestClipFailure()));
 
         // Save a clip on either panel. The loop only says that somebody asked; this half owns the
         // recorder, the folder and the limit on it, so this is where a clip is actually written.
@@ -4841,7 +4851,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 ChoosePopUpSpot = ChoosePopUpSpot,
                 SetClips = SetClips,
                 SaveClip = SaveClip,
-                StandingFor = id => _standing?.Latest(id),
+                StandingFor = id => StandingTestClip.WithFailure(_standing?.Latest(id), TestClipFailure()),
                 TestClip = () => { if (_clipTest is not null) _ = CrashGuard.RunAsync("testing a clip", () => _clipTest.RunAsync(_clipTestStop.Token)); },
                 SetListening = SetListening,
                 SetTalk = SetTalk,

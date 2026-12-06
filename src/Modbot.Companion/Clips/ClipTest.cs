@@ -48,7 +48,7 @@ public enum ClipTestState
 /// end; nothing is sent anywhere.</para>
 /// <para><strong>When it runs.</strong> By itself once the recorder is keeping and no test has
 /// passed (<see cref="RunIfDueAsync"/>), again every five minutes after a failure, and when the
-/// moderator presses Test clip (<see cref="RunAsync"/>). A pass lasts until the companion closes.</para>
+/// moderator presses Test clip (<see cref="RunAsync"/>). A pass is saved and lasts across restarts until a later test fails.</para>
 /// <para>Taking the recording out closes it and the recorder starts a fresh one, so the first test
 /// waits for a few seconds of recording rather than cutting a recording that is still empty.</para>
 /// </remarks>
@@ -71,18 +71,38 @@ public sealed class ClipTest
     private readonly long _maxBytes;
     private readonly Lock _gate = new();
 
+    private readonly Action<DateTimeOffset?>? _remember;
+    private readonly Func<bool> _realClipBusy;
+
     private Task? _running;
     private DateTimeOffset? _failedAt;
 
     /// <param name="folder">Where the copy and the cut are made.</param>
+    /// <param name="passedAt">
+    /// When a test last passed, read back from where it was saved. A companion that starts again with
+    /// VRChat closed still reports that pass, so closing VRChat does not take the automatic role.
+    /// </param>
+    /// <param name="remember">Saves the time of a pass, or null after a failure.</param>
+    /// <param name="realClipBusy">
+    /// Whether a real clip request is being answered. A test takes the recording out of the recorder,
+    /// so it never starts while this is true and stops before taking it when a request arrives.
+    /// </param>
     public ClipTest(
         IClipSource source,
         IClipCutter cutter,
         IClipPlayback playback,
         IModbotClock clock,
         string folder,
-        long maxBytes = ClipSendRules.MaxBytes)
+        long maxBytes = ClipSendRules.MaxBytes,
+        DateTimeOffset? passedAt = null,
+        Action<DateTimeOffset?>? remember = null,
+        Func<bool>? realClipBusy = null)
     {
+        _remember = remember;
+        _realClipBusy = realClipBusy ?? (() => false);
+        if (passedAt is not null)
+            State = ClipTestState.Passed;
+
         _source = source;
         _cutter = cutter;
         _playback = playback;
@@ -111,8 +131,24 @@ public sealed class ClipTest
     public Task RunAsync(CancellationToken ct)
     {
         lock (_gate)
-            return _running ??= RunOnceAsync(ct);
+        {
+            if (_running is not null)
+                return _running;
+
+            if (_realClipBusy())
+            {
+                // A real clip wins. A pass already earned stays; otherwise the press says why nothing ran.
+                if (!Passed)
+                    Set(ClipTestState.Failed, StoppedForRealClip);
+                return Task.CompletedTask;
+            }
+
+            return _running = RunOnceAsync(ct);
+        }
     }
+
+    /// <summary>Why a test did not run or stopped: a real clip was being taken.</summary>
+    public const string StoppedForRealClip = "Stopped for a real clip";
 
     /// <summary>
     /// Runs a test when one is due: the recorder is keeping, no test has passed, none is running and
@@ -126,7 +162,7 @@ public sealed class ClipTest
                 return _running;
 
             var waiting = _failedAt is { } failedAt && _clock.UtcNow - failedAt < RetryAfter;
-            if (!keeping || Passed || waiting || !HasEnoughRecorded())
+            if (!keeping || Passed || waiting || _realClipBusy() || !HasEnoughRecorded())
                 return Task.CompletedTask;
 
             return _running = RunOnceAsync(ct);
@@ -152,6 +188,7 @@ public sealed class ClipTest
         }
 
         Set(failure is null ? ClipTestState.Passed : ClipTestState.Failed, failure);
+        _remember?.Invoke(failure is null ? _clock.UtcNow : null);
     }
 
     /// <summary>The steps. Returns why the test failed, or null when it passed.</summary>
@@ -165,6 +202,11 @@ public sealed class ClipTest
             var span = _source.Spans().Where(s => s.Length >= NeedsRecorded).OrderByDescending(s => s.Length).FirstOrDefault();
             if (span is null)
                 return "Nothing has been recorded yet";
+
+            // A real request is answered from the same recording, and a test takes it out of the
+            // recorder, so the real one goes first.
+            if (_realClipBusy())
+                return StoppedForRealClip;
 
             Directory.CreateDirectory(_folder);
 

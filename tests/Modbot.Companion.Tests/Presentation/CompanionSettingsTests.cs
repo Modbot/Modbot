@@ -428,4 +428,45 @@ public class CompanionSettingsTests : IDisposable
         Assert.True(CompanionSettings.SaveSwitch(Path_, CompanionSettings.DebugPageField, false));
         Assert.False(CompanionSettings.Load(Path_, NoEnvironment).DebugPage);
     }
+
+    [Fact]
+    public void ThePassOfTheTestClip_IsSavedAndReadBack_WithEveryOtherFieldKept()
+    {
+        Write("""{ "pairingPage": "https://modbot.example/pair", "checkForUpdates": false }""");
+        var passedAt = new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero);
+
+        Assert.Null(CompanionSettings.LoadClipTestPassed(Path_));
+        Assert.True(CompanionSettings.SaveClipTestPassed(Path_, passedAt));
+
+        Assert.Equal(passedAt, CompanionSettings.LoadClipTestPassed(Path_));
+        var settings = CompanionSettings.Load(Path_, NoEnvironment);
+        Assert.False(settings.CheckForUpdates);
+        Assert.Equal(new Uri("https://modbot.example/pair"), settings.PairingPage);
+
+        Assert.True(CompanionSettings.SaveClipTestPassed(Path_, null));
+        Assert.Null(CompanionSettings.LoadClipTestPassed(Path_));
+    }
+
+    [Fact]
+    public void TheTakesAlreadyShown_AreSavedAndReadBack_KeepingTheNewest()
+    {
+        Assert.Empty(CompanionSettings.LoadSeenTakes(Path_));
+
+        var ids = Enumerable.Range(0, CompanionSettings.KeepSeenTakes + 5).Select(i => $"take-{i}").ToList();
+        Assert.True(CompanionSettings.SaveSeenTakes(Path_, ids));
+
+        var back = CompanionSettings.LoadSeenTakes(Path_);
+        Assert.Equal(CompanionSettings.KeepSeenTakes, back.Count);
+        Assert.Equal("take-5", back[0]);
+        Assert.Equal($"take-{CompanionSettings.KeepSeenTakes + 4}", back[^1]);
+    }
+
+    [Fact]
+    public void AFileThatCannotBeRead_GivesNoPassAndNoTakes()
+    {
+        Write("not json");
+
+        Assert.Null(CompanionSettings.LoadClipTestPassed(Path_));
+        Assert.Empty(CompanionSettings.LoadSeenTakes(Path_));
+    }
 }

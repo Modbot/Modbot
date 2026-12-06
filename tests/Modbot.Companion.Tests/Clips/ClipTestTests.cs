@@ -204,6 +204,82 @@ public sealed class ClipTestTests : IDisposable
         Assert.False(File.Exists(leftover));
     }
 
+    [Fact]
+    public async Task APassSavedBeforeARestart_IsStillAPass_WithVRChatClosed()
+    {
+        _source.Live.Clear();
+        var test = new ClipTest(_source, _cutter, _playback, _clock, _folder, passedAt: Noon.AddDays(-1));
+
+        await test.RunIfDueAsync(keeping: false, Ct);
+
+        Assert.True(test.Passed);
+        Assert.Equal(0, _playback.Plays);
+    }
+
+    [Fact]
+    public async Task APass_IsSavedWithItsTime_AndAFailureForgetsIt()
+    {
+        var saved = new List<DateTimeOffset?>();
+        var test = new ClipTest(_source, _cutter, _playback, _clock, _folder, remember: saved.Add);
+
+        await test.RunAsync(Ct);
+        _source.Live.Add(new RecordingSpan("live-2", Noon, TimeSpan.FromSeconds(30)));
+        _playback.Result = new ClipPlay(false, "The clip played no picture.");
+        await test.RunAsync(Ct);
+
+        Assert.Equal([Noon, null], saved);
+    }
+
+    [Fact]
+    public async Task WhileARealClipIsBeingTaken_NoTestStartsByItself()
+    {
+        var busy = true;
+        var test = new ClipTest(_source, _cutter, _playback, _clock, _folder, realClipBusy: () => busy);
+
+        await test.RunIfDueAsync(keeping: true, Ct);
+        Assert.Equal(0, _source.Copies);
+
+        busy = false;
+        await test.RunIfDueAsync(keeping: true, Ct);
+        Assert.True(test.Passed);
+    }
+
+    [Fact]
+    public async Task APressWhileARealClipIsBeingTaken_FailsWithItsWords_AndTakesNothing()
+    {
+        var test = new ClipTest(_source, _cutter, _playback, _clock, _folder, realClipBusy: () => true);
+
+        await test.RunAsync(Ct);
+
+        Assert.Equal(ClipTestState.Failed, test.State);
+        Assert.Equal(ClipTest.StoppedForRealClip, test.Failure);
+        Assert.Equal(0, _source.Copies);
+    }
+
+    [Fact]
+    public async Task APassAlreadyEarned_IsKept_WhenARealClipBlocksAPress()
+    {
+        var test = new ClipTest(_source, _cutter, _playback, _clock, _folder, passedAt: Noon, realClipBusy: () => true);
+
+        await test.RunAsync(Ct);
+
+        Assert.True(test.Passed);
+    }
+
+    [Fact]
+    public async Task ARealClipThatArrivesDuringATest_WinsBeforeTheRecordingIsTakenOut()
+    {
+        // Busy from the second look on: the test has started, then a real request arrives.
+        var looks = 0;
+        var test = new ClipTest(_source, _cutter, _playback, _clock, _folder, realClipBusy: () => ++looks > 1);
+
+        await test.RunAsync(Ct);
+
+        Assert.Equal(ClipTestState.Failed, test.State);
+        Assert.Equal(ClipTest.StoppedForRealClip, test.Failure);
+        Assert.Equal(0, _source.Copies);
+    }
+
     private sealed class FakeSource : IClipSource
     {
         public bool NothingToCopy { get; set; }

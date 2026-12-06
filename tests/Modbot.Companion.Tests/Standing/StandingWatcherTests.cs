@@ -80,6 +80,25 @@ public sealed class StandingWatcherTests
     }
 
     [Fact]
+    public async Task ATakeShownBeforeARestart_ShowsNothingAgain_AndANewTakeIsSaved()
+    {
+        List<string>? saved = null;
+        var restarted = new StandingWatcher(_client, _popUps, _clock, ["g1"], ids => saved = [.. ids]);
+        _client.Answers["cats"] = WithTaken("g1");
+
+        await restarted.PumpAsync([Cats], Ct);
+        Assert.Empty(_popUps.Current());
+        Assert.Null(saved);
+
+        _client.Answers["cats"] = WithTaken("g1", "g2");
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        await restarted.PumpAsync([Cats], Ct);
+
+        Assert.Equal("role-taken:g2", Assert.Single(_popUps.Current()).Id);
+        Assert.Equal(["g1", "g2"], saved);
+    }
+
+    [Fact]
     public async Task AnUnreadableAnswer_KeepsTheOldOne_AndWaitsAMinute()
     {
         _client.Answers["cats"] = WithTaken();

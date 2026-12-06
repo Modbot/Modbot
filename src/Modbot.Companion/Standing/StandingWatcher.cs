@@ -10,9 +10,9 @@ namespace Modbot.Companion.Standing;
 /// the first time it sees a role taken.
 /// </summary>
 /// <remarks>
-/// <para><strong>One pop-up per take.</strong> A take is remembered by its id for as long as the
-/// server's pairing is live, so the same take read again a minute later does not raise a second
-/// card. A pairing that is no longer live is forgotten, and its takes with it.</para>
+/// <para><strong>One pop-up per take.</strong> A take is remembered by its id, and the ids
+/// are saved, so the same take read again a minute later, or after the companion restarts, does not
+/// raise a second card. A pairing that is no longer live loses its latest standing.</para>
 /// <para><strong>An unreadable answer changes nothing.</strong> The last standing stays, and the
 /// next read is still a minute away, so a server that is out of reach is not asked every second.</para>
 /// </remarks>
@@ -27,11 +27,27 @@ public sealed class StandingWatcher
     private readonly Dictionary<string, Watched> _watched = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
 
-    public StandingWatcher(IStandingClient client, PopUps popUps, IModbotClock clock)
+    private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
+    private readonly List<string> _seenOrder = [];
+    private readonly Action<IReadOnlyList<string>>? _saveSeen;
+
+    /// <param name="seenBefore">The ids of takes a pop-up was shown for before this start, read back from where they were saved.</param>
+    /// <param name="saveSeen">Saves the ids of the takes shown so far, so a restart does not show them again.</param>
+    public StandingWatcher(
+        IStandingClient client,
+        PopUps popUps,
+        IModbotClock clock,
+        IEnumerable<string>? seenBefore = null,
+        Action<IReadOnlyList<string>>? saveSeen = null)
     {
         _client = client;
         _popUps = popUps;
         _clock = clock;
+        _saveSeen = saveSeen;
+
+        foreach (var id in seenBefore ?? [])
+            if (_seen.Add(id))
+                _seenOrder.Add(id);
     }
 
     /// <summary>What was last read for that server, or null when nothing has been read yet.</summary>
@@ -90,8 +106,20 @@ public sealed class StandingWatcher
                 watched.Latest = standing;
 
                 foreach (var taken in standing.Taken)
-                    if (watched.Seen.Add(taken.Id))
+                    if (_seen.Add(taken.Id))
+                    {
+                        _seenOrder.Add(taken.Id);
                         fresh.Add(taken);
+                    }
+            }
+
+            if (fresh.Count > 0)
+            {
+                List<string> remembered;
+                lock (_gate)
+                    remembered = [.. _seenOrder];
+
+                _saveSeen?.Invoke(remembered);
             }
 
             foreach (var taken in fresh)
@@ -104,7 +132,5 @@ public sealed class StandingWatcher
         public StandingReport? Latest { get; set; }
 
         public DateTimeOffset? NextRead { get; set; }
-
-        public HashSet<string> Seen { get; } = new(StringComparer.Ordinal);
     }
 }
