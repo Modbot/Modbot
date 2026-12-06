@@ -172,9 +172,11 @@ public static class CalendarGoogleRead
         : tookTime ? TookTime
         : null;
 
-    private static string? TextOf(JsonNode? node) =>
+    /// <summary>A JSON string's text, or null when the node is not a string.</summary>
+    public static string? TextOf(JsonNode? node) =>
         node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
-    private static DateTimeOffset? TimeOf(JsonNode? time) =>
+    /// <summary>The moment of a Google <c>start</c>, <c>end</c> or <c>originalStartTime</c> (its <c>dateTime</c>), or null for a date.</summary>
+    public static DateTimeOffset? TimeOf(JsonNode? time) =>
         DateTimeOffset.TryParse(TextOf(time?["dateTime"]), CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) ? at : null;
 }
