@@ -183,6 +183,16 @@ internal static class States
             new("notconnected", "Chosen device not connected"),
         ],
         Card: "Voice"),
+        new("sound", "Sound", "Sound",
+        [
+            new("on", "On"),
+            new("off", "Switched off"),
+            new("file", "A sound file set"),
+            new("nofile", "No file there"),
+            new("notwav", "Not a WAV file"),
+            new("toobig", "Too big"),
+        ],
+        Card: "Sound"),
     ];
 
     public static Switch[] Log { get; } =

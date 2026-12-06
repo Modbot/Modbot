@@ -22,6 +22,7 @@ using Modbot.Companion.Listening;
 using Modbot.Companion.Pairing;
 using Modbot.Companion.Pipeline;
 using Modbot.Companion.Presentation;
+using Modbot.Companion.Sounds;
 using Modbot.Companion.Startup;
 using Modbot.Companion.Voice;
 
@@ -289,6 +290,21 @@ internal static partial class Surfaces
         VoiceIs("failednotext", v => v with { State = VoiceState.Failed });
         // A device that was chosen and is not plugged in: the list adds it as "Not connected" and shows it chosen.
         VoiceIs("notconnected", v => v with { Settings = v.Settings with { OutputDeviceId = "sample-unplugged" } });
+
+        // The Sound card (MainWindow.Notifications.cs). A file somebody typed in the box, and the red line under it when the app could
+        // not use it: the sentences are SoundFile.cs's own, which the host puts in SoundProblem.
+        void SoundIs(string position, string? file, string? problem, bool on = true)
+            => OnWholePage($"companion-alerts/sound/{position}", "Alerts", AlertsPageHeight, s => s with
+            {
+                Notifications = NotificationSettings.Default with { Bleep = on, Sound = file },
+                SoundProblem = problem,
+            });
+
+        SoundIs("off", null, null, on: false);
+        SoundIs("file", SoundPath("bell.wav"), null);
+        SoundIs("nofile", SoundPath("bell.wav"), $"There is no file at {SoundPath("bell.wav")}.");
+        SoundIs("notwav", SoundPath("bell.mp3"), "bell.mp3 is not a WAV file.");
+        SoundIs("toobig", SoundPath("long-song.wav"), "long-song.wav is too big to use as a sound.");
 
         // The Audit Log's rows: with none, and with a filter that lets none through (the page's own two lines).
         OnPage("companion-audit-log/rows/empty", "Audit Log", s => s with { Events = [] });
@@ -604,6 +620,9 @@ internal static partial class Surfaces
         new("sample-headphones", "Headphones (Sample USB Headset)"),
         new("sample-monitor", "Monitor (Sample HDMI Audio)"),
     ];
+
+    /// <summary>Where a person might keep a sound of their own.</summary>
+    private static string SoundPath(string name) => $"C:\\Users\\Sample\\Sounds\\{name}";
 
     /// <summary>The voice with its files on this PC, switched on, and a way to play sound.</summary>
     private static VoiceStatus ReadyVoice { get; } = VoiceStatus.None with
