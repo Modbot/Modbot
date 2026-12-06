@@ -85,53 +85,6 @@ internal static class States
             new("upgraded", "Upgraded past this client"),
             new("refused", "Refused events"),
         ]),
-        new("health", "Health line", "Sidebar",
-        [
-            new("reading", "Reading VRChat's log"),
-            new("idle", "VRChat not running"),
-            new("notunderstood", "Log not understood"),
-        ]),
-        new("update", "Update", "Sidebar",
-        [
-            new("ready", "Ready to install"),
-            new("none", "Nothing new"),
-            new("check", "Check for updates"),
-            new("checking", "Checking"),
-            new("uptodate", "Up to date"),
-            new("failed", "Could not check"),
-            new("downloading", "Downloading"),
-            new("armed", "Asks to confirm"),
-            new("restarting", "Restarting to update"),
-            new("restartfailed", "Could not restart to update"),
-        ]),
-        new("feedback", "Feedback button", "Sidebar",
-        [
-            new("idle", "Feedback"),
-            new("hidden", "Hidden"),
-            new("sent", "Sent"),
-            new("nothing", "Nothing heard"),
-            new("starting", "Starting"),
-            new("listening", "Listening"),
-            new("writing", "Writing"),
-            new("tidying", "Tidying"),
-            new("sending", "Sending"),
-            new("preparing", "Getting ready"),
-        ]),
-        new("crash", "Crash details", "Sidebar",
-        [
-            new("none", "None"),
-            new("empty", "Nothing to copy yet"),
-            new("clipboard", "Could not reach the clipboard"),
-            new("copied", "Copied"),
-        ]),
-        new("restart", "Restart", "Sidebar",
-        [
-            new("idle", "Restart"),
-            new("armed", "Asks to confirm"),
-            new("restarting", "Restarting"),
-            new("failed", "Could not restart"),
-        ]),
-        new("debug", "Debug row", "Sidebar", [new("hidden", "Hidden"), new("shown", "Shown")]),
         new("window", "Window", "Windows",
         [
             new("none", "None"),
@@ -148,6 +101,71 @@ internal static class States
             new("nothing", "Search, nothing matches"),
             new("thispage", "Search, this page's actions"),
             new("shortcuts", "Keyboard shortcuts"),
+        ]),
+    ];
+
+    /// <summary>
+    /// The sidebar's own changes, a tile of its own: the sidebar is a change area apart from the pages. Each is drawn on the Servers page,
+    /// cropped to the sidebar, where its change shows (the update line and its buttons, the health line, the Feedback button, crash
+    /// details, Restart and the Debug row are all in the sidebar's column).
+    /// </summary>
+    public static Switch[] Sidebar { get; } =
+    [
+        new("page", "Open page", "Sidebar",
+        [
+            new("servers", "Servers"),
+            new("alerts", "Alerts, sections listed", Was: "companion-sidebar-sections"),
+        ]),
+        new("health", "Health line", "Sidebar",
+        [
+            new("reading", "Reading VRChat's log"),
+            new("idle", "VRChat not running", Was: "companion-servers~health~idle"),
+            new("notunderstood", "Log not understood", Was: "companion-servers~health~notunderstood"),
+        ]),
+        new("update", "Update", "Sidebar",
+        [
+            new("none", "Nothing new"),
+            new("ready", "Ready to install"),
+            new("check", "Check for updates", Was: "companion-servers~update~check"),
+            new("checking", "Checking", Was: "companion-servers~update~checking"),
+            new("uptodate", "Up to date", Was: "companion-servers~update~uptodate"),
+            new("failed", "Could not check", Was: "companion-servers~update~failed"),
+            new("downloading", "Downloading", Was: "companion-servers~update~downloading"),
+            new("armed", "Asks to confirm", Was: "companion-servers~update~armed"),
+            new("restarting", "Restarting to update", Was: "companion-servers~update~restarting"),
+            new("restartfailed", "Could not restart to update", Was: "companion-servers~update~restartfailed"),
+        ]),
+        new("feedback", "Feedback button", "Sidebar",
+        [
+            new("idle", "Feedback"),
+            new("hidden", "Hidden", Was: "companion-servers~feedback~hidden"),
+            new("sent", "Sent", Was: "companion-servers~feedback~sent"),
+            new("nothing", "Nothing heard", Was: "companion-servers~feedback~nothing"),
+            new("starting", "Starting", Was: "companion-servers~feedback~starting"),
+            new("listening", "Listening", Was: "companion-servers~feedback~listening"),
+            new("writing", "Writing", Was: "companion-servers~feedback~writing"),
+            new("tidying", "Tidying", Was: "companion-servers~feedback~tidying"),
+            new("sending", "Sending", Was: "companion-servers~feedback~sending"),
+            new("preparing", "Getting ready", Was: "companion-servers~feedback~preparing"),
+        ]),
+        new("crash", "Crash details", "Sidebar",
+        [
+            new("none", "None"),
+            new("empty", "Nothing to copy yet", Was: "companion-servers~crash~empty"),
+            new("clipboard", "Could not reach the clipboard", Was: "companion-servers~crash~clipboard"),
+            new("copied", "Copied", Was: "companion-servers~crash~copied"),
+        ]),
+        new("restart", "Restart", "Sidebar",
+        [
+            new("idle", "Restart"),
+            new("armed", "Asks to confirm", Was: "companion-servers~restart~armed"),
+            new("restarting", "Restarting", Was: "companion-servers~restart~restarting"),
+            new("failed", "Could not restart", Was: "companion-servers~restart~failed"),
+        ]),
+        new("debug", "Debug row", "Sidebar",
+        [
+            new("hidden", "Hidden"),
+            new("shown", "Shown", Was: "companion-servers~debug~shown"),
         ]),
     ];
 

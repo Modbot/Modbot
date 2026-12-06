@@ -47,7 +47,7 @@ internal static class Board
     }
 
     /// <summary>One position on a row's strip. <paramref name="Key"/> is <c>switch/position</c>, or empty for a switch's first one, the base picture.
-    /// <paramref name="Was"/> is the old tile whose before picture stands for the position while the before set has none of its own.</summary>
+    /// <paramref name="Was"/> is the old tile whose before picture stands for the position while the before set has none of its own, or (with a "~") the old tile's switch position.</summary>
     private sealed record RowPosition(string Key, string Name, bool Removed = false, bool Reserve = true, string? Was = null);
 
     /// <summary>One switch on a row's strip. <paramref name="Removed"/>: only the before pictures have it.</summary>
@@ -406,8 +406,14 @@ internal static class Board
                         foreach (var position in switches.SelectMany(s => s.Positions).Where(p => p.Key.Length > 0))
                         {
                             var id = $"{tile.Id}~{position.Key.Replace('/', '~')}";
+                            // A position that took over another tile's picture names that tile; one that took over a switch position of
+                            // another tile (a "~" in the id) names it, and the before pictures' positions have it.
                             var then = beforeStates.GetValueOrDefault(id)
-                                ?? (position.Was is { } was && tile.WasId(was) is var wasId && before.TryGetValue(wasId, out var wasPicture) ? new Shot($"{Before.Folder}/{wasId}", wasPicture) : null);
+                                ?? (position.Was is { } was && tile.WasId(was) is var wasId
+                                    ? (was.Contains('~')
+                                        ? beforeStates.GetValueOrDefault(wasId)
+                                        : before.TryGetValue(wasId, out var wasPicture) ? new Shot($"{Before.Folder}/{wasId}", wasPicture) : null)
+                                    : null);
                             var today = !position.Removed && states.TryGetValue(id, out var s)
                                 ? new Shot(s.SameAsDefault ? tile.Id : id, s.Picture)
                                 : null;
@@ -523,8 +529,12 @@ internal static class Board
             .ToList();
         var known = (row.Switches ?? []).SelectMany(s => s.Positions.Select(p => $"{s.Id}/{p.Id}")).ToHashSet();
 
+        // A before position a position of another tile now takes the place of (its Was) is shown there, not as Removed here.
+        var movedOn = Names.Tabs.SelectMany(t => t.Rows).SelectMany(r => r.Switches ?? []).SelectMany(s => s.Positions)
+            .Select(p => p.Was).OfType<string>().Where(was => was.Contains('~')).ToHashSet();
+
         var gone = beforeStates.Keys
-            .Where(id => tiles.Any(t => id.StartsWith(t.Id + "~", StringComparison.Ordinal)))
+            .Where(id => !movedOn.Contains(id) && tiles.Any(t => id.StartsWith(t.Id + "~", StringComparison.Ordinal)))
             .Select(id => saved[id].State!)
             .Where(s => !known.Contains($"{s.Switch}/{s.Position}"))
             .DistinctBy(s => (s.Switch, s.Position))

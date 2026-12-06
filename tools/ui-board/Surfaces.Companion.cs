@@ -66,15 +66,22 @@ internal static partial class Surfaces
         var pages = new Dictionary<string, Func<CompanionAppSnapshot, MainWindow>>
         {
             ["companion-servers"] = snapshot => MainWindowOn(null, snapshot: snapshot),
+
+            // The Sidebar tile's window is the Servers page too; only the sidebar's column of it is kept (Picture).
+            [SidebarTile] = snapshot => MainWindowOn(null, snapshot: snapshot),
         };
 
         Func<CompanionAppSnapshot, MainWindow> PageOf(string key) => pages[TileOf(key)];
+
+        // What a position's window is photographed as: the whole window, or for the Sidebar tile only its sidebar's column.
+        RenderTargetBitmap Picture(string key, MainWindow window)
+            => TileOf(key) == SidebarTile ? SidebarOf(window) : Photo(TileOf(key), window);
 
         // A position that is its tile's page with the made-up snapshot changed.
         void State(string key, Func<CompanionAppSnapshot, CompanionAppSnapshot> change)
         {
             var page = PageOf(key);
-            states.Add(key, () => Photo(TileOf(key), page(change(MadeUpSnapshot()))));
+            states.Add(key, () => Picture(key, page(change(MadeUpSnapshot()))));
         }
 
         // A position that is a window the page opens, which holds the page up until it is closed.
@@ -97,12 +104,12 @@ internal static partial class Surfaces
                 act(window);
                 // Let the line that was said or the button that changed be laid out before the window is photographed.
                 Settle(window);
-                return Photo(TileOf(key), window);
+                return Picture(key, window);
             });
 
-        // A position that is the Servers page with the sidebar's Feedback button in another state.
+        // A position that is the sidebar with its Feedback button in another state.
         void Feedback(string key, FeedbackCard card)
-            => states.Add(key, () => Photo(TileOf(key), MainWindowOn(null, feedback: card)));
+            => states.Add(key, () => Picture(key, MainWindowOn(null, feedback: card)));
 
         draws["companion-servers"] = () => Photo("companion-servers", pages["companion-servers"](MadeUpSnapshot()));
 
@@ -161,7 +168,7 @@ internal static partial class Surfaces
                 + "— or copy the pairing token from that page and paste it below."),
         });
 
-        // The warning strips: one strip at a time, in place of the update strip the base shows (the words are CompanionWords).
+        // The warning strips: one strip at a time, above the page (the words are CompanionWords). The base shows none.
         State("companion-servers/listening/waiting", s => s with { Warnings = [CompanionWords.Listening(heardName: false, "Modbot")] });
         State("companion-servers/listening/heard", s => s with { Warnings = [CompanionWords.Listening(heardName: true, "Modbot")] });
         // The fault is what the app writes: the exception's type and message (Program.cs, where ReadingFault is set).
@@ -183,31 +190,36 @@ internal static partial class Surfaces
         State("companion-servers/serverwarning/refused", s => s with { Warnings = [CompanionWords.EventsRefused(StripServer, 3)] });
 
         // The sidebar's health line.
-        State("companion-servers/health/idle", s => s with { LogStatus = LogHealthStatus.Idle });
-        State("companion-servers/health/notunderstood", s => s with { LogStatus = LogHealthStatus.NotUnderstood });
+        State("companion-sidebar/health/idle", s => s with { LogStatus = LogHealthStatus.Idle });
+        State("companion-sidebar/health/notunderstood", s => s with { LogStatus = LogHealthStatus.NotUnderstood });
 
         // The update line and its buttons (MainWindow.Version.cs): what the snapshot says, or what a press of a button comes to.
-        State("companion-servers/update/none", s => s with { UpdateReady = null, Warnings = [] });
-        State("companion-servers/update/check", s => s with { UpdateReady = null, Warnings = [], CanCheckForUpdates = true });
-        Done("companion-servers/update/checking", s => s with { UpdateReady = null, Warnings = [], CanCheckForUpdates = true },
+        // The base has no update. A downloaded one is the line and the Restart to update button here, and also the strip above the
+        // page, which the app's host adds to the warnings; the sidebar's crop shows the first.
+        static CompanionAppSnapshot Ready(CompanionAppSnapshot s)
+            => s with { UpdateReady = UpdateVersion, Warnings = [CompanionWords.UpdateReady(UpdateVersion)] };
+
+        State("companion-sidebar/update/ready", Ready);
+        State("companion-sidebar/update/check", s => s with { CanCheckForUpdates = true });
+        Done("companion-sidebar/update/checking", s => s with { CanCheckForUpdates = true },
             window => Press(window, "Check for updates"),
             MainWindowActions.None with { CheckForUpdatesAsync = () => new TaskCompletionSource<UpdateCheckOutcome>().Task });
-        Done("companion-servers/update/uptodate", s => s with { UpdateReady = null, Warnings = [], CanCheckForUpdates = true },
+        Done("companion-sidebar/update/uptodate", s => s with { CanCheckForUpdates = true },
             window => Press(window, "Check for updates"),
             MainWindowActions.None with { CheckForUpdatesAsync = () => Task.FromResult(UpdateCheckOutcome.UpToDate) });
-        Done("companion-servers/update/failed", s => s with { UpdateReady = null, Warnings = [], CanCheckForUpdates = true },
+        Done("companion-sidebar/update/failed", s => s with { CanCheckForUpdates = true },
             window => Press(window, "Check for updates"),
             MainWindowActions.None with { CheckForUpdatesAsync = () => Task.FromResult(UpdateCheckOutcome.Failed) });
-        State("companion-servers/update/downloading", s => s with { UpdateReady = null, Warnings = [], CanCheckForUpdates = true, UpdateFound = UpdateVersion });
-        Done("companion-servers/update/armed", s => s, window => Press(window, "Restart to update"));
-        Done("companion-servers/update/restarting", s => s,
+        State("companion-sidebar/update/downloading", s => s with { CanCheckForUpdates = true, UpdateFound = UpdateVersion });
+        Done("companion-sidebar/update/armed", Ready, window => Press(window, "Restart to update"));
+        Done("companion-sidebar/update/restarting", Ready,
             window =>
             {
                 Press(window, "Restart to update");
                 Press(window, "Restart now");
             },
             MainWindowActions.None with { RestartAsync = () => new TaskCompletionSource<bool>().Task });
-        Done("companion-servers/update/restartfailed", s => s,
+        Done("companion-sidebar/update/restartfailed", Ready,
             window =>
             {
                 Press(window, "Restart to update");
@@ -215,39 +227,39 @@ internal static partial class Surfaces
             });
 
         // The Feedback button.
-        Feedback("companion-servers/feedback/hidden", FeedbackCard.Off);
-        Feedback("companion-servers/feedback/sent", new FeedbackCard(FeedbackState.Idle, Notice: FeedbackController.Sent));
-        Feedback("companion-servers/feedback/nothing", new FeedbackCard(FeedbackState.Idle, Notice: DictationController.NothingHeard));
-        Feedback("companion-servers/feedback/starting", new FeedbackCard(FeedbackState.Starting));
-        Feedback("companion-servers/feedback/listening", new FeedbackCard(FeedbackState.Listening, Level: 5));
-        Feedback("companion-servers/feedback/writing", new FeedbackCard(FeedbackState.Writing));
-        Feedback("companion-servers/feedback/tidying", new FeedbackCard(FeedbackState.Tidying));
-        Feedback("companion-servers/feedback/sending", new FeedbackCard(FeedbackState.Sending));
-        Feedback("companion-servers/feedback/preparing", new FeedbackCard(FeedbackState.Preparing, Percent: 40));
+        Feedback("companion-sidebar/feedback/hidden", FeedbackCard.Off);
+        Feedback("companion-sidebar/feedback/sent", new FeedbackCard(FeedbackState.Idle, Notice: FeedbackController.Sent));
+        Feedback("companion-sidebar/feedback/nothing", new FeedbackCard(FeedbackState.Idle, Notice: DictationController.NothingHeard));
+        Feedback("companion-sidebar/feedback/starting", new FeedbackCard(FeedbackState.Starting));
+        Feedback("companion-sidebar/feedback/listening", new FeedbackCard(FeedbackState.Listening, Level: 5));
+        Feedback("companion-sidebar/feedback/writing", new FeedbackCard(FeedbackState.Writing));
+        Feedback("companion-sidebar/feedback/tidying", new FeedbackCard(FeedbackState.Tidying));
+        Feedback("companion-sidebar/feedback/sending", new FeedbackCard(FeedbackState.Sending));
+        Feedback("companion-sidebar/feedback/preparing", new FeedbackCard(FeedbackState.Preparing, Percent: 40));
 
         // Crash details: the first is a press of the button with nothing to copy. The other two lines need a clipboard, which a
         // window with no screen has none of, so the window is told to say them (the same words as MainWindow.Crash.cs).
-        Done("companion-servers/crash/empty", s => s, window => Press(window, "Copy crash details"));
-        Done("companion-servers/crash/clipboard", s => s, window => window.SayAboutCrashDetails("Could not reach the clipboard"));
-        Done("companion-servers/crash/copied", s => s, window => window.SayAboutCrashDetails("Copied"));
+        Done("companion-sidebar/crash/empty", s => s, window => Press(window, "Copy crash details"));
+        Done("companion-sidebar/crash/clipboard", s => s, window => window.SayAboutCrashDetails("Could not reach the clipboard"));
+        Done("companion-sidebar/crash/copied", s => s, window => window.SayAboutCrashDetails("Copied"));
 
         // The foot's own Restart: pressed once it asks again, then it goes, or fails (MainWindow.Notifications.cs).
-        Done("companion-servers/restart/armed", s => s, window => Press(window, "Restart"));
-        Done("companion-servers/restart/restarting", s => s,
+        Done("companion-sidebar/restart/armed", s => s, window => Press(window, "Restart"));
+        Done("companion-sidebar/restart/restarting", s => s,
             window =>
             {
                 Press(window, "Restart");
                 Press(window, "Restart now");
             },
             MainWindowActions.None with { RestartAsync = () => new TaskCompletionSource<bool>().Task });
-        Done("companion-servers/restart/failed", s => s,
+        Done("companion-sidebar/restart/failed", s => s,
             window =>
             {
                 Press(window, "Restart");
                 Press(window, "Restart now");
             });
 
-        State("companion-servers/debug/shown", s => s with { DebugPage = true });
+        State("companion-sidebar/debug/shown", s => s with { DebugPage = true });
         Opened("companion-servers/window/quit", () => new QuitWindow());
 
         // The feedback draft: a window of its own that does not hold the page up. Its words are made up; the problem line is the one
@@ -284,8 +296,11 @@ internal static partial class Surfaces
         Done("companion-servers/window/shortcuts", s => s, OpenSheet);
 
         draws["companion-audit-log"] = () => Photo("companion-audit-log", MainWindowOn("Audit Log"));
-        // The window as it opens, on a page that lists its sections in the sidebar.
-        draws["companion-sidebar-sections"] = () => Drawing.OfWindow(MainWindowOn("Alerts"));
+        // The sidebar's column alone, with the Servers page open. Every change of the sidebar is a position of this tile, and its picture
+        // keeps no hash of the page (the pages' Changed mark leaves the sidebar out, so this is where it shows).
+        draws[SidebarTile] = () => SidebarOf(pages[SidebarTile](MadeUpSnapshot()));
+        // The sidebar on a page that lists its sections in it.
+        states.Add($"{SidebarTile}/page/alerts", () => SidebarOf(MainWindowOn("Alerts")));
         // The whole Alerts page in one piece.
         draws["companion-alerts"] = () => WholePage("companion-alerts", "Alerts", AlertsPageHeight);
         // The Overlay page scrolls, so its window is made tall enough to show the whole page.
@@ -723,7 +738,10 @@ internal static partial class Surfaces
         PressKey(window, Key.K, KeyModifiers.Control);
         Settle(window);
 
-        if (TopLevel.GetTopLevel(window)?.FocusManager?.GetFocusedElement() is not TextBox)
+        // The palette is the layer over the page: the last child of the window's content, after the sidebar and page grid.
+        if (TopLevel.GetTopLevel(window)?.FocusManager?.GetFocusedElement() is not TextBox box
+            || window.Content is not Avalonia.Controls.Panel { Children: [_, { } layer] }
+            || !box.GetLogicalAncestors().Contains(layer))
             throw new InvalidOperationException("Ctrl K did not put the cursor in the palette's search box.");
 
         if (typed is not null)
@@ -797,6 +815,13 @@ internal static partial class Surfaces
         PageWithoutSidebar[id] = Drawing.HashWithout(picture, sidebar);
         return picture;
     }
+
+    /// <summary>The Sidebar tile: only the main window's sidebar column is drawn, on the Servers page or whichever page is up.</summary>
+    private const string SidebarTile = "companion-sidebar";
+
+    /// <summary>The sidebar's column of the main window as a picture of its own. It has no page hash: it is the sidebar's own change area.</summary>
+    private static RenderTargetBitmap SidebarOf(MainWindow window)
+        => Drawing.OfWindowPart(window, w => SidebarArea((MainWindow)w));
 
     /// <summary>The sidebar's column of the main window: the left one, as high as the window. It is not found if the window's layout changed.</summary>
     private static Rect SidebarArea(MainWindow window)
@@ -974,9 +999,6 @@ internal static partial class Surfaces
         LinesRead = 48213,
         BehaviourLines = 9120,
         RecognisedEvents = 1731,
-        UpdateReady = UpdateVersion,
-        // The app's own strip for a downloaded update, which every client with one waiting shows.
-        Warnings = [CompanionWords.UpdateReady(UpdateVersion)],
         Startup = new StartupState(true, false, false),
         LogFolder = "C:\\Users\\Sample\\AppData\\LocalLow\\VRChat\\VRChat",
         Overlay = new OverlayStatus(
