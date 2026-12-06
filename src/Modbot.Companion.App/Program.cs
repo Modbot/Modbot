@@ -2116,6 +2116,9 @@ internal sealed partial class CompanionHost : IOverlayListener
         Log.Information("Watching VRChat's log folder {Directory}", folder);
 
         var observer = new PresenceObserver(_tail, _clock);
+        if (!_state.SafeStart)
+            ReadAway(observer);
+
         _engine = new CompanionEngine(
             observer,
             _clock,
@@ -4527,6 +4530,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _listener = null;
         _listeningLevel.Stop();
         StopTalk();
+        StopOsc();
         StopFeedback();
         StopDictation();
         StopChat();

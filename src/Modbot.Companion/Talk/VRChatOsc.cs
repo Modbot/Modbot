@@ -5,11 +5,13 @@ using VRC.OSCQuery;
 namespace Modbot.Companion.Talk;
 
 /// <summary>
-/// Taps VRChat's voice button and hears back whether the microphone is muted, over OSC and OSCQuery.
+/// Taps VRChat's voice button and hears back whether the microphone is muted and whether the moderator is
+/// away, over OSC and OSCQuery.
 /// </summary>
 /// <remarks>
 /// <para>What this does: it listens on one free UDP port of this PC's loopback address for the
-/// <c>/avatar/parameters/MuteSelf</c> message VRChat sends whenever its microphone changes, and
+/// <c>/avatar/parameters/MuteSelf</c> message VRChat sends whenever its microphone changes and the
+/// <c>/avatar/parameters/AFK</c> message it sends whenever the headset goes off or on, and
 /// sends VRChat the <c>/input/Voice</c> button (1, a moment, then 0) to tap mute. It also puts a line of
 /// text in VRChat's chat box, unsent, to the same loopback address (<see cref="PutAsync"/>). Nothing else is
 /// read, and every other message is dropped unread. What it learns is kept in memory only; nothing
@@ -33,6 +35,8 @@ public sealed class VRChatOsc : IVRChatMic, IVRChatChatBox, IDisposable
     public const int VRChatDefaultPort = 9000;
 
     private const string MuteSelfAddress = "/avatar/parameters/MuteSelf";
+
+    private const string AwayAddress = "/avatar/parameters/AFK";
 
     private const string VoiceAddress = "/input/Voice";
 
@@ -62,6 +66,7 @@ public sealed class VRChatOsc : IVRChatMic, IVRChatChatBox, IDisposable
     private string? _problem;
     private int _vrchatPort = VRChatDefaultPort;
     private int _muted = -1;
+    private int _away = -1;
     private bool _started;
     private bool _disposed;
     private bool _failureReported;
@@ -93,6 +98,12 @@ public sealed class VRChatOsc : IVRChatMic, IVRChatChatBox, IDisposable
 
     /// <summary>Raised, on a background thread, when a start that had failed works and <see cref="Problem"/> goes.</summary>
     public event Action? ProblemCleared;
+
+    /// <summary>Raised, on a background thread, each time VRChat says the moderator went away or came back.</summary>
+    public event Action<bool>? AwayChanged;
+
+    /// <summary>True while VRChat says the moderator is away (headset off, a SteamVR menu open or the End key); null until it has said.</summary>
+    public bool? Away => Volatile.Read(ref _away) switch { 0 => false, 1 => true, _ => null };
 
     /// <inheritdoc />
     public bool? Muted => Volatile.Read(ref _muted) switch { 0 => false, 1 => true, _ => null };
@@ -141,6 +152,7 @@ public sealed class VRChatOsc : IVRChatMic, IVRChatChatBox, IDisposable
             query = _startQuery(udpPort);
             query.AddEndpoint<string>("/avatar/change", Attributes.AccessValues.WriteOnly);
             query.AddEndpoint<bool>(MuteSelfAddress, Attributes.AccessValues.WriteOnly);
+            query.AddEndpoint<bool>(AwayAddress, Attributes.AccessValues.WriteOnly);
             query.OnOscServiceAdded += OnServiceAdded;
             RememberVRChatPort(query.GetOSCServices());
 
@@ -351,6 +363,8 @@ public sealed class VRChatOsc : IVRChatMic, IVRChatChatBox, IDisposable
             {
                 if (message.Address == MuteSelfAddress && message.FirstAsBool is { } muted)
                     HearMuteSelf(muted);
+                else if (message.Address == AwayAddress && message.FirstAsBool is { } away)
+                    HearAway(away);
             }
         }
     }
@@ -364,6 +378,14 @@ public sealed class VRChatOsc : IVRChatMic, IVRChatChatBox, IDisposable
             waiter = _waiter;
 
         waiter?.TrySetResult(muted);
+    }
+
+    private void HearAway(bool away)
+    {
+        var before = Interlocked.Exchange(ref _away, away ? 1 : 0);
+
+        if (before != (away ? 1 : 0))
+            AwayChanged?.Invoke(away);
     }
 
     private void OnServiceAdded(OSCQueryServiceProfile profile) => RememberVRChatPort([profile]);

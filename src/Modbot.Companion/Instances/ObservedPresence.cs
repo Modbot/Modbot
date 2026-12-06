@@ -43,6 +43,16 @@ public enum PresenceKind
     /// anybody arrived or how long they stayed.
     /// </summary>
     ClientHere,
+
+    /// <summary>
+    /// The moderator went away: VRChat's own away value turned on (the headset off, a SteamVR menu
+    /// open or the End key). The subject is the moderator. Said once per change, and again after a
+    /// move to another instance while still away; says nothing about anybody else.
+    /// </summary>
+    Away,
+
+    /// <summary>The moderator came back: VRChat's away value turned off after an <see cref="Away"/> said here.</summary>
+    Back,
 }
 
 /// <summary>
