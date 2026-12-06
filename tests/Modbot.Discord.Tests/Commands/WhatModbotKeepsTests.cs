@@ -57,6 +57,19 @@ public class WhatModbotKeepsTests
     }
 
     [Fact]
+    public void TheJoinGateCaptchaIsNamedHereAndInThePrivacyPolicy()
+    {
+        Assert.Contains(
+            WhatModbotKeeps.Kinds.SelectMany(k => k.Lines),
+            line => line.Contains("captcha", StringComparison.OrdinalIgnoreCase)
+                && line.Contains("Cloudflare", StringComparison.Ordinal));
+
+        var policy = File.ReadAllText(Path.Combine(FindRepoRoot(), "PRIVACY_POLICY.md"));
+        Assert.Contains("the join gate's captcha", policy, StringComparison.Ordinal);
+        Assert.Contains("Cloudflare Turnstile", policy, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheCardFitsDiscordsLimits()
     {
         // Discord allows 6,000 characters across a card's title and fields, bullets and line breaks included.
