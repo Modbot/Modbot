@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Modbot.Core.Data.Entities;
 using Modbot.TestSupport;
@@ -406,6 +407,140 @@ public class CalendarVRChatDatesTests(PostgresFixture fixture) : CalendarTestBas
         Clock.Advance(Settle);
         Assert.Equal(CalendarPublishOutcome.Written, (await PublishAsync()).Outcome);
         Assert.Equal("occ_2", Assert.Single(VRChat.Calendar.Deletes));
+    }
+
+    private const string NewWords = "Bring snacks and a blanket";
+
+    /// <summary>"All dates": the series' description changes, and the series is updated on VRChat.</summary>
+    private async Task UpdateSeriesAsync(Guid id)
+    {
+        await EditAsync(id, x => x.Description = NewWords);
+        Clock.Advance(Settle + TimeSpan.FromMinutes(1));
+        Assert.Equal("update", (await PublishAsync()).Action);
+        Assert.Equal("cal_1", VRChat.Calendar.Updates[^1].Id);
+    }
+
+    [Fact]
+    public async Task AfterASeriesUpdate_EachDateStillWithTheOldWordsIsWrittenOnce()
+    {
+        var e = await PublishedWeeklyAsync();
+        await UpdateSeriesAsync(e.Id);
+
+        // VRChat is given a moment first.
+        Assert.Equal(CalendarPublishOutcome.NothingToDo, (await PublishAsync()).Outcome);
+
+        // One date a pass, the nearest first.
+        Clock.Advance(Settle);
+        var first = await PublishAsync();
+        Assert.Equal(CalendarPublishOutcome.Written, first.Outcome);
+        Assert.Equal("date", first.Action);
+        Assert.Equal("occ_1", VRChat.Calendar.Updates[^1].Id);
+
+        Clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal("date", (await PublishAsync()).Action);
+        Assert.Equal("occ_2", VRChat.Calendar.Updates[^1].Id);
+
+        // The fake keeps listing the old words, and neither date is written to again.
+        Clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(CalendarPublishOutcome.NothingToDo, (await PublishAsync()).Outcome);
+
+        var lists = VRChat.Calendar.Lists;
+        Clock.Advance(TimeSpan.FromMinutes(20));
+        Assert.Equal(CalendarPublishOutcome.NothingToDo, (await PublishAsync()).Outcome);
+        Assert.Equal(lists, VRChat.Calendar.Lists);
+
+        Assert.Equal(["cal_1", "occ_1", "occ_2"], VRChat.Calendar.Updates.Select(u => u.Id));
+
+        var dates = VRChat.Calendar.Updates.Skip(1).Select(u => u.Body).ToList();
+        Assert.All(dates, body => Assert.Equal(NewWords, body.Description));
+        Assert.All(dates, body => Assert.Null(body.Recurrence));
+        Assert.Equal(e.StartsAt.UtcDateTime, dates[0].StartsAt!.Value, TimeSpan.FromSeconds(1));
+        Assert.Equal((e.StartsAt + TimeSpan.FromDays(7)).UtcDateTime, dates[1].StartsAt!.Value, TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task ADateWithAChangeOfItsOwnIsLeftOutOfTheSeriesDateCheck()
+    {
+        var e = await PublishedWeeklyAsync();
+        await ChangeDateAsync(e.Id, e.StartsAt + TimeSpan.FromDays(7), c => c.Title = "Double feature");
+
+        Clock.Advance(Settle);
+        Assert.Equal("date", (await PublishAsync()).Action);
+
+        await UpdateSeriesAsync(e.Id);
+
+        // The date's own change goes out again, by its own path, then the other date.
+        for (var i = 0; i < 4; i++)
+        {
+            Clock.Advance(TimeSpan.FromMinutes(2));
+            await PublishAsync();
+        }
+
+        Assert.Equal(["occ_2", "cal_1", "occ_2", "occ_1"], VRChat.Calendar.Updates.Select(u => u.Id));
+
+        // It keeps its own title and takes the series' new description.
+        var own = VRChat.Calendar.Updates[2].Body;
+        Assert.Equal("Double feature", own.Title);
+        Assert.Equal(NewWords, own.Description);
+    }
+
+    [Fact]
+    public async Task ADateThatSaysTheSameAfterVRChatsPunctuationRewriteIsNotWritten()
+    {
+        var e = await PublishedWeeklyAsync();
+        var first = VRChat.Calendar.OnVRChat.Single(r => r.Id == "occ_1");
+        first.Title = "Movie night.";
+        first.Description = "Bring snacks, and a blanket!";
+
+        await UpdateSeriesAsync(e.Id);
+
+        for (var i = 0; i < 3; i++)
+        {
+            Clock.Advance(TimeSpan.FromMinutes(2));
+            await PublishAsync();
+        }
+
+        Assert.Equal(["cal_1", "occ_2"], VRChat.Calendar.Updates.Select(u => u.Id));
+    }
+
+    [Fact]
+    public async Task ARateLimitedSeriesDateIsNotCountedAsSent()
+    {
+        var e = await PublishedWeeklyAsync();
+        await UpdateSeriesAsync(e.Id);
+
+        VRChat.Calendar.Answer(HttpStatusCode.TooManyRequests);
+        Clock.Advance(Settle);
+        Assert.Equal(CalendarPublishOutcome.RateLimited, (await PublishAsync()).Outcome);
+
+        // The gate refuses the next pass without sending anything.
+        var calls = VRChat.Calendar.Calls;
+        Clock.Advance(TimeSpan.FromSeconds(15));
+        Assert.Equal(CalendarPublishOutcome.RateLimited, (await PublishAsync()).Outcome);
+        Assert.Equal(calls, VRChat.Calendar.Calls);
+
+        // Once the stop's own wait is over, the same date is still waiting.
+        Clock.Advance(new global::Modbot.VRChat.RateLimiting.RateLimitOptions().ColdStopBase + TimeSpan.FromSeconds(1));
+        Assert.Equal(CalendarPublishOutcome.Written, (await PublishAsync()).Outcome);
+        Assert.Equal("occ_1", VRChat.Calendar.Updates[^1].Id);
+    }
+
+    [Fact]
+    public async Task AOneOffEventsUpdateStartsNoDateCheck()
+    {
+        var e = await AddEventAsync(TimeSpan.FromDays(2), x => x.PublishToVRChat = true);
+        Clock.Advance(Settle);
+        Assert.Equal("create", (await PublishAsync()).Action);
+
+        await EditAsync(e.Id, x => x.Description = NewWords);
+        Clock.Advance(Settle + TimeSpan.FromMinutes(1));
+        Assert.Equal("update", (await PublishAsync()).Action);
+
+        var lists = VRChat.Calendar.Lists;
+        Clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(CalendarPublishOutcome.NothingToDo, (await PublishAsync()).Outcome);
+        Assert.Equal(lists, VRChat.Calendar.Lists);
+        Assert.Single(VRChat.Calendar.Updates);
     }
 
     [Fact]
