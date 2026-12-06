@@ -195,7 +195,9 @@ public sealed class CalendarResults(ModbotContext db)
                 .ToDictionaryAsync(p => (p.EventId, p.OccurrenceStartsAt), p => p.WorldId, ct);
 
         string? WorldOf((CalendarEvent Event, CalendarOccurrence Time) w) =>
-            datePicks.GetValueOrDefault((w.Event.Id, w.Time.StartsAt)) ?? w.Event.WorldId;
+            w.Time.Change?.OwnValues?.WorldId is { } own
+                ? own.Value
+                : datePicks.GetValueOrDefault((w.Event.Id, w.Time.StartsAt)) ?? w.Event.WorldId;
 
         var worldIds = wanted.Select(WorldOf).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
 

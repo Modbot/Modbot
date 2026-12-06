@@ -1578,7 +1578,13 @@ public static class CalendarEndpoints
     internal static async Task<Dictionary<string, string>> FeedWorldNamesAsync(
         ModbotContext db, IReadOnlyList<CalendarEvent> events, CancellationToken ct)
     {
-        var worldIds = events.Where(e => e.WorldId != null).Select(e => e.WorldId!).Distinct().ToList();
+        // A date may name a world of its own, so the names of those come too.
+        var worldIds = events
+            .SelectMany(e => e.DateChanges.Select(c => c.OwnValues?.WorldId?.Value).Append(e.WorldId))
+            .Where(id => id != null)
+            .Select(id => id!)
+            .Distinct()
+            .ToList();
 
         return await db.VRChatWorlds.AsNoTracking()
             .Where(w => worldIds.Contains(w.WorldId) && w.Name != null)

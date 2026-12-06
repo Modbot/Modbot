@@ -316,7 +316,10 @@ public static class WorldPickEndpoints
             return [];
 
         var occurrence = new CalendarOccurrence(date, date + (calendarEvent.EndsAt - calendarEvent.StartsAt));
-        var from = CalendarRepeat.OpensAt(calendarEvent, occurrence) - OpenedEarly;
+
+        // The event as it is on this date: it may open at another time, or in a world of its own.
+        var onDate = CalendarDateValues.OnDateAt(calendarEvent, date);
+        var from = CalendarRepeat.OpensAt(onDate, occurrence) - OpenedEarly;
 
         var opened = await db.CalendarOpenings.AsNoTracking()
             .Where(o => o.EventId == calendarEvent.Id && o.OccurrenceStartsAt == date && o.InstanceId != null)
@@ -328,7 +331,7 @@ public static class WorldPickEndpoints
             .Distinct()
             .ToListAsync(ct);
 
-        if (calendarEvent.WorldId is { } current && !worlds.Contains(current))
+        if (onDate.WorldId is { } current && !worlds.Contains(current))
             worlds.Add(current);
 
         var groupId = await db.Settings.AsNoTracking().Where(s => s.Id == 1).Select(s => s.ManagedGroupId).FirstOrDefaultAsync(ct);

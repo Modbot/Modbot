@@ -173,18 +173,19 @@ public static class CalendarPreviews
         ArgumentNullException.ThrowIfNull(worldNames);
 
         var occurrence = CalendarRepeat.Current(calendarEvent);
-        var world = calendarEvent.WorldListId is null && calendarEvent.WorldId is { } id ? worldNames.GetValueOrDefault(id) : null;
+        var onDate = CalendarDateValues.OnDate(calendarEvent, occurrence);
+        var world = onDate.WorldListId is null && onDate.WorldId is { } id ? worldNames.GetValueOrDefault(id) : null;
         var text = CalendarBlueskyText.For(calendarEvent, occurrence, world, CalendarBlueskyText.TagsOf(calendarEvent, settings?.BlueskyPostTags));
         var card = BlueskyPostRecord.CardFor(CalendarBlueskyText.TitleOf(calendarEvent, occurrence), text);
 
         var title = CalendarBlueskyText.TitleOf(calendarEvent, occurrence);
-        var pictures = CalendarBlueskyText.PicturesOf(calendarEvent, title);
-        var first = pictures is null ? calendarEvent.CoverPictureId : pictures.FirstOrDefault()?.PictureId;
+        var pictures = CalendarBlueskyText.PicturesOf(onDate, title);
+        var first = pictures is null ? onDate.CoverPictureId : pictures.FirstOrDefault()?.PictureId;
 
         // With a video the post has no pictures and no link card.
-        var video = CalendarBlueskyText.VideoOf(calendarEvent, title);
+        var video = CalendarBlueskyText.VideoOf(onDate, title);
         // The same for a GIF, which is shown from Klipy.
-        var gif = CalendarBlueskyText.GifOf(calendarEvent, title);
+        var gif = CalendarBlueskyText.GifOf(onDate, title);
         var picture = video is null && gif is null && hasPicture && first is { } cover ? CoverPath + cover : null;
 
         return new BlueskyPostPreview(

@@ -328,8 +328,11 @@ public static class CalendarRepeat
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
 
-        return calendarEvent.AutoOpen && calendarEvent.OpenMinutesBefore > 0
-            ? occurrence.StartsAt - TimeSpan.FromMinutes(calendarEvent.OpenMinutesBefore)
+        // A date may open earlier or later than the series, or not at all.
+        var onDate = CalendarDateValues.OnDate(calendarEvent, occurrence);
+
+        return onDate.AutoOpen && onDate.OpenMinutesBefore > 0
+            ? occurrence.StartsAt - TimeSpan.FromMinutes(onDate.OpenMinutesBefore)
             : occurrence.StartsAt;
     }
 

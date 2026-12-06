@@ -260,7 +260,7 @@ public static class CalendarFeedWriter
                 output,
                 CalendarRepeat.TitleOf(calendarEvent, occurrence),
                 string.IsNullOrWhiteSpace(description) ? null : description,
-                entry.Location,
+                Entry(CalendarDateValues.OnDate(calendarEvent, occurrence), worldNames).Location,
                 link,
                 cancelled);
             Line(output, "END:VEVENT");
