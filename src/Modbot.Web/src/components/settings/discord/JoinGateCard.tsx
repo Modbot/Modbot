@@ -13,7 +13,7 @@ import {
   type DiscordGateSettings,
 } from '@/lib/api'
 import { lengthOfTime } from '@/lib/format'
-import { Fact, LongField, Outcome, Switch } from '../fields'
+import { Fact, Field, LongField, Outcome, PasswordField, Switch } from '../fields'
 import { SettingsCard } from '../SettingsCard'
 
 /** The gate message is posted, then fetched by id and rewritten when its words change. */
@@ -28,7 +28,8 @@ const MODES: { value: DiscordGateMode; label: string }[] = [
 /**
  * Settings → Discord → Join gate (join gate design §3): whether the gate is off, watching or on,
  * the role it gives, the channel and message everybody sees first, the steps, how long somebody
- * may take before they are removed, and what happens on a join spike.
+ * may take before they are removed, and what happens on a join spike. The captcha step has its
+ * Turnstile keys beside it; the secret key is write-only, so a blank field keeps the stored one.
  *
  * Its own card with its own Save, because it saves to its own endpoint, like Account linking.
  */
@@ -76,6 +77,9 @@ function JoinGateForm({
   const [message, setMessage] = useState(settings.message ?? '')
   const [needsLink, setNeedsLink] = useState(settings.needsLink)
   const [needsEighteenPlus, setNeedsEighteenPlus] = useState(settings.needsEighteenPlus)
+  const [needsCaptcha, setNeedsCaptcha] = useState(settings.needsCaptcha)
+  const [siteKey, setSiteKey] = useState(settings.turnstileSiteKey ?? '')
+  const [secretKey, setSecretKey] = useState('')
   const [removeAfter, setRemoveAfter] = useState<number | null>(settings.removeAfterMinutes)
   const [holdOnSpike, setHoldOnSpike] = useState(settings.holdOnSpike)
   const [pauseInvites, setPauseInvites] = useState(settings.pauseInvites)
@@ -97,12 +101,16 @@ function JoinGateForm({
         message,
         needsLink,
         needsEighteenPlus: needsLink && needsEighteenPlus,
+        needsCaptcha,
+        turnstileSiteKey: siteKey,
+        turnstileSecret: secretKey,
         removeAfterMinutes: removeAfter,
         holdOnSpike,
         pauseInvites,
       })
       .then((next) => {
         onSaved(next)
+        setSecretKey('')
         setSaved(true)
       })
       .catch((e: unknown) => setProblem(e instanceof ApiError ? e.message : 'Could not save.'))
@@ -127,6 +135,7 @@ function JoinGateForm({
           label="New joiners"
           value={settings.heldSince ? `Held since ${dateTime(settings.heldSince)}` : 'Not held'}
         />
+        <Fact label="Turnstile secret key" value={settings.turnstileSecretStored ? 'Stored' : 'Not set'} />
       </div>
 
       <div className="flex max-w-lg flex-col gap-3">
@@ -155,6 +164,11 @@ function JoinGateForm({
         <Switch checked={needsLink && needsEighteenPlus} disabled={!needsLink} onChange={setNeedsEighteenPlus}>
           18+ on VRChat
         </Switch>
+        <Switch checked={needsCaptcha} onChange={setNeedsCaptcha}>
+          Captcha
+        </Switch>
+        <Field label="Turnstile site key" mono value={siteKey} onChange={setSiteKey} />
+        <PasswordField label="Turnstile secret key" mono value={secretKey} onChange={setSecretKey} />
         <label className="flex flex-col gap-1" style={{ fontSize: 'var(--text-small)' }}>
           <span className="text-muted-foreground">Remove after</span>
           <Select

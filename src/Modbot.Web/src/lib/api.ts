@@ -531,6 +531,10 @@ export type DiscordGateSettings = {
   message: string | null
   needsLink: boolean
   needsEighteenPlus: boolean
+  needsCaptcha: boolean
+  turnstileSiteKey: string | null
+  /** A Turnstile secret key is saved. The key itself is never returned. */
+  turnstileSecretStored: boolean
   /** Null is never. */
   removeAfterMinutes: number | null
   /** The lengths Remove after may be, in minutes. */
@@ -550,6 +554,11 @@ export type DiscordGateSettingsInput = {
   message: string
   needsLink: boolean
   needsEighteenPlus: boolean
+  needsCaptcha: boolean
+  /** Empty clears it. */
+  turnstileSiteKey: string
+  /** Empty keeps the saved one. */
+  turnstileSecret: string
   removeAfterMinutes: number | null
   holdOnSpike: boolean
   pauseInvites: boolean
