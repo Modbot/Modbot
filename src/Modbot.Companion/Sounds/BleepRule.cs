@@ -132,6 +132,17 @@ public sealed class BleepRule
                     tune = Tune.AlertTwice;
             }
 
+            // A plain join of somebody a flagged alert has just sounded for is the same arrival:
+            // one sound, the flagged one. Only an alert that reached this rule counts, so a
+            // moderator who has the flagged sound off still hears the plain one.
+            if (kind is NotificationKind.Joined
+                && about is not null
+                && _flagged.TryGetValue(about, out var flaggedAt)
+                && now - flaggedAt < ManyFlaggedWindow)
+            {
+                return null;
+            }
+
             Forget(_heard, now, SameThingWindow);
 
             var what = $"{kind}:{about}";
