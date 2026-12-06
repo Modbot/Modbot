@@ -80,6 +80,10 @@ public interface IVRChatGate
     /// <summary>Per-bucket health, for the UI (spec 4.3.3).</summary>
     Task<IReadOnlyList<RateLimitBucketHealth>> DescribeBucketsAsync(CancellationToken ct = default);
 
+    /// <summary>Per-lane waiting count and cold-stop state, for the UI.</summary>
+    Task<IReadOnlyList<RateLimitLaneHealth>> DescribeLanesAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<RateLimitLaneHealth>>([]);
+
     /// <summary>
     /// Forwards one request to VRChat as it was written, paced and -- on the service account --
     /// authenticated, and returns whatever VRChat answered (VRChat proxy design).

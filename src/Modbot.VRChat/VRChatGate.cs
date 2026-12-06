@@ -172,6 +172,9 @@ public sealed class VRChatGate : IVRChatGate, IDisposable
     public Task<IReadOnlyList<RateLimitBucketHealth>> DescribeBucketsAsync(CancellationToken ct = default) =>
         _limiter.DescribeAsync(ct);
 
+    public Task<IReadOnlyList<RateLimitLaneHealth>> DescribeLanesAsync(CancellationToken ct = default) =>
+        _limiter.DescribeLanesAsync(ct);
+
     public async Task<SignInStatus> DescribeSignInAsync(CancellationToken ct = default)
     {
         await LoadAsync(ct).ConfigureAwait(false);

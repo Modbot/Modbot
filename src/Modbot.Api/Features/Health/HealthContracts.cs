@@ -105,6 +105,11 @@ public sealed record BucketHealth(
     int RateLimitHits,
     DateTimeOffset? LastRateLimitedAt);
 
+/// <param name="Name">The lane's name.</param>
+/// <param name="Waiting">Requests in the lane that are waiting for their turn or for a token.</param>
+/// <param name="IsColdStopped">The lane has stopped after VRChat said "too many requests".</param>
+public sealed record LaneHealth(string Name, int Waiting, bool IsColdStopped);
+
 /// <param name="Reason">
 /// The producer's own sentence for why it chose this interval. A published interval without one
 /// leaves "quiet group" and "stuck producer" looking identical.
@@ -263,7 +268,9 @@ public sealed record SyncHealth(
     VRChatGroupPermissionsHealth? VRChatGroupPermissions = null,
     // The join gate's captcha is not set up, or its check is failing, so nobody can pass it. Null
     // when it is working, or the gate is not on or does not ask for the captcha.
-    CaptchaHealth? Captcha = null);
+    CaptchaHealth? Captcha = null,
+    // Every VRChat request lane: how many requests wait in it and whether it has stopped.
+    IReadOnlyList<LaneHealth>? Lanes = null);
 
 /// <param name="FailedAt">When the captcha check last failed. Null when the captcha is not set up.</param>
 /// <param name="NotSetUp">A Turnstile key or the public address is missing.</param>

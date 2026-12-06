@@ -176,7 +176,8 @@ public static class SyncHealthEndpoints
                             settings?.SendUsageReport ?? true),
                     await LogsAsync(db, logStore, cloudAddress, ct),
                     GroupPermissions(settings),
-                    Captcha(settings, captchaCheck, clock.UtcNow)));
+                    Captcha(settings, captchaCheck, clock.UtcNow),
+                    await GateHealthReader.ReadLanesAsync(gate, ct)));
             })
             .RequiresFlag(ModbotPermissions.ViewOperationalLog)
             .WithName("GetSyncHealth")

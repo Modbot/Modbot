@@ -86,6 +86,12 @@ public sealed class FakeVRChatGate : IVRChatGate
     public Task<IReadOnlyList<RateLimitBucketHealth>> DescribeBucketsAsync(CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<RateLimitBucketHealth>>([]);
 
+    /// <summary>What <see cref="DescribeLanesAsync"/> returns.</summary>
+    public IReadOnlyList<RateLimitLaneHealth> Lanes { get; set; } = [];
+
+    public Task<IReadOnlyList<RateLimitLaneHealth>> DescribeLanesAsync(CancellationToken ct = default)
+        => Task.FromResult(Lanes);
+
     /// <summary>What <see cref="DescribeSignInAsync"/> returns. Null means "not waiting, never signed in".</summary>
     public SignInStatus? SignInStatus { get; set; }
 

@@ -364,6 +364,35 @@ export function Health() {
         )}
       </Card>
 
+      {health.lanes && health.lanes.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>VRChat request lanes</CardTitle>
+          </CardHeader>
+
+          <Table
+            pinFirst
+            head={
+              <>
+                <Th>Lane</Th>
+                <Th className="text-right">Waiting</Th>
+                <Th>State</Th>
+              </>
+            }
+          >
+            {health.lanes.map((lane) => (
+              <Tr key={lane.name}>
+                <Td className="font-mono">{lane.name}</Td>
+                <Td className={cn('text-right font-mono', lane.waiting > 0 && 'text-warn')}>{lane.waiting}</Td>
+                <Td>
+                  {lane.isColdStopped ? <State tone="warn">stopped</State> : <State tone="muted">running</State>}
+                </Td>
+              </Tr>
+            ))}
+          </Table>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>Kinds of audit log entry Modbot does not know</CardTitle>

@@ -5,6 +5,7 @@ using Modbot.Api.Tests.Features.Audit;
 using Modbot.Core.Data.Entities;
 using Modbot.TestSupport;
 using Modbot.VRChat;
+using Modbot.VRChat.RateLimiting;
 using Modbot.VRChat.Sync;
 
 namespace Modbot.Api.Tests.Features.Health;
@@ -170,6 +171,35 @@ public class SyncHealthEndpointTests
         // producer looking identical (spec 4.2.3).
         Assert.Contains("nothing new", health.AuditLogPollRate.Reason, StringComparison.Ordinal);
         Assert.Equal("Quiet", health.LastAuditLogRun!.Outcome);
+    }
+
+    /// <summary>
+    /// The Health page's lane table: each lane's waiting count and whether it has stopped, stopped
+    /// lanes first.
+    /// </summary>
+    [Fact]
+    public async Task EachLane_ReportsHowManyWaitAndWhetherItHasStopped()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var gate = new FakeVRChatGate().SignedInAs();
+        gate.Lanes =
+        [
+            new RateLimitLaneHealth("groups.edit", 0, false),
+            new RateLimitLaneHealth("groups.moderate", 3, true),
+            new RateLimitLaneHealth("calendar", 2, false),
+        ];
+        await using var host = await ReadSurfaceTestHost.StartAsync(_db, gate);
+        await host.ResetAsync(ct);
+
+        var cookie = await host.SignedInAsync(ModbotPermissions.ViewOperationalLog, ct);
+        var health = await host.GetJsonAsync<SyncHealth>("/api/health/sync", cookie, ct);
+
+        Assert.Equal(["groups.moderate", "calendar", "groups.edit"], health.Lanes!.Select(l => l.Name));
+        Assert.Equal(3, health.Lanes![0].Waiting);
+        Assert.True(health.Lanes[0].IsColdStopped);
+        Assert.Equal(2, health.Lanes[1].Waiting);
+        Assert.False(health.Lanes[1].IsColdStopped);
+        Assert.Equal(0, health.Lanes[2].Waiting);
     }
 
     /// <summary>

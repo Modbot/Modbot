@@ -76,6 +76,25 @@ public sealed class InProcessRateLimiter : IRateLimiter
         await EnsureConfiguredAsync(ct).ConfigureAwait(false);
 
         var gate = Lane(limits.Lane);
+
+        gate.Join();
+        try
+        {
+            return await AcquireInLaneAsync(endpoint, limits, gate, priority, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Leave();
+        }
+    }
+
+    private async Task<IRateLimitLease> AcquireInLaneAsync(
+        VRChatEndpoint endpoint,
+        RateLimitClassOptions limits,
+        PriorityGate gate,
+        VRChatCallPriority priority,
+        CancellationToken ct)
+    {
         var release = await gate.EnterAsync(priority, ct).ConfigureAwait(false);
 
         try
@@ -166,6 +185,31 @@ public sealed class InProcessRateLimiter : IRateLimiter
                     b.RateLimitHits,
                     b.LastRateLimitedAt);
             })];
+        }
+        finally
+        {
+            _state.Release();
+        }
+    }
+
+    public async Task<IReadOnlyList<RateLimitLaneHealth>> DescribeLanesAsync(CancellationToken ct = default)
+    {
+        await EnsureLoadedAsync(ct).ConfigureAwait(false);
+        await _state.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var stopped = _buckets.Values.Where(b => b.IsColdStopped).ToList();
+
+            return [.. _options.Classes.Values
+                .GroupBy(c => c.Lane, StringComparer.Ordinal)
+                .OrderBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => new RateLimitLaneHealth(
+                    g.Key,
+                    Lane(g.Key).Pending,
+                    // Stopped when a bucket of one of its classes is, or one of the backstops those
+                    // classes also draw from: either way nothing goes out on the lane.
+                    stopped.Any(b => g.Any(c =>
+                        _identity[b.Name].EndpointClass == c.Name || b.Name == c.Backstop))))];
         }
         finally
         {
