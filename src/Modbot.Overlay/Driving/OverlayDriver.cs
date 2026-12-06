@@ -2052,8 +2052,11 @@ public sealed class OverlayDriver : IDisposable
             OtherGroup: _instance.IsGroupInstance,
             ModeratorArrived: ModeratorArrived(),
             ModeratorId: ModeratorId,
-            Instances: InstanceChoices());
+            Instances: InstanceChoices(),
+            Find: FindBoxNow());
     }
+
+    private FindBox FindBoxNow() => new(_findOpen, _findText, _findMatches, _findDone);
 
     private OverlayScreen Build(Server server)
     {
@@ -2110,7 +2113,8 @@ public sealed class OverlayDriver : IDisposable
             Left: _leavers.Current(),
             ModeratorArrived: ModeratorArrived(),
             ModeratorId: ModeratorId,
-            Instances: InstanceChoices());
+            Instances: InstanceChoices(),
+            Find: FindBoxNow());
     }
 
     /// <summary>
