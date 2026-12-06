@@ -158,8 +158,8 @@ internal static class Names
             One("companion-alerts", "Alerts: whole page"),
             One("companion-overlay", "Overlay: whole page"),
             One("companion-settings", "Settings: whole page"),
-            One("companion-log", "VRChat log"),
-            One("companion-debug", "Debug: whole page"),
+            One("companion-log", "VRChat log", States.Log),
+            One("companion-debug", "Debug: whole page", States.Debug),
             One("companion-credits", "Credits"),
         ]),
     ];

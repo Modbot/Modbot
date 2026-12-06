@@ -314,6 +314,32 @@ internal static partial class Surfaces
 
             PressKey(window, Key.Enter);
         });
+
+        // The VRChat log page: the sentence over the folder box (CompanionAppState.DescribeLog). While the log is being read, or is quiet,
+        // the page hides it, because the sidebar already says so; so those two look like the base.
+        OnPage("companion-log/status/idle", "VRChat log", s => s with
+        {
+            LogStatus = LogHealthStatus.Idle,
+            LogDetail = "VRChat is not running, so there is nothing to read.",
+        });
+        OnPage("companion-log/status/notunderstood", "VRChat log", s => s with
+        {
+            LogStatus = LogHealthStatus.NotUnderstood,
+            LogDetail = "VRChat is writing the lines Modbot reads and it no longer understands any of them.",
+        });
+
+        // The folder box: blank with the usual folder as grey text, or a folder somebody typed.
+        OnPage("companion-log/folder/set", "VRChat log", s => s with
+        {
+            LogFolder = "D:\\Sample\\VRChat",
+            LogFolderConfigured = "D:\\Sample\\VRChat",
+        });
+
+        // The Debug page, at the size of its whole-page picture. Pinning any of the four sample screens only turns the Live button
+        // primary, so they would draw the same: one position stands for all four.
+        OnPage("companion-debug/pin/pinned", "Debug",
+            s => s with { DebugPage = true, Overlay = s.OverlayOrNone with { PinnedSample = OverlaySamples.Name(OverlaySample.Idle) } },
+            height: DebugPageHeight);
     }
 
     /// <summary>The filters a person would have saved: one chip.</summary>

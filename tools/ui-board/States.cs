@@ -168,6 +168,27 @@ internal static class States
         ]),
     ];
 
+    public static Switch[] Log { get; } =
+    [
+        new("status", "Status sentence", "Status",
+        [
+            new("reading", "Reading, quiet"),
+            new("idle", "VRChat not running"),
+            new("notunderstood", "Log not understood"),
+        ]),
+        new("folder", "Log folder", "Folder", [new("usual", "Blank"), new("set", "A folder set")]),
+    ];
+
+    public static Switch[] Debug { get; } =
+    [
+        new("pin", "Sample screen", "Sample screens",
+        [
+            new("live", "Live"),
+            new("pinned", "A sample is pinned"),
+        ],
+        Card: "Sample screens"),
+    ];
+
     /// <summary>Every position of every tile of <paramref name="tab"/>, the first ones too, row by row.</summary>
     public static IEnumerable<TileState> Of(Tab tab)
         => from row in tab.Rows
