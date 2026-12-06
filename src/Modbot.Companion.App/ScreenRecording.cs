@@ -222,6 +222,15 @@ internal sealed class ScreenRecording : IDisposable
     private Thread? _thread;
     private volatile bool _stopping;
 
+    /// <summary>
+    /// How loud each program is in the clip, as a percent. Read on every picture by the recording
+    /// thread and set from the settings screen's, which is how a slider moved while recording is
+    /// heard at once without throwing away the minutes already kept.
+    /// </summary>
+    private volatile int _vrchatPercent = ClipSettings.DefaultVolume;
+
+    private volatile int _discordPercent = ClipSettings.DefaultVolume;
+
     /// <summary>Whether this recorder has already waited its five seconds for its thread.</summary>
     private bool _waitedForTheThread;
 
@@ -302,7 +311,13 @@ internal sealed class ScreenRecording : IDisposable
     /// Whether Discord's sound goes into the clip beside VRChat's. Nothing else the machine is
     /// playing is ever recorded, whatever this says.
     /// </param>
-    public bool Start(TimeSpan length, bool discordSound = false)
+    /// <param name="vrchatVolume">How loud VRChat is in the clip, as a percent.</param>
+    /// <param name="discordVolume">How loud Discord is in the clip, as a percent.</param>
+    public bool Start(
+        TimeSpan length,
+        bool discordSound = false,
+        int vrchatVolume = ClipSettings.DefaultVolume,
+        int discordVolume = ClipSettings.DefaultVolume)
     {
         if (_thread is not null)
             return true;
@@ -315,6 +330,7 @@ internal sealed class ScreenRecording : IDisposable
 
         _stopping = false;
         LastProblem = null;
+        SetVolumes(vrchatVolume, discordVolume);
 
         // An earlier thread that would not stop has ended by now, or the one place that builds a
         // recorder would not have built this one. Its handle is let go of with it.
@@ -333,6 +349,16 @@ internal sealed class ScreenRecording : IDisposable
 
         _thread.Start();
         return true;
+    }
+
+    /// <summary>
+    /// Turns VRChat's and Discord's sound in the clip up or down, from the next picture on. Safe
+    /// whether or not anything is running, and never starts or restarts the recording.
+    /// </summary>
+    public void SetVolumes(int vrchatVolume, int discordVolume)
+    {
+        _vrchatPercent = ClipSettings.ClampVolume(vrchatVolume);
+        _discordPercent = ClipSettings.ClampVolume(discordVolume);
     }
 
     /// <summary>
@@ -574,7 +600,8 @@ internal sealed class ScreenRecording : IDisposable
             // VRChat's own sound, and Discord's when that was switched on. Nothing else the machine
             // is playing, ever. A program that will not hand its sound over costs the clip that
             // program's sound and nothing else — the picture is recorded exactly as before.
-            sound = ClipSound.Start(start.Owner, discordSound, _clock.UtcNow, _log);
+            sound = ClipSound.Start(
+                start.Owner, discordSound, () => _vrchatPercent, () => _discordPercent, _clock.UtcNow, _log);
             _soundRate = sound?.SampleRate ?? 0;
 
             // The graphics card that drives the screen VRChat is on, rather than whichever card

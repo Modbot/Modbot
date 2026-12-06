@@ -141,6 +141,19 @@ public static class ClipSoundRule
         };
     }
 
+    /// <summary>One sample turned down to <paramref name="percent"/> of itself.</summary>
+    /// <remarks>
+    /// A program's volume in a clip. Only ever down: a percent above a hundred is held at a hundred,
+    /// and one below nothing at nothing, so no setting can make a sample louder than the one Windows
+    /// handed over. A hundred hands the sample back untouched.
+    /// </remarks>
+    public static short Scale(short sample, int percent)
+    {
+        var held = ClipSettings.ClampVolume(percent);
+
+        return held == ClipSettings.MaxVolume ? sample : (short)(sample * held / 100);
+    }
+
     /// <summary>The nearest whole moment of sound at or below <paramref name="bytes"/>.</summary>
     /// <remarks>
     /// Sound is handed about as bytes, and half of one moment of it is a left channel with no right

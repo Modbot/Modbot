@@ -792,7 +792,9 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             clips.TellServer ?? false,
             clips.SendForActions ?? false,
             clips.SaveOnCrash ?? false,
-            clips.SaveOnHelp ?? false);
+            clips.SaveOnHelp ?? false,
+            ClipSettings.ClampVolume(clips.VRChatVolume ?? ClipSettings.DefaultVolume),
+            ClipSettings.ClampVolume(clips.DiscordVolume ?? ClipSettings.DefaultVolume));
 
     /// <summary>
     /// Writes the whole <c>clips</c> object, keeping every other field in the file. The same rules
@@ -824,6 +826,10 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             // And again for the two that save a clip without a press.
             ["saveOnCrash"] = clips.SaveOnCrash,
             ["saveOnHelp"] = clips.SaveOnHelp,
+
+            // Always written, 100 included, for the same reason as the boxes above.
+            ["vrchatVolume"] = ClipSettings.ClampVolume(clips.VRChatVolume),
+            ["discordVolume"] = ClipSettings.ClampVolume(clips.DiscordVolume),
         };
 
         if (!string.IsNullOrWhiteSpace(clips.Folder))
@@ -1217,7 +1223,9 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         [property: JsonPropertyName("tellServer")] bool? TellServer = null,
         [property: JsonPropertyName("sendForActions")] bool? SendForActions = null,
         [property: JsonPropertyName("saveOnCrash")] bool? SaveOnCrash = null,
-        [property: JsonPropertyName("saveOnHelp")] bool? SaveOnHelp = null);
+        [property: JsonPropertyName("saveOnHelp")] bool? SaveOnHelp = null,
+        [property: JsonPropertyName("vrchatVolume")] int? VRChatVolume = null,
+        [property: JsonPropertyName("discordVolume")] int? DiscordVolume = null);
 
     private sealed record ListeningShape(
         [property: JsonPropertyName("on")] bool? On,

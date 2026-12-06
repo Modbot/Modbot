@@ -135,6 +135,40 @@ public class ClipSoundRuleTests
         Assert.Equal(short.MaxValue, ClipSoundRule.Mix(short.MaxValue, 1));
     }
 
+    [Theory]
+    [InlineData(1000, 100, 1000)]
+    [InlineData(1000, 50, 500)]
+    [InlineData(-1000, 50, -500)]
+    [InlineData(1000, 0, 0)]
+    [InlineData(short.MaxValue, 100, short.MaxValue)]
+    [InlineData(short.MinValue, 100, short.MinValue)]
+    public void ATurnedDownProgramIsThatPercentOfItself(short sample, int percent, short expected)
+        => Assert.Equal(expected, ClipSoundRule.Scale(sample, percent));
+
+    [Fact]
+    public void NoVolumeCanMakeAProgramLouderThanItWas()
+    {
+        Assert.Equal(1000, ClipSoundRule.Scale(1000, 250));
+        Assert.Equal(short.MaxValue, ClipSoundRule.Scale(short.MaxValue, int.MaxValue));
+        Assert.Equal(0, ClipSoundRule.Scale(1000, -40));
+    }
+
+    [Fact]
+    public void TurningOneProgramDownBeforeMixingLetsTheOtherBeHeard()
+    {
+        // Discord shouting over VRChat: both at full volume, the sum is held at the end and VRChat
+        // is lost under it. Discord turned to a quarter leaves VRChat plainly the louder.
+        const short vrchat = 8_000;
+        const short discord = 30_000;
+
+        var both = ClipSoundRule.Mix(vrchat, discord);
+        var turnedDown = ClipSoundRule.Mix(vrchat, ClipSoundRule.Scale(discord, 25));
+
+        Assert.Equal(short.MaxValue, both);
+        Assert.Equal(15_500, turnedDown);
+        Assert.True(ClipSoundRule.Scale(discord, 25) < vrchat);
+    }
+
     [Fact]
     public void AddingSilenceChangesNothing()
     {
