@@ -83,9 +83,12 @@ internal static partial class Surfaces
             window.Height = tall;
 
         window.Show();
-        window.Render(snapshot ?? MadeUpSnapshot(), MainWindowActions.None);
+        var shown = snapshot ?? MadeUpSnapshot();
+        window.Render(shown, MainWindowActions.None);
         // As on a client whose paired server lets this device's owner send feedback. After Render, which builds the button hidden.
-        window.SetFeedback(new FeedbackCard(FeedbackState.Idle));
+        // With nothing paired, the app never offers it.
+        if (shown.Servers.Count > 0)
+            window.SetFeedback(new FeedbackCard(FeedbackState.Idle));
         Dispatcher.UIThread.RunJobs();
 
         if (sidebarRow is not null)
@@ -140,6 +143,7 @@ internal static partial class Surfaces
         LinesRead = 48213,
         BehaviourLines = 9120,
         RecognisedEvents = 1731,
+        UpdateReady = "2026.12.0",
         // The app's own words for a downloaded update (CompanionAppState.Warnings), a warning every client gets.
         Warnings =
         [

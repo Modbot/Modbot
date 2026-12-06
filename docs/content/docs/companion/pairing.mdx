@@ -115,13 +115,6 @@ The label says how it is going:
 | **Stopped** | The server refused the client's token. Nothing more is sent. See [When a token is revoked](#when-a-token-is-revoked). |
 | **Needs update** | The server is newer than this client supports. Events are still queued. Update the client. |
 
-Three counts sit under it:
-
-- **recorded**: events the server accepted.
-- **already known**: events the server already had from another moderator in the same instance.
-  This is normal: several moderators in one instance all report the same join, and the server keeps one.
-- **queued**: events waiting to be sent.
-
 ### Pause reporting
 
 **Pause reporting** stops the client capturing or sending anything for that server, straight away.
