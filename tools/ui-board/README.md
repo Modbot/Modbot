@@ -3,6 +3,14 @@
 A developer tool, not part of Modbot. One local web page that shows every Modbot client screen side
 by side, drawn from made-up data, and redraws itself a few seconds after a source file is saved.
 
+## Switches in short
+
+1. A row with a switch strip on its heading line shows states: click a chip to flip a toggle, or to open a list and pick a position.
+2. A lit (blue) chip is not on the usual position; its **x** goes back. An amber dot means that position differs from the before pictures.
+3. With a row under the pointer or a picture enlarged, **]** and **[** step through the states, **0** goes back, **N** and **Shift+N** jump to the next and previous state that differs from before.
+4. **List** shows every position at once; **Pull tabs** hides all the switches.
+5. The mouse wheel over a chip steps through its positions (over a chip only, not the picture).
+
 ## Start it
 
 From the repo root:
@@ -34,6 +42,10 @@ A draw has two passes. The first draws every tile's usual picture and writes the
 second draws each tab's state pictures (the switch positions) and writes the page again after every tab, so they appear
 tab by tab. Under `--watch` the tab the page has open goes first. A state picture that is not drawn yet shows
 **drawing** on its switch.
+
+A full draw takes about 50 to 60 seconds in all, measured on 2026-12-05 with 48 pictures and 457 states: the first pass about 5
+seconds, the second about 45 to 55 (a build before it adds up to about 25 more). With other programs busy on the PC it can take
+several times as long (one run took about 5 minutes).
 
 ## What it shows
 
@@ -263,3 +275,15 @@ an id is used twice or has characters other than a to z, 0 to 9 and `-`.
   Sidebar row's pictures are the sidebar alone and compare as they are, so a sidebar change shows there. A before set saved before
   this has no such hash: its pictures are compared whole, sidebar included, until the next Save as before (the draw says so).
 - Text times in the companion tiles use this PC's time zone.
+- Not drawn, and what shows instead:
+  - "No folder has been chosen." (`ClipsFolder.cs`) can never be reached in the app, so it has no picture. The Clips card's other
+    problem lines are drawn.
+  - The Windows message for a recording that will not start ("Windows would not start a recording on this machine:" and then the
+    system's own text, `ScreenRecording.cs`) is Windows' wording, so it has no picture. The Clips card's other problems are drawn.
+  - A VRChat log that is Healthy and one that is Quiet look the same in the app (`MainWindow.cs` treats them alike), so the log
+    page and the sidebar have one picture for both: the position named "Reading, quiet" is the usual one.
+  - Credits tiles: a person with a link and one without look the same, so there is no position for a link.
+  - Debug, Sample screens: pinning any of the four samples looks the same, so "A sample is pinned" stands for all four.
+  - Headset card, Hold time (`MainWindow.OverlayPage.cs`): only the usual choice is drawn, not the others.
+  - Shortcut capture: Escape, or a press with no Ctrl or Alt, changes nothing in the app, so there is no picture of it.
+  - The mouse wheel steps through positions over a chip only; over a picture it does nothing.
