@@ -1,6 +1,7 @@
 using Modbot.Companion.Ingest;
 using Modbot.Companion.Instances;
 using Modbot.Companion.Journal;
+using Modbot.Companion.LogReading;
 using Modbot.Companion.Pairing;
 using Modbot.Companion.Pipeline;
 using Modbot.Companion.Presentation;
@@ -149,6 +150,74 @@ public class CompanionAppStateTests : IDisposable
         var warning = Assert.Single(snapshot.Warnings).Message;
         Assert.Contains("verbose logging flags", warning);
         Assert.Contains("log format has changed", warning);
+    }
+
+    [Theory]
+    [InlineData(LogSetupResult.SettingsOff)]
+    [InlineData(LogSetupResult.LinesNotUnderstood)]
+    public void ALogThatFailedTheLookOnStartIsWarnedAboutAtOnce(LogSetupResult found)
+    {
+        // The same warning as the ten-minute one, with no ten minutes: nothing has been read yet
+        // beyond the first look at the start of the log.
+        var state = State();
+        state.LogSetup = found;
+
+        var warning = Assert.Single(state.Snapshot().Warnings).Message;
+
+        Assert.Contains("verbose logging flags", warning);
+        Assert.Contains("log format has changed", warning);
+    }
+
+    [Fact]
+    public void ALogThatFailedTheLookAndThenShowsUnderstoodEventsIsNotWarnedAbout()
+    {
+        // The look at the start of a log is a guess; the lines Modbot has since recognised are not.
+        var state = State();
+        state.LogSetup = LogSetupResult.SettingsOff;
+        state.LogHealth = new LogHealth(
+            900,
+            40,
+            12,
+            _clock.UtcNow,
+            _clock.UtcNow,
+            LastTimestampedLineAt: _clock.UtcNow,
+            LastBehaviourLineAt: _clock.UtcNow);
+
+        var snapshot = state.Snapshot();
+
+        Assert.Equal(LogHealthStatus.Healthy, snapshot.LogStatus);
+        Assert.Empty(snapshot.Warnings);
+    }
+
+    [Fact]
+    public void BothTheLookAndTheLiveCountersAgreeingIsOneWarningNotTwo()
+    {
+        var state = State();
+        state.LogSetup = LogSetupResult.SettingsOff;
+        state.LogHealth = new LogHealth(
+            9000,
+            400,
+            0,
+            _clock.UtcNow,
+            null,
+            LastTimestampedLineAt: _clock.UtcNow,
+            LastBehaviourLineAt: _clock.UtcNow);
+
+        Assert.Single(state.Snapshot().Warnings);
+    }
+
+    [Theory]
+    [InlineData(LogSetupResult.NoFolder)]
+    [InlineData(LogSetupResult.NoLog)]
+    [InlineData(LogSetupResult.NotRunning)]
+    [InlineData(LogSetupResult.TooEarly)]
+    [InlineData(LogSetupResult.Fine)]
+    public void ALookThatFoundNothingWrongSaysNothing(LogSetupResult found)
+    {
+        var state = State();
+        state.LogSetup = found;
+
+        Assert.Empty(state.Snapshot().Warnings);
     }
 
     [Fact]
