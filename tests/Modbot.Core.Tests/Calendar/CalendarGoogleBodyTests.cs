@@ -312,6 +312,36 @@ public class CalendarGoogleBodyTests
     }
 
     [Fact]
+    public void ADateWithItsOwnColourAndShowAsSendsThemAndTheSeriesKeepsItsOwn()
+    {
+        var e = Event(CalendarRepeats.Weekly, "Europe/London", "SU");
+        e.GoogleColour = "3";
+        e.GoogleShowAs = CalendarGoogleColours.Free;
+        var planned = Sep20.AddDays(7);
+        var plain = Change(e, planned);
+        var own = Change(e, planned);
+        own.OwnValues = new CalendarDateOwnValues
+        {
+            GoogleColour = new("5"),
+            GoogleShowAs = new(CalendarGoogleColours.Busy),
+        };
+
+        var followed = CalendarGoogleBody.DateFor(e, plain, NoNames);
+        var changed = CalendarGoogleBody.DateFor(e, own, NoNames);
+
+        Assert.Equal("3", followed.ColourId);
+        Assert.Equal("5", changed.ColourId);
+        Assert.Equal("opaque", changed.Transparency);
+        Assert.NotEqual(followed.Fingerprint, changed.Fingerprint);
+        Assert.Equal("3", e.GoogleColour);
+
+        // A later edit of the series colour reaches the date that did not change it.
+        e.GoogleColour = "7";
+        Assert.Equal("7", CalendarGoogleBody.DateFor(e, plain, NoNames).ColourId);
+        Assert.Equal("5", CalendarGoogleBody.DateFor(e, own, NoNames).ColourId);
+    }
+
+    [Fact]
     public void AnEventsColourAloneAndBusyAloneEachChangeItsFingerprint()
     {
         var e = Event();

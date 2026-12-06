@@ -50,6 +50,33 @@ public class CalendarFeedRepeatTests
     }
 
     [Fact]
+    public void ADateWithItsOwnWorldIsItsOwnVEventWithThatWorldAsItsLocation()
+    {
+        var e = Event(CalendarRepeats.Weekly, days: ["TH"]);
+        e.WorldId = "wrld_series";
+        e.State = CalendarEventStates.Scheduled;
+
+        // The date keeps its planned time and words: only its world is its own.
+        e.DateChanges.Add(new CalendarDateChange
+        {
+            Id = Guid.CreateVersion7(),
+            EventId = e.Id,
+            PlannedStartsAt = Thursday.AddDays(7),
+            OwnValues = new CalendarDateOwnValues { WorldId = new("wrld_date") },
+        });
+
+        var feed = CalendarFeedWriter.Write(
+            "Calendar",
+            [e],
+            new Dictionary<string, string> { ["wrld_series"] = "Series World", ["wrld_date"] = "Date World" },
+            Thursday);
+
+        Assert.Contains("RECURRENCE-ID", feed);
+        Assert.Contains("LOCATION:Series World", feed);
+        Assert.Contains("LOCATION:Date World", feed);
+    }
+
+    [Fact]
     public void ACountedRepeatPastItsLastDateLeavesTheFeedOnlyAfterTheDaysItIsKept()
     {
         // Four Thursdays, the last on 22 October. It finished then, and is still in the feed a week
