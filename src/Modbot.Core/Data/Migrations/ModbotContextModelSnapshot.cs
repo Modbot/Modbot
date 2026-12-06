@@ -2497,6 +2497,137 @@ namespace Modbot.Core.Data.Migrations
                     b.ToTable("companion_device", (string)null);
                 });
 
+            modelBuilder.Entity("Modbot.Core.Data.Entities.CompanionErrorRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Area")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("area");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("level");
+
+                    b.Property<int>("Times")
+                        .HasColumnType("integer")
+                        .HasColumnName("times");
+
+                    b.Property<string>("What")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("what");
+
+                    b.HasKey("Id")
+                        .HasName("pk_companion_error");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("ix_companion_error_at");
+
+                    b.HasIndex("DeviceId", "At")
+                        .HasDatabaseName("ix_companion_error_device_id_at");
+
+                    b.ToTable("companion_error", (string)null);
+                });
+
+            modelBuilder.Entity("Modbot.Core.Data.Entities.CompanionHealthRecord", b =>
+                {
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<string>("Clips")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("clips");
+
+                    b.Property<bool>("Closing")
+                        .HasColumnType("boolean")
+                        .HasColumnName("closing");
+
+                    b.Property<string>("LiveLink")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("live_link");
+
+                    b.Property<string>("LogReading")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("log_reading");
+
+                    b.Property<string>("Microphone")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("microphone");
+
+                    b.Property<bool>("MicrophoneMissing")
+                        .HasColumnType("boolean")
+                        .HasColumnName("microphone_missing");
+
+                    b.Property<string>("Overlay")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("overlay");
+
+                    b.Property<bool>("Paused")
+                        .HasColumnType("boolean")
+                        .HasColumnName("paused");
+
+                    b.Property<DateTimeOffset?>("QuietSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("quiet_since");
+
+                    b.Property<DateTimeOffset?>("QuietToldAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("quiet_told_at");
+
+                    b.Property<DateTimeOffset>("ReportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reported_at");
+
+                    b.Property<bool>("TurnedOff")
+                        .HasColumnType("boolean")
+                        .HasColumnName("turned_off");
+
+                    b.Property<int>("Waiting")
+                        .HasColumnType("integer")
+                        .HasColumnName("waiting");
+
+                    b.HasKey("DeviceId")
+                        .HasName("pk_companion_health");
+
+                    b.ToTable("companion_health", (string)null);
+                });
+
             modelBuilder.Entity("Modbot.Core.Data.Entities.CompanionPairingCodeRecord", b =>
                 {
                     b.Property<string>("CodeHash")
@@ -12590,6 +12721,26 @@ namespace Modbot.Core.Data.Migrations
                         .HasForeignKey("WorldListId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_calendar_template_world_lists_world_list_id");
+                });
+
+            modelBuilder.Entity("Modbot.Core.Data.Entities.CompanionErrorRecord", b =>
+                {
+                    b.HasOne("Modbot.Core.Data.Entities.CompanionDeviceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_companion_error_companion_device_device_id");
+                });
+
+            modelBuilder.Entity("Modbot.Core.Data.Entities.CompanionHealthRecord", b =>
+                {
+                    b.HasOne("Modbot.Core.Data.Entities.CompanionDeviceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_companion_health_companion_device_device_id");
                 });
 
             modelBuilder.Entity("Modbot.Core.Data.Entities.DiscordInviteJoin", b =>
