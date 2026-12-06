@@ -70,8 +70,8 @@ internal static class Ui
 
     /// <param name="child">What is under the header; null for a card that is only its header.</param>
     /// <param name="showTitle">
-    /// False where the heading over the card already says its name. The card is still marked with
-    /// it, and its header is drawn only for an <paramref name="action"/>.
+    /// False where the heading over the card, or the card's own first line, already says its name.
+    /// The card is still marked with it, and its header is drawn only for an <paramref name="action"/>.
     /// </param>
     internal static Border Card(
         Control? child,

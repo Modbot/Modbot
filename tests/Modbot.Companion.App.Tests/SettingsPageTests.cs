@@ -1416,9 +1416,10 @@ public sealed class SettingsPageTests
             // A server's card is as wide as the page, the way the pairing card over it is.
             Assert.Equal(harness.Card("Pair with a server").Bounds.Width, harness.Card("Cat Lounge").Bounds.Width);
 
-            // The box says what goes in it, so it has no label, and its button is on its row.
+            // The box says what goes in it, so it has no label, and both buttons are on its row.
             var box = Assert.Single(harness.Card("Pair with a server").GetLogicalDescendants().OfType<TextBox>());
-            Assert.Single(Assert.IsType<Grid>(box.Parent).Children.OfType<Button>());
+            var buttons = Assert.IsType<Grid>(box.Parent).Children.OfType<Button>();
+            Assert.Equal(["Pair with a server", "Pair"], buttons.Select(b => Assert.IsType<TextBlock>(b.Content).Text));
             Assert.DoesNotContain("Pairing token", harness.Headings());
         });
     }

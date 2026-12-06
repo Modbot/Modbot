@@ -1147,8 +1147,8 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// One group: the icon, the name, whether reporting is working, and the two things a
-    /// moderator does to it.
+    /// One group on two lines: the icon, the name, whether reporting is working and the two things
+    /// a moderator does to it, then where it reports. A sentence goes under them when there is one.
     /// </summary>
     private Control ServerCard(ServerRow server)
     {
@@ -1158,22 +1158,42 @@ public sealed partial class MainWindow : Window
         var unpair = Ui.Button("Unpair", danger: true);
         unpair.Click += (_, _) => _actions.Unpair(server.ServerId);
 
-        var body = new StackPanel { Spacing = 10 };
+        var name = Ui.Text(server.GroupName, Ui.T.Density.TextBase, Ui.T.TextBrush, FontWeight.SemiBold);
+        var picture = Pictures?.For(server.GroupIconUrl);
+        var named = picture is null
+            ? Ui.WithStatus(name, StatePill(server))
+            : Ui.WithStatus(Ui.Picture(picture, 28), name, StatePill(server));
+        named.VerticalAlignment = VerticalAlignment.Center;
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { pause, unpair },
+        };
+
+        // The buttons take their width; the name and the pill wrap in what is left.
+        var first = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = 12,
+            Children = { named, buttons },
+        };
+        Grid.SetColumn(buttons, 1);
+
+        var body = new StackPanel
+        {
+            Spacing = 8,
+            Children = { first, Ui.Faint($"{server.Address}  ·  {server.ManagedGroupId}") },
+        };
 
         // The pill says Reporting. A sentence is only for what it cannot say, a queue included.
         if (server is not { State: ConnectionState.Healthy, Pending: 0 })
             body.Children.Add(Ui.Text(server.Detail, Ui.T.Density.TextSmall, DetailBrush(server.State)));
 
-        body.Children.Add(Ui.Faint($"{server.Address}  ·  {server.ManagedGroupId}"));
-        body.Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            Children = { pause, unpair },
-        });
-
-        var picture = Pictures?.For(server.GroupIconUrl);
-        return Ui.Card(body, server.GroupName, StatePill(server), picture is null ? null : Ui.Picture(picture, 28));
+        // The name is on the first line already, so the card has no header of its own.
+        return Ui.Card(body, server.GroupName, showTitle: false);
     }
 
     /// <summary>
@@ -1228,10 +1248,10 @@ public sealed partial class MainWindow : Window
             }
         };
 
-        var use = Ui.Button("Use pairing token");
-        use.Click += async (_, _) =>
+        var pair = Ui.Button("Pair");
+        pair.Click += async (_, _) =>
         {
-            use.IsEnabled = false;
+            pair.IsEnabled = false;
             try
             {
                 await CrashGuard.RunAsync("pairing with a token", async () =>
@@ -1243,26 +1263,26 @@ public sealed partial class MainWindow : Window
             }
             finally
             {
-                use.IsEnabled = true;
+                pair.IsEnabled = true;
             }
         };
 
-        // The box takes what the button leaves, so the two stay on one row at any width.
-        var paste = new Grid
+        // The box takes what the buttons leave, so all three stay on one row at any width.
+        var row = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
             ColumnSpacing = 8,
-            Children = { _pasteBox, use },
+            Children = { open, _pasteBox, pair },
         };
-        Grid.SetColumn(use, 1);
+        Grid.SetColumn(_pasteBox, 1);
+        Grid.SetColumn(pair, 2);
 
         var body = new StackPanel
         {
             Spacing = 12,
             Children =
             {
-                open,
-                paste,
+                row,
                 _pairingMessage,
             },
         };
