@@ -115,6 +115,10 @@ internal static class Names
         [
             Both("overlay-instance", Overlay + ": Instance list", States.OverlayPanel),
             Both("overlay-choices", Overlay + ": Instance list, Rank choices open"),
+            Both("overlay-find-empty", Overlay + ": Find box open, empty"),
+            Both("overlay-find-typing", Overlay + ": Find box, typing"),
+            Both("overlay-find-matches", Overlay + ": Find box, five matches"),
+            Both("overlay-find-none", Overlay + ": Find box, no matches"),
             Both("overlay-two-instances", Overlay + ": two instances"),
             Both("overlay-four-instances", Overlay + ": four instances, two in one world"),
 
