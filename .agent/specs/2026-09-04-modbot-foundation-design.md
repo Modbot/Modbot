@@ -1175,7 +1175,8 @@ endpoint classes §4.2 does not schedule:
 | `instances.announce` | **0.1 req/s** | 2026-10-03 — `POST /instances/{location}/announce`, a message to everyone in one group instance; **not measured**, a placeholder the user approved; own lane, scoped to the group, `global` backstop, below moderation. One request per Send, or once at a scheduled time; never retried |
 | `invites.send` | **1 per 30 s** | 2026-10-01 — `POST /invite/{userId}`, inviting a person to an event's instance (calendar auto-invite design §4). Set by the user 2026-10-01, not measured. Own lane; `global` backstop; never retried |
 | `users.lookup` | **1 req/s** | 2026-09-17 — one person read because somebody is waiting; §4.2.5's original users-lane rate, kept under the 3.5 the sync reads run at on the same endpoints (§4.3.5) |
-| `proxy` | **0.3 req/s** | 2026-09-17 — a request forwarded as the service account; the bottom of this table's range, because the limiter cannot see which endpoint it reaches (VRChat proxy design §4) || `auth` | negligible | login and re-login only; at most 4 counted requests an hour (§4.1.2) |
+| `proxy` | **0.3 req/s** | 2026-09-17 — a request forwarded as the service account; the bottom of this table's range, because the limiter cannot see which endpoint it reaches (VRChat proxy design §4) |
+| `auth` | negligible | login and re-login only; at most 4 counted requests an hour (§4.1.2) |
 | `auth.verify` | **0.1 req/s** | **no data** — `GET /auth`, the session check; a guess to confirm (§4.1.2) |
 
 ##### 4.3.4.1 `users.groups` — an unmeasured endpoint, isolated rather than guessed at

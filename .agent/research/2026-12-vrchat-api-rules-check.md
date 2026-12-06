@@ -3,7 +3,7 @@
 **Outcome (2026-12-06):** the own-session proxy mode was removed (commits `dc82ec0fa`, `c590e1b4a`).
 The service-account mode is kept; how the rules apply to it is still unclear.
 
-Checked 2026-12-06 against `origin/staging` at `43b8bc65f`. Research only: no behaviour changed. The
+Checked 2026-12-06 against `origin/staging` at `43b8bc65f`. At the time of the check, research only: no behaviour changed. The
 owner decides what to do about the proxy mode after reading this.
 
 ## Where the rules were read

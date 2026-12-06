@@ -12,7 +12,8 @@ public class ProxyBudgetTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static readonly VRChatEndpoint Proxy = new(VRChatEndpointClass.Proxy, null, "GET /api/1/users/usr_test");    private static readonly VRChatEndpoint Members = new(VRChatEndpointClass.GroupsMembers, "grp_test");
+    private static readonly VRChatEndpoint Proxy = new(VRChatEndpointClass.Proxy, null, "GET /api/1/users/usr_test");
+    private static readonly VRChatEndpoint Members = new(VRChatEndpointClass.GroupsMembers, "grp_test");
     private static readonly VRChatEndpoint Moderate = new(VRChatEndpointClass.GroupsModerate, "grp_test");
 
     [Fact]
