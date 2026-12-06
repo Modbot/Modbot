@@ -573,7 +573,10 @@ What it sends a Modbot server it is paired with is the same kind of event, only 
 belong to a group, with the same version and clock fields. One more event goes only to that server
 and never to Modbot Cloud, and only if the moderator ticked **Tell the group's Modbot when I save a
 clip**: that they saved a clip in the group's instance, when, and the file's SHA-256 and size. It
-lets the server recognise the clip if they later attach it to a case in a browser. The clip, its
+lets the server recognise the clip if they later attach it to a case in a browser. Two more events
+go only to that server, and never to Modbot Cloud: that the moderator went away or came back, with
+the time. They come from VRChat's own away value (headset off), which the client reads over OSC on
+that PC's own loopback address, and which it listens for whether or not Talk is on. The clip, its
 file name and where it is on their PC are not sent by that box. A further box, **Send clips for my
 actions automatically**, off by default, lets the server ask for the clip itself, in the one case
 described below, and the answer goes only to that server.

@@ -1388,9 +1388,9 @@ public class CompanionSourceGuardTests
     [Fact]
     public void OnlyTheTalkFeatureOpensAnOscSocketOrPressesAKey()
     {
-        // Talk in Discord or VRChat (design spec 2026-10-17): the one UDP socket and the one
-        // SendInput call in the client belong to it, so a reader of the source finds every
-        // keystroke Modbot ever sends, and every packet, in two named files.
+        // Talk in Discord or VRChat (design spec 2026-10-17) and the away value: the one UDP
+        // socket and the one SendInput call in the client belong to them, so a reader of the
+        // source finds every keystroke Modbot ever sends, and every packet, in two named files.
         var withSocket = EverythingTheClientShips()
             .Where(f => Regex.IsMatch(File.ReadAllText(f), @"\b(UdpClient|OSCQueryService\w*|MeaModDiscovery)\b"))
             .Select(Path.GetFileName)
