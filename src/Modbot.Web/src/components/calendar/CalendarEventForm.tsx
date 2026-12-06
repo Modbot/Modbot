@@ -52,7 +52,7 @@ import { calendarTemplateApi } from '@/lib/calendarTemplateApi'
 import { useCanManageSettings } from '@/lib/manageSettings'
 import { AUTO_LINKS, autoLinkOf, cleanFillInName, FILL_IN_TEXTS, fillInKey, fillInMarker, fillInsIn } from '@/lib/calendarFillIns'
 import { addMinutes, fieldsFromInput, joinLength, splitLength } from '@/lib/calendarTemplates'
-import { around as aroundOf, countOf, OWN_KEYS, OWN_TEXT, ownKeysWithText, placeholderOf, postAround, sharedWords, textShown, type OwnKey } from '@/lib/calendarOwnText'
+import { around as aroundOf, countOf, followedBy, OWN_KEYS, OWN_TEXT, ownKeysWithText, placeholderOf, postAround, sharedWords, textShown, type OwnKey } from '@/lib/calendarOwnText'
 import { saveWarnings } from '@/lib/calendarWarnings'
 import type { CardEditing, CardField } from './CardText'
 import { EventPreview } from './EventPreview'
@@ -762,7 +762,7 @@ export function CalendarEventForm({
         value,
         onChange: (next) => {
           setEdited((current) => new Set(current).add(key))
-          set(key, next)
+          setInput((current) => ({ ...current, ...followedBy(current, key, edited, next), [key]: next }))
         },
         onActive: (insert) => {
           setPutFillIn({ insert })
