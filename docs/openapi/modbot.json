@@ -34049,7 +34049,7 @@
           "Calendar"
         ],
         "summary": "Change one date of an event",
-        "description": "Moves one date of a repeating event, or gives it its own title or description, leaving the other dates as they are. Sending the planned time and the event's own words puts the date back as planned.\n\nNeeds the `ManageCalendar` permission.",
+        "description": "Moves one date of a repeating event, or gives it its own title or description, leaving the other dates as they are. Sending the planned time and the event's own words puts the date back as planned. With values, the date can also say everything else the event form can, for this date only: a value that says what the series says follows the series, any other is the date's own and stays through later edits of the series. The values are checked as the event form checks them (400 with error and problems). A date cannot differ in the repeat, the time zone, notifying members, the draft switch, where the event is published, its categories or its world list.\n\nNeeds the `ManageCalendar` permission.",
         "operationId": "ChangeCalendarDate",
         "parameters": [
           {
@@ -34089,6 +34089,94 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Get one date of an event",
+        "description": "One date of a repeating event, named by its planned start, with everything the event says on that date in values, in the shape the event form sends: the date's own values laid over the series'. For the form of that one date.\n\nNeeds the `ViewCalendar` permission.",
+        "operationId": "GetCalendarDate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "plannedStartsAt",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarOccurrenceView"
                 }
               }
             }
@@ -47548,6 +47636,16 @@
               "null",
               "string"
             ]
+          },
+          "values": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CalendarEventRequest"
+              }
+            ]
           }
         }
       },
@@ -48993,6 +49091,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "values": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CalendarEventRequest"
+              }
             ]
           }
         }

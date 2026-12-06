@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Modbot.Core.Calendar;
 using Modbot.Core.Data.Entities;
 using Modbot.TestSupport;
 
@@ -25,7 +27,7 @@ public class CalendarDateEndpointTests(PostgresFixture db)
         return await ApiTestHost.StartAsync(db);
     }
 
-    private static object Body(ApiTestHost host, string repeat = "daily", int hourShift = 0)
+    private static object Body(ApiTestHost host, string repeat = "daily", int hourShift = 0, string accessType = "members")
     {
         var start = host.Clock.UtcNow.AddDays(2).AddHours(hourShift);
 
@@ -40,7 +42,7 @@ public class CalendarDateEndpointTests(PostgresFixture db)
             repeatDays = Array.Empty<string>(),
             repeatUntil = (string?)null,
             worldId = "wrld_calendar",
-            accessType = "members",
+            accessType,
             region = "us",
             category = "hangout",
             languages = Array.Empty<string>(),
@@ -69,6 +71,47 @@ public class CalendarDateEndpointTests(PostgresFixture db)
         await ApiTestHost.BodyOf(await host.SendJsonAsync(HttpMethod.Get, $"/api/calendar/events/{id}", null, cookie, Ct), Ct);
 
     private static DateTimeOffset At(JsonElement date, string name) => date.GetProperty(name).GetDateTimeOffset();
+
+    private static string Iso(DateTimeOffset at) => at.ToString("O", CultureInfo.InvariantCulture);
+
+    private static string DatePath(Guid id, DateTimeOffset planned) =>
+        $"/api/calendar/events/{id}/dates?plannedStartsAt={Uri.EscapeDataString(Iso(planned))}";
+
+    /// <summary>What the form of one date is filled in from: that date's values, as the one-date endpoint gives them.</summary>
+    private static async Task<JsonObject> ValuesOfAsync(ApiTestHost host, string cookie, Guid id, DateTimeOffset planned)
+    {
+        var response = await host.SendJsonAsync(HttpMethod.Get, DatePath(id, planned), null, cookie, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var date = await ApiTestHost.BodyOf(response, Ct);
+        return JsonNode.Parse(date.GetProperty("values").GetRawText())!.AsObject();
+    }
+
+    /// <summary>Saves the form of one date: its times as planned, its words unchanged, and these values.</summary>
+    private static Task<HttpResponseMessage> PutValuesAsync(
+        ApiTestHost host, string cookie, Guid id, DateTimeOffset planned, JsonObject values) =>
+        host.SendJsonAsync(
+            HttpMethod.Put,
+            $"/api/calendar/events/{id}/dates",
+            new JsonObject
+            {
+                ["plannedStartsAt"] = Iso(planned),
+                ["startsAt"] = Iso(planned),
+                ["endsAt"] = Iso(planned.AddHours(2)),
+                ["title"] = null,
+                ["description"] = null,
+                ["values"] = values,
+            },
+            cookie,
+            Ct);
+
+    private static bool HasValues(JsonElement date) =>
+        date.TryGetProperty("values", out var values) && values.ValueKind == JsonValueKind.Object;
+
+    private async Task<CalendarDateOwnValues?> OwnValuesAsync(Guid id)
+    {
+        await using var context = db.NewContext();
+        return (await context.CalendarDateChanges.AsNoTracking().SingleAsync(c => c.EventId == id, Ct)).OwnValues;
+    }
 
     [Fact]
     public async Task MovingOneDateMovesOnlyThatDate_AndIsAFact()
@@ -345,5 +388,276 @@ public class CalendarDateEndpointTests(PostgresFixture db)
             HttpMethod.Post, $"/api/calendar/events/{id}/dates/cancel", new { plannedStartsAt = At(dates[1], "plannedStartsAt") }, viewer, Ct);
 
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+    }
+
+    [Fact]
+    public async Task ADateWithOwnValuesKeepsThemWhenMovedWithTheOldBody()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+        var (id, dates) = await CreateAsync(host, manager, Body(host));
+        var second = At(dates[1], "plannedStartsAt");
+
+        var values = await ValuesOfAsync(host, manager, id, second);
+        values["region"] = "eu";
+        Assert.Equal(HttpStatusCode.OK, (await PutValuesAsync(host, manager, id, second, values)).StatusCode);
+
+        // The drag's body, with no values: the times move, and what the date says for itself stays.
+        var moved = second.AddHours(3);
+        var response = await host.SendJsonAsync(
+            HttpMethod.Put,
+            $"/api/calendar/events/{id}/dates",
+            new { plannedStartsAt = second, startsAt = moved, endsAt = moved.AddHours(2), title = (string?)null, description = (string?)null },
+            manager,
+            Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("eu", (await OwnValuesAsync(id))!.Region!.Value);
+
+        var date = (await EventAsync(host, manager, id)).GetProperty("occurrences").EnumerateArray().ElementAt(1);
+        Assert.Equal(moved, At(date, "startsAt"));
+        Assert.Equal("eu", date.GetProperty("values").GetProperty("region").GetString());
+    }
+
+    [Fact]
+    public async Task TheValuesOfADateKeepOnlyWhatDiffersFromTheSeries()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+        var (id, dates) = await CreateAsync(host, manager, Body(host));
+        var second = At(dates[1], "plannedStartsAt");
+
+        var values = await ValuesOfAsync(host, manager, id, second);
+        values["region"] = "eu";
+        values["vrChatTitle"] = "Movie night on VRChat";
+
+        var response = await PutValuesAsync(host, manager, id, second, values);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var own = (await OwnValuesAsync(id))!;
+        Assert.Equal("eu", own.Region!.Value);
+        Assert.Equal("Movie night on VRChat", own.VRChatTitle!.Value);
+
+        // Everything else the form sent says what the series says, so it is not kept: it follows the series.
+        Assert.Null(own.AccessType);
+        Assert.Null(own.WorldId);
+        Assert.Null(own.Category);
+        Assert.Null(own.Visibility);
+        Assert.Null(own.Languages);
+        Assert.Null(own.DiscordTitle);
+
+        var fact = Assert.Single(await host.FactsAsync(FactType.PlannedDateChanged, id.ToString(), Ct));
+        Assert.Contains("region", fact.Data, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SendingTheValuesAsTheyAreStoresNothing_AndPutsBackTheValuesOfADate()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+        var (id, dates) = await CreateAsync(host, manager, Body(host));
+        var second = At(dates[1], "plannedStartsAt");
+
+        var untouched = await PutValuesAsync(host, manager, id, second, await ValuesOfAsync(host, manager, id, second));
+        Assert.Equal(HttpStatusCode.OK, untouched.StatusCode);
+
+        await using (var context = db.NewContext())
+            Assert.False(await context.CalendarDateChanges.AnyAsync(c => c.EventId == id, Ct));
+
+        var values = await ValuesOfAsync(host, manager, id, second);
+        values["region"] = "eu";
+        await PutValuesAsync(host, manager, id, second, values);
+        Assert.NotNull(await OwnValuesAsync(id));
+
+        // The form of the date with the series' value in it again: the date follows the series, and nothing of its own is left.
+        values["region"] = "us";
+        Assert.Equal(HttpStatusCode.OK, (await PutValuesAsync(host, manager, id, second, values)).StatusCode);
+
+        await using var after = db.NewContext();
+        Assert.False(await after.CalendarDateChanges.AnyAsync(c => c.EventId == id, Ct));
+    }
+
+    [Fact]
+    public async Task ASeriesRuleRefusesADatesValuesWithTheSameAnswerAsTheSeriesForm()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+        var (id, dates) = await CreateAsync(host, manager, Body(host));
+        var second = At(dates[1], "plannedStartsAt");
+
+        var tooLong = await ValuesOfAsync(host, manager, id, second);
+        tooLong["vrChatTitle"] = new string('x', CalendarEvent.MaxTitleLength + 1);
+
+        var refused = await PutValuesAsync(host, manager, id, second, tooLong);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        var answer = await ApiTestHost.BodyOf(refused, Ct);
+        Assert.Equal(JsonValueKind.String, answer.GetProperty("error").ValueKind);
+        Assert.NotEmpty(answer.GetProperty("problems").EnumerateArray());
+
+        // The same value on the series form is refused the same way.
+        var seriesBody = JsonSerializer.SerializeToNode(Body(host))!.AsObject();
+        seriesBody["vrChatTitle"] = new string('x', CalendarEvent.MaxTitleLength + 1);
+        var seriesRefused = await host.SendJsonAsync(HttpMethod.Put, $"/api/calendar/events/{id}", seriesBody, manager, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, seriesRefused.StatusCode);
+        Assert.Equal(
+            answer.GetProperty("problems").EnumerateArray().Select(p => p.GetString()),
+            (await ApiTestHost.BodyOf(seriesRefused, Ct)).GetProperty("problems").EnumerateArray().Select(p => p.GetString()));
+
+        var gone = await ValuesOfAsync(host, manager, id, second);
+        gone["coverPictureId"] = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.BadRequest, (await PutValuesAsync(host, manager, id, second, gone)).StatusCode);
+
+        // Nothing was stored for the refused saves.
+        await using var context = db.NewContext();
+        Assert.False(await context.CalendarDateChanges.AnyAsync(c => c.EventId == id, Ct));
+    }
+
+    [Fact]
+    public async Task ADatesOwnValuesSurviveALaterEditOfTheSeries_WhileTheOtherDatesFollowIt()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+        var (id, dates) = await CreateAsync(host, manager, Body(host));
+        var second = At(dates[1], "plannedStartsAt");
+
+        var values = await ValuesOfAsync(host, manager, id, second);
+        values["region"] = "eu";
+        Assert.Equal(HttpStatusCode.OK, (await PutValuesAsync(host, manager, id, second, values)).StatusCode);
+
+        // The series, an hour later (the dates are matched again by their day) and open to the public.
+        var response = await host.SendJsonAsync(HttpMethod.Put, $"/api/calendar/events/{id}", Body(host, hourShift: 1, accessType: "public"), manager, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var own = (await OwnValuesAsync(id))!;
+        Assert.Equal("eu", own.Region!.Value);
+        Assert.Null(own.AccessType);
+
+        var occurrences = (await EventAsync(host, manager, id)).GetProperty("occurrences").EnumerateArray().ToList();
+        var date = occurrences[1];
+        Assert.Equal(second.AddHours(1), At(date, "startsAt"));
+        Assert.Equal("eu", date.GetProperty("values").GetProperty("region").GetString());
+        Assert.Equal("public", date.GetProperty("values").GetProperty("accessType").GetString());
+
+        // A date that kept nothing of its own says what the series says now.
+        var other = await ValuesOfAsync(host, manager, id, At(occurrences[2], "plannedStartsAt"));
+        Assert.Equal("us", other["region"]!.GetValue<string>());
+        Assert.Equal("public", other["accessType"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task OnlyADateWithValuesOfItsOwnCarriesThemInTheEvent_AndTheOneDateEndpointAlwaysDoes()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+        var (_, viewer) = await host.SignedInAsync(ModbotPermissions.ViewCalendar, Ct);
+        var (id, dates) = await CreateAsync(host, manager, Body(host));
+        var second = At(dates[1], "plannedStartsAt");
+
+        var values = await ValuesOfAsync(host, manager, id, second);
+        values["region"] = "eu";
+        await PutValuesAsync(host, manager, id, second, values);
+
+        var occurrences = (await EventAsync(host, manager, id)).GetProperty("occurrences").EnumerateArray().ToList();
+        Assert.False(HasValues(occurrences[0]));
+        Assert.True(HasValues(occurrences[1]));
+        Assert.False(HasValues(occurrences[2]));
+
+        // The one-date endpoint fills them in for any date, for the form of that date, and what is the series' is the series'.
+        var third = At(occurrences[2], "plannedStartsAt");
+        var asked = await host.SendJsonAsync(HttpMethod.Get, DatePath(id, third), null, viewer, Ct);
+        Assert.Equal(HttpStatusCode.OK, asked.StatusCode);
+        var date = await ApiTestHost.BodyOf(asked, Ct);
+        Assert.Equal(third, At(date, "plannedStartsAt"));
+        var shown = date.GetProperty("values");
+        Assert.Equal("us", shown.GetProperty("region").GetString());
+        Assert.Equal("daily", shown.GetProperty("repeat").GetString());
+        Assert.Equal("UTC", shown.GetProperty("timeZone").GetString());
+
+        var notADate = await host.SendJsonAsync(HttpMethod.Get, DatePath(id, third.AddMinutes(5)), null, manager, Ct);
+        Assert.Equal(HttpStatusCode.NotFound, notADate.StatusCode);
+
+        var noEvent = await host.SendJsonAsync(HttpMethod.Get, DatePath(Guid.NewGuid(), third), null, manager, Ct);
+        Assert.Equal(HttpStatusCode.NotFound, noEvent.StatusCode);
+
+        await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{id}/dates/cancel", new { plannedStartsAt = third }, manager, Ct);
+        var cancelled = await host.SendJsonAsync(HttpMethod.Get, DatePath(id, third), null, manager, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, cancelled.StatusCode);
+    }
+
+    [Fact]
+    public async Task ADateOfASeriesThatPicksFromAListFollowsTheListUnlessItNamesAWorldOfItsOwn()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+
+        string[] worlds = ["wrld_date_list_a", "wrld_date_list_b"];
+        await using (var context = db.NewContext())
+        {
+            foreach (var world in worlds)
+            {
+                if (await context.VRChatWorlds.AnyAsync(w => w.WorldId == world, Ct))
+                    continue;
+
+                context.VRChatWorlds.Add(new VRChatWorld
+                {
+                    WorldId = world,
+                    Name = world,
+                    FirstSeenAt = host.Clock.UtcNow,
+                    LastSeenAt = host.Clock.UtcNow,
+                    LastRefreshedAt = host.Clock.UtcNow,
+                });
+            }
+
+            await context.SaveChangesAsync(Ct);
+        }
+
+        var made = await host.SendJsonAsync(
+            HttpMethod.Post,
+            "/api/world-lists",
+            new { name = $"Dates {Guid.NewGuid():N}", worlds = worlds.Select(w => new { worldId = w, minPlayers = (int?)null, maxPlayers = (int?)null }).ToArray() },
+            manager,
+            Ct);
+        Assert.Equal(HttpStatusCode.OK, made.StatusCode);
+        var listId = (await ApiTestHost.BodyOf(made, Ct)).GetProperty("id").GetGuid();
+
+        var seriesBody = JsonSerializer.SerializeToNode(Body(host))!.AsObject();
+        seriesBody["worldId"] = null;
+        seriesBody["worldListId"] = listId;
+        seriesBody["autoOpen"] = true;
+        seriesBody["publishToVRChat"] = false;
+        seriesBody["publishToDiscord"] = false;
+
+        var (id, dates) = await CreateAsync(host, manager, seriesBody);
+        var second = At(dates[1], "plannedStartsAt");
+
+        // The form of the date shows the list's pick and the list.
+        var values = await ValuesOfAsync(host, manager, id, second);
+        Assert.Equal(listId, values["worldListId"]!.GetValue<Guid>());
+        var pick = values["worldId"]!.GetValue<string>();
+        Assert.Contains(pick, worlds);
+
+        // Another field changed, the world left as it was: the date still follows the list.
+        values["region"] = "eu";
+        Assert.Equal(HttpStatusCode.OK, (await PutValuesAsync(host, manager, id, second, values)).StatusCode);
+        var own = (await OwnValuesAsync(id))!;
+        Assert.Equal("eu", own.Region!.Value);
+        Assert.Null(own.WorldId);
+
+        // A world typed that is not the list's pick is the date's own, and the date then comes from no list.
+        var other = worlds.Single(w => w != pick);
+        values["worldId"] = other;
+        values["worldListId"] = null;
+        Assert.Equal(HttpStatusCode.OK, (await PutValuesAsync(host, manager, id, second, values)).StatusCode);
+        Assert.Equal(other, (await OwnValuesAsync(id))!.WorldId!.Value);
+
+        var own2 = await ValuesOfAsync(host, manager, id, second);
+        Assert.Equal(other, own2["worldId"]!.GetValue<string>());
+        Assert.Null(own2["worldListId"]);
+
+        // A blank world follows the list again.
+        own2["worldId"] = null;
+        Assert.Equal(HttpStatusCode.OK, (await PutValuesAsync(host, manager, id, second, own2)).StatusCode);
+        Assert.Null((await OwnValuesAsync(id))!.WorldId);
+        Assert.Equal(listId, (await ValuesOfAsync(host, manager, id, second))["worldListId"]!.GetValue<Guid>());
     }
 }

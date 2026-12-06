@@ -315,6 +315,12 @@ public sealed record CalendarOpeningView(
 /// <param name="Description">The date's own description, when it was given one.</param>
 /// <param name="VRChatError">What VRChat said when it refused this date's own change.</param>
 /// <param name="GoogleError">What Google said when it refused this date's own change.</param>
+/// <param name="Values">
+/// What the event says on this date, in the series form's own shape, for the form of this one date. Only on a
+/// date that keeps values of its own, or when the date is asked for by itself. The repeat, the time zone, notifying
+/// members, the draft switch, the five publish-to switches and the Modbot categories are the series': a date
+/// cannot differ in them.
+/// </param>
 public sealed record CalendarOccurrenceView(
     DateTimeOffset StartsAt,
     DateTimeOffset EndsAt,
@@ -322,7 +328,8 @@ public sealed record CalendarOccurrenceView(
     string? Title = null,
     string? Description = null,
     string? VRChatError = null,
-    string? GoogleError = null);
+    string? GoogleError = null,
+    CalendarEventRequest? Values = null);
 
 /// <summary>A change to one date of a repeating event (calendar design §2.2).</summary>
 /// <param name="PlannedStartsAt">The date, as its occurrence's <c>plannedStartsAt</c> names it.</param>
@@ -330,12 +337,20 @@ public sealed record CalendarOccurrenceView(
 /// <param name="EndsAt">When that date ends now.</param>
 /// <param name="Title">Its own title. Empty, or the event's own, keeps the event's.</param>
 /// <param name="Description">Its own description. Empty, or the event's own, keeps the event's.</param>
+/// <param name="Values">
+/// Everything else the series form can say, for this date only. Left out, the date's own values stay as they
+/// are. Sent, it is the whole form of the date: a field that says what the series says follows the series, so a
+/// later edit of the series reaches it. The request's own title, description and times are the date's; its
+/// repeat, time zone, notify, draft, publish-to switches, categories and world list are ignored, because a date
+/// cannot differ in them. A world typed here that is not the series' current pick is this date's own.
+/// </param>
 public sealed record CalendarDateRequest(
     DateTimeOffset PlannedStartsAt,
     DateTimeOffset StartsAt,
     DateTimeOffset EndsAt,
     string? Title,
-    string? Description);
+    string? Description,
+    CalendarEventRequest? Values = null);
 
 /// <param name="PlannedStartsAt">The date to cancel, as its occurrence's <c>plannedStartsAt</c> names it.</param>
 /// <param name="PostInChannel">

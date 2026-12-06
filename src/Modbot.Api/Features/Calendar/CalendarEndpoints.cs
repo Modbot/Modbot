@@ -490,6 +490,48 @@ public static class CalendarEndpoints
                 if (ApplyDate(body, calendarEvent, was, now) is { } wrong)
                     return Results.BadRequest(new { error = wrong });
 
+                // The date's values as they were, and the date as the form of this one date edits it: a copy,
+                // so the checks of the series form (and what they copy) never touch the event itself.
+                var ownBefore = change?.OwnValues;
+                CalendarEvent? eventBefore = null;
+                CalendarEvent? effective = null;
+
+                if (body.Values is { } sent)
+                {
+                    eventBefore = CalendarDateValues.EventOn(calendarEvent, change);
+                    effective = CalendarDateValues.EventOn(calendarEvent, change);
+                    var values = CalendarDateValuesRequest.WithSeries(sent, calendarEvent);
+
+                    // What the date or the series already has is not asked for again: a role, a picture or a
+                    // list that went away since is kept as it is, and so are the staff on it.
+                    var keptMention = values.MentionRoleId?.Trim() == calendarEvent.MentionRoleId
+                        ? calendarEvent.MentionRoleId
+                        : effective.MentionRoleId;
+                    var keptCover = values.CoverPictureId == calendarEvent.CoverPictureId
+                        ? calendarEvent.CoverPictureId
+                        : effective.CoverPictureId;
+                    var keptList = values.InviteListId == calendarEvent.InviteListId
+                        ? calendarEvent.InviteListId
+                        : effective.InviteListId;
+
+                    List<Guid> keptStaff = [.. effective.InviteStaffUserIds, .. calendarEvent.InviteStaffUserIds];
+                    if (effective.InviteHostUserId is { } dateHost)
+                        keptStaff.Add(dateHost);
+                    if (calendarEvent.InviteHostUserId is { } seriesHost)
+                        keptStaff.Add(seriesHost);
+
+                    if (await CheckInvitesAsync(http, db, values, keptList, keptStaff, ct) is { } invitesRefused)
+                        return invitesRefused;
+
+                    if (await RefusedAsync(db, values, effective, keptMention, keptCover, ct, series: calendarEvent) is { } valuesProblems)
+                        return valuesProblems;
+
+                    // A series that picks from a list: a date that follows it has the list's current pick; the
+                    // list is not the date's to change, so ApplyAll's "another list, pick again" does not apply.
+                    if (values.WorldListId is not null)
+                        effective.WorldId = calendarEvent.WorldId;
+                }
+
                 var length = CalendarRepeat.LengthOf(calendarEvent);
                 var title = Own(body.Title, calendarEvent.Title);
                 var description = Own(body.Description, calendarEvent.Description);
@@ -514,6 +556,11 @@ public static class CalendarEndpoints
                 change.Description = description;
                 change.UpdatedAt = now;
 
+                // What the form of this date says differently from the series is the date's own; the rest follows
+                // the series. The words are the change's by now, which the sites' words are measured against.
+                if (effective is not null)
+                    change.OwnValues = CalendarDateValues.OwnValuesOf(calendarEvent, effective, change);
+
                 // A changed date shows being sent, not the failure of what it was before.
                 CalendarVRChatPublisher.TryDateAgain(change);
                 CalendarGooglePublisher.TryDateAgain(change);
@@ -522,12 +569,33 @@ public static class CalendarEndpoints
                 // Put back exactly as planned: nothing of its own is left to keep -- unless VRChat
                 // was sent the change, which it keeps until it is sent the planned date back; the
                 // publisher removes the row once it has been (calendar design §2.2).
-                if (CalendarDates.CanForget(change, length))
+                var forgotten = CalendarDates.CanForget(change, length);
+                if (forgotten)
                     calendarEvent.DateChanges.Remove(change);
 
                 var after = CalendarRepeat.ForDate(calendarEvent, planned)!.Value;
 
                 CalendarCancellations.MovedOn(calendarEvent, now);
+
+                var fieldsBefore = DateFields(calendarEvent, was);
+                var fieldsAfter = DateFields(calendarEvent, after);
+
+                // The other fields the form of this date changed, by what each says now and before.
+                if (eventBefore is not null)
+                {
+                    var eventAfter = CalendarEventFields.Of(CalendarDateValues.EventOn(calendarEvent, forgotten ? null : change));
+                    var eventWas = CalendarEventFields.Of(eventBefore);
+                    var wordsAndTimes = new[] { "title", "description", "startsAt", "endsAt" };
+
+                    foreach (var (key, value) in eventAfter)
+                    {
+                        if (wordsAndTimes.Contains(key) || eventWas[key]?.ToJsonString() == value?.ToJsonString())
+                            continue;
+
+                        fieldsBefore[key] = eventWas[key]?.DeepClone();
+                        fieldsAfter[key] = value?.DeepClone();
+                    }
+                }
 
                 await using var transaction = await db.Database.BeginTransactionAsync(ct);
                 await db.SaveChangesAsync(ct);
@@ -540,12 +608,32 @@ public static class CalendarEndpoints
                     {
                         ["title"] = calendarEvent.Title,
                         ["date"] = planned.ToString("O", CultureInfo.InvariantCulture),
-                        ["before"] = DateFields(calendarEvent, was),
-                        ["after"] = DateFields(calendarEvent, after),
+                        ["before"] = fieldsBefore,
+                        ["after"] = fieldsAfter,
                     },
                     ct);
 
                 await transaction.CommitAsync(ct);
+
+                // A picture, a video or a cover the date had of its own and has no more is not kept for nothing.
+                if (effective is not null)
+                {
+                    var ownAfter = forgotten ? null : change.OwnValues;
+                    List<Guid> filesAfter = [.. ownAfter?.OwnBlueskyPictures ?? []];
+                    List<Guid> filesBefore = [.. ownBefore?.OwnBlueskyPictures ?? []];
+
+                    if (ownAfter?.OwnCover is { } coverNow)
+                        filesAfter.Add(coverNow);
+
+                    if (ownBefore?.OwnCover is { } coverWas)
+                        filesBefore.Add(coverWas);
+
+                    foreach (var file in filesBefore.Except(filesAfter).Distinct())
+                        await DropCoverIfUnusedAsync(db, file, ct);
+
+                    if (ownBefore?.OwnBlueskyVideo != ownAfter?.OwnBlueskyVideo)
+                        await DropVideoIfUnusedAsync(db, ownBefore?.OwnBlueskyVideo, ct);
+                }
 
                 var views = await ViewsAsync(db, [calendarEvent], now, now.AddDays(42), ct);
                 return Results.Ok(views[0]);
@@ -556,9 +644,44 @@ public static class CalendarEndpoints
             .WithDescription(
                 "Moves one date of a repeating event, or gives it its own title or description, leaving "
                 + "the other dates as they are. Sending the planned time and the event's own words puts "
-                + "the date back as planned.")
+                + "the date back as planned. With values, the date can also say everything else the event "
+                + "form can, for this date only: a value that says what the series says follows the series, "
+                + "any other is the date's own and stays through later edits of the series. The values are "
+                + "checked as the event form checks them (400 with error and problems). A date cannot differ "
+                + "in the repeat, the time zone, notifying members, the draft switch, where the event is "
+                + "published, its categories or its world list.")
             .Produces<CalendarEventView>()
             .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict);
+
+        group.MapGet("/events/{id:guid}/dates", async (
+                [FromRoute] Guid id,
+                [FromQuery] DateTimeOffset plannedStartsAt,
+                [FromServices] ModbotContext db,
+                CancellationToken ct) =>
+            {
+                var calendarEvent = await db.CalendarEvents.AsNoTracking()
+                    .FirstOrDefaultAsync(e => e.Id == id && e.DeletedAt == null, ct);
+
+                if (calendarEvent is null || !CalendarRepeat.IsPlannedDate(calendarEvent, plannedStartsAt))
+                    return Results.NotFound();
+
+                var date = CalendarRepeat.ForDate(calendarEvent, plannedStartsAt);
+                if (date is not { } found)
+                    return Results.Conflict(new { error = "That date is cancelled." });
+
+                return Results.Ok(OccurrenceView(calendarEvent, found, withValues: true));
+            })
+            .RequiresFlag(ModbotPermissions.ViewCalendar)
+            .WithName("GetCalendarDate")
+            .WithSummary("Get one date of an event")
+            .WithDescription(
+                "One date of a repeating event, named by its planned start, with everything the event says "
+                + "on that date in values, in the shape the event form sends: the date's own values laid over "
+                + "the series'. For the form of that one date.")
+            .Produces<CalendarOccurrenceView>()
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
             .Produces(StatusCodes.Status409Conflict);
@@ -2518,11 +2641,11 @@ public static class CalendarEndpoints
 
             var occurrences = e.State == CalendarEventStates.Cancelled
                 ? []
-                : CalendarRepeat.Between(e, from, to).Take(100).Select(OccurrenceView).ToList();
+                : CalendarRepeat.Between(e, from, to).Take(100).Select(o => OccurrenceView(e, o)).ToList();
 
             var cancelledDates = e.State == CalendarEventStates.Cancelled
                 ? []
-                : CalendarRepeat.CancelledBetween(e, from, to).Take(100).Select(OccurrenceView).ToList();
+                : CalendarRepeat.CancelledBetween(e, from, to).Take(100).Select(o => OccurrenceView(e, o)).ToList();
 
             // The date the event is dealing with keeps its own end when it was moved on its own.
             var currentDate = e.OccurrenceStartsAt is not null ? CalendarRepeat.Current(e) : (CalendarOccurrence?)null;
@@ -2655,14 +2778,18 @@ public static class CalendarEndpoints
         })];
     }
 
-    private static CalendarOccurrenceView OccurrenceView(CalendarOccurrence o) => new(
+    // The date's values are filled in when it keeps some of its own, or when withValues asks for them.
+    private static CalendarOccurrenceView OccurrenceView(CalendarEvent e, CalendarOccurrence o, bool withValues = false) => new(
         o.StartsAt,
         o.EndsAt,
         o.PlannedStartsAt,
         o.Change?.Title,
         o.Change?.Description,
         o.Change?.VRChatError,
-        o.Change?.GoogleError);
+        o.Change?.GoogleError,
+        withValues || (o.Change is { } change && CalendarDateValues.HasOwn(change))
+            ? CalendarDateValuesRequest.Of(e, CalendarDateValues.EventOn(e, o))
+            : null);
 
     internal static string LocalText(DateTimeOffset at, DateTimeZone zone) =>
         LocalPattern.Format(Instant.FromDateTimeOffset(at).InZone(zone).LocalDateTime);
