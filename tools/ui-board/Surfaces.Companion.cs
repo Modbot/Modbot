@@ -799,7 +799,7 @@ internal static partial class Surfaces
     /// </summary>
     private static RenderTargetBitmap Photo(string id, MainWindow window)
     {
-        var sidebar = SidebarArea(window);
+        var sidebar = SidebarAreaOrClose(window);
         var picture = Drawing.OfWindow(window);
 
         PageWithoutSidebar[id] = Drawing.HashWithout(picture, sidebar);
@@ -812,7 +812,7 @@ internal static partial class Surfaces
     /// </summary>
     private static RenderTargetBitmap PhotoOver(string id, MainWindow page, Func<Window> open, bool modal)
     {
-        var sidebar = SidebarArea(page);
+        var sidebar = SidebarAreaOrClose(page);
         var picture = Drawing.Over(page, open, modal);
 
         PageWithoutSidebar[id] = Drawing.HashWithout(picture, sidebar);
@@ -826,12 +826,31 @@ internal static partial class Surfaces
     private static RenderTargetBitmap SidebarOf(MainWindow window)
         => Drawing.OfWindowPart(window, w => SidebarArea((MainWindow)w));
 
-    /// <summary>The sidebar's column of the main window: the left one, as high as the window. It is not found if the window's layout changed.</summary>
+    /// <summary>
+    /// The sidebar's column of the main window: the left one, as high as the window. It is not found if the window's layout changed,
+    /// and a column with no size (the window was not laid out) is as wrong as none: both are said loudly, not drawn as an empty crop.
+    /// </summary>
     private static Rect SidebarArea(MainWindow window)
         => window.Content is Avalonia.Controls.Panel { Children: [Grid { Children: [Control sidebar, ..] }, ..] }
             && sidebar.TranslatePoint(new Point(0, 0), window) is { } origin
-            ? new Rect(origin, sidebar.Bounds.Size)
+            ? (sidebar.Bounds.Width > 0 && sidebar.Bounds.Height > 0
+                ? new Rect(origin, sidebar.Bounds.Size)
+                : throw new InvalidOperationException("The sidebar has no size: the main window was not laid out before it was photographed."))
             : throw new InvalidOperationException("The sidebar is not where the board looks for it: the main window's layout changed.");
+
+    /// <summary><see cref="SidebarArea"/>, closing the window first if it throws: a window left open would stay up for every draw after.</summary>
+    private static Rect SidebarAreaOrClose(MainWindow window)
+    {
+        try
+        {
+            return SidebarArea(window);
+        }
+        catch
+        {
+            window.Close();
+            throw;
+        }
+    }
 
     /// <summary>
     /// The main window, up on the Servers page, then taken to a page by pressing its sidebar row, as a person would. The
