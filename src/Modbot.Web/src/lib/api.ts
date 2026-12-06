@@ -5257,6 +5257,14 @@ export type WebhookDeliveryView = {
  * possibly fix this" is the whole point of the connection step, so it must not be flattened into
  * a string on the way through.
  */
+/** What `/api/captcha` answers. The names and the site key come only with `open`, when the ticket is read. */
+export interface CaptchaPageView {
+  state: string
+  serverName: string | null
+  discordUsername: string | null
+  siteKey: string | null
+}
+
 export class ApiError extends Error {
   readonly status: number
   readonly diagnosis: ConnectionDiagnosis | null
@@ -5540,6 +5548,10 @@ export const api = {
   linkUnlink: () => post<LinkPageStatus>('/api/discord-link/unlink'),
 
   linkSignOut: () => post<void>('/api/discord-link/sign-out'),
+
+  // ── The join gate's captcha page ──────────────────────────────────────────────────────
+  captchaTicket: (ticket: string) => post<CaptchaPageView>('/api/captcha/ticket', { ticket }),
+  captchaAnswer: (ticket: string, token: string) => post<CaptchaPageView>('/api/captcha/answer', { ticket, token }),
 
   // ── Discord account linking: moderators ───────────────────────────────────────────────
 

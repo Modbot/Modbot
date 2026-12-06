@@ -54,6 +54,7 @@ import { ForgotPassword } from '@/pages/ForgotPassword'
 import { Health } from '@/pages/Health'
 import { Join } from '@/pages/Join'
 import { LinkAccounts } from '@/pages/LinkAccounts'
+import { VerifyCaptcha } from '@/pages/VerifyCaptcha'
 import { LinkVRChat } from '@/pages/LinkVRChat'
 import { Live } from '@/pages/Live'
 import { Calendar } from '@/pages/Calendar'
@@ -340,7 +341,7 @@ export default function App() {
   // operator whose setup was never finished goes there too, because an app shell with no group
   // configured has nothing in it.
   useEffect(() => {
-    if (!status || route === '/setup' || route === '/link' || link) return
+    if (!status || route === '/setup' || route === '/link' || route === '/verify' || link) return
 
     const unfinished = !status.hasAdministrator || (status.authenticated && !status.onboardingComplete)
 
@@ -350,6 +351,9 @@ export default function App() {
   // The member link page (Discord account linking design §3). For any community member, signed in
   // to Modbot or not, and whether or not this deployment's own setup is finished.
   if (route === '/link') return <LinkAccounts />
+
+  // The join gate's captcha page, likewise for somebody with no Modbot account.
+  if (route === '/verify') return <VerifyCaptcha />
 
   if (link?.kind === 'join')
 
