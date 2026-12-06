@@ -19,6 +19,43 @@ public class ClipPictureSourceRuleTests
         Assert.Equal(can, ClipPictureSourceRule.CanCapture(build));
     }
 
+    [Fact]
+    public void AWindowsTooOldToHandOverAWindowIsSaidSoWhateverWindowsAllows()
+    {
+        Assert.Equal(OlderWayReason.WindowsTooOld, ClipPictureSourceRule.WhyNotCapture(18361, true));
+        Assert.Equal(OlderWayReason.WindowsTooOld, ClipPictureSourceRule.WhyNotCapture(18361, false));
+    }
+
+    [Fact]
+    public void AWindowsThatCanAndAllowsHasNoReasonToUseTheOlderWay()
+    {
+        Assert.Null(ClipPictureSourceRule.WhyNotCapture(18362, true));
+    }
+
+    [Fact]
+    public void AWindowsThatCanButWillNotAllowItIsNotAllowed()
+    {
+        Assert.Equal(OlderWayReason.NotAllowed, ClipPictureSourceRule.WhyNotCapture(18362, false));
+    }
+
+    [Fact]
+    public void FiveSecondsWithoutAPictureIsWhereWaitingEnds()
+    {
+        Assert.False(ClipPictureSourceRule.GaveUpWaiting(TimeSpan.FromSeconds(4.9)));
+        Assert.True(ClipPictureSourceRule.GaveUpWaiting(TimeSpan.FromSeconds(5)));
+        Assert.True(ClipPictureSourceRule.GaveUpWaiting(TimeSpan.FromSeconds(30)));
+    }
+
+    [Theory]
+    [InlineData(OlderWayReason.WindowsTooOld, "This version of Windows cannot record VRChat's window, so Clips is using the older way.")]
+    [InlineData(OlderWayReason.NotAllowed, "Windows will not record VRChat's window on this PC, so Clips is using the older way.")]
+    [InlineData(OlderWayReason.CouldNotStart, "Windows would not start recording VRChat's window, so Clips is using the older way.")]
+    [InlineData(OlderWayReason.NoPictureCame, "No picture of VRChat's window came, so Clips is using the older way.")]
+    public void EveryReasonHasItsOwnSentence(OlderWayReason reason, string sentence)
+    {
+        Assert.Equal(sentence, ClipPictureSourceRule.Sentence(reason));
+    }
+
     private static RecorderFacts Facts(
         bool isRecording = false,
         bool anyPictureTaken = false,
