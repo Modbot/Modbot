@@ -322,4 +322,97 @@ public class CalendarDateValuesTests
         Assert.Equal(Sep27.AddHours(1), kept.PlannedStartsAt);
         Assert.Equal("eu", kept.OwnValues?.Region?.Value);
     }
+
+    [Fact]
+    public void OnDateIsTheSeriesItselfForADateWithNoOwnValues()
+    {
+        var series = Series();
+        var change = Change(series, Sep27);
+        change.Title = "Date title";
+        series.DateChanges.Add(change);
+
+        var occurrence = CalendarRepeat.StartingAt(series, Sep27)!.Value;
+
+        Assert.Same(series, CalendarDateValues.OnDate(series, occurrence));
+        Assert.Same(series, CalendarDateValues.OnDateAt(series, Sep27));
+
+        // A date the repeat does not have is the series too.
+        Assert.Same(series, CalendarDateValues.OnDateAt(series, Sep27.AddHours(1)));
+    }
+
+    [Fact]
+    public void OnDateIsTheEventOnThatDateForADateWithOwnValues()
+    {
+        var series = Series();
+        var change = Change(series, Sep27);
+        change.OwnValues = new CalendarDateOwnValues { Region = new("eu"), BlueskyPostBeforeMinutes = new(60) };
+        series.DateChanges.Add(change);
+
+        var occurrence = CalendarRepeat.StartingAt(series, Sep27)!.Value;
+
+        foreach (var onDate in new[] { CalendarDateValues.OnDate(series, occurrence), CalendarDateValues.OnDateAt(series, Sep27) })
+        {
+            Assert.NotSame(series, onDate);
+            Assert.Equal("eu", onDate.Region);
+            Assert.Equal(60, onDate.BlueskyPostBeforeMinutes);
+            Assert.Equal(CalendarRepeats.None, onDate.Repeat);
+            Assert.Equal(Sep27, onDate.OccurrenceStartsAt);
+            Assert.Equal(Sep27, onDate.StartsAt);
+        }
+
+        Assert.Equal("us", series.Region);
+        Assert.Equal(CalendarBlueskyText.DefaultBeforeMinutes, series.BlueskyPostBeforeMinutes);
+    }
+
+    [Fact]
+    public void ADatesOwnSiteWordsAreWhatTheSiteSaysForThatDate()
+    {
+        var series = Series();
+        series.DiscordTitle = "Series Discord";
+        var change = Change(series, Sep27);
+        change.OwnValues = new CalendarDateOwnValues
+        {
+            DiscordTitle = new("Date Discord"),
+            VRChatDescription = new("Date VRChat words"),
+        };
+        series.DateChanges.Add(change);
+
+        var occurrence = CalendarRepeat.StartingAt(series, Sep27)!.Value;
+        var other = CalendarRepeat.StartingAt(series, Sep20)!.Value;
+
+        Assert.Equal("Date Discord", CalendarRepeat.TitleOf(series, occurrence, CalendarSite.Discord));
+        Assert.Equal("Movie night", CalendarRepeat.TitleOf(series, occurrence, CalendarSite.Google));
+        Assert.Equal("Date VRChat words", CalendarRepeat.DescriptionOf(series, occurrence, CalendarSite.VRChat));
+        Assert.Equal("Every week", CalendarRepeat.DescriptionOf(series, occurrence, CalendarSite.Discord));
+
+        // Another date of the series says the series' words.
+        Assert.Equal("Series Discord", CalendarRepeat.TitleOf(series, other, CalendarSite.Discord));
+    }
+
+    [Fact]
+    public void ADateOpensAtItsOwnTimeAndOthersAtTheSeries()
+    {
+        var series = Series();
+        series.AutoOpen = true;
+        series.OpenMinutesBefore = 15;
+        var change = Change(series, Sep27);
+        change.OwnValues = new CalendarDateOwnValues { OpenMinutesBefore = new(45) };
+        series.DateChanges.Add(change);
+
+        Assert.Equal(Sep27.AddMinutes(-45), CalendarRepeat.OpensAt(series, CalendarRepeat.StartingAt(series, Sep27)!.Value));
+        Assert.Equal(Sep20.AddMinutes(-15), CalendarRepeat.OpensAt(series, CalendarRepeat.StartingAt(series, Sep20)!.Value));
+    }
+
+    [Fact]
+    public void TheBlueskyPostForADateGoesOutAtItsOwnTime()
+    {
+        var series = Series();
+        series.BlueskyPostBeforeMinutes = 1440;
+        var change = Change(series, Sep27);
+        change.OwnValues = new CalendarDateOwnValues { BlueskyPostBeforeMinutes = new(60) };
+        series.DateChanges.Add(change);
+
+        Assert.Equal(Sep27.AddHours(-1), CalendarBlueskyText.SendAt(series, CalendarRepeat.StartingAt(series, Sep27)!.Value));
+        Assert.Equal(Sep20.AddDays(-1), CalendarBlueskyText.SendAt(series, CalendarRepeat.StartingAt(series, Sep20)!.Value));
+    }
 }
