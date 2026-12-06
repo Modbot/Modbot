@@ -1,6 +1,8 @@
 using System.Reflection;
 using Avalonia.Threading;
 using Modbot.Companion.Presentation;
+using Modbot.Companion.Updating;
+using Modbot.Core.Time;
 using Serilog;
 using Velopack;
 using Velopack.Locators;
@@ -30,6 +32,14 @@ namespace Modbot.Companion.App;
 /// downloaded in the background and the window says so. It is installed the next time Modbot
 /// starts, whenever that is — quitting from the tray icon and opening Modbot again is enough.
 /// Nothing is swapped underneath a running session that may be recording presence.</para>
+/// <para><strong>When an update does not work.</strong> Before it installs a downloaded update this
+/// writes <c>%APPDATA%\Modbot\update-record.json</c>: the version it was on, the version it is
+/// going to, how often it tried, and the version before. Only version names and a date; nothing in
+/// it is sent anywhere. The next start reads it to tell an update that did not install from a new
+/// version that did not start properly, says so in the window, and offers Try again or Go back.
+/// Try again downloads the same version again. Go back asks GitHub's release list for the earlier
+/// version's file, the one extra request this makes, and installs it the same way. A version that
+/// has been gone back from is not offered again by the next check.</para>
 /// <para><strong>Turning it off.</strong> <c>"checkForUpdates": false</c> in
 /// <c>%APPDATA%\Modbot\settings.json</c> stops the client asking the feed at all. A copy run from
 /// source or from a plain folder is not an installed copy and never checks.</para>
@@ -57,14 +67,22 @@ internal sealed class Updates
     /// <summary>The build property the release workflow sets; see Modbot.Companion.App.csproj.</summary>
     private const string FeedMetadataKey = "ModbotUpdateFeed";
 
+    /// <summary>
+    /// Where Go back looks for the earlier version's file when the update feed is not itself a
+    /// GitHub repository, which is the case for Modbot Cloud's feed: GitHub keeps every release.
+    /// </summary>
+    private const string ReleasesRepository = "https://github.com/Modbot/Modbot";
+
     private readonly CompanionAppState _state;
+    private readonly UpdateRecordFile _file;
     private readonly DispatcherTimer _timer = new() { Interval = FirstCheckAfter };
     private readonly UpdateManager? _manager;
     private bool _checking;
 
-    public Updates(CompanionAppState state)
+    public Updates(CompanionAppState state, UpdateRecordFile file)
     {
         _state = state;
+        _file = file;
         _manager = CreateManager();
     }
 
@@ -152,25 +170,176 @@ internal sealed class Updates
     }
 
     /// <summary>
-    /// Installs an update that was downloaded on an earlier run, and reopens the client. Called
-    /// once this copy owns the single-instance mutex and before the window exists, so nothing is
-    /// being recorded yet and the restart costs nothing. Returns at once when there is nothing
-    /// waiting; does not return when there is.
+    /// Reads the update record and installs what it and the downloaded files call for, then reopens
+    /// the client. Called once this copy owns the single-instance mutex and before the window
+    /// exists, so nothing is being recorded yet and the restart costs nothing. Returns what the
+    /// record said when nothing is installed; does not return when something is.
     /// </summary>
-    public static void InstallDownloadedUpdate(string[] args)
+    /// <remarks>
+    /// An update that was downloaded is installed once: the record is written before the install
+    /// starts, so a copy that comes back still on the old version sees that it was tried and does
+    /// not try it again by itself. Try again and Go back start a new try.
+    /// </remarks>
+    public static UpdateVerdict InstallDownloadedUpdate(string[] args, UpdateRecordFile file, IModbotClock clock)
     {
         var manager = CreateManager();
-        if (manager is null || !manager.IsInstalled || manager.UpdatePendingRestart is not { } ready)
-            return;
+        if (manager is null || !manager.IsInstalled || manager.CurrentVersion is not { } current)
+            return UpdateVerdict.Nothing;
 
-        Log.Information(
-            "Installing Modbot {Version}, downloaded earlier, before starting. The companion reopens when it is done",
-            ready.Version);
-        CompanionLog.Stop();
+        var running = current.ToString();
+        var record = file.Read();
+        var pending = manager.UpdatePendingRestart;
 
-        // Exits this process, swaps the files, and starts the new version with the same
-        // arguments -- so a pairing link that started this copy still arrives.
-        manager.ApplyUpdatesAndRestart(ready, args);
+        var verdict = UpdateDecision.Decide(record, running, pending?.Version.ToString(), clock.UtcNow);
+        if (verdict.Write is { } write)
+        {
+            file.Write(write);
+            record = write;
+        }
+
+        if (verdict.Trouble is { } trouble)
+            Log.Warning("{Line}", trouble.Line);
+
+        if (verdict.SafeStart)
+            Log.Warning("Modbot {Version} did not start properly twice in a row; opening only the window this time", running);
+
+        switch (verdict.Install)
+        {
+            case UpdateInstall.Pending when pending is not null:
+                file.Write(UpdateRecords.Installing(record, running, pending.Version.ToString(), back: false));
+                Log.Information(
+                    "Installing Modbot {Version}, downloaded earlier, before starting. The companion reopens when it is done",
+                    pending.Version);
+                CompanionLog.Stop();
+
+                // Exits this process, swaps the files, and starts the new version with the same
+                // arguments -- so a pairing link that started this copy still arrives.
+                manager.ApplyUpdatesAndRestart(pending, args);
+                break;
+
+            case UpdateInstall.GoBack when record is not null:
+                file.Write(UpdateRecords.Installing(record, running, record.To, back: true));
+                if (manager.Locator.GetLatestLocalFullPackage() is { } older
+                    && UpdateVersion.Same(older.Version.ToString(), record.To))
+                {
+                    Log.Information(
+                        "Going back from Modbot {Running} to {Version}. The companion reopens when it is done", running, record.To);
+                    CompanionLog.Stop();
+                    manager.ApplyUpdatesAndRestart(older, args);
+                    break;
+                }
+
+                // Counted as tried, so the next start says it failed instead of trying forever.
+                Log.Warning("Modbot {Version} was downloaded to go back to, but its file is not there", record.To);
+                return verdict with
+                {
+                    Trouble = new UpdateTrouble(UpdateTroubleKind.GoBackFailed, record.To, running),
+                    Install = UpdateInstall.None,
+                };
+        }
+
+        return verdict;
+    }
+
+    /// <summary>
+    /// Downloads the update that did not install again, from nothing, and records that it was asked
+    /// for. True when the next start will install it: the host restarts the client to do that.
+    /// </summary>
+    public async Task<bool> TryAgainAsync()
+    {
+        if (_manager is null || !_manager.IsInstalled || _manager.CurrentVersion is not { } current || _checking)
+            return false;
+
+        _checking = true;
+        try
+        {
+            var update = await _manager.CheckForUpdatesAsync();
+            if (update is null)
+            {
+                Log.Warning("Try again: the feed lists nothing newer than {Version}", current);
+                return false;
+            }
+
+            // The file that came down last time may be the broken part, so it goes first.
+            if (_manager.Locator.PackagesDir is { Length: > 0 } packages)
+            {
+                var package = Path.Combine(packages, update.TargetFullRelease.FileName);
+                if (File.Exists(package))
+                    File.Delete(package);
+            }
+
+            var version = update.TargetFullRelease.Version.ToString();
+            await _manager.DownloadUpdatesAsync(update);
+
+            _file.Write(UpdateRecords.Asked(_file.Read(), current.ToString(), version, back: false));
+            Log.Information("Try again: Modbot {Version} is downloaded again and will be installed when the client restarts", version);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Try again could not download the update");
+            return false;
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
+
+    /// <summary>
+    /// Downloads an earlier version's whole file from GitHub and records that the moderator asked to
+    /// go back to it. True when the next start will install it: the host restarts the client to do that.
+    /// </summary>
+    /// <param name="version">The version to go back to.</param>
+    public async Task<bool> GoBackAsync(string version)
+    {
+        if (_manager is null || !_manager.IsInstalled || _manager.CurrentVersion is not { } current || _checking)
+            return false;
+
+        _checking = true;
+        try
+        {
+            var running = current.ToString();
+
+            // The channel the install came with, so a preview goes back to a preview and the
+            // normal client to a normal release. GitHub lists every release; Cloud's feed lists one.
+            var channel = _manager.Channel;
+            var repository = Uri.TryCreate(Feed, UriKind.Absolute, out var uri)
+                             && uri.Host.EndsWith("github.com", StringComparison.OrdinalIgnoreCase)
+                ? Feed
+                : ReleasesRepository;
+            var source = new GithubSource(
+                repository,
+                accessToken: null,
+                prerelease: channel?.Contains("preview", StringComparison.OrdinalIgnoreCase) == true);
+
+            var feed = await source.GetReleaseFeed(_manager.Log, _manager.AppId, channel, null, null);
+            var files = feed.Assets.Select(a => new ReleaseFile(a.Version.ToString(), a.Type == VelopackAssetType.Full)).ToList();
+
+            if (GoBack.Choose(files, version, running) is not { } choice)
+            {
+                Log.Warning("Go back: GitHub lists no whole file for Modbot {Version}", version);
+                return false;
+            }
+
+            var asset = feed.Assets.First(a => a.Type == VelopackAssetType.Full
+                                               && UpdateVersion.Same(a.Version.ToString(), choice.File.Version));
+
+            await _manager.DownloadUpdatesAsync(new UpdateInfo(asset, choice.IsDowngrade));
+
+            _file.Write(UpdateRecords.Asked(_file.Read(), running, choice.File.Version, back: true));
+            Log.Information("Go back: Modbot {Version} is downloaded and will be installed when the client restarts", choice.File.Version);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Go back could not download Modbot {Version}", version);
+            return false;
+        }
+        finally
+        {
+            _checking = false;
+        }
     }
 
     /// <summary>Starts checking: once shortly after launch, then every 15 minutes.</summary>
@@ -233,6 +402,16 @@ internal sealed class Updates
             var version = update.TargetFullRelease.Version.ToString();
             if (string.Equals(_state.UpdateReady, version, StringComparison.Ordinal))
                 return UpdateCheckOutcome.Downloaded;
+
+            // A version the moderator went back from, or one that just failed to install, waits for
+            // them: Try again is the button for the second, and a check must not install either by itself.
+            if (UpdateVersion.Same(_file.Read()?.Skip, version)
+                || (_state.UpdateTrouble is { Kind: UpdateTroubleKind.InstallFailed } failed
+                    && UpdateVersion.Same(failed.Version, version)))
+            {
+                Log.Debug("Modbot {Version} is available but was set aside, so it is not downloaded", version);
+                return UpdateCheckOutcome.UpToDate;
+            }
 
             Log.Information("Modbot {Version} is available; downloading it in the background", version);
             _state.UpdateFound = version;

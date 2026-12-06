@@ -1964,6 +1964,19 @@ public sealed record MainWindowActions(
         () => Task.FromResult(UpdateCheckOutcome.CannotCheck);
 
     /// <summary>
+    /// The sidebar's Try again: downloads the update that did not install once more and restarts to
+    /// install it, or, after a go-back that failed, goes back again. True once the restart is on its
+    /// way; false when nothing could be started, in which case nothing has been stopped.
+    /// </summary>
+    public Func<Task<bool>> TryUpdateAgainAsync { get; init; } = () => Task.FromResult(false);
+
+    /// <summary>
+    /// The sidebar's Go back: downloads the older version the snapshot offers and restarts to
+    /// install it. True once the restart is on its way; false when nothing could be started.
+    /// </summary>
+    public Func<Task<bool>> GoBackAsync { get; init; } = () => Task.FromResult(false);
+
+    /// <summary>
     /// The Overlay page's Desktop card changed: the whole record as the controls now
     /// read. Added the same way.
     /// </summary>
