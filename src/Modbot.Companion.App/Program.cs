@@ -382,6 +382,8 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// </summary>
     private ClipLinks? _clipLinks;
     private ClipSender? _clipSender;
+    private ClipTest? _clipTest;
+    private readonly CancellationTokenSource _clipTestStop = new();
     private HttpClient? _uploadHttp;
 
     private readonly DispatcherTimer _clipLinkLoop = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -694,6 +696,15 @@ internal sealed partial class CompanionHost : IOverlayListener
             note: text => _journal?.RecordNote("this PC", text),
             folder: Path.Combine(_directory, "clips", "sending"));
         _clipLinks.ClipRequested += (pairing, request) => _ = _clipSender.Ask(pairing, request);
+
+        // The test clip behind "Clips ready": records a few seconds, cuts them and plays them back.
+        // It runs from ApplyClips once the recorder keeps, and tells the server through the settings.
+        _clipTest = new ClipTest(
+            new RecorderClipSource(() => _recorder),
+            new WindowsClipCutter(),
+            new WindowsClipPlayback(),
+            _clock,
+            Path.Combine(_directory, "clips", "testing"));
         _clipLinkLoop.Tick += async (_, _) =>
             await CrashGuard.RunAsync("keeping the clip link", () => _clipLinks.PumpAsync());
         _clipLinkLoop.Start();
@@ -1198,8 +1209,13 @@ internal sealed partial class CompanionHost : IOverlayListener
             _recorder?.LastProblem ?? _clipsProblem,
             ScreenRecording.Supported);
 
+        var keeping = ClipRecordingRule.IsKeeping(wanted);
+        if (_clipTest is not null)
+            _ = CrashGuard.RunAsync("testing a clip", () => _clipTest.RunIfDueAsync(keeping, _clipTestStop.Token));
+
         _clipSettingsFeed.Set(new ClipSettingsReport(
-            settings.On, ClipRecordingRule.IsKeeping(wanted), settings.Minutes, settings.SendForActions, settings.DiscordSound));
+            settings.On, keeping, settings.Minutes, settings.SendForActions, settings.DiscordSound,
+            _clipTest?.Passed == true));
 
         // Each live paired server gets its own link the whole time the companion runs, panel or no
         // panel, so the server sees it as open. A clip request on it is acted on only while the
@@ -4476,6 +4492,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _overlayLoop.Stop();
         _clipLinkLoop.Stop();
         _clipLinks?.Dispose();
+        _clipTestStop.Cancel();
         _clipSender?.Dispose();
         _uploadHttp?.Dispose();
         StopInputLoop();
