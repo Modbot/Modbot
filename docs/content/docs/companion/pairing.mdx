@@ -76,7 +76,7 @@ that carries exactly the same thing:
 
 1. On the pairing page, press **Copy pairing token**. The button changes to **Copied**.
 2. In the client, on the **Servers** page, paste it into the box that says **Paste the pairing token here**.
-3. Press **Use pairing token**, beside the box.
+3. Press **Pair**, beside the box.
 
 The token is the same one the link carries. It is still single-use and still expires after five
 minutes.
@@ -101,10 +101,11 @@ Pairing the same server again replaces the old pairing instead of adding a secon
 
 ## The server card
 
-Each paired server has a card on the **Servers** page. Its title is the server's address, and the
-line under it shows the full address and the group the server manages.
+Each paired server has a card on the **Servers** page. Its first line has the group's name, a label,
+**Pause reporting** and **Unpair**; the line under it shows the server's address and the group's id.
+When the label cannot say it all, for example while events wait to be sent, a sentence goes below.
 
-The label in the corner says how it is going:
+The label says how it is going:
 
 | Label | Meaning |
 |---|---|
@@ -171,7 +172,7 @@ Nothing else goes with it.
 |---|---|---|
 | *This pairing link has expired or was already used.* | The code was used, is older than five minutes, or never existed, or the account that made it can no longer pair (disabled, deleted, or without **Pair a companion**). | Open the pairing page again and use the new link. |
 | *That is not a Modbot pairing token.* | Something other than the token was pasted. | Press **Copy pairing token** again and paste all of it. |
-| *Paste the pairing token from your group's Modbot pairing page.* | **Use pairing token** was pressed with the box empty. | Paste the token first. |
+| *Paste the pairing token from your group's Modbot pairing page.* | **Pair** was pressed with the box empty. | Paste the token first. |
 | *This pairing token points at …, which is not a secure (https) address.* | The link names a server that is not on HTTPS. | Ask your group's operator. The client only pairs over HTTPS. |
 | *… did not answer like a Modbot server.* | The address is not a Modbot server, or something in front of it answered instead. | Open the pairing page at the address you normally use for Modbot, and try again. |
 | *This client speaks API … and … speaks ….* | The client and the server have no protocol version in common. The message ends with who needs to update. | Update the client, or ask the operator to update Modbot. |

@@ -388,10 +388,6 @@ The **Pop-ups** button at the top of the **Overlay** page goes there.
 While the **Overlay** page is open, the sidebar lists its three cards under **Overlay**; click one to
 scroll to it.
 
-The **SteamVR** page shows how the headset overlay and the headset pop-ups stand with SteamVR,
-on its **Panel** and **Pop-ups** cards. While the headset overlay is off, the **Panel** card's
-header has its **On** switch.
-
 ## Shared card [#overlay-card]
 
 The headset and the desktop share one set of settings, on the **Shared** card of the **Overlay**
@@ -422,8 +418,9 @@ On the **Overlay** page, the headset overlay's **On** switch is at the top of th
 **Button place**, **Shortcut**, **Direction** and **Hold time** under it, under **Button**. Under **Placement**
 on the same card are **Fixed to**, **Offset** (how far the panel sits from what it is fixed to,
 read only), **Width**, **Curve**,
-[**Bring to me**](/companion/overlay#bring-to-me), **Push speed** and **Grip sensitivity**. The panel's status
-is on the **SteamVR** page, in the **Panel** card.
+[**Bring to me**](/companion/overlay#bring-to-me), **Push speed** and **Grip sensitivity**. The label at the
+top of the card says how the panel stands with SteamVR. While the panel is on and not attached, the card also
+says why and has **Look for SteamVR now**.
 
 Where the main headset panel sits, set on the **Overlay** page or by [holding it](/companion/overlay#holding-it)
 with a controller, and saved as the `overlay` object in `settings.json`:
@@ -484,8 +481,8 @@ click goes through the pop-up, its buttons included. The bar answers either way.
 
 On the [**Pop-ups** card](#pop-ups-card), **Headset** is its switch, with **Across**,
 **Down**, **Distance** (how far ahead of you it floats), **Width** and **Bring to me** under it. The
-card's header says where they stand; the rest of their status is on the **SteamVR** page, in its
-**Pop-ups** card. This
+card's header says where they stand, and if their panel could not start, the card says why under the
+switch. This
 **Bring to me** undoes where you moved the pop-ups with these and with a controller. It does
 not move the main panel. Which spot the pop-ups sit on and
 how long each one stays are at the top of the same card; how solid they are comes from the
@@ -738,9 +735,6 @@ The page has:
 
 - **Show overlay window** opens a window showing the overlay's last drawn frame: the same
   picture SteamVR is handed, so you can see the panel without a headset.
-- **Panel** has the headset panel's **Picture** resolution and, while the headset overlay is on,
-  **Frames drawn**, **Last drawn**, **List updated** (how old the list of people is), **Reading from** (the group's name, or its id until a name is known)
-  and, when one is pinned, **Pinned sample**.
 - **Sample screens** pin a made-up screen into the overlay: **idle**, **roster**, **flagged
   join** or **problem**. **Live** lets the real screen back. Samples are built from constants in
   the client; nothing is fetched or sent for them.

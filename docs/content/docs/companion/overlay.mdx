@@ -28,9 +28,9 @@ not want it, [turn it off](#turning-it-off).
 Without SteamVR, or without a headset, the client simply runs without an overlay and keeps
 reporting presence as normal. The overlay never stops the rest of the client from working: if it
 cannot start, the client carries on without it. A panel that fails to start (for example because
-the graphics card is out of memory) shows **Could not start** on the **SteamVR** page with a short
-reason, and the client tries it again once a minute, up to five times in all. Switching the panel
-off and on again, or restarting Modbot, starts the count again.
+the graphics card is out of memory) shows **Could not start** on the **Overlay** page's **Headset**
+card with a short reason, and the client tries it again once a minute, up to five times in all.
+Switching the panel off and on again, or restarting Modbot, starts the count again.
 
 On a PC with more than one graphics card, the panel is drawn on the card SteamVR says the headset
 is on, and only that card: if it cannot make room for the panel, the panel shows **Could not
@@ -38,21 +38,22 @@ start** rather than being drawn on a card the headset cannot show. Without Steam
 mode preview), it uses the real graphics card with the most memory of its own, skipping
 screen-sharing programs' and Windows' stand-in adapters.
 
-The client window's **SteamVR** page has two cards. **Panel** shows where the overlay stands:
-attached, not running, not installed, refused (with the runtime's reason) or could not start (with
-the reason), and when it attached, what screen it is showing, how many people are on it, and the
-alert or problem when there is one. While it is attached, the page shows only the **Attached** pill
-for that state; the sentence saying what it is attached to is the **Status** line on the **Panel**
-card of the [Debug page](/companion/settings#debug-mode). **Pop-ups** shows where the
-[headset pop-ups](/companion/settings#headset-pop-ups) stand and, while they are attached, when
-they attached, how many frames they have drawn and how many pop-ups are up.
+The label at the top of the **Headset** card on the **Overlay** page shows where the overlay
+stands: **Off**, **Attached**, **Not running**, **No SteamVR**, **Refused** or **Could not start**.
+While the panel is on and not attached, the card also says why and has **Look for SteamVR now**,
+which attaches without waiting for the next ten-second look. A problem is on the card too, when
+there is one. Where the [headset pop-ups](/companion/settings#headset-pop-ups) stand is on the
+[**Pop-ups** card](/companion/settings#pop-ups-card) of the **Alerts** page.
+
+The client writes each headset panel's numbers to its [log](/companion/settings#client-log-level)
+when the panel attaches, when it lets go and every five minutes or so in between: since when it has
+been attached and the frames drawn, with the screen and the number of people for the main panel,
+and the number of pop-ups up for the pop-ups.
 
 How far the panel is offset from where it is fixed is on the **Overlay** page, under
-**Placement** on the **Headset** card. The picture's resolution, the panel's frames drawn and the
-rest of its numbers are on the [Debug page](/companion/settings#debug-mode). To see the
-panel's picture on your desktop without a headset, tick **Debug page** in the **General** card
-on the **Settings** page, then press **Show overlay window** on the
-[Debug page](/companion/settings#debug-mode).
+**Placement** on the **Headset** card. To see the panel's picture on your desktop without a
+headset, tick **Debug page** in the **General** card on the **Settings** page, then press
+**Show overlay window** on the [Debug page](/companion/settings#debug-mode).
 
 ### WiVRn and Monado
 
@@ -60,19 +61,19 @@ On Linux with WiVRn or Monado, the companion draws the same panel through OpenXR
 SteamVR. It needs the OpenXR loader (`libopenxr_loader.so.1`) and Vulkan, both of which a machine
 running WiVRn or Monado already has; there is nothing to install. xrizer alone is not enough,
 because it runs OpenVR games only and turns overlay programs away, so the companion goes to the
-OpenXR runtime itself. When the panel is up, the **SteamVR** page shows the **Attached** pill, and
-the **Status** line on the [Debug page](/companion/settings#debug-mode)'s **Panel** card reads
-**Attached to WiVRn.** (or the name of the runtime it found).
+OpenXR runtime itself. When the panel is up, the **Headset** card on the **Overlay** page shows the
+**Attached** label, and the client's log says **Attached to WiVRn.** (or the name of the runtime it
+found).
 
 ## Turning it off
 
 The **Overlay** page has the overlay's **On** switch at the top of its **Headset** card. Turn it off and the main panel
-stops: nothing is drawn, your controllers are not read, and SteamVR is let go. The sidebar reads
-**off** beside **SteamVR**.
+stops: nothing is drawn, your controllers are not read, and SteamVR is let go. The label at the top
+of the card reads **Off**.
 
 The placement settings stay on the **Overlay** page, so you can arrange where the panel will sit before you
-turn it on. What goes away is only what has nothing to report while it is off, on the **SteamVR** page's
-**Panel** card: its lines and **Look for SteamVR now**. That card's header then has the same **On** switch.
+turn it on. What goes away is only what has nothing to report while it is off: the reason or problem
+on the **Headset** card, and **Look for SteamVR now**.
 
 There are four panels and each has its own switch: this one, the
 [notification overlay](/companion/settings#headset-pop-ups), the
