@@ -36,6 +36,9 @@ public static class FindHandler
 
     public const int MaxLimit = 25;
 
+    /// <summary>The most characters of the typed text that are searched; the rest is cut off.</summary>
+    public const int MaxQueryLength = 100;
+
     public static async Task<IResult> FindAsync(
         int apiVersion,
         string? q,
@@ -52,7 +55,7 @@ public static class FindHandler
         if (!authentication.Succeeded)
             return authentication.Failure!;
 
-        var term = string.IsNullOrWhiteSpace(q) ? null : q.Trim();
+        var term = string.IsNullOrWhiteSpace(q) ? null : Cut(q.Trim());
         if (term is null || !ModbotAuth.Allows(authentication.OwnerPermissions, ModbotPermissions.ViewMembers))
             return Results.Ok(new FindResultsDto([]));
 
@@ -63,5 +66,16 @@ public static class FindHandler
 
         return Results.Ok(new FindResultsDto(
             found.Select(p => new FoundPersonDto(p.UserId, p.DisplayName)).ToList()));
+    }
+
+    /// <summary>Text longer than the most searched is cut, not refused, and never in the middle of a character.</summary>
+    internal static string Cut(string text)
+    {
+        if (text.Length <= MaxQueryLength)
+            return text;
+
+        var length = char.IsHighSurrogate(text[MaxQueryLength - 1]) ? MaxQueryLength - 1 : MaxQueryLength;
+
+        return text[..length];
     }
 }

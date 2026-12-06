@@ -117,4 +117,31 @@ public class CompanionFindTests(PostgresFixture db)
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await FindAsync(host, null, "fox")).StatusCode);
     }
+
+    [Fact]
+    public async Task TextLongerThanAHundredCharacters_IsCutNotRefused()
+    {
+        await using var host = await StartAsync();
+        var owner = await host.CreateOwnerAsync(ModbotPermissions.PairCompanion | ModbotPermissions.ViewMembers, Ct);
+        var (token, _) = await host.PairDeviceToAsync(owner.Id, Ct);
+
+        var name = new string('a', 100);
+
+        await using (var context = db.NewContext())
+        {
+            context.VRChatUsers.Add(new VRChatUser
+            {
+                UserId = "usr_long",
+                DisplayName = name,
+                RawProfile = "{}",
+                FirstSeenAt = Noon.AddDays(-1),
+                LastSeenAt = Noon,
+            });
+            await context.SaveChangesAsync(Ct);
+        }
+
+        var ids = await IdsAsync(await FindAsync(host, token, name + new string('b', 50)));
+
+        Assert.Equal(["usr_long"], ids);
+    }
 }
