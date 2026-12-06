@@ -85,10 +85,52 @@ internal static class Drawing
         }
     }
 
+    /// <summary>How dark a page goes behind a window that holds it up.</summary>
+    private static readonly IBrush Dim = new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0));
+
+    /// <summary>
+    /// Draws a window the page opens over the page it opens from, then closes both: the page, a dim layer when the window is
+    /// <paramref name="modal"/>, and the window's own picture where it opened. The offscreen platform places a window that
+    /// centres on its owner as the screen would, so there is no offset of our own. No title bar is drawn.
+    /// </summary>
+    public static RenderTargetBitmap Over(Window page, Window window, bool modal)
+    {
+        try
+        {
+            window.Show(page);
+            Dispatcher.UIThread.RunJobs();
+            using var under = page.CaptureRenderedFrame() ?? throw new InvalidOperationException("The page drew no picture.");
+            using var over = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("The window over the page drew no picture.");
+
+            var size = under.PixelSize;
+            var at = window.Position - page.Position;
+            var top = Whole(over);
+            var canvas = new Canvas { Children = { Whole(under) } };
+
+            if (modal)
+                canvas.Children.Add(new Border { Width = size.Width, Height = size.Height, Background = Dim });
+
+            Canvas.SetLeft(top, at.X);
+            Canvas.SetTop(top, at.Y);
+            canvas.Children.Add(top);
+
+            return Draw(canvas, size.Width, size.Height);
+        }
+        finally
+        {
+            window.Close();
+            page.Close();
+        }
+    }
+
+    /// <summary>A picture at its own size, for a canvas.</summary>
+    private static Image Whole(Bitmap source)
+        => new() { Source = source, Width = source.PixelSize.Width, Height = source.PixelSize.Height, Stretch = Stretch.None };
+
     /// <summary>The rectangle of <paramref name="source"/>, as a picture of its own.</summary>
     private static RenderTargetBitmap Cut(Bitmap source, int left, int top, int width, int height)
     {
-        var picture = new Image { Source = source, Width = source.PixelSize.Width, Height = source.PixelSize.Height, Stretch = Stretch.None };
+        var picture = Whole(source);
 
         Canvas.SetLeft(picture, -left);
         Canvas.SetTop(picture, -top);

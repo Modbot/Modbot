@@ -14,7 +14,8 @@ namespace Modbot.Companion.App;
 /// </remarks>
 internal sealed class QuitWindow : Window
 {
-    private QuitWindow()
+    /// <summary>Internal so the UI board can draw it; the app asks through <see cref="AskAsync"/>.</summary>
+    internal QuitWindow()
     {
         Title = "Modbot";
         Icon = Brand.Icon();

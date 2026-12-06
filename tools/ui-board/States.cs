@@ -1,0 +1,115 @@
+using System.Text.RegularExpressions;
+
+namespace Modbot.UiBoard;
+
+/// <summary>
+/// One choice of a switch. The first position of a switch is how the base picture is drawn.
+/// <paramref name="Was"/> is the id of the old tile this position takes the place of. A position much
+/// bigger than the rest says <paramref name="Reserve"/> false, so the others do not leave room for it.
+/// </summary>
+internal sealed record Position(string Id, string Name, string? Was = null, bool Reserve = true);
+
+/// <summary>One thing about a row that can be in several states. <paramref name="Group"/> is the part of the page it changes.</summary>
+internal sealed record Switch(string Id, string Name, string Group, IReadOnlyList<Position> Positions);
+
+/// <summary>One position of one switch for one tile. <paramref name="Order"/> is its place among the row's positions.</summary>
+internal sealed record TileState(Tile Tile, Switch Switch, Position Position, int Order)
+{
+    /// <summary>What the change that makes it is registered under (<c>Surfaces*.cs</c>).</summary>
+    public string Key => $"{Tile.Id}/{Switch.Id}/{Position.Id}";
+
+    /// <summary>Its picture's file name, without .png.</summary>
+    public string Id => $"{Tile.Id}~{Switch.Id}~{Position.Id}";
+
+    /// <summary>The switch's first position: the base picture itself, with no change and no picture of its own.</summary>
+    public bool IsBase => Position == Switch.Positions[0];
+}
+
+/// <summary>
+/// The names and order of every row's switches. A row gets its list in <c>Names.cs</c>; what draws each
+/// position other than the first is in <c>Surfaces*.cs</c>, under <see cref="TileState.Key"/>. One
+/// switch is changed at a time: there are no pictures of two together.
+/// </summary>
+internal static class States
+{
+    public static Switch[] Servers { get; } =
+    [
+        new("update", "Update", "Sidebar", [new("ready", "Ready to install"), new("none", "Nothing new")]),
+        new("servers", "Servers", "Servers",
+        [
+            new("three", "Three paired"),
+            new("one", "One paired"),
+            new("none", "None paired", Was: "companion-servers-empty"),
+        ]),
+        new("pairing", "Pairing line", "Pairing",
+        [
+            new("none", "None"),
+            new("working", "Pairing"),
+            new("browser", "Browser is open"),
+        ]),
+        new("window", "Window", "Windows", [new("none", "None"), new("quit", "Quit confirm")]),
+    ];
+
+    /// <summary>Every position of every tile of <paramref name="tab"/>, the first ones too, row by row.</summary>
+    public static IEnumerable<TileState> Of(Tab tab)
+        => from row in tab.Rows
+           from at in (row.Switches ?? []).SelectMany(s => s.Positions.Select(p => (Switch: s, Position: p))).Select((p, order) => (p.Switch, p.Position, order))
+           from tile in row.Tiles
+           select new TileState(tile, at.Switch, at.Position, at.order);
+
+    /// <summary>
+    /// Throws, naming what is wrong, unless the switches in <paramref name="tabs"/> and the registered
+    /// changes (<paramref name="changes"/>, by key) match: every position but a switch's first has a change,
+    /// the first has none, every change has a position, and the ids are unique and safe in a file name.
+    /// </summary>
+    public static void Check(IReadOnlyList<Tab> tabs, IReadOnlyCollection<string> changes)
+    {
+        var rows = tabs.SelectMany(t => t.Rows).ToList();
+
+        Unique(rows.SelectMany(r => r.Tiles).Select(t => t.Id), "The tile id");
+
+        foreach (var row in rows)
+        {
+            var switches = row.Switches ?? [];
+            Unique(switches.Select(s => s.Id), $"In the row '{row.Name}', the switch id");
+
+            foreach (var s in switches)
+                Unique(s.Positions.Select(p => p.Id), $"In the switch '{s.Id}' of the row '{row.Name}', the position id");
+        }
+
+        var declared = new HashSet<string>();
+
+        foreach (var state in tabs.SelectMany(Of))
+        {
+            if (state.IsBase)
+            {
+                if (changes.Contains(state.Key))
+                    throw new InvalidOperationException($"'{state.Key}' is its switch's first position, which is the base picture: it takes no change.");
+
+                continue;
+            }
+
+            declared.Add(state.Key);
+
+            if (!changes.Contains(state.Key))
+                throw new InvalidOperationException($"The position '{state.Key}' is in States.cs but nothing draws it.");
+        }
+
+        if (changes.FirstOrDefault(key => !declared.Contains(key)) is { } stray)
+            throw new InvalidOperationException($"A change is registered for '{stray}', which no row declares.");
+    }
+
+    private static void Unique(IEnumerable<string> ids, string what)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var id in ids)
+        {
+            if (!Regex.IsMatch(id, "^[a-z0-9-]+$"))
+                throw new InvalidOperationException($"{what} '{id}' may hold only a to z, 0 to 9 and '-'.");
+
+            if (!seen.Add(id))
+                throw new InvalidOperationException($"{what} '{id}' is there twice.");
+        }
+    }
+}

@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Avalonia.Media.Imaging;
 
 namespace Modbot.UiBoard;
 
@@ -19,6 +21,15 @@ internal static class Board
     /// <summary>A tile's spot and names on the board, kept so a before picture still has its place once its tile is gone.</summary>
     internal sealed record Place(string Tab, Panel Panel, int Percent, string Row, string Name, Side Side, string Colours);
 
+    /// <summary>Which switch position a state picture shows, kept with it so it has its names without the code that made it.</summary>
+    internal sealed record StateOf(string Switch, string SwitchName, string Position, string PositionName, int Order);
+
+    /// <summary>
+    /// A drawn switch position of <paramref name="Tile"/>. <paramref name="SameAsDefault"/>: it looks like the tile's own
+    /// picture, so it has no file of its own.
+    /// </summary>
+    private sealed record DrawnState(string Tile, Drawn Picture, StateOf State, bool SameAsDefault);
+
     private sealed record Manifest(Dictionary<string, Drawn> Tiles);
 
     /// <summary>A file in the board folder while a draw is under way: left behind, the pictures and the manifest may not match.</summary>
@@ -30,7 +41,8 @@ internal static class Board
             ?? throw new JsonException("The manifest names no tiles.");
 
     /// <summary>
-    /// Draws every tile. A tile that fails shows why on the board instead of a picture; the rest still draw. Returns how many failed.
+    /// Draws every tile and writes the page, then draws every switch position, naming each tab's in the manifest as they are
+    /// done. A picture that fails shows why instead; the rest still draw. Returns how many failed.
     /// With <paramref name="saveBefore"/> the pictures just drawn then become the before pictures; when they cannot, it says why
     /// and returns at least 1.
     /// </summary>
@@ -41,40 +53,43 @@ internal static class Board
 
         var draws = Surfaces.All();
         var drawn = new Dictionary<string, Drawn>();
-        var failed = 0;
+        var states = new Dictionary<string, DrawnState>();
         var unfinished = Path.Combine(folder, Unfinished);
+        var clock = Stopwatch.StartNew();
 
         File.WriteAllText(unfinished, "");
 
         foreach (var tile in Names.Tiles)
+            drawn[tile.Id] = DrawPicture(folder, tile.Id, tile.Id, draws.Tiles[tile.Id], sameAs: null);
+
+        // The board is usable from here; the switch positions come after.
+        var version = WritePage(folder, drawn, states);
+        var firstPass = clock.Elapsed;
+        Console.WriteLine($"Pass 1: {drawn.Count} pictures in {firstPass.TotalSeconds:0.0} s");
+
+        foreach (var tab in Names.Tabs)
         {
-            var path = Path.Combine(folder, tile.Id + ".png");
+            var positions = States.Of(tab).Where(s => !s.IsBase).ToList();
 
-            try
+            if (positions.Count == 0)
+                continue;
+
+            foreach (var state in positions)
             {
-                using var picture = draws[tile.Id]();
-                using var bytes = new MemoryStream();
-                picture.Save(bytes);
-                var data = bytes.ToArray();
+                var own = drawn[state.Tile.Id].Hash;
+                var picture = DrawPicture(folder, state.Id, state.Tile.Id, draws.States[state.Key], sameAs: own);
+                var names = new StateOf(state.Switch.Id, state.Switch.Name, state.Position.Id, state.Position.Name, state.Order);
 
-                // Written only when it changed, so a file watcher or a browser sees nothing for an unchanged picture.
-                if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(data))
-                    File.WriteAllBytes(path, data);
-
-                Layouts.Write(folder, tile.Id, Surfaces.PageCards.GetValueOrDefault(tile.Id));
-
-                drawn[tile.Id] = new Drawn(picture.PixelSize.Width, picture.PixelSize.Height, Convert.ToHexString(SHA256.HashData(data))[..12], null);
-                Console.WriteLine($"  {tile.Id}.png {picture.PixelSize.Width}x{picture.PixelSize.Height}");
+                states[state.Id] = new DrawnState(state.Tile.Id, picture, names, picture.Hash == own);
             }
-            catch (Exception ex)
-            {
-                failed++;
-                drawn[tile.Id] = new Drawn(0, 0, "error-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ex.Message)))[..8], ex.GetType().Name + ": " + ex.Message);
-                Console.Error.WriteLine($"  {tile.Id} failed: {ex.GetType().Name}: {ex.Message}");
-            }
+
+            version = WritePage(folder, drawn, states);
         }
 
-        var version = WritePage(folder, drawn);
+        Console.WriteLine($"Pass 2: {states.Count} states in {(clock.Elapsed - firstPass).TotalSeconds:0.0} s; total {clock.Elapsed.TotalSeconds:0.0} s");
+        CheckNothingLeftBehind(draws, drawn);
+
+        var failed = drawn.Values.Count(d => d.Error is not null) + states.Values.Count(s => s.Picture.Error is not null);
         var notSaved = false;
 
         File.Delete(unfinished);
@@ -85,7 +100,7 @@ internal static class Board
             try
             {
                 Before.Save(folder);
-                version = WritePage(folder, drawn);
+                version = WritePage(folder, drawn, states);
             }
             catch (Exception ex)
             {
@@ -94,12 +109,85 @@ internal static class Board
             }
         }
 
-        Console.WriteLine($"Board {version}: {drawn.Count - failed} of {drawn.Count} pictures drawn into {folder}");
+        Console.WriteLine($"Board {version}: {drawn.Values.Count(d => d.Error is null)} of {drawn.Count} pictures and {states.Values.Count(s => s.Picture.Error is null)} of {states.Count} states drawn into {folder}");
         return notSaved ? Math.Max(failed, 1) : failed;
     }
 
+    /// <summary>
+    /// Draws <paramref name="id"/>.png and its layout file with <paramref name="draw"/>, a draw of the tile
+    /// <paramref name="tile"/>. A picture whose hash is <paramref name="sameAs"/> is not stored: the tile's own stands for it.
+    /// </summary>
+    private static Drawn DrawPicture(string folder, string id, string tile, Func<RenderTargetBitmap> draw, string? sameAs)
+    {
+        var path = Path.Combine(folder, id + ".png");
+        var clock = Stopwatch.StartNew();
+
+        try
+        {
+            // A draw that records no cards must not take those of the tile's draw before it.
+            Surfaces.PageCards.Remove(tile);
+
+            using var picture = draw();
+            using var bytes = new MemoryStream();
+            picture.Save(bytes);
+            var data = bytes.ToArray();
+            var hash = Convert.ToHexString(SHA256.HashData(data))[..12];
+            var size = picture.PixelSize;
+
+            if (hash == sameAs)
+            {
+                File.Delete(path);
+                Layouts.Write(folder, id, null);
+                Console.WriteLine($"  {id}: no visible change ({clock.ElapsedMilliseconds} ms)");
+            }
+            else
+            {
+                // Written only when it changed, so a file watcher or a browser sees nothing for an unchanged picture.
+                if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(data))
+                    File.WriteAllBytes(path, data);
+
+                Layouts.Write(folder, id, Surfaces.PageCards.GetValueOrDefault(tile));
+                Console.WriteLine($"  {id}.png {size.Width}x{size.Height} ({clock.ElapsedMilliseconds} ms)");
+            }
+
+            return new Drawn(size.Width, size.Height, hash, null);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"  {id} failed: {ex.GetType().Name}: {ex.Message}");
+            return new Drawn(0, 0, "error-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ex.Message)))[..8], ex.GetType().Name + ": " + ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// The draws share colours and fonts, so a switch position that changed one of those would change later pictures. The
+    /// first tile that has switches is drawn again after them all, and a different picture is warned about.
+    /// </summary>
+    private static void CheckNothingLeftBehind(Draws draws, Dictionary<string, Drawn> drawn)
+    {
+        if (Names.Tabs.SelectMany(States.Of).FirstOrDefault()?.Tile.Id is not { } tile || drawn[tile].Error is not null)
+            return;
+
+        try
+        {
+            using var picture = draws.Tiles[tile]();
+            using var bytes = new MemoryStream();
+            picture.Save(bytes);
+            var hash = Convert.ToHexString(SHA256.HashData(bytes.ToArray()))[..12];
+
+            if (hash == drawn[tile].Hash)
+                Console.WriteLine($"{tile} drawn again after the states: same picture ({hash})");
+            else
+                Console.Error.WriteLine($"Warning: {tile} drawn again after the states differs ({drawn[tile].Hash}, then {hash}): a state left something behind.");
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Warning: {tile} could not be drawn again after the states: {ex.Message}");
+        }
+    }
+
     /// <summary>Writes <c>board.html</c>, then <c>manifest.json</c>, and returns the version both carry.</summary>
-    private static string WritePage(string folder, Dictionary<string, Drawn> drawn)
+    private static string WritePage(string folder, Dictionary<string, Drawn> drawn, Dictionary<string, DrawnState> states)
     {
         // The page is part of the version, so a change to a tab, a size or the page's own script shows too.
         var body = Body(folder, drawn);
@@ -115,6 +203,16 @@ internal static class Board
         {
             version,
             tiles = drawn.ToDictionary(p => p.Key, p => new { p.Value.Width, p.Value.Height, p.Value.Hash, p.Value.Error, At = places[p.Key] }),
+            states = states.ToDictionary(p => p.Key, p => new
+            {
+                p.Value.Picture.Width,
+                p.Value.Picture.Height,
+                p.Value.Picture.Hash,
+                p.Value.Picture.Error,
+                At = places[p.Value.Tile],
+                p.Value.State,
+                p.Value.SameAsDefault,
+            }),
         }));
 
         return version;

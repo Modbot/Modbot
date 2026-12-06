@@ -11,8 +11,11 @@ internal enum Side
 /// <summary>One picture on the board. <paramref name="Id"/> is its file name (without .png); <paramref name="Colours"/> is empty or the colour set it is drawn in.</summary>
 internal sealed record Tile(string Id, string Name, Side Side, string Colours = "");
 
-/// <summary>One surface on the board: its pictures left to right (VR first, then desktop; Modbot colours, then VRChat colours).</summary>
-internal sealed record Row(string Name, IReadOnlyList<Tile> Tiles);
+/// <summary>
+/// One surface on the board: its pictures left to right (VR first, then desktop; Modbot colours, then VRChat colours), and
+/// the switches that put them in other states (<see cref="States"/>).
+/// </summary>
+internal sealed record Row(string Name, IReadOnlyList<Tile> Tiles, IReadOnlyList<Switch>? Switches = null);
 
 /// <summary>What a VR picture is a picture of; <see cref="Sizes"/> turns it into the panel's size in the headset.</summary>
 internal enum Panel
@@ -67,33 +70,33 @@ internal static class Names
     public const string CompanionApp = "Companion app";
 
     /// <summary>A surface drawn in the headset in the two colour sets, so the pair can be compared with the desktop's.</summary>
-    private static Row Vr(string id, string name)
+    private static Row Vr(string id, string name, IReadOnlyList<Switch>? switches = null)
         => new(name,
         [
             new Tile(id + "-vr", name, Side.Vr, ModbotColours),
             new Tile(id + "-vr-vrchat", name, Side.Vr, VRChatColours),
-        ]);
+        ], switches);
 
     /// <summary>A surface that exists in VRChat's window only, drawn in the two colour sets.</summary>
-    private static Row Desktop(string id, string name)
+    private static Row Desktop(string id, string name, IReadOnlyList<Switch>? switches = null)
         => new(name,
         [
             new Tile(id + "-desktop", name, Side.Desktop, ModbotColours),
             new Tile(id + "-desktop-vrchat", name, Side.Desktop, VRChatColours),
-        ]);
+        ], switches);
 
     /// <summary>A surface in the headset and in VRChat's window, each in the two colour sets: the four side by side in one row.</summary>
-    private static Row Both(string id, string name)
+    private static Row Both(string id, string name, IReadOnlyList<Switch>? switches = null)
         => new(name,
         [
             new Tile(id + "-vr", name, Side.Vr, ModbotColours),
             new Tile(id + "-desktop", name, Side.Desktop, ModbotColours),
             new Tile(id + "-vr-vrchat", name, Side.Vr, VRChatColours),
             new Tile(id + "-desktop-vrchat", name, Side.Desktop, VRChatColours),
-        ]);
+        ], switches);
 
-    private static Row One(string id, string name)
-        => new(name, [new Tile(id, name, Side.Companion)]);
+    private static Row One(string id, string name, IReadOnlyList<Switch>? switches = null)
+        => new(name, [new Tile(id, name, Side.Companion)], switches);
 
     /// <summary>The tabs across the top of the board, left to right.</summary>
     public static IReadOnlyList<Tab> Tabs { get; } =
@@ -149,7 +152,7 @@ internal static class Names
         // The companion app's own window: its pages as it opens, with Alerts, Overlay, Settings and Debug as whole pages.
         new Tab(CompanionApp, Panel.Window, 40,
         [
-            One("companion-servers", "Servers"),
+            One("companion-servers", "Servers", States.Servers),
             One("companion-servers-empty", "Servers: none paired"),
             One("companion-audit-log", "Audit Log"),
             One("companion-sidebar-sections", "Sidebar: the open page's sections"),

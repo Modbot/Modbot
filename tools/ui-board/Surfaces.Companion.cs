@@ -36,13 +36,48 @@ internal static partial class Surfaces
     public static Dictionary<string, IReadOnlyList<CardSpot>> PageCards { get; } = [];
 
     /// <summary>
-    /// Adds what draws the companion app's tiles of <see cref="Names"/>: the real main window, shown
+    /// Adds what draws the companion app's tiles of <see cref="Names"/> and their switch positions: the real main window, shown
     /// offscreen on a made-up snapshot with every action doing nothing, and photographed. A page is
     /// the window as it opens (900 by 660); Alerts, Overlay, Settings and Debug show the whole page, with its card marks.
     /// </summary>
-    private static void AddCompanion(Dictionary<string, Func<RenderTargetBitmap>> draws)
+    private static void AddCompanion(Dictionary<string, Func<RenderTargetBitmap>> draws, Dictionary<string, Func<RenderTargetBitmap>> states)
     {
-        draws["companion-servers"] = () => Drawing.OfWindow(MainWindowOn(null));
+        // The tiles with switches: each one's window on a given snapshot, so a position draws the same window on a changed one.
+        var pages = new Dictionary<string, Func<CompanionAppSnapshot, MainWindow>>
+        {
+            ["companion-servers"] = snapshot => MainWindowOn(null, snapshot: snapshot),
+        };
+
+        Func<CompanionAppSnapshot, MainWindow> PageOf(string key) => pages[key[..key.IndexOf('/')]];
+
+        // A position that is its tile's page with the made-up snapshot changed.
+        void State(string key, Func<CompanionAppSnapshot, CompanionAppSnapshot> change)
+        {
+            var page = PageOf(key);
+            states.Add(key, () => Drawing.OfWindow(page(change(MadeUpSnapshot()))));
+        }
+
+        // A position that is a window the page opens, which holds the page up until it is closed.
+        void Opened(string key, Func<Window> open)
+        {
+            var page = PageOf(key);
+            states.Add(key, () => Drawing.Over(page(MadeUpSnapshot()), open(), modal: true));
+        }
+
+        draws["companion-servers"] = () => Drawing.OfWindow(pages["companion-servers"](MadeUpSnapshot()));
+        State("companion-servers/update/none", s => s with { UpdateReady = null, Warnings = [] });
+        State("companion-servers/servers/one", s => s with { Servers = [s.Servers[0]] });
+        State("companion-servers/servers/none", s => s with { Servers = [] });
+        // The app's own words (Program.cs, PairAsync and OpenPairingPageAsync).
+        State("companion-servers/pairing/working", s => s with { LastPairing = new PairingNotice(PairingNoticeKind.Working, "Pairing…") });
+        State("companion-servers/pairing/browser", s => s with
+        {
+            LastPairing = new PairingNotice(
+                PairingNoticeKind.Working,
+                "Your browser is open. Sign in there, press \"Open in Modbot\", and come back here."),
+        });
+        Opened("companion-servers/window/quit", () => new QuitWindow());
+
         draws["companion-servers-empty"] = () => Drawing.OfWindow(MainWindowOn(null, snapshot: MadeUpSnapshot() with { Servers = [] }));
         draws["companion-audit-log"] = () => Drawing.OfWindow(MainWindowOn("Audit Log"));
         // The window as it opens, on a page that lists its sections in the sidebar.
