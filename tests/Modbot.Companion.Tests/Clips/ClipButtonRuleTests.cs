@@ -47,7 +47,20 @@ public class ClipButtonRuleTests
     }
 
     [Theory]
+    [InlineData(ClipRecordingState.RecordingOlderWay)]
+    [InlineData(ClipRecordingState.VRChatMinimised)]
+    public void TheOlderWayAndAMinimisedWindowWithAPictureHeldCanStillBePressed(ClipRecordingState state)
+    {
+        var button = ClipButtonRule.For(Status(state), Now);
+
+        Assert.Equal(ClipButtonState.Ready, button.State);
+        Assert.Equal("Clip", button.Caption);
+        Assert.True(button.CanPress);
+    }
+
+    [Theory]
     [InlineData(ClipRecordingState.Waiting, "Waiting for VRChat")]
+    [InlineData(ClipRecordingState.MinimisedNothingRecordedYet, "VRChat is minimised")]
     [InlineData(ClipRecordingState.NoWindow, "Waiting for VRChat's window")]
     [InlineData(ClipRecordingState.NothingRecordedYet, "Nothing recorded yet")]
     [InlineData(ClipRecordingState.FolderUnusable, "The folder cannot be used")]

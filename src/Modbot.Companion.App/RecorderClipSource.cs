@@ -15,16 +15,15 @@ internal sealed class RecorderClipSource(Func<ScreenRecording?> recorder) : ICli
 {
     public bool IsRecording => recorder() is { IsRecording: true, AnyPictureTaken: true };
 
-    public string? WhyNotRecording => recorder() switch
-    {
-        null => "Clips is not running",
-        { IsRecording: true, AnyPictureTaken: true } => null,
-        { IsRecording: false, LastProblem: not null } => "Clips is not running",
-        { WindowFound: false } => "VRChat's window was not found",
-        { IsRecording: false } => "Clips is not running",
-        { WindowMinimised: true } => "VRChat is minimised",
-        _ => "VRChat's window has not been in front yet, so nothing has been recorded",
-    };
+    public string? WhyNotRecording => ClipWhyNotRecording.For(recorder() is { } current
+        ? new RecorderFacts(
+            current.IsRecording,
+            current.AnyPictureTaken,
+            current.LastProblem is not null,
+            current.WindowFound,
+            current.WindowMinimised,
+            current.PictureSource)
+        : null);
 
     public long BitsPerSecond => ScreenRecording.BitsPerSecond;
 

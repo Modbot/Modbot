@@ -39,6 +39,25 @@ public enum ClipRecordingState
     /// </remarks>
     NothingRecordedYet,
 
+    /// <summary>
+    /// On, VRChat's window is minimised, and pictures of it were taken before. The last picture is
+    /// held, so a clip can still be saved.
+    /// </summary>
+    VRChatMinimised,
+
+    /// <summary>
+    /// On, VRChat's window is minimised, and no picture of it has been taken yet. There is nothing
+    /// to save, so Save a clip cannot be pressed. Its label is the same as
+    /// <see cref="VRChatMinimised"/>.
+    /// </summary>
+    MinimisedNothingRecordedYet,
+
+    /// <summary>
+    /// On, and the pictures are a copy of the screen VRChat is on rather than VRChat's own window,
+    /// because this Windows cannot hand over one window. A clip can be saved.
+    /// </summary>
+    RecordingOlderWay,
+
     /// <summary>On, VRChat is running, and setting the recorder up failed. Said once, in the window.</summary>
     Failed,
 }
@@ -83,6 +102,15 @@ public static class ClipRecordingRule
     /// <see cref="ClipRecordingState.NothingRecordedYet"/>: saving then would write a file with a
     /// black picture in it.
     /// </param>
+    /// <param name="windowMinimised">
+    /// Whether VRChat's window was minimised the last time it was looked at. Null means there is no
+    /// recorder to ask yet. True is one of the two minimised states, told apart by
+    /// <paramref name="pictureTaken"/>.
+    /// </param>
+    /// <param name="pictureSource">
+    /// Where the pictures come from. Null means there is no recorder to ask yet.
+    /// <see cref="ClipPictureSource.DesktopCopy"/> is <see cref="ClipRecordingState.RecordingOlderWay"/>.
+    /// </param>
     public static ClipRecordingState Decide(
         ClipSettings settings,
         LogHealthStatus log,
@@ -90,7 +118,9 @@ public static class ClipRecordingRule
         bool supported,
         bool failed = false,
         bool? windowFound = null,
-        bool? pictureTaken = null)
+        bool? pictureTaken = null,
+        bool? windowMinimised = null,
+        ClipPictureSource? pictureSource = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
@@ -112,8 +142,18 @@ public static class ClipRecordingRule
         if (windowFound == false)
             return ClipRecordingState.NoWindow;
 
-        return pictureTaken == false
-            ? ClipRecordingState.NothingRecordedYet
+        if (windowMinimised == true)
+        {
+            return pictureTaken == true
+                ? ClipRecordingState.VRChatMinimised
+                : ClipRecordingState.MinimisedNothingRecordedYet;
+        }
+
+        if (pictureTaken == false)
+            return ClipRecordingState.NothingRecordedYet;
+
+        return pictureSource is ClipPictureSource.DesktopCopy
+            ? ClipRecordingState.RecordingOlderWay
             : ClipRecordingState.Recording;
     }
 
@@ -125,12 +165,23 @@ public static class ClipRecordingRule
     /// <see cref="ClipRecordingState.NothingRecordedYet"/> as well as
     /// <see cref="ClipRecordingState.Recording"/>: the recorder is what asks Windows for VRChat's
     /// window and what captures the first picture of it, so taking it down for not having done
-    /// either yet would tear it down and build it again every second for as long as it took.
+    /// either yet would tear it down and build it again every second for as long as it took. A
+    /// minimised window is the same: the recorder is what notices it coming back.
     /// </remarks>
     public static bool ShouldRecord(ClipRecordingState state)
+        => IsKeeping(state)
+            || state is ClipRecordingState.NoWindow
+                or ClipRecordingState.NothingRecordedYet
+                or ClipRecordingState.MinimisedNothingRecordedYet;
+
+    /// <summary>
+    /// Whether the last few minutes are being kept right now, so a clip can be saved: recording
+    /// in either way, or minimised with the last picture held.
+    /// </summary>
+    public static bool IsKeeping(ClipRecordingState state)
         => state is ClipRecordingState.Recording
-            or ClipRecordingState.NoWindow
-            or ClipRecordingState.NothingRecordedYet;
+            or ClipRecordingState.RecordingOlderWay
+            or ClipRecordingState.VRChatMinimised;
 }
 
 /// <summary>What the Clips card shows. Set by whatever owns the recorder.</summary>
@@ -165,7 +216,7 @@ public sealed record ClipsStatus(
         0);
 
     /// <summary>Whether Save a clip can do anything right now.</summary>
-    public bool CanSave => State is ClipRecordingState.Recording;
+    public bool CanSave => ClipRecordingRule.IsKeeping(State);
 
     /// <summary>What the card says when this machine cannot record, or null when it can.</summary>
     public string? Unsupported => Supported

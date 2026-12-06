@@ -153,8 +153,19 @@ looking for a running program; it cannot, and that ban has not moved.
 
 So: VRChat closes, recording stops and what was kept is deleted. VRChat opens, recording starts
 again. The **Clips** card's header says which of those is happening — *Off*, *Waiting for VRChat*,
-*Waiting for VRChat's window*, *Nothing recorded yet*, or *Recording*. The last clip saved is
-named beside the **Clip** button.
+*Waiting for VRChat's window*, *Nothing recorded yet*, *VRChat is minimised*, *Using the older way*
+or *Recording*. The last clip saved is named beside the **Clip** button.
+
+| The header says | What that means | Can you save a clip? |
+|---|---|---|
+| *Off* | Clips is switched off. | No |
+| *Waiting for VRChat* | VRChat is not running, so there is nothing to keep. | No |
+| *Waiting for VRChat's window* | VRChat is starting. This clears itself in a second or two. | No |
+| *Nothing recorded yet* | No picture of VRChat's window has been captured yet. | No |
+| *VRChat is minimised* | VRChat's window is minimised. If pictures of it had been captured before, the last one is held and you can save a clip. If none had, there is nothing to save yet. | Only if a picture had been captured |
+| *Using the older way* | The companion is copying the screen VRChat is on and cutting it down to VRChat's window, rather than being handed VRChat's window by Windows. | Yes |
+| *Recording* | The last few minutes are being kept. | Yes |
+| *Stopped* | Something went wrong. The card says what. | No |
 
 Because a clip is VRChat's window, the companion also has to be handed that window before there is
 anything to keep. That takes a second or two after VRChat starts, and the card says
@@ -214,6 +225,7 @@ and the panel is exactly as it was.
 | *Waiting for VRChat* | VRChat is not running, so there is nothing to keep. |
 | *Waiting for VRChat's window* | VRChat is starting. This clears itself in a second or two. |
 | *Nothing recorded yet* | No picture of VRChat has been captured. See [when a clip cannot be made](#when-a-clip-cannot-be-made). |
+| *VRChat is minimised* | VRChat's window is minimised and no picture of it has been captured yet. If one had been, this would say **Clip** and the last picture would be held. |
 | *The folder cannot be used* | Clips cannot be written where they are pointed. The **Clips** card on the Settings page says why. |
 | *Not available on this machine* | Recording does not work here. See [Windows only](#windows-only). |
 | *Recording stopped* | Something went wrong. The **Clips** card says what. |
@@ -454,7 +466,8 @@ in the line on the companion's **Audit Log** page. It never holds a file name, a
 | **Send clips for my actions automatically is off** | The box was not ticked. |
 | **Clips is not running** | Clips is on but the recorder is not going, for example because it stopped with a problem. The **Clips** card says which. |
 | **VRChat's window was not found** | VRChat was not running, or the companion could not find its window. |
-| **VRChat is minimised** | VRChat's window was minimised. |
+| **VRChat is minimised** | VRChat's window was minimised, including when it was minimised from the start. |
+| **No picture of VRChat's window has arrived yet** | Windows is handing over VRChat's window, and no picture of it had arrived yet. |
 | **VRChat's window has not been in front yet, so nothing has been recorded** | The companion only records VRChat's window while it is the window in front, so nothing had been recorded yet. |
 | **No recording was being kept** | There was no recording to look in. |
 | **The action was before the recording began** | The recordings it had started after the action. |
@@ -474,9 +487,11 @@ nothing new is recorded, as [above](#when-a-clip-cannot-be-made).
 
 **When a clip is missing and the reason does not explain it,** send the companion's log. It is in
 `%AppData%\Modbot\logs`, one file a day named `companion-<date>.log`. Once a minute it writes a line
-like *Keeping the last few minutes: 240 pictures copied, 12 held, 228 written. VRChat's window is
-there, in front*. The numbers, and whether the window is *there*, *not there*, *in front* or *not
-in front*, say what the recorder was seeing.
+like *Keeping the last few minutes: source the older way, a copy of the screen, pictures are
+arriving (240 in the last minute). 240 pictures copied, 12 held, 228 written. VRChat's window is
+there, in front, 1920×1080 at (0, 0)*. It says where the pictures come from, whether any arrived in
+the last minute, and whether the window is *there*, *not there*, *in front*, *not in front* or
+*minimised*; together they say what the recorder was seeing.
 
 ### How the server takes it
 

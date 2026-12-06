@@ -19,43 +19,59 @@ public class ClipWindowRuleTests
     [Fact]
     public void WhileVRChatIsInFrontItsPictureIsCopied()
     {
-        Assert.Equal(ClipFrame.Copy, ClipWindowRule.Decide(Running()));
+        Assert.Equal(ClipFrame.Copy, ClipWindowRule.Decide(Running(), ClipPictureSource.DesktopCopy));
+        Assert.Equal(ClipFrame.Copy, ClipWindowRule.Decide(Running(), ClipPictureSource.WindowCapture));
     }
 
-    [Fact]
-    public void WithNoVRChatWindowTheLastPictureIsWrittenAgain()
+    [Theory]
+    [InlineData(ClipPictureSource.WindowCapture)]
+    [InlineData(ClipPictureSource.DesktopCopy)]
+    public void WithNoVRChatWindowTheLastPictureIsWrittenAgain(ClipPictureSource source)
     {
         // VRChat has not started yet, or has closed. Nothing is copied, and the clip does not end
         // half way through a file.
-        Assert.Equal(ClipFrame.HoldLastPicture, ClipWindowRule.Decide(GameWindow.Missing));
+        Assert.Equal(ClipFrame.HoldLastPicture, ClipWindowRule.Decide(GameWindow.Missing, source));
     }
 
     [Fact]
-    public void WhileTheModeratorIsInAnotherProgramTheLastPictureIsWrittenAgain()
+    public void WhileTheModeratorIsInAnotherProgramTheOlderWayWritesTheLastPictureAgain()
     {
-        // The whole point of recording a window rather than a monitor. Alt-tab to Discord and the
-        // clip holds VRChat; it does not start recording the messages.
+        // The copy of the screen has Discord's messages in it while Discord is in front, so the
+        // clip holds VRChat instead of recording them.
         var away = Running() with { InFront = false };
 
-        Assert.Equal(ClipFrame.HoldLastPicture, ClipWindowRule.Decide(away));
+        Assert.Equal(ClipFrame.HoldLastPicture, ClipWindowRule.Decide(away, ClipPictureSource.DesktopCopy));
     }
 
     [Fact]
-    public void AMinimisedVRChatIsHeldRatherThanCopied()
+    public void AWindowHandedOverByWindowsIsCopiedWhetherOrNotItIsInFront()
+    {
+        // Windows hands over VRChat's own window, so what covers it is not in the picture.
+        var away = Running() with { InFront = false };
+
+        Assert.Equal(ClipFrame.Copy, ClipWindowRule.Decide(away, ClipPictureSource.WindowCapture));
+    }
+
+    [Theory]
+    [InlineData(ClipPictureSource.WindowCapture)]
+    [InlineData(ClipPictureSource.DesktopCopy)]
+    public void AMinimisedVRChatIsHeldRatherThanCopied(ClipPictureSource source)
     {
         var minimised = Running() with { Minimised = true };
 
         Assert.False(minimised.HasPicture);
-        Assert.Equal(ClipFrame.HoldLastPicture, ClipWindowRule.Decide(minimised));
+        Assert.Equal(ClipFrame.HoldLastPicture, ClipWindowRule.Decide(minimised, source));
     }
 
-    [Fact]
-    public void AWindowWithNoSizeIsHeldRatherThanCopied()
+    [Theory]
+    [InlineData(ClipPictureSource.WindowCapture)]
+    [InlineData(ClipPictureSource.DesktopCopy)]
+    public void AWindowWithNoSizeIsHeldRatherThanCopied(ClipPictureSource source)
     {
         // Windows hands back a rectangle of nothing for a window that is being created or
         // destroyed. A zero-wide copy is a crash on somebody's PC.
-        Assert.Equal(ClipFrame.HoldLastPicture, ClipWindowRule.Decide(Running(0, 0)));
-        Assert.Equal(ClipFrame.HoldLastPicture, ClipWindowRule.Decide(Running(1, 1)));
+        Assert.Equal(ClipFrame.HoldLastPicture, ClipWindowRule.Decide(Running(0, 0), source));
+        Assert.Equal(ClipFrame.HoldLastPicture, ClipWindowRule.Decide(Running(1, 1), source));
     }
 
     [Theory]

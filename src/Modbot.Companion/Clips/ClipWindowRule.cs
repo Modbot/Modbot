@@ -101,8 +101,16 @@ public static class ClipWindowRule
     private const int MostHalvings = 6;
 
     /// <summary>Whether this turn copies VRChat's picture or writes the last one again.</summary>
-    public static ClipFrame Decide(GameWindow window)
-        => window.HasPicture && window.InFront ? ClipFrame.Copy : ClipFrame.HoldLastPicture;
+    /// <param name="window">Where VRChat's window is.</param>
+    /// <param name="source">
+    /// Where the pictures come from. Handed VRChat's own window, being covered does not matter, so
+    /// whether it is in front is ignored. A copy of the screen has VRChat's picture only while VRChat
+    /// is the window in front, so it is copied only then.
+    /// </param>
+    public static ClipFrame Decide(GameWindow window, ClipPictureSource source)
+        => window.HasPicture && (source is ClipPictureSource.WindowCapture || window.InFront)
+            ? ClipFrame.Copy
+            : ClipFrame.HoldLastPicture;
 
     /// <summary>
     /// The size a clip is recorded at: VRChat's window, halved until it is no wider than

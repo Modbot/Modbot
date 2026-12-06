@@ -204,6 +204,9 @@ public sealed partial class MainWindow
         ClipRecordingState.Off => Ui.Pill("Off", Ui.T.Palette.TextFaint, Ui.T.Palette.Surface2),
         ClipRecordingState.Waiting => Ui.Pill("Waiting for VRChat", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
         ClipRecordingState.Recording => Ui.Pill("Recording", Ui.T.Palette.Ok, Ui.T.Palette.OkDim),
+        ClipRecordingState.RecordingOlderWay => Ui.Pill("Using the older way", Ui.T.Palette.Ok, Ui.T.Palette.OkDim),
+        ClipRecordingState.VRChatMinimised or ClipRecordingState.MinimisedNothingRecordedYet =>
+            Ui.Pill("VRChat is minimised", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
         ClipRecordingState.NoWindow => Ui.Pill("Waiting for VRChat's window", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
         ClipRecordingState.NothingRecordedYet => Ui.Pill("Nothing recorded yet", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
         ClipRecordingState.NotOnThisMachine =>
@@ -215,5 +218,5 @@ public sealed partial class MainWindow
 
     /// <summary>The line beside the button: what the pill does not say, which is the last clip.</summary>
     private static string Describe(ClipsStatus clips)
-        => clips is { State: ClipRecordingState.Recording, LastSaved: { } saved } ? $"Last clip: {saved}" : "";
+        => ClipRecordingRule.IsKeeping(clips.State) && clips.LastSaved is { } saved ? $"Last clip: {saved}" : "";
 }

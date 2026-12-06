@@ -130,7 +130,108 @@ public class ClipRecordingRuleTests
         Assert.False((ClipsStatus.None with { State = ClipRecordingState.Waiting }).CanSave);
         Assert.False((ClipsStatus.None with { State = ClipRecordingState.NoWindow }).CanSave);
         Assert.False((ClipsStatus.None with { State = ClipRecordingState.NothingRecordedYet }).CanSave);
+        Assert.False((ClipsStatus.None with { State = ClipRecordingState.MinimisedNothingRecordedYet }).CanSave);
+        Assert.False((ClipsStatus.None with { State = ClipRecordingState.Failed }).CanSave);
         Assert.True((ClipsStatus.None with { State = ClipRecordingState.Recording }).CanSave);
+        Assert.True((ClipsStatus.None with { State = ClipRecordingState.RecordingOlderWay }).CanSave);
+        Assert.True((ClipsStatus.None with { State = ClipRecordingState.VRChatMinimised }).CanSave);
+    }
+
+    private static ClipRecordingState Recorder(
+        bool windowFound,
+        bool pictureTaken,
+        bool windowMinimised,
+        ClipPictureSource? source)
+        => ClipRecordingRule.Decide(
+            ClipSettings.Default with { On = true },
+            LogHealthStatus.Healthy,
+            Good,
+            supported: true,
+            windowFound: windowFound,
+            pictureTaken: pictureTaken,
+            windowMinimised: windowMinimised,
+            pictureSource: source);
+
+    [Fact]
+    public void AMinimisedWindowWithAPictureTakenIsHeldAndCanBeSaved()
+    {
+        var state = Recorder(true, true, true, ClipPictureSource.WindowCapture);
+
+        Assert.Equal(ClipRecordingState.VRChatMinimised, state);
+        Assert.True((ClipsStatus.None with { State = state }).CanSave);
+    }
+
+    [Fact]
+    public void AMinimisedWindowWithNoPictureTakenHasNothingToSave()
+    {
+        var state = Recorder(true, false, true, ClipPictureSource.WindowCapture);
+
+        Assert.Equal(ClipRecordingState.MinimisedNothingRecordedYet, state);
+        Assert.False((ClipsStatus.None with { State = state }).CanSave);
+    }
+
+    [Fact]
+    public void ANewRecorderMinimisedFromTheStartIsMinimisedNotStopped()
+    {
+        // The recorder is up and waiting for a window it has seen is minimised. It used to be
+        // reported as a recorder that is not running.
+        var state = Recorder(true, false, true, ClipPictureSource.DesktopCopy);
+
+        Assert.Equal(ClipRecordingState.MinimisedNothingRecordedYet, state);
+    }
+
+    [Fact]
+    public void NotHavingTheWindowBeatsBeingMinimised()
+    {
+        Assert.Equal(ClipRecordingState.NoWindow, Recorder(false, false, true, null));
+    }
+
+    [Fact]
+    public void ThePictureComingFromACopyOfTheScreenIsTheOlderWay()
+    {
+        var state = Recorder(true, true, false, ClipPictureSource.DesktopCopy);
+
+        Assert.Equal(ClipRecordingState.RecordingOlderWay, state);
+        Assert.True((ClipsStatus.None with { State = state }).CanSave);
+    }
+
+    [Fact]
+    public void ThePictureComingFromTheWindowItselfIsRecording()
+    {
+        Assert.Equal(
+            ClipRecordingState.Recording,
+            Recorder(true, true, false, ClipPictureSource.WindowCapture));
+    }
+
+    [Fact]
+    public void NothingCapturedYetBeatsTheOlderWay()
+    {
+        Assert.Equal(
+            ClipRecordingState.NothingRecordedYet,
+            Recorder(true, false, false, ClipPictureSource.DesktopCopy));
+    }
+
+    [Fact]
+    public void TheMinimisedAndOlderWayStatesKeepTheRecorderUp()
+    {
+        Assert.True(ClipRecordingRule.ShouldRecord(ClipRecordingState.VRChatMinimised));
+        Assert.True(ClipRecordingRule.ShouldRecord(ClipRecordingState.MinimisedNothingRecordedYet));
+        Assert.True(ClipRecordingRule.ShouldRecord(ClipRecordingState.RecordingOlderWay));
+    }
+
+    [Theory]
+    [InlineData(ClipRecordingState.Recording, true)]
+    [InlineData(ClipRecordingState.RecordingOlderWay, true)]
+    [InlineData(ClipRecordingState.VRChatMinimised, true)]
+    [InlineData(ClipRecordingState.MinimisedNothingRecordedYet, false)]
+    [InlineData(ClipRecordingState.NothingRecordedYet, false)]
+    [InlineData(ClipRecordingState.NoWindow, false)]
+    [InlineData(ClipRecordingState.Waiting, false)]
+    [InlineData(ClipRecordingState.Off, false)]
+    [InlineData(ClipRecordingState.Failed, false)]
+    public void KeepingMeansASavedClipWouldHaveSomethingInIt(ClipRecordingState state, bool keeping)
+    {
+        Assert.Equal(keeping, ClipRecordingRule.IsKeeping(state));
     }
 
     [Fact]

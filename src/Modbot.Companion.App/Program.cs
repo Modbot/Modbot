@@ -1078,7 +1078,9 @@ internal sealed partial class CompanionHost : IOverlayListener
             ScreenRecording.Supported,
             _clipsFailed || stillStopping,
             _recorder?.WindowFound,
-            _recorder?.AnyPictureTaken);
+            _recorder?.AnyPictureTaken,
+            _recorder?.WindowMinimised,
+            _recorder?.PictureSource);
 
         if (ClipRecordingRule.ShouldRecord(wanted))
         {
@@ -1152,7 +1154,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             ScreenRecording.Supported);
 
         _clipSettingsFeed.Set(new ClipSettingsReport(
-            settings.On, wanted == ClipRecordingState.Recording, settings.Minutes, settings.SendForActions, settings.DiscordSound));
+            settings.On, ClipRecordingRule.IsKeeping(wanted), settings.Minutes, settings.SendForActions, settings.DiscordSound));
 
         // Each live paired server gets its own link the whole time the companion runs, panel or no
         // panel, so the server sees it as open. A clip request on it is acted on only while the
@@ -1671,6 +1673,8 @@ internal sealed partial class CompanionHost : IOverlayListener
             ClipRecordingState.Off => "Clips are switched off, so there was nothing to save.",
             ClipRecordingState.Waiting => "VRChat is not running, so there was nothing to save.",
             ClipRecordingState.NoWindow => "Modbot has not found VRChat's window yet, so there was nothing to save.",
+            ClipRecordingState.NothingRecordedYet => "Nothing has been recorded from VRChat's window yet, so there was nothing to save.",
+            ClipRecordingState.MinimisedNothingRecordedYet => "VRChat is minimised and nothing has been recorded yet, so there was nothing to save.",
             ClipRecordingState.FolderUnusable => "The clips folder cannot be used, so nothing was saved.",
             ClipRecordingState.NotOnThisMachine => "This PC cannot record, so nothing was saved.",
             _ => "Recording has stopped, so nothing was saved.",

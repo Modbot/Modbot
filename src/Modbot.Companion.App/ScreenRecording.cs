@@ -193,6 +193,7 @@ internal sealed class ScreenRecording : IDisposable
     private long _sayTheFitAtFrame;
 
     private long _picturesCopied;
+    private long _picturesAtLastLine;
     private long _framesHeld;
     private long _framesWritten;
     private long _nothingChanged;
@@ -244,6 +245,12 @@ internal sealed class ScreenRecording : IDisposable
 
     /// <summary>Whether VRChat's window was minimised the last time it was looked at.</summary>
     public bool WindowMinimised { get; private set; }
+
+    /// <summary>
+    /// Where the pictures come from, or null before that is decided. The copy of the screen is the
+    /// only way there is today.
+    /// </summary>
+    public ClipPictureSource? PictureSource => ClipPictureSource.DesktopCopy;
 
     /// <summary>
     /// Whether one picture of VRChat's window has ever been captured this run.
@@ -806,6 +813,10 @@ internal sealed class ScreenRecording : IDisposable
             var look = VRChatWindow.Look(0);
             WindowFound = look.Window.Found;
 
+            // Set here as well as once recording is going: a window that was minimised from the
+            // start would otherwise be reported as a recorder that is not running.
+            WindowMinimised = look.Window.Minimised;
+
             if (look.Window.HasPicture)
                 return look;
 
@@ -997,14 +1008,25 @@ internal sealed class ScreenRecording : IDisposable
     /// time is a different one, and pictures copied with the window off this screen is a third.
     /// </remarks>
     private void SayHowItIsGoing(GameWindowLook window)
-        => _log(
-            $"Keeping the last few minutes: {_picturesCopied} pictures copied, {_framesHeld} held, "
-            + $"{_framesWritten} written. VRChat's window "
-            + (window.Window.Found ? "is there" : "is not there")
-            + (window.Window.InFront ? ", in front" : ", not in front")
-            + (window.Window.Minimised ? ", minimised" : string.Empty)
-            + $", {window.Window.Width}×{window.Window.Height} at ({window.Left}, {window.Top})",
+    {
+        _log(
+            ClipLogText.For(new ClipLogText.Minute(
+                PictureSource,
+                _picturesCopied - _picturesAtLastLine,
+                _picturesCopied,
+                _framesHeld,
+                _framesWritten,
+                window.Window.Found,
+                window.Window.InFront,
+                window.Window.Minimised,
+                window.Window.Width,
+                window.Window.Height,
+                window.Left,
+                window.Top)),
             null);
+
+        _picturesAtLastLine = _picturesCopied;
+    }
 
     /// <summary>One rolling file, opened and started.</summary>
     private Leg OpenLeg(int index, long frame, long rotateAtFrame, int width, int height)
@@ -1113,7 +1135,7 @@ internal sealed class ScreenRecording : IDisposable
         // picture of VRChat is written again: the clip keeps its steady rate and holds nothing of
         // what they moved to. Until there has been a first picture there is nothing to write
         // again, which is what the caller checks before writing anything at all.
-        if (ClipWindowRule.Decide(window.Window) is ClipFrame.HoldLastPicture)
+        if (ClipWindowRule.Decide(window.Window, ClipPictureSource.DesktopCopy) is ClipFrame.HoldLastPicture)
         {
             _framesHeld++;
             return Grabbed.Held;
