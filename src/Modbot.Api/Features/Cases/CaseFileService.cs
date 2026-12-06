@@ -63,6 +63,9 @@ public sealed class CaseFileService
     public const int MaxMissingDays = 3650;
     public const int MaxListLimit = 500;
 
+    /// <summary>How far apart a copied ban and the group's audit entry for it may be and still be the one ban.</summary>
+    private static readonly TimeSpan CopyMatchWindow = TimeSpan.FromHours(1);
+
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     private readonly ModbotContext _db;
@@ -641,6 +644,16 @@ public sealed class CaseFileService
             .Select(e => new { e.SubjectId, e.OccurredAt })
             .ToListAsync(ct);
 
+        // A case file written for a ban copied from Discord names Modbot's copy fact. The group's
+        // audit log shows that same ban a little later, made by Modbot's own account, so it covers
+        // the audit fact for the same person made close to the copy.
+        var copyIds = cases.Where(c => c.BanFactId is not null).Select(c => c.BanFactId!.Value).ToList();
+        var copyTimes = copyIds.Count == 0
+            ? new Dictionary<long, DateTimeOffset>()
+            : await _db.Events.AsNoTracking()
+                .Where(e => e.Type == FactType.CopiedBan && copyIds.Contains(e.Id))
+                .ToDictionaryAsync(e => e.Id, e => e.OccurredAt, ct);
+
         var unwritten = new List<(ModbotEvent Fact, string? EntryId, DateTimeOffset? LiftedAt)>();
 
         foreach (var fact in bans)
@@ -651,7 +664,10 @@ public sealed class CaseFileService
                 c.UserId == fact.SubjectId
                 && ((entryId is not null && c.AuditEntryId == entryId)
                     || c.BanFactId == fact.Id
-                    || (c.AuditEntryId is null && c.BanFactId is null && c.CreatedAt >= fact.OccurredAt)));
+                    || (c.AuditEntryId is null && c.BanFactId is null && c.CreatedAt >= fact.OccurredAt)
+                    || (c.BanFactId is { } copyId
+                        && copyTimes.TryGetValue(copyId, out var copiedAt)
+                        && (copiedAt - fact.OccurredAt).Duration() <= CopyMatchWindow)));
 
             if (covered)
                 continue;
@@ -689,6 +705,91 @@ public sealed class CaseFileService
             days,
             since,
             now);
+    }
+
+    /// <summary>
+    /// Bans copied from Discord into the group in the last <paramref name="days"/> that have no case
+    /// file, newest first: the "needs a reason" list.
+    /// </summary>
+    /// <remarks>
+    /// Read from the <c>Ban copied from the other platform</c> facts about a VRChat person, which
+    /// only the Discord-into-group copy writes (a ban made in Modbot, or copied out to Discord, is
+    /// about a Discord account). A copy is covered by a case file that stands and was written for the
+    /// same person on or after it; a withdrawn case file covers nothing.
+    /// </remarks>
+    public async Task<NeedsReasonListResponse> NeedsReasonAsync(int days, int limit, CancellationToken ct)
+    {
+        days = Math.Clamp(days, 1, MaxMissingDays);
+        limit = Math.Clamp(limit, 1, MaxListLimit);
+
+        var now = _clock.UtcNow;
+        var since = now.AddDays(-days);
+
+        var copies = await _db.Events.AsNoTracking()
+            .Where(e => e.Type == FactType.CopiedBan && e.SubjectPlatform == FactPlatform.VRChat && e.OccurredAt >= since)
+            .OrderByDescending(e => e.OccurredAt).ThenByDescending(e => e.Id)
+            .Take(5000)
+            .ToListAsync(ct);
+
+        if (copies.Count == 0)
+            return new NeedsReasonListResponse([], 0, days, since, now);
+
+        var subjects = copies.Select(c => c.SubjectId).Distinct().ToList();
+
+        var cases = await _db.CaseFiles.AsNoTracking()
+            .Where(c => subjects.Contains(c.UserId) && c.WithdrawnAt == null)
+            .Select(c => new { c.UserId, c.CreatedAt })
+            .ToListAsync(ct);
+
+        var open = copies
+            .Where(copy => !cases.Any(c => c.UserId == copy.SubjectId && c.CreatedAt >= copy.OccurredAt))
+            .ToList();
+
+        var page = open.Take(limit).ToList();
+        var names = await PeopleNames.LookupAsync(_db, page.Select(p => p.SubjectId).ToList(), ct);
+
+        return new NeedsReasonListResponse(
+            page.Select(p =>
+            {
+                var data = AuditJson.Parse(p.Data);
+                return new CopiedBanNeedingReason(
+                    p.Id,
+                    p.SubjectId,
+                    names.GetValueOrDefault(p.SubjectId),
+                    p.OccurredAt,
+                    AuditJson.Text(data, "discordUserId"),
+                    AuditJson.Text(data, "discordReason"));
+            }).ToList(),
+            open.Count,
+            days,
+            since,
+            now);
+    }
+
+    /// <summary>
+    /// Writes up a ban copied from Discord with the reasons picked from the list: the one step the
+    /// "needs a reason" list offers. The same write as any other case file, citing the copy fact.
+    /// </summary>
+    /// <param name="copyFactId">The <c>Ban copied from the other platform</c> fact from the list.</param>
+    public async Task<CaseFileCreatedResponse> CreateForCopiedBanAsync(
+        long copyFactId, PickReasonForCopiedBanRequest request, Caller caller, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(caller);
+
+        var copy = await _db.Events.AsNoTracking()
+            .FirstOrDefaultAsync(
+                e => e.Id == copyFactId && e.Type == FactType.CopiedBan && e.SubjectPlatform == FactPlatform.VRChat,
+                ct);
+
+        if (copy is null)
+            throw new CaseFileRefused(404, "No ban copied from Discord has that id.");
+
+        return await CreateAsync(
+            new CreateCaseFileRequest(copy.SubjectId, null, request.ReasonIds, request.WrittenReason),
+            caller,
+            new BanReference(null, copy.Id, copy.OccurredAt),
+            ct);
     }
 
     /// <summary>For each person: the newest case file that stands, and how many there are in all.</summary>

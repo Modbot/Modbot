@@ -538,6 +538,115 @@ public class CaseFilesTests
         Assert.Equal("usr_second", Assert.Single(remaining.Bans).UserId);
     }
 
+    // ── Bans copied from Discord ───────────────────────────────────────────────────────────
+
+    private static FactRecord CopiedFromDiscord(string userId, DateTimeOffset at, string? discordReason = "spamming links")
+    {
+        var data = new JsonObject { ["direction"] = "toVRChat", ["discordUserId"] = "1234" };
+        if (discordReason is not null)
+            data["discordReason"] = discordReason;
+
+        return AuditFact(FactType.CopiedBan, userId, at, extra: data);
+    }
+
+    [Fact]
+    public async Task NeedsReason_ListsBansCopiedFromDiscord_AndPickingAReasonWritesTheCaseFileInOneStep()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await ReadSurfaceTestHost.StartAsync(_db);
+        await host.ResetAsync(ct);
+        await SeedBanAsync(host, ct);
+
+        // Two bans copied into the group, one old; one copied out to Discord (about a Discord
+        // account) and one made by hand, neither of which is on the list.
+        await host.WriteFactAsync(CopiedFromDiscord(Banned, Day.AddMinutes(-50)), ct);
+        await host.WriteFactAsync(CopiedFromDiscord("usr_second", Day.AddDays(-2), discordReason: null), ct);
+        await host.WriteFactAsync(CopiedFromDiscord("usr_ancient", Day.AddDays(-400)), ct);
+        await host.WriteFactAsync(CopiedFromDiscord("1234", Day.AddMinutes(-40)) with { SubjectPlatform = FactPlatform.Discord }, ct);
+
+        var cookie = await host.SignedInAsync(ModbotPermissions.Ban | ModbotPermissions.ViewProfile, ct);
+
+        var before = await host.GetJsonAsync<NeedsReasonListResponse>("/api/cases/needs-reason", cookie, ct);
+        Assert.Equal(2, before.Total);
+        Assert.Equal([Banned, "usr_second"], before.Bans.Select(b => b.UserId));
+        Assert.Equal("GayHater59", before.Bans[0].DisplayName);
+        Assert.Equal("spamming links", before.Bans[0].DiscordReason);
+        Assert.Equal("1234", before.Bans[0].DiscordUserId);
+        Assert.Null(before.Bans[1].DiscordReason);
+
+        // One call picks the reason and writes the case file, citing the copy.
+        var reasons = await ReasonsAsync(host, cookie, ct);
+        var harassment = reasons.Single(r => r.Label == "Harassment").Id;
+
+        var response = await host.PostJsonAsync(
+            $"/api/cases/needs-reason/{before.Bans[0].FactId}",
+            new { reasonIds = new[] { harassment }, writtenReason = "" },
+            cookie,
+            ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var written = Read<CaseFileCreatedResponse>(await response.Content.ReadAsStringAsync(ct)).Case;
+        Assert.Equal(Banned, written.UserId);
+        Assert.Equal(before.Bans[0].FactId, written.BanFactId);
+        Assert.Equal(Day.AddMinutes(-50), written.BannedAt);
+        Assert.Equal(["Harassment"], written.Reasons.Select(r => r.Label));
+
+        // It is off the list, and the person has a case file.
+        var after = await host.GetJsonAsync<NeedsReasonListResponse>("/api/cases/needs-reason", cookie, ct);
+        Assert.Equal("usr_second", Assert.Single(after.Bans).UserId);
+
+        var lookup = await host.GetJsonAsync<List<CaseFileLookup>>($"/api/cases/lookup?userId={Banned}", cookie, ct);
+        Assert.Equal(written.Id, lookup.Single().CaseId);
+
+        // The group's audit log shows the same ban (the seeded gaud_1, ten minutes from the copy);
+        // the case file covers it, so it is not an unwritten ban either.
+        var unwritten = await host.GetJsonAsync<UnwrittenBanListResponse>("/api/cases/missing", cookie, ct);
+        Assert.DoesNotContain(unwritten.Bans, b => b.UserId == Banned);
+
+        // A second pick for the same copy is refused, naming the first.
+        var again = await host.PostJsonAsync(
+            $"/api/cases/needs-reason/{before.Bans[0].FactId}",
+            new { reasonIds = new[] { harassment }, writtenReason = "" },
+            cookie,
+            ct);
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task NeedsReason_RefusesWhatTheOrdinaryWriteRefuses_AndNeedsTheBanPermission()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await ReadSurfaceTestHost.StartAsync(_db);
+        await host.ResetAsync(ct);
+        await SeedBanAsync(host, ct);
+        await host.WriteFactAsync(CopiedFromDiscord(Banned, Day.AddMinutes(-50)), ct);
+
+        var banner = await host.SignedInAsync(ModbotPermissions.Ban | ModbotPermissions.ViewProfile, ct);
+        var viewer = await host.SignedInAsync(ModbotPermissions.ViewProfile, ct);
+        var reader = await host.SignedInAsync(ModbotPermissions.ViewMembers, ct);
+
+        var listed = await host.GetJsonAsync<NeedsReasonListResponse>("/api/cases/needs-reason", viewer, ct);
+        var factId = Assert.Single(listed.Bans).FactId;
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.GetAsync("/api/cases/needs-reason", reader, ct)).StatusCode);
+
+        var reasons = await ReasonsAsync(host, banner, ct);
+        var other = reasons.Single(r => r.Label == "Other" && r.UsedFor.Contains("ban")).Id;
+
+        // Reading is not writing, and a reason that needs words is refused without them.
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.PostJsonAsync($"/api/cases/needs-reason/{factId}", new { reasonIds = new[] { other }, writtenReason = "x" }, viewer, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await host.PostJsonAsync($"/api/cases/needs-reason/{factId}", new { reasonIds = new[] { other }, writtenReason = "" }, banner, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await host.PostJsonAsync("/api/cases/needs-reason/999999999", new { reasonIds = new[] { other }, writtenReason = "x" }, banner, ct)).StatusCode);
+
+        // A withdrawn case file puts the ban back on the list.
+        var done = await host.PostJsonAsync($"/api/cases/needs-reason/{factId}", new { reasonIds = new[] { other }, writtenReason = "Spammed links in chat." }, banner, ct);
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        var id = Read<CaseFileCreatedResponse>(await done.Content.ReadAsStringAsync(ct)).Case.Id;
+        Assert.Empty((await host.GetJsonAsync<NeedsReasonListResponse>("/api/cases/needs-reason", viewer, ct)).Bans);
+
+        Assert.Equal(HttpStatusCode.OK, (await host.PostJsonAsync($"/api/cases/{id}/withdraw", new { note = "wrong person" }, banner, ct)).StatusCode);
+        Assert.Single((await host.GetJsonAsync<NeedsReasonListResponse>("/api/cases/needs-reason", viewer, ct)).Bans);
+    }
+
     // ── Evidence ───────────────────────────────────────────────────────────────────────────
 
     [Fact]

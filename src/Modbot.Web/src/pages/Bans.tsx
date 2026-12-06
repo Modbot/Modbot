@@ -13,6 +13,7 @@ import { TrustRankBadge } from '@/components/TrustRankBadge'
 import { ModerationActions } from '@/components/moderation/ModerationActions'
 import { DiscordPersonLink, SubjectLink } from '@/components/facts'
 import { Avatar } from '@/components/discord/DiscordMemberParts'
+import { NeedsReasonTab } from '@/pages/NeedsReason'
 import { RepeatOffendersTab } from '@/pages/RepeatOffenders'
 import { useCaseFiles } from '@/lib/caseFiles'
 import { useDemo } from '@/lib/demo'
@@ -58,12 +59,12 @@ export function Bans({
   // the one Discord holds, and the people acted on more than once (spec 5.8.4). Which platform is
   // in the address (`platform=discord`), so the Discord page's Bans link opens on Discord's.
   const [location] = useLocation()
-  const [repeat, setRepeat] = useState(false)
-  const tab: BansTab = repeat ? 'repeat' : location.search.get('platform') === 'discord' ? 'discord' : 'list'
+  const [local, setLocal] = useState<'repeat' | 'needs' | null>(null)
+  const tab: BansTab = local ?? (location.search.get('platform') === 'discord' ? 'discord' : 'list')
 
   const choose = (next: BansTab) => {
-    setRepeat(next === 'repeat')
-    if (next === 'repeat' || next === tab) return
+    setLocal(next === 'repeat' || next === 'needs' ? next : null)
+    if (next === 'repeat' || next === 'needs' || next === tab) return
 
     // A page number belongs to the list it was turned on, and the header of the platform page the
     // list was opened from belongs to that platform's list. `go`, not this component's own
@@ -85,6 +86,7 @@ export function Bans({
       tabs={[
         { value: 'list', label: 'VRChat' },
         { value: 'discord', label: 'Discord' },
+        { value: 'needs', label: 'Needs a reason' },
         { value: 'repeat', label: 'People acted on more than once' },
       ]}
       className="gap-3"
@@ -92,13 +94,14 @@ export function Bans({
       <div className="flex flex-col gap-3">
         {tab === 'list' && <GroupBans me={me} onOpenSubject={onOpenSubject} onOpenCase={onOpenCase} />}
         {tab === 'discord' && <DiscordBans />}
+        {tab === 'needs' && <NeedsReasonTab me={me} onOpenSubject={onOpenSubject} onOpenCase={onOpenCase} />}
         {tab === 'repeat' && <RepeatOffendersTab onOpenSubject={onOpenSubject} />}
       </div>
     </Tabs>
   )
 }
 
-type BansTab = 'list' | 'discord' | 'repeat'
+type BansTab = 'list' | 'discord' | 'needs' | 'repeat'
 
 /** What the ban table needs to draw its case file column. */
 type CaseColumn = {

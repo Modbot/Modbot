@@ -91,6 +91,8 @@ export function WrittenReasonBox({
  */
 export function WriteCaseFile({
   ban,
+  copiedFactId,
+  initialPicked = [],
   onWritten,
   onCancel,
 }: {
@@ -100,11 +102,15 @@ export function WriteCaseFile({
    * the ban predates Modbot's audit-log window -- the server then finds the ban itself.
    */
   ban: { userId: string; displayName: string | null; bannedAt: string | null; auditEntryId: string | null }
+  /** Set for a ban copied from Discord: the write goes through the needs-a-reason route, which cites the copy. */
+  copiedFactId?: number
+  /** Reasons already picked when the form opens. */
+  initialPicked?: string[]
   onWritten: (caseId: string) => void
   onCancel: () => void
 }) {
   const [reasons, setReasons] = useState<BanReasonView[] | null>(null)
-  const [picked, setPicked] = useState<string[]>([])
+  const [picked, setPicked] = useState<string[]>(initialPicked)
   const [text, setText] = useState('')
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -122,13 +128,17 @@ export function WriteCaseFile({
     setProblem(null)
     setExisting(null)
 
-    api
-      .createCaseFile({
-        userId: ban.userId,
-        auditEntryId: ban.auditEntryId,
-        reasonIds: picked,
-        writtenReason: text,
-      })
+    const write =
+      copiedFactId === undefined
+        ? api.createCaseFile({
+            userId: ban.userId,
+            auditEntryId: ban.auditEntryId,
+            reasonIds: picked,
+            writtenReason: text,
+          })
+        : api.pickReasonForCopiedBan(copiedFactId, { reasonIds: picked, writtenReason: text })
+
+    write
       .then((created) => onWritten(created.case.id))
       .catch((e: unknown) => {
         if (e instanceof ApiError && e.status === 409) {

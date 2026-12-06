@@ -85,6 +85,63 @@ public static class CaseFileEndpoints
             .Produces<UnwrittenBanListResponse>()
             .Produces(StatusCodes.Status403Forbidden);
 
+        group.MapGet("/needs-reason", async (
+                [FromQuery] int? days,
+                [FromQuery] int? limit,
+                [FromServices] ModbotContext db,
+                [FromServices] IModbotClock clock,
+                CancellationToken ct) =>
+                Results.Ok(await new CaseFileService(db, clock)
+                    .NeedsReasonAsync(days ?? CaseFileService.DefaultMissingDays, limit ?? 100, ct)))
+            .RequiresFlag(ModbotPermissions.ViewProfile)
+            .WithName("ListCopiedBansNeedingReason")
+            .WithSummary("List copied bans that need a reason")
+            .WithDescription(
+                "Bans copied from Discord into the group in the last N days that have no case file, "
+                + "newest first. The ban sync makes these bans, so nobody picked a reason from the "
+                + "list for them. Each carries what the moderator typed in Discord, when they typed "
+                + "anything. A case file that stands, written for the same person on or after the "
+                + "copy, takes it off the list; a withdrawn one does not.")
+            .Produces<NeedsReasonListResponse>()
+            .Produces(StatusCodes.Status403Forbidden);
+
+        group.MapPost("/needs-reason/{factId:long}", async (
+                HttpContext http,
+                [FromRoute] long factId,
+                [FromBody] PickReasonForCopiedBanRequest body,
+                [FromServices] ModbotContext db,
+                [FromServices] IModbotClock clock,
+                [FromServices] IFactWriter? facts,
+                [FromServices] EventPartitionMaintainer? partitions,
+                [FromServices] VRChatUserProfiles? profiles,
+                [FromServices] EvidenceOptions? evidenceOptions,
+                [FromServices] IEvidenceStore? store,
+                [FromServices] EvidenceStoreMonitor? monitor,
+                CancellationToken ct) =>
+            {
+                if (CallerOf(http) is not { } caller)
+                    return Results.Forbid();
+
+                var service = new CaseFileService(db, clock, facts, partitions, profiles, evidenceOptions, store, monitor);
+
+                return await Attempt(async () => Results.Ok(await service.CreateForCopiedBanAsync(factId, body, caller, ct)));
+            })
+            .RequiresFlag(ModbotPermissions.Ban)
+            .WithName("PickReasonForCopiedBan")
+            .WithSummary("Pick a reason for a copied ban")
+            .WithDescription(
+                "Writes the case file for a ban copied from Discord, with the reasons picked from the "
+                + "ban reason list, in one step. `factId` is the id the needs-reason list gave. The "
+                + "same write as adding any case file: one per ban, a second is refused with 409 "
+                + "naming the first, and a reason that needs a written reason is refused without one. "
+                + "Recorded as a fact against your account.")
+            .Produces<CaseFileCreatedResponse>()
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status503ServiceUnavailable);
+
         group.MapGet("/evidence-delivery", (
                 [FromServices] ModbotContext db,
                 [FromServices] IModbotClock clock,
