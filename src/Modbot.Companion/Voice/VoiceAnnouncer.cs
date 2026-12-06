@@ -127,7 +127,7 @@ public sealed class VoiceAnnouncer : IObservationSink
             switch (observation.Kind)
             {
                 case PresenceKind.Joined:
-                    _queue.Add(AnnouncementKind.Joined, name);
+                    _queue.Add(AnnouncementKind.Joined, name, observation.SubjectId);
                     break;
                 case PresenceKind.Left:
                     _queue.Add(AnnouncementKind.Left, name);
@@ -166,14 +166,19 @@ public sealed class VoiceAnnouncer : IObservationSink
         };
     }
 
-    /// <summary>A flagged-join alert the overlay is showing: "Flagged user Rin joined".</summary>
-    public void FlaggedJoin(string? displayName)
+    /// <summary>
+    /// A flagged-join alert the overlay is showing: "Flagged user Rin joined". When it is said, the
+    /// same person's plain "joined" is not: dropped if it is still waiting, never queued if it
+    /// comes just after.
+    /// </summary>
+    /// <param name="subjectId">Who it is about, or null when not known (the plain join is then left alone).</param>
+    public void FlaggedJoin(string? displayName, string? subjectId = null)
     {
         var settings = _settings();
         if (!settings.On || Paused || !Says(settings, NotificationKind.FlaggedJoin))
             return;
 
-        _queue.Add(AnnouncementKind.FlaggedJoin, $"Flagged user {_names.Spoken(displayName)} joined");
+        _queue.Add(AnnouncementKind.FlaggedJoin, $"Flagged user {_names.Spoken(displayName)} joined", subjectId);
     }
 
     /// <summary>Something the moderator needs to hear, as a finished sentence.</summary>

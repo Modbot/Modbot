@@ -1,5 +1,6 @@
 using Modbot.Companion.Instances;
 using Modbot.Companion.Journal;
+using Modbot.Companion.Presentation;
 using Modbot.Core.Time;
 
 namespace Modbot.Companion.Voice;
@@ -43,7 +44,8 @@ public enum AnnouncementKind
 }
 
 /// <summary>One thing waiting to be said, and when it was queued.</summary>
-public sealed record Announcement(AnnouncementKind Kind, string Text, DateTimeOffset At);
+/// <param name="SubjectId">Who it is about, for a join or a flagged join, so the two are said once. Null otherwise.</param>
+public sealed record Announcement(AnnouncementKind Kind, string Text, DateTimeOffset At, string? SubjectId = null);
 
 /// <summary>
 /// What the voice has been asked to say and has not said yet.
@@ -85,9 +87,12 @@ public sealed class AnnouncementQueue
     private readonly List<Announcement> _pending = [];
     private readonly Lock _gate = new();
 
+    private readonly FlaggedJoinMemory _flaggedJoins;
+
     public AnnouncementQueue(IModbotClock clock)
     {
         _clock = clock;
+        _flaggedJoins = new FlaggedJoinMemory(clock);
     }
 
     /// <summary>How many lines are waiting, stale ones included until the next take.</summary>
@@ -100,12 +105,33 @@ public sealed class AnnouncementQueue
         }
     }
 
-    public void Add(AnnouncementKind kind, string text)
+    /// <param name="subjectId">
+    /// Who a join or a flagged join is about. A flagged join takes the same person's join away if
+    /// it is still waiting, and a join that comes just after a flagged join is not queued, so the
+    /// moderator hears the flagged one only.
+    /// </param>
+    public void Add(AnnouncementKind kind, string text, string? subjectId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
 
         lock (_gate)
-            _pending.Add(new Announcement(kind, text, _clock.UtcNow));
+        {
+            if (subjectId is { Length: > 0 } who)
+            {
+                if (kind is AnnouncementKind.FlaggedJoin)
+                {
+                    _flaggedJoins.Note(who);
+                    _pending.RemoveAll(a => a.Kind is AnnouncementKind.Joined
+                        && string.Equals(a.SubjectId, who, StringComparison.Ordinal));
+                }
+                else if (kind is AnnouncementKind.Joined && _flaggedJoins.Recent(who))
+                {
+                    return;
+                }
+            }
+
+            _pending.Add(new Announcement(kind, text, _clock.UtcNow, subjectId));
+        }
     }
 
     public void Clear()
