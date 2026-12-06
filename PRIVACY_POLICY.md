@@ -146,6 +146,9 @@ instance warnings, with the place they happened.
   few short phrases; nothing it hears is recorded, kept or sent. A moderator can also use **Dictate**, which opens their microphone between two taps to
   speak a question to AI Chat; the sound is turned into text on their PC and never saved or sent, and only the written words go to the server they paired with. Clips and Listening are off unless that person
   turns them on, and Dictate does nothing until they tap its **AI** button.
+- If the group turned on the join gate's captcha: when you passed it, how many tries you made, and for
+  your current verify link a one-way fingerprint of it, when it expires and how many tries it has had.
+  The link itself, your address and what Cloudflare answered with are not kept.
 - If you linked your Discord and VRChat accounts through Modbot, the link between them, with both
   names.
 - If you entered a giveaway, your entry, with your name and account ids.
@@ -208,6 +211,13 @@ shows the operator the list below and records who confirmed it. What is sent dep
 Moderators can also connect an AI app of their own (Claude, ChatGPT and others) to Modbot's MCP
 server. It is off when Modbot is installed. An app that is connected receives what the Chat lookups
 return, as the person who connected it. Where that app sends it is up to the app.
+
+**To Cloudflare, if the group turned on the join gate's captcha.** It is off when Modbot is installed.
+When you open your verify link, your own browser loads the Cloudflare Turnstile check from Cloudflare's
+servers, so Cloudflare sees that visit under
+[its own privacy policy](https://www.cloudflare.com/turnstile-privacy-policy/). Modbot's server then sends
+Cloudflare the check's answer and the group's Turnstile secret key, to confirm it, and **nothing about
+you**.
 
 **To Modbot Cloud, from the group's server.** Four things, each described in
 [What does my server send to Modbot Cloud?](#what-does-my-server-send-to-modbot-cloud):
