@@ -545,6 +545,8 @@ internal static partial class Surfaces
         ListeningIs("listening/nomic", l => l with { State = ListeningState.NoMicrophone });
         ListeningIs("listening/listening", l => l with { State = ListeningState.Listening });
         ListeningIs("listening/heard", l => l with { State = ListeningState.Listening, LastHeard = ListeningStatus.None.Phrases[0] });
+        ListeningIs("listening/level", l => l with { State = ListeningState.Listening, Level = 5 });
+        ListeningIs("listening/nosound", l => l with { State = ListeningState.Listening, NoSound = true });
         ListeningIs("listening/command", l => l with { State = ListeningState.Listening, HeardItsName = true });
 
         // The red line at the bottom (Program.cs and PhraseListening.cs word these): the download that failed two ways, and the

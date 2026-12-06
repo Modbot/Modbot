@@ -87,6 +87,7 @@ internal sealed class PhraseListening : IDisposable
 
     private readonly Action<string, Exception?> _log;
     private readonly NameHeard _name;
+    private readonly MicrophoneLevel _level;
     private readonly Action _heardItsName;
     private readonly Action<Command> _heard;
     private readonly Lock _gate = new();
@@ -117,6 +118,10 @@ internal sealed class PhraseListening : IDisposable
     /// well as by the host, because this is what decides whether the command matcher is handed any
     /// sound at all, and the host is what puts "waiting" on the screen.
     /// </param>
+    /// <param name="level">
+    /// Told the loudest sample of every stretch of sound, so the settings card can show a level and
+    /// say when the microphone gives none. A number is all it is given; the sound is not.
+    /// </param>
     /// <param name="heardItsName">
     /// Called on this class's own thread when the name was said, so the screen can say it is
     /// waiting straight away rather than at the next redraw.
@@ -128,11 +133,13 @@ internal sealed class PhraseListening : IDisposable
     /// <param name="log">Where one-line notes go: a microphone that could not be opened, a phrase heard.</param>
     public PhraseListening(
         NameHeard name,
+        MicrophoneLevel level,
         Action heardItsName,
         Action<Command> heard,
         Action<string, Exception?> log)
     {
         _name = name;
+        _level = level;
         _heardItsName = heardItsName;
         _heard = heard;
         _log = log;
@@ -489,11 +496,13 @@ internal sealed class PhraseListening : IDisposable
         try
         {
             _resampler.Reset();
+            _level.Open();
             _microphone = new SharedMicrophone(Arrived, BufferMilliseconds, Using?.Id);
             return true;
         }
         catch (Exception ex)
         {
+            _level.Close();
             LastProblem =
                 "The microphone could not be opened. Another program may have taken it for itself, "
                 + $"or this PC may have none: {ex.Message}";
@@ -512,6 +521,7 @@ internal sealed class PhraseListening : IDisposable
     private void CloseMicrophone()
     {
         var microphone = Interlocked.Exchange(ref _microphone, null);
+        _level.Close();
 
         try
         {
@@ -564,6 +574,12 @@ internal sealed class PhraseListening : IDisposable
 
             mono[frame] = total / channels;
         }
+
+        var peak = 0f;
+        foreach (var sample in mono)
+            peak = Math.Max(peak, Math.Abs(sample));
+
+        _level.Heard(peak);
 
         lock (_gate)
         {

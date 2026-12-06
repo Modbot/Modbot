@@ -543,6 +543,15 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// </summary>
     private NameHeard? _nameRule;
 
+    /// <summary>How loud the open microphone is, and whether it has gone quiet. A number only; no sound is kept.</summary>
+    private MicrophoneLevel? _microphoneLevel;
+
+    /// <summary>
+    /// Puts the level into the Listening card ten times a second while the microphone is open, so the
+    /// bars follow the voice; the once-a-second redraw would be a meter that jumps.
+    /// </summary>
+    private readonly DispatcherTimer _listeningLevel = new() { Interval = TimeSpan.FromMilliseconds(100) };
+
     /// <summary>The one download of the phrase model, while it is running.</summary>
     private Task<PhraseDownloadResult>? _phraseDownload;
 
@@ -751,6 +760,7 @@ internal sealed partial class CompanionHost : IOverlayListener
 
         _refresh.Tick += (_, _) => CrashGuard.Run("refreshing the window", Render);
         _refresh.Start();
+        _listeningLevel.Tick += (_, _) => CrashGuard.Run("showing the microphone level", ShowListeningLevel);
         Render();
 
         // Started by a browser link: the whole reason this process exists is to pair, so do that
@@ -1492,7 +1502,9 @@ internal sealed partial class CompanionHost : IOverlayListener
             {
                 _phraseRule ??= new PhraseHeard(_clock);
                 _nameRule ??= new NameHeard(_clock);
-                _listener = new PhraseListening(_nameRule, HeardItsNameFromAnotherThread, HeardFromAnotherThread, LogListening);
+                _microphoneLevel ??= new MicrophoneLevel(_clock);
+                _listener = new PhraseListening(
+                    _nameRule, _microphoneLevel, HeardItsNameFromAnotherThread, HeardFromAnotherThread, LogListening);
 
                 if (!_listener.Start(PhraseModel.Default, folder, choice.Microphone))
                 {
@@ -1530,8 +1542,20 @@ internal sealed partial class CompanionHost : IOverlayListener
 
             // Asked of the clock here rather than remembered from when the name was heard, so the
             // screen cannot go on saying "waiting" after the client has stopped waiting.
-            _listener is not null && _nameRule?.Waiting is true);
+            _listener is not null && _nameRule?.Waiting is true,
+            _microphoneLevel?.Step ?? 0,
+            _microphoneLevel?.NoSound is true);
+
+        // Ticks only while a microphone is open; the redraw above puts the card right when it closes.
+        if (_listener is not null)
+            _listeningLevel.Start();
+        else
+            _listeningLevel.Stop();
     }
+
+    /// <summary>One tick of <see cref="_listeningLevel"/>: the level as it is now, into the Listening card.</summary>
+    private void ShowListeningLevel()
+        => Window.ShowListeningLevel(_microphoneLevel?.Step ?? 0, _microphoneLevel?.NoSound is true);
 
     /// <summary>
     /// The one download of the phrase model, started only because somebody turned listening on.

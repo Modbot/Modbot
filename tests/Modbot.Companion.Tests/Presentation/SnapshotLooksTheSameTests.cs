@@ -191,6 +191,21 @@ public class SnapshotLooksTheSameTests : IDisposable
     }
 
     [Fact]
+    public void AMicrophoneLevelAndAMicrophoneWithNoSoundAreChangesToTheListeningStatus()
+    {
+        // Compared by the record, like everything about the listener but its two lists: the
+        // Settings page ignores the listener's status and puts the level in where it stands, so
+        // this costs no rebuild there.
+        var listening = ListeningStatus.None with { State = ListeningState.Listening, Level = 3 };
+
+        Assert.True((Snapshot() with { Listening = listening }).LooksTheSameAs(Snapshot() with { Listening = listening with { } }));
+        Assert.False((Snapshot() with { Listening = listening })
+            .LooksTheSameAs(Snapshot() with { Listening = listening with { Level = 4 } }));
+        Assert.False((Snapshot() with { Listening = listening })
+            .LooksTheSameAs(Snapshot() with { Listening = listening with { NoSound = true } }));
+    }
+
+    [Fact]
     public void AChangeAnywhereElseInTheSnapshotIsNoticedWithoutAnybodyListingIt()
     {
         // Everything but the lists is left to the record's own equality, which is the point: a
