@@ -99,6 +99,7 @@ public class AuditClipTests
                 ActionAt = at,
                 Status = ClipStatus.DidNotAnswer,
                 CreatedAt = at,
+                RequestedAt = ClipStatusLabels.DeliveryRecordedFrom,
             });
 
             await context.SaveChangesAsync(ct);
@@ -111,12 +112,25 @@ public class AuditClipTests
         {
             var context = scope.ServiceProvider.GetRequiredService<ModbotContext>();
             var row = context.ClipRequests.Single(r => r.FactId == entry.Id);
-            row.DeliveredAt = at.AddMinutes(1);
+            row.DeliveredAt = ClipStatusLabels.DeliveryRecordedFrom.AddMinutes(1);
             await context.SaveChangesAsync(ct);
         }
 
         var reached = await OnlyEntryAsync(host, cookie, ct);
         Assert.Equal(new AuditClip("DidNotAnswer", "Companion didn't answer", "Reached the PC, no answer"), reached.Clip);
+
+        // A request made before delivery was recorded has no delivery time to read.
+        using (var scope = host.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+            var row = context.ClipRequests.Single(r => r.FactId == entry.Id);
+            row.DeliveredAt = null;
+            row.RequestedAt = ClipStatusLabels.DeliveryRecordedFrom.AddMinutes(-1);
+            await context.SaveChangesAsync(ct);
+        }
+
+        var old = await OnlyEntryAsync(host, cookie, ct);
+        Assert.Equal(new AuditClip("DidNotAnswer", "Companion didn't answer"), old.Clip);
     }
 
     [Fact]

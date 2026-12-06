@@ -540,7 +540,7 @@ public sealed class CaseFileService
             request.Status.ToString(),
             ClipStatusLabels.Of(request.Status),
             hash,
-            ClipStatusLabels.DetailOf(request.Status, request.DeliveredAt, request.Reason));
+            ClipStatusLabels.DetailOf(request.Status, request.RequestedAt, request.DeliveredAt, request.Reason));
     }
 
     /// <summary>

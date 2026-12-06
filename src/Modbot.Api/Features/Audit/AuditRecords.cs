@@ -104,7 +104,7 @@ public static class AuditRecords
 
         var rows = await db.ClipRequests.AsNoTracking()
             .Where(r => actions.Contains(r.FactId))
-            .Select(r => new { r.FactId, r.Status, r.DeliveredAt, r.Reason })
+            .Select(r => new { r.FactId, r.Status, r.RequestedAt, r.DeliveredAt, r.Reason })
             .ToListAsync(ct);
 
         return rows.ToDictionary(
@@ -112,7 +112,7 @@ public static class AuditRecords
             r => new AuditClip(
                 r.Status.ToString(),
                 ClipStatusLabels.Of(r.Status),
-                ClipStatusLabels.DetailOf(r.Status, r.DeliveredAt, r.Reason)));
+                ClipStatusLabels.DetailOf(r.Status, r.RequestedAt, r.DeliveredAt, r.Reason)));
     }
 
     private static Guid? CaseFileOf(AuditEntry entry, IReadOnlyDictionary<long, Guid> written)

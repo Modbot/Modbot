@@ -441,11 +441,21 @@ public class ClipRequestTests
     [Fact]
     public void AMissedClipSaysWhetherItReachedThePC_AndOthersSayTheReasonOrNothing()
     {
-        Assert.Equal("Never reached the PC", ClipStatusLabels.DetailOf(ClipStatus.DidNotAnswer, null, null));
-        Assert.Equal("Reached the PC, no answer", ClipStatusLabels.DetailOf(ClipStatus.DidNotAnswer, Noon, null));
-        Assert.Equal("the disk was full", ClipStatusLabels.DetailOf(ClipStatus.UploadFailed, Noon, "the disk was full"));
-        Assert.Null(ClipStatusLabels.DetailOf(ClipStatus.NotRecording, Noon, null));
-        Assert.Null(ClipStatusLabels.DetailOf(ClipStatus.Attached, Noon, "ignored"));
-        Assert.Null(ClipStatusLabels.DetailOf(ClipStatus.ClipsOff, null, "ignored"));
+        var recorded = ClipStatusLabels.DeliveryRecordedFrom;
+        Assert.Equal("Never reached the PC", ClipStatusLabels.DetailOf(ClipStatus.DidNotAnswer, recorded, null, null));
+        Assert.Equal("Reached the PC, no answer", ClipStatusLabels.DetailOf(ClipStatus.DidNotAnswer, recorded, Noon, null));
+        Assert.Equal("the disk was full", ClipStatusLabels.DetailOf(ClipStatus.UploadFailed, Noon, Noon, "the disk was full"));
+        Assert.Null(ClipStatusLabels.DetailOf(ClipStatus.NotRecording, Noon, Noon, null));
+        Assert.Null(ClipStatusLabels.DetailOf(ClipStatus.Attached, Noon, Noon, "ignored"));
+        Assert.Null(ClipStatusLabels.DetailOf(ClipStatus.ClipsOff, null, null, "ignored"));
+    }
+
+    [Fact]
+    public void ARequestFromBeforeDeliveryWasRecordedGetsNoDeliveryDetail()
+    {
+        var recorded = ClipStatusLabels.DeliveryRecordedFrom;
+        Assert.Null(ClipStatusLabels.DetailOf(ClipStatus.DidNotAnswer, recorded.AddSeconds(-1), null, null));
+        Assert.Null(ClipStatusLabels.DetailOf(ClipStatus.DidNotAnswer, Noon, null, null));
+        Assert.Null(ClipStatusLabels.DetailOf(ClipStatus.DidNotAnswer, null, null, null));
     }
 }

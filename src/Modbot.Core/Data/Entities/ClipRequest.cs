@@ -74,17 +74,32 @@ public static class ClipStatusLabels
         [ClipStatus.UploadFailed, ClipStatus.CouldNotCut, ClipStatus.DidNotAnswer, ClipStatus.NotRecording];
 
     /// <summary>
+    /// The moment from which a request's delivery was recorded. Older requests have no delivery
+    /// time, so they cannot be told "never reached" from "reached, no answer". A fixed instant,
+    /// not a clock read.
+    /// </summary>
+    public static readonly DateTimeOffset DeliveryRecordedFrom = new(2026, 12, 6, 3, 30, 0, TimeSpan.Zero);
+
+    /// <summary>
     /// The one short detail that goes beside the label of a missed clip, or null. "Companion didn't
     /// answer" says whether the request reached the PC; the other missed ones say the companion's
-    /// own reason, when it gave one. Never for a clip that was not missed.
+    /// own reason, when it gave one. Never for a clip that was not missed. A "Companion didn't
+    /// answer" request made before <see cref="DeliveryRecordedFrom"/> has no detail: nothing
+    /// recorded its delivery, so "Never reached the PC" would be a guess.
     /// </summary>
-    public static string? DetailOf(ClipStatus status, DateTimeOffset? deliveredAt, string? reason)
+    public static string? DetailOf(
+        ClipStatus status, DateTimeOffset? requestedAt, DateTimeOffset? deliveredAt, string? reason)
     {
         if (!IsMissed(status))
             return null;
 
         if (status == ClipStatus.DidNotAnswer)
+        {
+            if (requestedAt is null || requestedAt < DeliveryRecordedFrom)
+                return null;
+
             return deliveredAt is null ? "Never reached the PC" : "Reached the PC, no answer";
+        }
 
         return string.IsNullOrWhiteSpace(reason) ? null : reason;
     }
