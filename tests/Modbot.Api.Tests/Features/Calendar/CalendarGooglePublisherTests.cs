@@ -945,11 +945,17 @@ public sealed class CalendarGooglePublisherTests(PostgresFixture db) : IDisposab
 
         var failed = await SettingsAsync();
         Assert.Equal(before.GoogleReadFrom, failed.GoogleReadFrom);
-        Assert.Equal(before.GoogleReadAt, failed.GoogleReadAt);
+        Assert.Equal(_clock.UtcNow, failed.GoogleReadAt);
         Assert.Equal("Movie night", (await EventAsync(e.Id)).Title);
 
-        _google.Answer = null;
+        // The failed try counts for the once-a-minute limit: no second list inside the minute.
+        var lists = _google.ChangeLists.Count;
         _clock.Advance(TimeSpan.FromSeconds(1));
+        await PassAsync();
+        Assert.Equal(lists, _google.ChangeLists.Count);
+
+        _google.Answer = null;
+        _clock.Advance(CalendarGooglePublisher.ReadEvery);
         await PassAsync();
 
         Assert.Equal("Movie night: Friday cut", (await EventAsync(e.Id)).Title);
@@ -1014,6 +1020,26 @@ public sealed class CalendarGooglePublisherTests(PostgresFixture db) : IDisposab
         // Nothing of Modbot's own about that date: the row is forgotten once Google has it back.
         await using var after = db.NewContext();
         Assert.False(await after.CalendarDateChanges.AnyAsync(c => c.EventId == e.Id, Ct));
+    }
+
+    [Fact]
+    public async Task ADateModbotHasNotWrittenYet_IsNotSaidToReplaceAChangeMadeOnGoogle()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync(x => x.Repeat = CalendarRepeats.Weekly);
+        await PassAsync();
+
+        var second = e.StartsAt.AddDays(7);
+        await AddDateChangeAsync(e.Id, second, c => c.Title = "Double feature");
+
+        // Google still has its old copy of that date; nobody changed it there.
+        _google.ChangeDateOnGoogle(CalendarId, GoogleIdOf(e), second, _ => { });
+        _clock.Advance(CalendarGooglePublisher.ReadEvery + TimeSpan.FromSeconds(1));
+
+        await PassAsync();
+
+        Assert.NotEqual(CalendarGoogleRead.Replaced, (await PlaceAsync(e.Id))!.GoogleNote);
+        Assert.Equal("Double feature", Assert.Single(_google.InstanceWrites).Body["summary"]!.GetValue<string>());
     }
 
     private async Task AddDateChangeAsync(Guid id, DateTimeOffset planned, Action<CalendarDateChange> change)

@@ -856,11 +856,15 @@ public sealed class CalendarGooglePublisher
             if (answer is not { } result)
                 return;
 
-            // A failed first page leaves the cursor where it was, so the changes in that window are read next time.
+            // A failed first page leaves the read-from cursor where it was, so the changes in that window are
+            // read next time, but the try still counts for the once-a-minute limit.
             if (result.Value is not { } list)
             {
                 if (page == 0)
+                {
+                    _settings.GoogleReadAt = _now;
                     return;
+                }
 
                 break;
             }
@@ -1118,6 +1122,13 @@ public sealed class CalendarGooglePublisher
                 && onGoogle.EndsAt == expected.EndsAt;
 
         if (same)
+            return;
+
+        // A date change Modbot has not written yet (or is to write again) differs from Google's old copy
+        // without Google having changed anything: the date step writes it, with no note.
+        var pending = change is not null && change.GoogleSentFingerprint != expected.Fingerprint;
+
+        if (pending)
             return;
 
         if (change is null)
