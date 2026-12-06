@@ -962,6 +962,8 @@ internal static class Board
             const holder = document.createElement('div');
             holder.innerHTML = view.html;
             cache.set(at, { style: view.style, nodes: [...holder.childNodes] });
+            // A picture that failed to load is forgotten, so the next flip to this position asks for it again.
+            for (const img of holder.querySelectorAll('img')) img.addEventListener('error', () => cache.delete(at), { once: true });
           }
           return cache.get(at);
         }
