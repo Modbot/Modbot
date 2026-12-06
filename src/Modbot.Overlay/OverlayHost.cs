@@ -334,6 +334,30 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     /// <summary>A heads-up's words, typed on the runtime's keyboard.</summary>
     public event Action<string>? HeadsUpTyped;
 
+    /// <summary>A name for the Find box, typed on the runtime's keyboard.</summary>
+    public event Action<string>? FindTyped;
+
+    /// <summary>Raised when a controller's trigger clicks the speech button of the Find box. UI thread.</summary>
+    public event Action? FindSpeakPressed;
+
+    private ChatMicScreen? _findMic;
+
+    /// <summary>
+    /// What the Find box's speech button shows, from the controller that fills the box by voice. Null takes
+    /// the button away. Drawn again at once if it looks different. UI thread only, like <see cref="Update"/>.
+    /// </summary>
+    public void SetFindMic(ChatMicScreen? mic)
+    {
+        if (_findMic == mic)
+            return;
+
+        _findMic = mic;
+        Draw();
+    }
+
+    /// <summary>Whether the keyboard that is up is typing a name for the Find box.</summary>
+    private bool _typingFind;
+
     /// <summary>Whether the attached runtime can put a keyboard up. SteamVR can; OpenXR cannot.</summary>
     public bool CanType => _runtime is IOverlayKeyboard { CanType: true };
 
@@ -614,6 +638,11 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
                 // Dictate is the companion's business, not the drive loop's: it starts the microphone.
                 case OverlayTarget.DictateButton:
                     DictatePressed?.Invoke();
+                    break;
+
+                // Speaking a name is the companion's business too: it starts the microphone.
+                case OverlayTarget.FindSpeak:
+                    FindSpeakPressed?.Invoke();
                     break;
 
                 // Close puts the panel away, like the window's Close button; the companion hides it.
@@ -927,6 +956,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             {
                 _typingHeadsUp = true;
                 _typingFor = null;
+                _typingFind = false;
             }
         }
         else if (target is OverlayTarget.TypeName box)
@@ -935,7 +965,26 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             {
                 _typingFor = box.List;
                 _typingHeadsUp = false;
+                _typingFind = false;
             }
+        }
+        else if (target is OverlayTarget.TypeFind find)
+        {
+            if (keyboard.ShowKeyboard(find.Text))
+            {
+                _typingFind = true;
+                _typingFor = null;
+                _typingHeadsUp = false;
+            }
+        }
+        else if (target is OverlayTarget.FindToggle
+            && _drawn is { Find: not { Open: true } } shut
+            && keyboard.ShowKeyboard(shut.Find?.Text ?? string.Empty))
+        {
+            // Opening the box brings the keyboard up with it, as opening the Name filter does.
+            _typingFind = true;
+            _typingFor = null;
+            _typingHeadsUp = false;
         }
         else if (target is OverlayTarget.Filter { Part: FilterPart.Name } chip
             && FiltersOf(chip.List) is { } filters
@@ -944,6 +993,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         {
             _typingFor = chip.List;
             _typingHeadsUp = false;
+            _typingFind = false;
         }
     }
 
@@ -1110,6 +1160,11 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             _typingHeadsUp = false;
             HeadsUpTyped?.Invoke(typed);
         }
+        else if (_typingFind)
+        {
+            _typingFind = false;
+            FindTyped?.Invoke(typed);
+        }
         else if (_typingFor is { } list)
         {
             _typingFor = null;
@@ -1254,6 +1309,10 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         // Dictate is at the top of this panel only; the desktop window draws its own.
         if (next is not null && _dictate is { } dictate)
             next = next with { Dictate = dictate with { Frame = _dictateFrame } };
+
+        // The speech button of the Find box is the host's, as Dictate is.
+        if (next is { Find: { } find } && _findMic is { } findMic)
+            next = next with { Find = find with { Mic = findMic } };
 
         // The lists move by pixels here, from the top again when the driver says it is another list.
         if (next is not null)
