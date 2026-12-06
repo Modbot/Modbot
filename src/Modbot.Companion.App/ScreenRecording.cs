@@ -544,6 +544,7 @@ internal sealed class ScreenRecording : IDisposable
         ID3D11DeviceContext? context = null;
         IDXGIOutputDuplication? duplication = null;
         WindowCapture? capture = null;
+        nint capturedHandle = 0;
         ID3D11Texture2D? windowCopy = null;
         ID3D11ShaderResourceView? windowView = null;
         ID3D11Texture2D? staging = null;
@@ -663,6 +664,7 @@ internal sealed class ScreenRecording : IDisposable
             var lookAgainAt = TimeSpan.Zero;
             var sayHowItIsGoingAt = SayHowItIsGoingEvery;
             var window = start;
+            TimeSpan? waitingSince = null;
 
             while (!_stopping)
             {
@@ -686,21 +688,78 @@ internal sealed class ScreenRecording : IDisposable
                 WindowFound = window.Window.Found;
                 WindowMinimised = window.Window.Minimised;
 
-                var grabbed = Grab(
-                    duplication!,
-                    context!,
-                    device!,
-                    ref monitor,
-                    window,
-                    frame,
-                    width,
-                    height,
-                    pixels,
-                    ref windowCopy,
-                    ref windowView,
-                    ref staging,
-                    ref drawnAt,
-                    ref duplication);
+                // VRChat restarted, so its window is a new one and the old one's pictures have
+                // stopped. Asked again for the new one; if Windows will not, the older way for good.
+                if (PictureSource is ClipPictureSource.WindowCapture
+                    && window.Window.Found
+                    && window.Handle != capturedHandle)
+                {
+                    capture?.Dispose();
+                    capture = null;
+
+                    try
+                    {
+                        capture = OpenCapture(device!, window.Handle);
+                        capturedHandle = window.Handle;
+                        waitingSince = null;
+                        _log("VRChat's window is a new one; recording that", null);
+                    }
+                    catch (Exception ex) when (WindowCapture.IsWindowsSaying(ex) || ex is SharpGenException)
+                    {
+                        FallBackToTheOlderWay(OlderWayReason.CouldNotStart, ex, window);
+                    }
+                }
+
+                // The first picture is waited for, but not for ever: a window Windows has never
+                // handed a picture of is a window to copy from the screen instead. Only a window
+                // that has something to show is waited on, so a minimised one never runs this out.
+                if (PictureSource is ClipPictureSource.WindowCapture && !AnyPictureTaken)
+                {
+                    if (!window.Window.HasPicture)
+                    {
+                        waitingSince = null;
+                    }
+                    else
+                    {
+                        waitingSince ??= clock.Elapsed;
+
+                        if (ClipPictureSourceRule.GaveUpWaiting(clock.Elapsed - waitingSince.Value))
+                        {
+                            FallBackToTheOlderWay(OlderWayReason.NoPictureCame, null, window);
+                            waitingSince = null;
+                        }
+                    }
+                }
+
+                var grabbed = capture is not null && PictureSource is ClipPictureSource.WindowCapture
+                    ? GrabFromWindow(
+                        capture,
+                        context!,
+                        device!,
+                        window,
+                        frame,
+                        width,
+                        height,
+                        pixels,
+                        ref windowCopy,
+                        ref windowView,
+                        ref staging,
+                        ref drawnAt)
+                    : Grab(
+                        duplication!,
+                        context!,
+                        device!,
+                        ref monitor,
+                        window,
+                        frame,
+                        width,
+                        height,
+                        pixels,
+                        ref windowCopy,
+                        ref windowView,
+                        ref staging,
+                        ref drawnAt,
+                        ref duplication);
 
                 if (grabbed is Grabbed.Picture && !AnyPictureTaken)
                 {
@@ -1123,6 +1182,13 @@ internal sealed class ScreenRecording : IDisposable
             CPUAccessFlags = CpuAccessFlags.Read,
             MiscFlags = ResourceOptionFlags.None,
         });
+    }
+
+    /// <summary>Starts being handed pictures of VRChat's own window, on the card the recorder uses.</summary>
+    private static WindowCapture OpenCapture(ID3D11Device device, nint handle)
+    {
+        using var dxgi = device.QueryInterface<IDXGIDevice>();
+        return WindowCapture.Open(handle, dxgi.NativePointer);
     }
 
     /// <summary>
