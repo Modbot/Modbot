@@ -439,11 +439,46 @@ internal static partial class Surfaces
         Dispatcher.UIThread.RunJobs();
 
         if (sidebarRow is not null)
+        {
+            var before = window.Pictures?.Arrived ?? 0;
             Press(window, sidebarRow);
+
+            // The window lets go of every picture its page does not ask for, so the Credits ones, fetched before the window was up,
+            // are fetched again once that page is the one shown. Wait for those, as a person waits for them to appear.
+            if (pictures && sidebarRow == "Credits" && window.Pictures is { } shownPictures)
+            {
+                var credits = shown.CreditsOrNone;
+                var onCredits = AddressesOf(credits).Count(address => !shown.Servers.Any(server => server.GroupIconUrl == address));
+
+                WaitForPictures(shownPictures, before + onCredits);
+
+                // The page was drawn before they came, and a picture that lands while a page is being built is counted as drawn
+                // although it was not, so the window would not draw the page again. A person would see it fill in as they wait;
+                // here the page is emptied, the pictures are asked for again and arrive, and the page is given its list again.
+                window.Render(shown with { Credits = CreditsList.Empty }, does);
+
+                var arrived = shownPictures.Arrived;
+
+                foreach (var address in AddressesOf(credits))
+                    shownPictures.For(address);
+
+                WaitForPictures(shownPictures, arrived + onCredits);
+                window.Render(shown, does);
+            }
+        }
 
         Settle(window);
         return window;
     }
+
+    /// <summary>Every picture address the Credits page asks for, each once.</summary>
+    private static IEnumerable<string> AddressesOf(CreditsList credits)
+        => credits.Sponsors.Concat(credits.EarlyAdopters)
+            .SelectMany(person => new[] { person.PictureUrl, person.GroupIconUrl, person.GroupBannerUrl })
+            .Concat(credits.Contributors.Select(person => person.PictureUrl))
+            .Where(address => !string.IsNullOrEmpty(address))
+            .Select(address => address!)
+            .Distinct();
 
     /// <summary>
     /// Lays the window out and lets the screen draw what changed, so the photograph has it. Without the ticks the photograph can
