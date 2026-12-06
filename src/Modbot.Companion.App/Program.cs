@@ -1852,7 +1852,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (!CompanionSettings.SaveNotifications(_settingsPath, counted))
             Log.Warning("Could not save the notification settings to {Path}", _settingsPath);
 
-        TrayNoticeWindow.Show("Modbot is minimised to the tray");
+        TrayNoticeWindow.Show(TrayNoticeWindow.MinimisedLine);
     }
 
     /// <summary>One turn of the voice, never overlapping itself: a line takes seconds to say.</summary>

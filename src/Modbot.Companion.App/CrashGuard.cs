@@ -128,13 +128,7 @@ internal static class CrashGuard
             }
         }
 
-        var text =
-            (fatal
-                ? "Modbot ran into a problem it could not recover from and has to close.\n\n"
-                : "Modbot ran into a problem " + doing + ". It is still running, but that part may not be working.\n\n")
-            + "What happened:\n" + ex.GetType().Name + ": " + ex.Message + "\n\n"
-            + "The full details are in the companion's log:\n" + (CompanionLog.Folder ?? CompanionLog.LogFolder(ModbotCompanionApp.Data.Path))
-            + "\n\nPlease send that log file when you report this.";
+        var (text, caption) = BoxWords(ex, doing, fatal, CompanionLog.Folder ?? CompanionLog.LogFolder(ModbotCompanionApp.Data.Path));
 
         if (fatal)
             Log.CloseAndFlush();
@@ -144,8 +138,22 @@ internal static class CrashGuard
             MessageBoxW(
                 IntPtr.Zero,
                 text,
-                fatal ? "Modbot has stopped" : "Modbot ran into a problem",
+                caption,
                 MessageBoxOk | (fatal ? MessageBoxIconError : MessageBoxIconWarning) | MessageBoxTopmost);
         }
+    }
+
+    /// <summary>What the message box says and what its title bar says, for an error <paramref name="doing"/> something.</summary>
+    internal static (string Text, string Caption) BoxWords(Exception ex, string doing, bool fatal, string logFolder)
+    {
+        var text =
+            (fatal
+                ? "Modbot ran into a problem it could not recover from and has to close.\n\n"
+                : "Modbot ran into a problem " + doing + ". It is still running, but that part may not be working.\n\n")
+            + "What happened:\n" + ex.GetType().Name + ": " + ex.Message + "\n\n"
+            + "The full details are in the companion's log:\n" + logFolder
+            + "\n\nPlease send that log file when you report this.";
+
+        return (text, fatal ? "Modbot has stopped" : "Modbot ran into a problem");
     }
 }

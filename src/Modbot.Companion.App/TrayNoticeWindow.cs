@@ -30,7 +30,10 @@ internal sealed class TrayNoticeWindow : Window
 
     private readonly DispatcherTimer _close = new() { Interval = HowLongItStays };
 
-    private TrayNoticeWindow(string line)
+    /// <summary>What it says when the window is closed and Modbot carries on.</summary>
+    internal const string MinimisedLine = "Modbot is minimised to the tray";
+
+    internal TrayNoticeWindow(string line)
     {
         Title = "Modbot";
         Icon = Brand.Icon();
