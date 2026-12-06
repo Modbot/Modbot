@@ -114,6 +114,9 @@ internal static class Names
         new Tab(Overlay, Panel.Main, 60,
         [
             Both("overlay-instance", Overlay + ": Instance list", States.OverlayPanel),
+            Both("overlay-rules", Overlay + ": Rules list"),
+            Both("overlay-rule", Overlay + ": a rule open"),
+            Both("overlay-rule-long", Overlay + ": a long rule open"),
             Both("overlay-choices", Overlay + ": Instance list, Rank choices open"),
             Both("overlay-find-empty", Overlay + ": Find box open, empty"),
             Both("overlay-find-typing", Overlay + ": Find box, typing"),

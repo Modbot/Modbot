@@ -125,6 +125,24 @@ internal static class Samples
     /// <summary>The Audit Log: joins, leaves and the people who were here before the moderator.</summary>
     public static OverlayScreen AuditLog() => Screen(OverlayPage.Events);
 
+    /// <summary>The Rules list: five rules by number and title.</summary>
+    public static OverlayScreen Rules() => Screen(OverlayPage.Rules) with { Rules = SampleRules };
+
+    /// <summary>One rule open, with a short text.</summary>
+    public static OverlayScreen Rule() => Screen(OverlayPage.Rule) with { Rules = SampleRules, OpenRule = SampleRules[1] };
+
+    /// <summary>One rule open whose text is about fifteen hundred letters, so the card has to scroll.</summary>
+    public static OverlayScreen LongRule() => Screen(OverlayPage.Rule) with { Rules = SampleRules, OpenRule = SampleRules[4] };
+
+    private static readonly RuleItem[] SampleRules =
+    [
+        new(Guid.Parse("00000000-0000-0000-0000-000000000001"), 1, "Be kind", "Treat everybody here the way you would want to be treated."),
+        new(Guid.Parse("00000000-0000-0000-0000-000000000002"), 2, "No spamming", "Do not repeat the same message, post it in other places, or fill a channel with noise. If somebody asks you to stop, stop."),
+        new(Guid.Parse("00000000-0000-0000-0000-000000000003"), 3, "Keep it safe for work", "Nothing sexual or graphic in voice, chat, names, avatars or worlds."),
+        new(Guid.Parse("00000000-0000-0000-0000-000000000004"), 4, "Ask before you record", "Always ask the people near you before you take photos or video."),
+        new(Guid.Parse("00000000-0000-0000-0000-000000000005"), 5, "Staff decisions", string.Join(" ", Enumerable.Repeat("Staff may ask you to change what you are doing, move to another instance or leave, and what they decide is final for the night. If you disagree, say so politely afterwards in the support channel and do not argue in the instance.", 7))),
+    ];
+
     private static OverlayScreen Screen(OverlayPage page)
     {
         RosterMember[] here = [Moderator, Aldric, Brindle, Cosima, Dorian, Elowen, Fennick];
