@@ -37,8 +37,12 @@ public readonly record struct InstanceKey(string? WorldId, string InstanceId)
 }
 
 /// <summary>A moderator whose client is in the instance right now.</summary>
-/// <param name="Since">When this stretch of watching started.</param>
-public sealed record Watcher(string UserId, string? DisplayName, DateTimeOffset Since);
+/// <param name="Since">When this stretch of watching started; for an away moderator, when they went away.</param>
+/// <param name="Away">
+/// The moderator has been away for <see cref="InstanceWatching.AwayAfter"/> or longer. Still listed, but
+/// not covering the instance.
+/// </param>
+public sealed record Watcher(string UserId, string? DisplayName, DateTimeOffset Since, bool Away = false);
 
 /// <summary>Somebody in an instance.</summary>
 /// <param name="Since">
@@ -59,7 +63,7 @@ public sealed record InstancePeople(
 {
     public static InstancePeople NeverWatched { get; } = new([], [], null, []);
 
-    public bool IsWatched => Watching.Count > 0;
+    public bool IsWatched => Watching.Any(w => !w.Away);
 }
 
 /// <summary>
@@ -112,6 +116,14 @@ public sealed record InstancePeople(
 /// own account leaving, so a client that named its account only part way through a stay does not
 /// leave the unnamed watch open. That is not routine: the app sets a log's account once and never
 /// resets it. Another device's stored copy of the same leave is not covered.</para>
+/// <para><strong>Away.</strong> A client says when VRChat's own away value turns on (the headset off, a
+/// SteamVR menu open or the End key) and off again (<see cref="FactType.InstanceAway"/>,
+/// <see cref="FactType.InstanceBack"/>). After <see cref="AwayAfter"/> away its stretch ends, as if the
+/// moderator had stopped watching, and the client's later reports do not start another until it says
+/// it is back. Back before then changes nothing. A moderator still in the instance but away is listed
+/// with <see cref="Watcher.Away"/> set while somebody else is watching; an instance with nobody but away
+/// moderators reads as not watched. The end of an open stretch needs to know the time, so a caller
+/// passes it as <c>now</c>; without it only a later report from the client can show it ran out.</para>
 /// <para><strong>Overlapping watches are one watch.</strong> Moderator A arrives at eight, B at
 /// half past, A leaves at nine: the instance has been watched without a break since eight, and the
 /// roster is built from everything reported since eight.</para>
@@ -131,6 +143,9 @@ public static class InstanceWatching
     /// with room to spare and is far too short to reach back into an earlier watch's facts.
     /// </remarks>
     public static readonly TimeSpan ArrivalBurstAllowance = TimeSpan.FromSeconds(10);
+
+    /// <summary>How long a moderator has to be away before they stop counting as watching.</summary>
+    public static readonly TimeSpan AwayAfter = TimeSpan.FromMinutes(5);
 
     /// <summary>
     /// The VRChat accounts of the clients that reported something in this instance -- the only
@@ -180,11 +195,13 @@ public static class InstanceWatching
     /// </param>
     /// <param name="deviceOwners">Device id to the VRChat account linked to whoever it was issued to.</param>
     /// <param name="closedAt">When the instance closed, or null while it is open.</param>
+    /// <param name="now">The time it is asked at, so a stretch whose moderator has been away long enough can end; null for none.</param>
     public static InstancePeople Work(
         InstanceKey instance,
         IEnumerable<PresenceMark> marks,
         IReadOnlyDictionary<Guid, string> deviceOwners,
-        DateTimeOffset? closedAt)
+        DateTimeOffset? closedAt,
+        DateTimeOffset? now = null)
     {
         ArgumentNullException.ThrowIfNull(marks);
         ArgumentNullException.ThrowIfNull(deviceOwners);
@@ -196,6 +213,10 @@ public static class InstanceWatching
 
         var stretches = new List<(string UserId, DateTimeOffset Start, DateTimeOffset? End)>();
 
+        // Moderators still in the instance whose client has been away long enough, and since when.
+        var awayHere = new List<(string UserId, DateTimeOffset Since)>();
+        var asOf = closedAt ?? now;
+
         // One stretch per client, not per moderator: a moderator running two PCs, or two VRChat
         // clients on one PC, is watching twice over, and the stretches start and end independently.
         foreach (var (device, signedInAs) in ClientsHere(instance, inInstance, deviceOwners))
@@ -204,10 +225,20 @@ public static class InstanceWatching
             var account = signedInAs ?? moderator;
             DateTimeOffset? start = null;
 
+            // When this client said its moderator went away, until it says back or its stretch really ends.
+            DateTimeOffset? awayAt = null;
+
             foreach (var mark in ordered)
             {
                 if (closedAt is { } closed && mark.At > closed)
                     break;
+
+                // Away long enough by the time of this report: the stretch ended when that ran out.
+                if (start is { } open && awayAt is { } wentAway && mark.At >= wentAway + AwayAfter)
+                {
+                    stretches.Add((moderator, open, wentAway + AwayAfter));
+                    start = null;
+                }
 
                 var fromThisDevice = mark.DeviceId == device;
                 var namesThisClient = fromThisDevice
@@ -241,7 +272,16 @@ public static class InstanceWatching
                         // is, not where this client is, and only this client's own reports can tell
                         // us that.
                         if (namesThisClient)
-                            start ??= mark.At;
+                        {
+                            if (mark.Type == FactType.InstanceAway)
+                                awayAt ??= mark.At;
+                            else if (mark.Type == FactType.InstanceBack)
+                                awayAt = null;
+
+                            // Away for long enough starts nothing: only its Back does.
+                            if (!(awayAt is { } since && mark.At >= since + AwayAfter))
+                                start ??= mark.At;
+                        }
 
                         continue;
                     }
@@ -256,6 +296,9 @@ public static class InstanceWatching
                     continue;
                 }
 
+                // A real end of the stretch: nothing is left to be away from.
+                awayAt = null;
+
                 if (start is { } began)
                 {
                     stretches.Add((moderator, began, mark.At));
@@ -264,7 +307,15 @@ public static class InstanceWatching
             }
 
             if (start is { } stillOpen && (closedAt is null || stillOpen <= closedAt))
-                stretches.Add((moderator, stillOpen, closedAt));
+            {
+                if (awayAt is { } openAway && asOf is { } until && until >= openAway + AwayAfter)
+                    stretches.Add((moderator, stillOpen, openAway + AwayAfter));
+                else
+                    stretches.Add((moderator, stillOpen, closedAt));
+            }
+
+            if (awayAt is { } awaySince && asOf is { } asked && asked >= awaySince + AwayAfter)
+                awayHere.Add((moderator, awaySince));
         }
 
         if (stretches.Count == 0)
@@ -298,6 +349,14 @@ public static class InstanceWatching
                 .Select(g => new Watcher(g.Key, names.GetValueOrDefault(g.Key), g.Min(s => s.Start)))
                 .OrderBy(w => w.Since)
                 .ToList();
+
+            // Listed as away only when somebody else is watching, so an instance of nothing but away
+            // moderators reads as not watched. One line per moderator, even with two clients away.
+            foreach (var away in awayHere.GroupBy(a => a.UserId, StringComparer.Ordinal))
+            {
+                if (!watching.Any(w => w.UserId == away.Key))
+                    watching.Add(new Watcher(away.Key, names.GetValueOrDefault(away.Key), away.Min(a => a.Since), Away: true));
+            }
 
             return new InstancePeople(watching, WhoWasThere(inInstance, current.Start, until: null), null, []);
         }

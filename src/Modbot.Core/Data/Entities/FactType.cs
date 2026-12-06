@@ -213,6 +213,20 @@ public static class FactType
     public const string InstanceClientHere = "vrchat.instance.client_here";
 
     /// <summary>
+    /// A moderator's client said VRChat's away value turned on: the headset came off, a SteamVR menu
+    /// opened or End was pressed. The subject is the moderator; the time is when the client heard it.
+    /// </summary>
+    /// <remarks>
+    /// Only the who-is-watching rule (<c>InstanceWatching</c>) and Ask for help's delivery act on it: after
+    /// five minutes away a moderator stops counting as watching. It is not an arrival, and no count, daily
+    /// total or alert reads it. Presence class, by prefix.
+    /// </remarks>
+    public const string InstanceAway = "vrchat.instance.away";
+
+    /// <summary>The moderator came back after an <see cref="InstanceAway"/>. Handled the same way.</summary>
+    public const string InstanceBack = "vrchat.instance.back";
+
+    /// <summary>
     /// A moderator saved a clip on their own PC while they were in this instance. The subject is
     /// the moderator; the time is when they pressed Save. Payload: <c>clipHash</c> (the file's
     /// SHA-256), <c>clipBytes</c>, and their display name.
