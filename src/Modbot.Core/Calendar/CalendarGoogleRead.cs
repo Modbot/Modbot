@@ -87,16 +87,19 @@ public static class CalendarGoogleRead
 
         var allDay = IsAllDay(googleEvent);
 
+        // Every part is put into one fixed form first (trimmed, missing = empty), so that an answer to a
+        // write and a later list item for the same event, which may leave a field out or give it empty,
+        // make the same hash.
         var rest = CalendarFingerprint.Of(
             "google-seen",
-            TextOf(googleEvent["description"]),
-            TextOf(googleEvent["location"]),
-            TextOf(googleEvent["colorId"]),
-            TextOf(googleEvent["transparency"]) ?? "opaque",
+            Fixed(googleEvent["description"]),
+            Fixed(googleEvent["location"]),
+            Fixed(googleEvent["colorId"]),
+            Fixed(googleEvent["transparency"]) is { Length: > 0 } transparency ? transparency : "opaque",
             googleEvent["recurrence"] is JsonArray lines
-                ? lines.Select(line => TextOf(line) ?? string.Empty).ToList()
+                ? lines.Select(Fixed).Where(line => line.Length > 0).ToList()
                 : [],
-            TextOf(googleEvent["start"]?["timeZone"]),
+            Fixed(googleEvent["start"]?["timeZone"]),
             allDay);
 
         return new CalendarGoogleSeen(
@@ -171,6 +174,8 @@ public static class CalendarGoogleRead
         : tookTitle ? TookTitle
         : tookTime ? TookTime
         : null;
+
+    private static string Fixed(JsonNode? node) => (TextOf(node) ?? string.Empty).Trim();
 
     /// <summary>A JSON string's text, or null when the node is not a string.</summary>
     public static string? TextOf(JsonNode? node) =>

@@ -189,4 +189,20 @@ public class CalendarGoogleReadTests
         broken["updated"] = "not a date";
         Assert.Null(CalendarGoogleRead.UpdatedOf(broken));
     }
+
+    [Fact]
+    public void SeenOfMakesTheSameHashWhetherAFieldIsLeftOutOrEmpty()
+    {
+        var left = Timed();
+        left.Remove("description");
+        left.Remove("location");
+        left["start"] = new JsonObject { ["dateTime"] = "2026-09-20T20:00:00+01:00", ["timeZone"] = "Europe/London" };
+
+        var empty = Timed();
+        empty["description"] = " ";
+        empty["location"] = string.Empty;
+
+        Assert.Equal(CalendarGoogleRead.SeenOf(left).Rest, CalendarGoogleRead.SeenOf(empty).Rest);
+        Assert.Equal(CalendarGoogleRead.SeenOf(left).StartsAt, CalendarGoogleRead.SeenOf(empty).StartsAt);
+    }
 }
