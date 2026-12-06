@@ -28,12 +28,14 @@ public sealed class DiscordMessageHandler
     private readonly DiscordMessageStore _store;
     private readonly IModerationChecker _checker;
     private readonly GallerySubmissionIntake? _gallery;
+    private readonly DiscordMessageLog? _messageLog;
     private readonly ILogger _log;
 
     public DiscordMessageHandler(
         DiscordMessageStore store,
         IModerationChecker checker,
         GallerySubmissionIntake? gallery = null,
+        DiscordMessageLog? messageLog = null,
         ILogger? log = null)
     {
         ArgumentNullException.ThrowIfNull(store);
@@ -42,6 +44,7 @@ public sealed class DiscordMessageHandler
         _store = store;
         _checker = checker;
         _gallery = gallery;
+        _messageLog = messageLog;
         _log = (log ?? Log.Logger).ForContext(LogArea.Name, LogArea.Discord);
     }
 
@@ -60,16 +63,33 @@ public sealed class DiscordMessageHandler
         return fresh.Count;
     }
 
-    public async Task EditedAsync(DiscordMessageSnapshot message, CancellationToken ct)
+    /// <param name="gateway">Where the message log posts an edit. Null posts nothing.</param>
+    public async Task EditedAsync(DiscordMessageSnapshot message, CancellationToken ct, IDiscordGateway? gateway = null)
     {
         var outcome = await _store.EditAsync(message, ct).ConfigureAwait(false);
+
+        if (outcome.PreviousText is { } before && gateway is not null && _messageLog is not null)
+            await _messageLog.PostEditAsync(gateway, message, before, ct).ConfigureAwait(false);
 
         if (outcome.Stored || outcome.PreviousText is not null)
             await CheckAsync(message, edited: outcome.PreviousText is not null, ct).ConfigureAwait(false);
     }
 
-    public Task<int> DeletedAsync(IReadOnlyList<string> messageIds, CancellationToken ct)
-        => _store.DeleteAsync(messageIds, ct);
+    /// <param name="gateway">Where the message log posts the deletes. Null posts nothing.</param>
+    public async Task<int> DeletedAsync(IReadOnlyList<string> messageIds, CancellationToken ct, IDiscordGateway? gateway = null)
+    {
+        // Read before marking: marking is what hides a message from the read.
+        var gone = gateway is not null && _messageLog is not null
+            ? await _messageLog.ReadDeletedAsync(messageIds, ct).ConfigureAwait(false)
+            : [];
+
+        var count = await _store.DeleteAsync(messageIds, ct).ConfigureAwait(false);
+
+        if (gone.Count > 0)
+            await _messageLog!.PostDeletesAsync(gateway!, gone, ct).ConfigureAwait(false);
+
+        return count;
+    }
 
     private async Task QueueGalleryPicturesAsync(DiscordMessageSnapshot message, CancellationToken ct)
     {

@@ -1060,6 +1060,48 @@ public class ChatTests
     }
 
     [Fact]
+    public async Task SearchingDiscordMessages_GivesAnEditedOnesEarlierTexts_CutLong()
+    {
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+
+        var author = $"d_{Guid.NewGuid():N}";
+        var provider = new ScriptedProvider()
+            .Then(Stream(ToolCall("call_1", "search_discord_messages", JsonSerializer.Serialize(new { discordUserId = author }))))
+            .Then(Stream(Text("One was edited.")));
+
+        await using var host = await StartWithProviderAsync(provider);
+        await SeedDiscordMessagesAsync(host, author);
+
+        // The second message was edited, from a text longer than a row is allowed to carry.
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+            var edited = await db.DiscordMessages.SingleAsync(m => m.MessageId == $"{author}_m2", Ct);
+            edited.EditedAt = edited.SentAt.AddMinutes(3);
+            db.DiscordMessageEdits.Add(new DiscordMessageEdit
+            {
+                MessageId = edited.MessageId, SentAt = edited.SentAt, Text = new string('x', 500), ReplacedAt = edited.SentAt.AddMinutes(3),
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var (_, cookie) = await host.SignedInAsync(ModbotPermissions.UseAiChat | ModbotPermissions.ReadDiscordMessages, Ct);
+
+        var response = await host.SendJsonAsync(HttpMethod.Post, "/api/chat/messages", new { text = "What did they say?" }, cookie, Ct);
+        var result = ToolResult(ParseEvents(await response.Content.ReadAsStringAsync(Ct)), "search_discord_messages");
+
+        var messages = result.GetProperty("messages").EnumerateArray().ToList();
+        var edit = Assert.Single(messages, m => m.GetProperty("messageId").GetString() == $"{author}_m2");
+
+        var earlier = Assert.Single(edit.GetProperty("earlier").EnumerateArray());
+        Assert.Equal(401, earlier.GetProperty("text").GetString()!.Length);
+
+        // A message that was never edited carries no earlier list.
+        var untouched = Assert.Single(messages, m => m.GetProperty("messageId").GetString() == $"{author}_m1");
+        Assert.Equal(JsonValueKind.Null, untouched.GetProperty("earlier").ValueKind);
+    }
+
+    [Fact]
     public async Task SearchingDiscordMessages_OnlyEverReturnsMessagesOfTheServerModbotWatches()
     {
         await ApiTestHost.ResetDeploymentAsync(_db, Ct);

@@ -1,4 +1,4 @@
-import { http } from '@/lib/api'
+import { http, type EarlierMessageText } from '@/lib/api'
 import { lengthOfTime } from '@/lib/format'
 
 /** Where a piece of text came from. The server's names. */
@@ -344,12 +344,14 @@ export type ModerationFlag = {
   aiOpinionCallId: string | null
   /** The person is one the rule never acts on: on the team, or holding a role it spares. */
   exempt: boolean
+  /** The flagged message's texts before each edit, oldest first. Empty on anything but the list. */
+  earlier: EarlierMessageText[]
 }
 
 export type ProposedAction = 'none' | 'delete_message' | 'timeout' | 'group_ban' | 'group_remove'
 
 /** One message the model was shown so it could read the flagged one in context. */
-export type FlagContextMessage = { messageId: string; author: string; text: string }
+export type FlagContextMessage = { messageId: string; author: string; text: string; earlier: EarlierMessageText[] }
 
 export type FlagLanguageCount = { language: string | null; label: string; flags: number }
 

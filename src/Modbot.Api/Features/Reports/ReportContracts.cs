@@ -1,3 +1,5 @@
+using Modbot.Core.Discord;
+
 namespace Modbot.Api.Features.Reports;
 
 /// <summary>A Discord account named on a report, as it was when the report was made.</summary>
@@ -9,13 +11,18 @@ public sealed record ReportPerson(string DiscordId, string? Name, string? VRChat
 /// <summary>The message a report was made from. Absent for a report made with the slash command.</summary>
 /// <param name="Attachments">The names of the files attached. Their links expired; only names were kept.</param>
 /// <param name="Url">The message's own link, which opens it in Discord.</param>
+/// <param name="Earlier">
+/// The message's texts before each edit, oldest first, read from the stored message. Empty when it was
+/// never edited or Modbot no longer has it.
+/// </param>
 public sealed record ReportMessageView(
     string? ChannelId,
     string? ChannelName,
     DateTimeOffset? SentAt,
     string? Text,
     IReadOnlyList<string> Attachments,
-    string? Url);
+    string? Url,
+    IReadOnlyList<EarlierMessageText> Earlier);
 
 /// <summary>One report, with the reporter: everyone who may see reports sees who reported.</summary>
 /// <param name="State"><c>open</c> or <c>closed</c>.</param>

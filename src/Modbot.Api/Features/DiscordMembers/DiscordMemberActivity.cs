@@ -9,6 +9,7 @@ using Modbot.Api.Auth;
 using Modbot.Api.Features.Analytics;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
+using Modbot.Core.Discord;
 using Modbot.Core.Time;
 
 namespace Modbot.Api.Features.DiscordMembers;
@@ -22,6 +23,7 @@ public sealed record DiscordAttachmentView(string Name, string? Type, long? Size
 /// <param name="ThreadName">The thread's name as last stored, or null.</param>
 /// <param name="Text">As it reads now. Empty when the message had none, or when the bot could not read message text.</param>
 /// <param name="EditedAt">When the text last changed, or null if it never did.</param>
+/// <param name="Earlier">The texts before each edit, oldest first. Empty when it was never edited.</param>
 /// <param name="DeletedAt">When it was deleted. A deleted message is still returned, marked.</param>
 public sealed record DiscordMemberMessageView(
     string MessageId,
@@ -35,6 +37,7 @@ public sealed record DiscordMemberMessageView(
     int EmbedCount,
     string? ReplyToId,
     DateTimeOffset? EditedAt,
+    IReadOnlyList<EarlierMessageText> Earlier,
     DateTimeOffset? DeletedAt);
 
 /// <param name="Total">Messages stored for this person, across every page.</param>
@@ -109,7 +112,7 @@ public static class DiscordMemberActivity
             .WithSummary("List Discord member messages")
             .WithDescription(
                 "Messages in the server in settings, newest first. A deleted message is returned with "
-                + "`deletedAt` set and an edited one with `editedAt`; `text` is the text as it reads now. "
+                + "`deletedAt` set and an edited one with `editedAt` and the texts before each edit in `earlier`; `text` is the text as it reads now. "
                 + "Pass `at` with a message id instead of `page` to get the page that message is on, "
                 + "which is what a link to one message opens. Needs Read Discord messages.")
             .Produces<DiscordMemberMessagesResponse>()
@@ -183,6 +186,9 @@ public static class DiscordMemberActivity
                 .Where(t => threadIds.Contains(t.ChannelId))
                 .ToDictionaryAsync(t => t.ChannelId, t => t.Name, StringComparer.Ordinal, ct);
 
+        var earlier = await db.EarlierTextsAsync(
+            rows.Where(r => r.EditedAt != null).Select(r => r.MessageId).ToList(), ct);
+
         return new DiscordMemberMessagesResponse(
             rows.Select(r => new DiscordMemberMessageView(
                 r.MessageId,
@@ -196,6 +202,7 @@ public static class DiscordMemberActivity
                 r.EmbedCount,
                 r.ReplyToId,
                 r.EditedAt,
+                earlier.GetValueOrDefault(r.MessageId) ?? [],
                 r.DeletedAt)).ToList(),
             total,
             number,

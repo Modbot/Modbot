@@ -7,6 +7,7 @@ using Modbot.Analytics.Reports;
 using Modbot.Api.Auth;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
+using Modbot.Core.Discord;
 using Modbot.Core.Time;
 
 namespace Modbot.Api.Features.Reports;
@@ -70,8 +71,10 @@ public static class ReportEndpoints
                     .Select(r => new ReportReplyView(r.Name, r.Text))
                     .ToList();
 
+                var earlier = await EarlierAsync(db, rows, ct);
+
                 return Results.Ok(new MemberReportList(
-                    rows.Select(View).ToList(), openCount, now, replies, await reports.CanMessageReportersAsync(ct)));
+                    rows.Select(r => View(r, earlier)).ToList(), openCount, now, replies, await reports.CanMessageReportersAsync(ct)));
             })
             .RequiresFlag(ModbotPermissions.ViewReports)
             .WithName("ListReports")
@@ -133,7 +136,7 @@ public static class ReportEndpoints
 
                 return result switch
                 {
-                    MemberReportCloseResult.Closed => Results.Ok(View(report!)),
+                    MemberReportCloseResult.Closed => Results.Ok(View(report!, await EarlierAsync(db, [report!], ct))),
                     MemberReportCloseResult.NoNote => Results.BadRequest(new { error = "A note is required: say what was done." }),
                     MemberReportCloseResult.NoteTooLong => Results.BadRequest(new { error = $"The note is too long (at most {MemberReport.MaxCloseNoteLength} characters)." }),
                     MemberReportCloseResult.AlreadyClosed => Results.Conflict(new { error = "Already closed." }),
@@ -157,7 +160,17 @@ public static class ReportEndpoints
         return app;
     }
 
-    internal static MemberReportView View(MemberReport r)
+    /// <summary>
+    /// The earlier texts of the messages these reports quote, read from the stored messages. A report
+    /// whose message copy retention removed is left out: it has nothing of that message to show.
+    /// </summary>
+    internal static Task<IReadOnlyDictionary<string, IReadOnlyList<EarlierMessageText>>> EarlierAsync(
+        ModbotContext db, IEnumerable<MemberReport> reports, CancellationToken ct)
+        => db.EarlierTextsAsync(
+            [.. reports.Where(r => r.TextRemovedAt is null).Select(r => r.MessageId).OfType<string>()], ct);
+
+    internal static MemberReportView View(
+        MemberReport r, IReadOnlyDictionary<string, IReadOnlyList<EarlierMessageText>>? earlier = null)
         => new(
             r.Id,
             r.State,
@@ -173,7 +186,9 @@ public static class ReportEndpoints
                     r.MessageSentAt,
                     r.MessageText,
                     r.MessageAttachments ?? [],
-                    r.MessageUrl),
+                    r.MessageUrl,
+                    r.TextRemovedAt is null && earlier is not null && r.MessageId is { } sent
+                        && earlier.TryGetValue(sent, out var before) ? before : []),
             r.TextRemovedAt,
             r.ClosedAt,
             r.ClosedByUsername,

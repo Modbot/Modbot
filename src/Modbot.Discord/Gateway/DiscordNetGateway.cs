@@ -2093,6 +2093,39 @@ public sealed partial class DiscordNetGateway : IDiscordGateway
         }
     }
 
+    public async Task<string?> FindMessageRemoverAsync(
+        string guildId, string channelId, string authorId, DateTimeOffset since, CancellationToken ct)
+    {
+        if (ParseId(guildId) is not { } id || _client.GetGuild(id) is not { } guild)
+            return null;
+
+        if (guild.CurrentUser is { GuildPermissions.ViewAuditLog: false })
+            return null;
+
+        try
+        {
+            var entries = await guild.GetAuditLogsAsync(20, Request(ct), actionType: ActionType.MessageDeleted)
+                .FlattenAsync()
+                .ConfigureAwait(false);
+
+            return entries
+                .Where(e => e.CreatedAt >= since
+                    && e.User is not null
+                    && e.Data is MessageDeleteAuditLogData deleted
+                    && Text(deleted.ChannelId) == channelId
+                    && deleted.Target is { } target
+                    && Text(target.Id) == authorId)
+                .OrderByDescending(e => e.Id)
+                .Select(e => Text(e.User.Id))
+                .FirstOrDefault();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _log.Debug(e, "Could not read who removed a Discord message");
+            return null;
+        }
+    }
+
     public async Task<IReadOnlyList<DiscordMemberSnapshot>?> ReadMembersAsync(string guildId, CancellationToken ct)
     {
         if (ParseId(guildId) is not { } id || _client.GetGuild(id) is not { } guild)

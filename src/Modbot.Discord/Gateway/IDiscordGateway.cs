@@ -1737,6 +1737,16 @@ public interface IDiscordGateway : IAsyncDisposable
     Task<DiscordAuditPage> ReadAuditLogAsync(string guildId, string? afterId, CancellationToken ct);
 
     /// <summary>
+    /// Who removed a message: the member the newest "message deleted" audit log entry for that author
+    /// in that channel names, if the entry was written at or after <paramref name="since"/>. Null when
+    /// there is no such entry, or the bot may not read the audit log. Discord writes no entry when
+    /// somebody deletes their own message, and joins several deletes by one author in one channel into
+    /// one entry, so null is not proof the author did it.
+    /// </summary>
+    Task<string?> FindMessageRemoverAsync(
+        string guildId, string channelId, string authorId, DateTimeOffset since, CancellationToken ct);
+
+    /// <summary>
     /// Every member of the server, asked for over the gateway. Null when the bot is not in the
     /// server or the list could not be had.
     /// </summary>

@@ -417,6 +417,11 @@ export type DiscordPermissionWatchSettings = {
   removes: boolean
 }
 
+/** Settings → Discord → Message log. */
+export type DiscordMessageLogSettings = {
+  channelId: string | null
+}
+
 /** Settings → Discord → Gallery pictures. */
 export type DiscordGallerySettings = {
   channelId: string | null
@@ -1666,6 +1671,9 @@ export type DiscordMemberQuery = {
 /** One of the server's roles, as a filter: with how many people in the server hold it. */
 export type DiscordRoleOption = { id: string; name: string | null; color: number; members: number }
 
+/** An earlier text of an edited Discord message, and when it was replaced. */
+export type EarlierMessageText = { text: string; replacedAt: string }
+
 export type DiscordMemberMessage = {
   messageId: string
   sentAt: string
@@ -1678,6 +1686,8 @@ export type DiscordMemberMessage = {
   embedCount: number
   replyToId: string | null
   editedAt: string | null
+  /** The texts before each edit, oldest first. */
+  earlier: EarlierMessageText[]
   deletedAt: string | null
 }
 
@@ -3735,6 +3745,8 @@ export type ReportMessage = {
   attachments: string[]
   /** The message's own link, which opens it in Discord. */
   url: string | null
+  /** The texts before each edit, oldest first. */
+  earlier: EarlierMessageText[]
 }
 
 export type MemberReportView = {
@@ -5627,6 +5639,12 @@ export const api = {
 
   setDiscordPermissionWatchSettings: (body: { channelId: string; removes: boolean }) =>
     put<DiscordPermissionWatchSettings>('/api/settings/discord-permission-watch', body),
+
+  discordMessageLogSettings: () =>
+    request<DiscordMessageLogSettings>('/api/settings/discord-message-log'),
+
+  setDiscordMessageLogSettings: (body: { channelId: string }) =>
+    put<DiscordMessageLogSettings>('/api/settings/discord-message-log', body),
 
   discordGallerySettings: () => request<DiscordGallerySettings>('/api/settings/discord-gallery'),
 

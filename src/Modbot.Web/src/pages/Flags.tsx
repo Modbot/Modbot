@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { EarlierTexts, EditedMark } from '@/components/EarlierTexts'
 import { EmptyRow } from '@/components/PanelGrid'
 import { SwitchBank } from '@/components/ui/switch-bank'
 import {
@@ -199,8 +200,14 @@ export function Flags({
                   {flag.context && flag.context.length > 0 && (
                     <ul className="mt-1 flex flex-col text-muted-foreground">
                       {flag.context.map((m) => (
-                        <li key={m.messageId} className="truncate">
-                          {m.author}: {m.text}
+                        <li key={m.messageId}>
+                          <div className="flex items-center gap-2">
+                            <span className="truncate">
+                              {m.author}: {m.text}
+                            </span>
+                            <EditedMark earlier={m.earlier} />
+                          </div>
+                          <EarlierTexts earlier={m.earlier} />
                         </li>
                       ))}
                     </ul>
@@ -225,7 +232,13 @@ export function Flags({
                     {flag.ruleKind === 'termList' && (
                       <span className="ml-2 font-mono text-muted-foreground">{flag.term}</span>
                     )}
+                    {flag.earlier.length > 0 && (
+                      <span className="ml-2 align-middle">
+                        <EditedMark earlier={flag.earlier} />
+                      </span>
+                    )}
                   </div>
+                  <EarlierTexts earlier={flag.earlier} />
                   {flag.reason && <div className="mt-0.5 text-muted-foreground">{flag.reason}</div>}
                   {flag.aiOpinion && (
                     <div className="mt-0.5 flex flex-wrap items-center gap-2">

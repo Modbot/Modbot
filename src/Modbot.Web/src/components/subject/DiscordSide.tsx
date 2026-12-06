@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { DailyBars, compactNumber, dateTime, minutes } from '@/components/charts'
 import { Avatar, RoleChip } from '@/components/discord/DiscordMemberParts'
+import { EarlierTexts } from '@/components/EarlierTexts'
 import { EmptyRow } from '@/components/PanelGrid'
 import { Pager } from '@/components/Pager'
 import { Empty, FactList, Field, Note, Panel } from '@/components/subject/shared'
@@ -285,6 +286,8 @@ export function DiscordMessages({ id, at }: { id: string; at?: string | null }) 
               ) : m.attachments.length === 0 ? (
                 <p className="mt-1 text-muted-foreground">No text</p>
               ) : null}
+
+              <EarlierTexts earlier={m.earlier} />
 
               {m.attachments.length > 0 && (
                 <ul className="mt-1 flex flex-wrap gap-2 text-muted-foreground">

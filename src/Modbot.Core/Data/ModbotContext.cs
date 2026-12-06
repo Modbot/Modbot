@@ -2091,6 +2091,9 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             entity.Property(e => e.EventRecapChannelId).HasMaxLength(32);
             entity.Property(e => e.EventRecapProblem).HasMaxLength(300);
 
+            // The message log channel: off, for the row that exists already.
+            entity.Property(e => e.DiscordMessageLogChannelId).HasMaxLength(32);
+
             // The monthly event summary: off, for the row that exists already.
             entity.Property(e => e.EventSummaryChannelId).HasMaxLength(32);
             entity.Property(e => e.EventSummaryProblem).HasMaxLength(300);

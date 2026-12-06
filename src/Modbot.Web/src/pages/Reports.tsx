@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { EarlierTexts, EditedMark } from '@/components/EarlierTexts'
 import { EmptyRow } from '@/components/PanelGrid'
 import { Notice } from '@/components/ui/notice'
 import { Select } from '@/components/ui/select'
@@ -246,6 +247,12 @@ function ReportCard({
               {report.message.sentAt ? ago(report.message.sentAt, now) : null}
             </div>
             {report.message.text && <p className="break-words whitespace-pre-wrap">{report.message.text}</p>}
+            {report.message.earlier.length > 0 && (
+              <div className="mt-1 flex flex-col items-start">
+                <EditedMark earlier={report.message.earlier} />
+                <EarlierTexts earlier={report.message.earlier} />
+              </div>
+            )}
             {files && <p className="font-mono">{files}</p>}
           </blockquote>
         )}
