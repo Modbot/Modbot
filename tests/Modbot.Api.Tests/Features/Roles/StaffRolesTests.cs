@@ -26,9 +26,12 @@ public class StaffRolesTests
     private const string Bans = "804";
     private const string Member = "5001";
 
-    /// <summary>Enough to map Moderator: both permissions, and everything Moderator allows.</summary>
+    /// <summary>
+    /// Enough to map Moderator: both permissions, and everything Moderator allows. The stored Moderator
+    /// row was written by an old migration and still holds the retired Warn bit, so the presser needs it too.
+    /// </summary>
     private const ModbotPermissions Mapper =
-        ModbotPermissions.ManageRoles | ModbotPermissions.ManageUsers | BuiltInRoles.ModeratorPermissions;
+        ModbotPermissions.ManageRoles | ModbotPermissions.ManageUsers | BuiltInRoles.ModeratorPermissions | ModbotPermissions.Warn;
 
     private readonly PostgresFixture _db;
 
