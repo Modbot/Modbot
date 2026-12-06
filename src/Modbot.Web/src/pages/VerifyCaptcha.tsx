@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Notice } from '@/components/ui/notice'
 import { api, type CaptchaPageView } from '@/lib/api'
@@ -8,11 +9,12 @@ import {
   WIDGET_FAILED,
   WRONG_LINK,
   failureFor,
+  mayResetByItself,
   requestFailure,
   ticketFromHash,
   type CaptchaFailure,
 } from '@/lib/captchaPage'
-import { Brand, ErrorText } from './setup/WizardChrome'
+import { Brand } from './setup/WizardChrome'
 
 interface Turnstile {
   render: (
@@ -88,7 +90,19 @@ function ForTicket({ ticket }: { ticket: string | null }) {
   const [failure, setFailure] = useState<CaptchaFailure | null>(ticket ? null : WRONG_LINK)
   // Off once this link can do nothing more.
   const [widgetWanted, setWidgetWanted] = useState(true)
+  // On while the widget waits for the member to start it again.
+  const [waiting, setWaiting] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  // Resets without the member since the last click, and the reset the member's click makes.
+  const resetsInARow = useRef(0)
+  const resetWidget = useRef<(() => void) | null>(null)
+
+  const tryAgain = () => {
+    resetsInARow.current = 0
+    setWaiting(false)
+    setFailure(null)
+    resetWidget.current?.()
+  }
 
   useEffect(() => {
     if (!ticket) return
@@ -122,45 +136,70 @@ function ForTicket({ ticket }: { ticket: string | null }) {
         if (!live || !box.current) return
 
         // A token works once, and for five minutes: the widget is reset for another.
-        const again = () => {
+        const reset = () => {
           if (live && widget !== undefined) turnstile.reset(widget)
         }
 
-        widget = turnstile.render(box.current, {
-          sitekey: siteKey,
-          // The full-width widget is never narrower than 300 pixels, which a small phone has not got.
-          size: box.current.clientWidth < 300 ? 'compact' : 'flexible',
-          callback: (token) => {
-            setFailure(null)
+        // Only a couple of times without the member: after that the member starts it again.
+        const again = () => {
+          if (!live) return
 
-            api.captchaAnswer(ticket, token).then(
-              (answer) => {
-                if (!live) return
-                setFailure(failureFor(answer.state))
+          if (mayResetByItself(resetsInARow.current)) {
+            resetsInARow.current += 1
+            reset()
+          } else {
+            setWaiting(true)
+          }
+        }
 
-                if (answer.state === 'try-again') {
-                  again()
-                  return
-                }
+        resetWidget.current = reset
 
-                setDone(answer.state === 'done')
-                setWidgetWanted(false)
-              },
-              (e: unknown) => live && setFailure(requestFailure(e)),
-            )
-          },
-          'error-callback': () => {
-            setFailure(WIDGET_FAILED)
-            return true
-          },
-          'expired-callback': again,
-        })
+        try {
+          widget = turnstile.render(box.current, {
+            sitekey: siteKey,
+            // The full-width widget is never narrower than 300 pixels, which a small phone has not got.
+            size: box.current.clientWidth < 300 ? 'compact' : 'flexible',
+            callback: (token) => {
+              setFailure(null)
+              setWaiting(false)
+
+              api.captchaAnswer(ticket, token).then(
+                (answer) => {
+                  if (!live) return
+                  setFailure(failureFor(answer.state))
+
+                  if (answer.state === 'try-again') {
+                    again()
+                    return
+                  }
+
+                  setDone(answer.state === 'done')
+                  setWidgetWanted(false)
+                },
+                (e: unknown) => {
+                  if (!live) return
+                  setFailure(requestFailure(e))
+                  // Never sent again by itself: the member starts it when ready.
+                  setWaiting(true)
+                },
+              )
+            },
+            'error-callback': () => {
+              setFailure(WIDGET_FAILED)
+              return true
+            },
+            'expired-callback': again,
+          })
+        } catch {
+          if (live) setFailure(WIDGET_FAILED)
+        }
       },
       () => live && setFailure(SCRIPT_FAILED),
     )
 
     return () => {
       live = false
+      resetWidget.current = null
       if (widget !== undefined) window.turnstile?.remove(widget)
     }
   }, [ticket, siteKey])
@@ -182,10 +221,13 @@ function ForTicket({ ticket }: { ticket: string | null }) {
             {done && <Notice tone="ok" title="Done" />}
             {failure && (
               <div role="alert" className="space-y-1">
-                <ErrorText>{failure.text}</ErrorText>
+                <p className="m-0 text-destructive" style={{ fontSize: 'var(--text-small)' }}>
+                  {failure.text}
+                </p>
                 {failure.askStaff && <p className="m-0">{ASK_STAFF}</p>}
               </div>
             )}
+            {waiting && siteKey && <Button onClick={tryAgain}>Try again</Button>}
             {!view && !failure && <div className="text-muted-foreground">Loading…</div>}
           </div>
         </Card>

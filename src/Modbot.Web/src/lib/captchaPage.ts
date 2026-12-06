@@ -18,6 +18,18 @@ export const SCRIPT_FAILED: CaptchaFailure = { text: 'The captcha could not load
 export const WIDGET_FAILED: CaptchaFailure = { text: 'The captcha did not work.', askStaff: true }
 
 /**
+ * How many times in a row the widget is reset without the member. Each answer sent uses one of the
+ * link's five checks, and some widgets hand out a new token at once, so a token that is always
+ * refused would otherwise use them all with nobody there.
+ */
+export const MOST_AUTOMATIC_RESETS = 2
+
+/** Whether the widget may be reset by itself, after this many resets by itself in a row. */
+export function mayResetByItself(resetsInARow: number): boolean {
+  return resetsInARow < MOST_AUTOMATIC_RESETS
+}
+
+/**
  * The ticket in the address, after the `#`, or null when there is none. It is kept there and never
  * in the path or the query, so it reaches no server log, and a reload still has it.
  */

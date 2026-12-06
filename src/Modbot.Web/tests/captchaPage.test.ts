@@ -1,6 +1,22 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ASK_STAFF, WRONG_LINK, failureFor, requestFailure, ticketFromHash } from '../src/lib/captchaPage.ts'
+import {
+  ASK_STAFF,
+  MOST_AUTOMATIC_RESETS,
+  WRONG_LINK,
+  failureFor,
+  mayResetByItself,
+  requestFailure,
+  ticketFromHash,
+} from '../src/lib/captchaPage.ts'
+
+test('the widget is reset by itself twice in a row, and then waits for the member', () => {
+  assert.equal(MOST_AUTOMATIC_RESETS, 2)
+  assert.equal(mayResetByItself(0), true)
+  assert.equal(mayResetByItself(1), true)
+  assert.equal(mayResetByItself(2), false)
+  assert.equal(mayResetByItself(3), false)
+})
 
 test('the ticket is what follows the # in the address', () => {
   assert.equal(ticketFromHash('#abc-123_XYZ'), 'abc-123_XYZ')
