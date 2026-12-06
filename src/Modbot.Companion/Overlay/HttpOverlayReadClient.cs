@@ -57,6 +57,13 @@ public interface IOverlayReadClient
     /// </summary>
     Task<ReadResult<LivePollPage>> PollRequestsAsync(ServerPairing pairing, string? after, int waitSeconds, CancellationToken cancellationToken)
         => Task.FromResult(new ReadResult<LivePollPage>(ReadOutcome.Unreachable));
+
+    /// <summary>
+    /// The people on the server's records whose name holds <paramref name="query"/>, for the Find box.
+    /// A client that cannot do this reports <see cref="ReadOutcome.Unreachable"/>.
+    /// </summary>
+    Task<ReadResult<FindResults>> FindPeopleAsync(ServerPairing pairing, string query, int limit, CancellationToken cancellationToken)
+        => Task.FromResult(new ReadResult<FindResults>(ReadOutcome.Unreachable));
 }
 
 /// <summary>
@@ -154,6 +161,13 @@ public sealed class HttpOverlayReadClient : IOverlayReadClient
         int waitSeconds,
         CancellationToken cancellationToken)
         => GetAsync<LivePollPage>(pairing, pairing.LivePollEndpoint(null, after, waitSeconds, clips: _clips?.Current), cancellationToken);
+
+    public Task<ReadResult<FindResults>> FindPeopleAsync(
+        ServerPairing pairing,
+        string query,
+        int limit,
+        CancellationToken cancellationToken)
+        => GetAsync<FindResults>(pairing, pairing.FindEndpoint(query, limit), cancellationToken);
 
     private async Task<ReadResult<T>> GetAsync<T>(ServerPairing pairing, Uri endpoint, CancellationToken cancellationToken)
     {

@@ -151,12 +151,23 @@ public static class SearchEndpoints
     /// on every pause in typing. Two lookups for the page of ids rather than a join per row, as the
     /// People page does it.
     /// </remarks>
-    private static async Task<List<SearchPerson>> PeopleAsync(ModbotContext db, string pattern, int take, CancellationToken ct)
+    /// <param name="startsWithPattern">
+    /// When set, names that begin with the term come before the rest (Find on the companion panel);
+    /// the palette leaves it out and keeps its own order.
+    /// </param>
+    internal static async Task<List<SearchPerson>> PeopleAsync(
+        ModbotContext db, string pattern, int take, CancellationToken ct, string? startsWithPattern = null)
     {
-        var rows = await db.VRChatUsers.AsNoTracking()
+        var matches = db.VRChatUsers.AsNoTracking()
             .Where(u => EF.Functions.ILike(u.UserId, pattern, "\\")
-                || (u.DisplayName != null && EF.Functions.ILike(u.DisplayName, pattern, "\\")))
-            .OrderBy(u => u.DisplayName == null)
+                || (u.DisplayName != null && EF.Functions.ILike(u.DisplayName, pattern, "\\")));
+
+        var ordered = startsWithPattern is null
+            ? matches.OrderBy(u => u.DisplayName == null)
+            : matches.OrderBy(u => u.DisplayName == null
+                || !EF.Functions.ILike(u.DisplayName, startsWithPattern, "\\"));
+
+        var rows = await ordered
             .ThenByDescending(u => u.LastSeenAt)
             .Take(take)
             .Select(u => new { u.UserId, u.DisplayName, u.ProfilePictureUrl, u.IconUrl, u.CurrentAvatarThumbnailImageUrl })

@@ -10,6 +10,7 @@ using Modbot.Api.Features.Companion.ClipRequests;
 using Modbot.Api.Features.Companion.Context;
 using Modbot.Api.Features.Companion.Devices;
 using Modbot.Api.Features.Companion.Events;
+using Modbot.Api.Features.Companion.Find;
 using Modbot.Api.Features.Companion.HeadsUps;
 using Modbot.Api.Features.Companion.Live;
 using Modbot.Api.Features.Companion.Pair;
@@ -202,6 +203,17 @@ public static class CompanionApi
                 + "Somebody with nothing on record is a successful, empty answer rather than a "
                 + "404.")
             .Produces<UserSummaryDto>()
+            .Produces<CompanionError>(StatusCodes.Status401Unauthorized)
+            .AllowAnonymous();
+
+        companion.MapGet("/find", FindHandler.FindAsync)
+            .WithName("FindClientPeople")
+            .WithSummary("Find people by name")
+            .WithDescription(
+                "The people on record whose name or id holds `q`, at most `limit` (default 5, max 25), "
+                + "names that begin with `q` first. Needs the owner to hold See members; without it the "
+                + "answer is an empty list. The panel's Find box.")
+            .Produces<FindResultsDto>()
             .Produces<CompanionError>(StatusCodes.Status401Unauthorized)
             .AllowAnonymous();
 
