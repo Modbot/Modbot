@@ -9316,6 +9316,114 @@
         ]
       }
     },
+    "/api/settings/twitch/sign-in": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Start signing in to Twitch",
+        "description": "Only with a public address, a saved client id and secret and a Check that passed. Answers the address of Twitch's sign-in page, asking for the schedule permission only. Twitch sends the browser back to /api/twitch/callback, which only the person who started may finish, and only for the checked channel. Nothing is saved but the waiting sign-in, good for ten minutes.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "StartTwitchSignIn",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwitchSignInStart"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Sign out of Twitch",
+        "description": "Forgets the owner's sign-in: both tokens and who signed in. The client id, secret and channel are kept.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "SignOutOfTwitch",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwitchSettingsView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
     "/api/settings/spotlight": {
       "get": {
         "tags": [
@@ -74264,6 +74372,10 @@
           "secretStored",
           "channel",
           "check",
+          "signedInAs",
+          "signInProblem",
+          "channelKind",
+          "callbackAddress",
           "limitedUntil",
           "live",
           "canGoLive",
@@ -74301,6 +74413,30 @@
               {
                 "$ref": "#/components/schemas/TwitchCheckView"
               }
+            ]
+          },
+          "signedInAs": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "signInProblem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "channelKind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "callbackAddress": {
+            "type": [
+              "null",
+              "string"
             ]
           },
           "limitedUntil": {
@@ -74351,6 +74487,17 @@
             "items": {
               "$ref": "#/components/schemas/PostRoleChoice"
             }
+          }
+        }
+      },
+      "TwitchSignInStart": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
           }
         }
       },
