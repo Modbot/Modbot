@@ -926,6 +926,37 @@ public sealed class CalendarGooglePublisherTests(PostgresFixture db) : IDisposab
     }
 
     [Fact]
+    public async Task AFailedListOfChanges_KeepsTheReadPlace_AndTheEditIsTakenInOnTheNextRead()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync();
+        await PassAsync();
+        await PassAsync();
+
+        var before = await SettingsAsync();
+        Assert.NotNull(before.GoogleReadFrom);
+
+        _google.EditOnGoogle(CalendarId, GoogleIdOf(e), g => g["summary"] = "Movie night: Friday cut");
+        _google.Answer = (method, call) =>
+            method == HttpMethod.Get && call.EventId is null ? FakeGoogle.Error(HttpStatusCode.ServiceUnavailable, "backendError") : null;
+
+        _clock.Advance(CalendarGooglePublisher.ReadEvery + TimeSpan.FromSeconds(1));
+        await PassAsync();
+
+        var failed = await SettingsAsync();
+        Assert.Equal(before.GoogleReadFrom, failed.GoogleReadFrom);
+        Assert.Equal(before.GoogleReadAt, failed.GoogleReadAt);
+        Assert.Equal("Movie night", (await EventAsync(e.Id)).Title);
+
+        _google.Answer = null;
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await PassAsync();
+
+        Assert.Equal("Movie night: Friday cut", (await EventAsync(e.Id)).Title);
+        Assert.Equal(CalendarGoogleRead.TookTitle, (await PlaceAsync(e.Id))!.GoogleNote);
+    }
+
+    [Fact]
     public async Task ALimitOnTheListOfChanges_StopsTheLane_AndNothingIsWritten()
     {
         await SetUpAsync();

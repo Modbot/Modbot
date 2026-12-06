@@ -856,8 +856,14 @@ public sealed class CalendarGooglePublisher
             if (answer is not { } result)
                 return;
 
+            // A failed first page leaves the cursor where it was, so the changes in that window are read next time.
             if (result.Value is not { } list)
+            {
+                if (page == 0)
+                    return;
+
                 break;
+            }
 
             foreach (var item in (list["items"] as JsonArray ?? []).OfType<JsonObject>())
             {
