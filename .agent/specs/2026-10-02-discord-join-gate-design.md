@@ -82,17 +82,25 @@ and starting over at the oldest after the end, so a crowd never keeps the newest
 row skipped by a pass only loses time (at most two minutes count a pass).
 
 **Locking.** Joins, presses, staff actions and the pass read the settings under the gate's lock.
-Welcome messages, from a join or from the catch-up, go out after the lock is released, so a raid's
-direct messages never make a Hold or a settings save wait. The halfway warning stays inside the pass,
-because whether it was delivered decides the row.
+A join and the catch-up only make rows; a second loop sends the waiting welcomes one at a time (§4)
+without the lock, so a raid's direct messages never make a Hold or a settings save wait. The halfway
+warning stays inside the pass, because whether it was delivered decides the row.
 
 ## 4. What a new member sees
 
 1. They join. If Rules Screening is on, Discord shows its rules first. Modbot gives the member role
    only once Discord says `pending` is false.
-2. **A DM** from the bot: "Welcome to **server**!" and a **Get in** button. DMs closed (error
-   50007): one mention of only that member in the gate channel, with the same button. No other
-   pings. The link prompt is not sent as well while the gate is on: one message, not two.
+2. **A DM** from the bot: "Welcome to **server**!" and a **Get in** button. A DM that fails for any
+   reason (DMs closed, error 50007, or anything else): one mention of only that member in the gate
+   channel, with the same button; neither is tried again. No other pings. The link prompt is not
+   sent as well while the gate is on: one message, not two.
+   Welcomes are paced, so many joins at once are not many DMs at once: at most one every 10 seconds
+   (NOT MEASURED: Discord publishes no number for DMs), to whoever of those waiting joined first.
+   The rows with no `welcomed_at` are the queue, so a restart loses nobody. When Discord says the
+   bot is sending too fast (429, or error 40003), no welcome goes out for 10 minutes (NOT MEASURED)
+   and that DM is not sent again (the mention still goes). Pressing one of the gate's buttons before
+   the welcome has gone drops it. Waiting for the welcome does not count toward the warning or the
+   removal (§6).
 3. **The gate channel** holds one message Modbot posts and keeps up to date: the operator's message
    and a **Get in** button. Changing the message or the channel rewrites or moves it.
 4. **Get in** answers privately with the steps, each a line and, while not done, a button:
@@ -155,6 +163,7 @@ step. A server that is not set up for linking cannot save the link step.
     role is found without anybody having to finish first);
   - VRChat is answering, for a gate with the link step (no rate-limit stop in the last hour);
   - linking is set up, for a gate with the link step;
+  - the person's welcome is not still waiting its turn (§4);
   - the person has steps left to do (somebody done and waiting on a hold is waiting on staff).
   A Modbot down for a day counts as two minutes. Nobody is removed while Modbot is the reason.
 - **Runaway guard and pacing.** At most 10 removals in any minute and 30 in any hour, counted in
@@ -247,15 +256,16 @@ it. Changing the gate's settings is Change settings, as for every other card.
   counting and is not retried until the next pass; at most 10 removals and 25 role changes in any
   minute (§6).
 - A button press is deferred at once, as every Modbot button is; the steps are read from stored rows.
-- DMs to strangers are what spam looks like: one DM on join and one delivered warning. A warning that
-  failed is tried again; a second one comes only when the removal time changes.
+- DMs to strangers are what spam looks like: one welcome per join, paced (§4), and one delivered
+  warning. A welcome that failed is not tried again; a warning that failed is, and a second one comes
+  only when the removal time changes.
 - **Checked during the test, not from docs:** whether a role can be given to a `pending` member (the
   gate waits for `pending` to be false either way), and whether a member held by verification level
   "in the server 10 minutes" can press buttons.
 
 **What is stored** (`discord_gate_entry`, one row per person per time through the gate): Discord id
-and name, when they joined, Watch only or not, when they agreed, minutes counted, when they were
-warned, whether Discord said they had not accepted the rules when they joined, how it ended (passed, let in, let in in Discord, removed, could not remove, not gated,
+and name, when they joined, Watch only or not, when their welcome went out (or they first pressed a
+button), when they agreed, minutes counted, when they were warned, whether Discord said they had not accepted the rules when they joined, how it ended (passed, let in, let in in Discord, removed, could not remove, not gated,
 left, gate changed) and when, who let them in or removed them, the last problem. Nothing about the person beyond what linking already keeps.
 The warning facts take the short retention class; the rest are moderation history.
 `WhatModbotKeeps` and the `/me` docs gain one line, "Whether you got in through the server's join

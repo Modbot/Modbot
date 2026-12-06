@@ -64,8 +64,14 @@ and the server's owner are not gated.
 
 ## What a new member sees
 
-1. The bot sends them a direct message, "Welcome to" your server, with a **Get in** button. If they
-   do not accept direct messages, the bot mentions them once in the gate channel instead.
+1. The bot sends them a direct message, "Welcome to" your server, with a **Get in** button. If the
+   message cannot be sent, because they do not accept direct messages or for any other reason, the
+   bot mentions them once in the gate channel instead.
+
+   These messages go out one at a time, at most one every 10 seconds, to whoever has waited longest,
+   so when many people join at once some wait a while for theirs. If Discord says the bot is sending
+   too fast, no more go out for 10 minutes. The message Discord refused is not sent again. Somebody
+   who presses one of the gate's buttons before their message has gone does not get it.
 2. **Get in** (in the message, or in the gate channel) shows them, privately, each step and whether
    it is done: **Rules**, and if you ask for them **VRChat account** and **18+**. Buttons for what is
    left: **I agree**, **Link VRChat account**, and **Check** to look again after linking.
@@ -95,6 +101,7 @@ server's rules in Discord by then (they get the role instead).
 **Time only counts while the hold-up is theirs.** It stops while:
 
 - the bot is offline, or Modbot is down;
+- their welcome message is still waiting its turn;
 - the bot cannot give the member role (it lost Manage Roles, or the role moved above the bot's);
 - VRChat is refusing Modbot's requests, for a gate that asks for a linked account;
 - they have done every step and are waiting on a hold;

@@ -3046,6 +3046,10 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("watch_only");
 
+                    b.Property<DateTimeOffset?>("WelcomedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("welcomed_at");
+
                     b.Property<DateTimeOffset?>("WouldRemoveAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("would_remove_at");
