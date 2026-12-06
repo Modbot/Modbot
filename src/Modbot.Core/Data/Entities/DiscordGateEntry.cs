@@ -113,6 +113,12 @@ public class DiscordGateEntry
     /// </summary>
     public bool Pending { get; set; }
 
+    /// <summary>
+    /// When Modbot's welcome went out, whether or not Discord took it, or when they pressed one of the
+    /// gate's buttons first. Null while it waits its turn, and no time counts against them until then.
+    /// </summary>
+    public DateTimeOffset? WelcomedAt { get; set; }
+
     /// <summary>When they pressed I agree.</summary>
     public DateTimeOffset? AgreedAt { get; set; }
 

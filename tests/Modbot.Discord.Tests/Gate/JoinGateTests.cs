@@ -43,12 +43,36 @@ public class JoinGateTests
         return services;
     }
 
+    /// <summary>Somebody joins, and their welcome goes out at once.</summary>
     private static async Task<bool> JoinAsync(TestServices services, FakeGateway gateway, string userId, params string[] roles)
+    {
+        var took = await JoinOnlyAsync(services, gateway, userId, roles);
+        await WelcomeNowAsync(services, gateway);
+        return took;
+    }
+
+    /// <summary>Somebody joins; their welcome is left waiting its turn.</summary>
+    private static async Task<bool> JoinOnlyAsync(TestServices services, FakeGateway gateway, string userId, params string[] roles)
     {
         using var scope = services.Scope();
         var member = new DiscordMemberSnapshot(userId, "newcomer", "newcomer", null, false, services.Clock.UtcNow, roles, null);
         return await scope.ServiceProvider.GetRequiredService<JoinGate>()
             .JoinedAsync(gateway, new DiscordMemberJoin(Guild, userId, "newcomer", false, member), Ct);
+    }
+
+    private static async Task<TimeSpan?> WelcomeNextAsync(TestServices services, FakeGateway gateway)
+    {
+        using var scope = services.Scope();
+        return await scope.ServiceProvider.GetRequiredService<JoinGate>().WelcomeNextAsync(gateway, Ct);
+    }
+
+    /// <summary>Sends the next waiting welcome without waiting out the gap since the last one.</summary>
+    private static async Task WelcomeNowAsync(TestServices services, FakeGateway gateway)
+    {
+        using (var scope = services.Scope())
+            scope.ServiceProvider.GetRequiredService<JoinGateState>().NextWelcomeAt = null;
+
+        await WelcomeNextAsync(services, gateway);
     }
 
     private static async Task<JoinGatePass> PassAsync(TestServices services, FakeGateway gateway)
@@ -538,6 +562,8 @@ public class JoinGateTests
         services.Clock.Advance(TimeSpan.FromMinutes(10));
         var pass = await PassAsync(services, gateway);
         Assert.Null(pass.Problem);
+        await WelcomeNowAsync(services, gateway);
+        await WelcomeNowAsync(services, gateway);
 
         await using var check = services.Database.NewContext();
         var gated = await check.DiscordGateEntries.AsNoTracking()
@@ -548,6 +574,91 @@ public class JoinGateTests
 
         Assert.Equal(["3001", "3004"], gated);
         Assert.Equal(["3001", "3004"], gateway.ActionMessages.Select(m => m.UserId).Order().ToList());
+    }
+
+    [Fact]
+    public async Task ManyJoinsAtOnce_AreWelcomedOneAtATime_OldestFirst()
+    {
+        await using var services = await SetUpAsync(_db);
+        var gateway = new FakeGateway();
+
+        foreach (var userId in new[] { "4001", "4002", "4003" })
+        {
+            Assert.True(await JoinOnlyAsync(services, gateway, userId));
+            services.Clock.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        Assert.Empty(gateway.ActionMessages);
+
+        Assert.Equal(JoinGateState.WelcomeGap, await WelcomeNextAsync(services, gateway));
+        await WelcomeNextAsync(services, gateway);
+        Assert.Equal("4001", Assert.Single(gateway.ActionMessages).UserId);
+
+        services.Clock.Advance(JoinGateState.WelcomeGap);
+        await WelcomeNextAsync(services, gateway);
+        services.Clock.Advance(JoinGateState.WelcomeGap);
+        await WelcomeNextAsync(services, gateway);
+        services.Clock.Advance(JoinGateState.WelcomeGap);
+
+        Assert.Null(await WelcomeNextAsync(services, gateway));
+        Assert.Equal(["4001", "4002", "4003"], gateway.ActionMessages.Select(m => m.UserId).ToList());
+        Assert.NotNull((await EntryAsync(services, "4003")).WelcomedAt);
+    }
+
+    [Fact]
+    public async Task AWelcomeThatFailsForAnyReason_GetsOneMentionInTheGateChannel()
+    {
+        await using var services = await SetUpAsync(_db);
+        var gateway = new FakeGateway { NextDirectMessageOutcome = DiscordPostOutcome.Failed("Discord answered 500.") };
+
+        await JoinAsync(services, gateway, "4004");
+        await WelcomeNowAsync(services, gateway);
+
+        var mention = Assert.Single(gateway.Mentions);
+        Assert.Equal(Channel, mention.ChannelId);
+        Assert.Equal("4004", mention.UserId);
+        Assert.Empty(gateway.DirectMessages);
+        Assert.NotNull((await EntryAsync(services, "4004")).WelcomedAt);
+    }
+
+    [Fact]
+    public async Task WhenDiscordSaysTooFast_TheQueuePauses_AndThatDirectMessageIsNotSentAgain()
+    {
+        await using var services = await SetUpAsync(_db);
+        var gateway = new FakeGateway { NextDirectMessageOutcome = DiscordPostOutcome.TooManyRequests("Too fast.") };
+        await JoinOnlyAsync(services, gateway, "4005");
+        services.Clock.Advance(TimeSpan.FromSeconds(1));
+        await JoinOnlyAsync(services, gateway, "4006");
+
+        Assert.Equal(JoinGateState.WelcomePauseAfterRateLimit, await WelcomeNextAsync(services, gateway));
+        Assert.Equal("4005", Assert.Single(gateway.Mentions).UserId);
+
+        services.Clock.Advance(JoinGateState.WelcomeGap);
+        await WelcomeNextAsync(services, gateway);
+        Assert.Empty(gateway.DirectMessages);
+
+        services.Clock.Advance(JoinGateState.WelcomePauseAfterRateLimit);
+        await WelcomeNextAsync(services, gateway);
+        Assert.Equal("4006", Assert.Single(gateway.DirectMessages).UserId);
+    }
+
+    [Fact]
+    public async Task TimeSpentWaitingForTheWelcome_DoesNotCount()
+    {
+        await using var services = await SetUpAsync(_db, removeAfter: 30);
+        var gateway = new FakeGateway();
+        await JoinOnlyAsync(services, gateway, "4007");
+
+        await MinutesAsync(services, gateway, 45);
+
+        var waiting = await EntryAsync(services, "4007");
+        Assert.Equal(0, waiting.MinutesCounted);
+        Assert.Null(waiting.WarnedAt);
+
+        await WelcomeNowAsync(services, gateway);
+        await MinutesAsync(services, gateway, 1);
+
+        Assert.Equal(1, (await EntryAsync(services, "4007")).MinutesCounted);
     }
 
     [Fact]

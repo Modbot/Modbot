@@ -1370,12 +1370,27 @@ public sealed partial class DiscordNetGateway : IDiscordGateway
         string userId, string text, IReadOnlyList<DiscordLinkButton>? links, CancellationToken ct)
         => SendDirectMessageAsync(userId, text, links, actions: null, ct);
 
-    public async Task<DiscordPostOutcome> SendDirectMessageAsync(
+    public Task<DiscordPostOutcome> SendDirectMessageAsync(
         string userId,
         string text,
         IReadOnlyList<DiscordLinkButton>? links,
         IReadOnlyList<DiscordActionButton>? actions,
         CancellationToken ct)
+        => DirectMessageAsync(userId, text, links, actions, once: null);
+
+    public Task<DiscordPostOutcome> SendWelcomeDirectMessageAsync(
+        string userId, string text, IReadOnlyList<DiscordActionButton> actions, CancellationToken ct)
+        => DirectMessageAsync(userId, text, links: null, actions, PostOptions(ct));
+
+    /// <param name="once">
+    /// <see cref="PostOptions"/> for a send the library must never repeat, or null for its defaults.
+    /// </param>
+    private async Task<DiscordPostOutcome> DirectMessageAsync(
+        string userId,
+        string text,
+        IReadOnlyList<DiscordLinkButton>? links,
+        IReadOnlyList<DiscordActionButton>? actions,
+        RequestOptions? once)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
 
@@ -1384,18 +1399,23 @@ public sealed partial class DiscordNetGateway : IDiscordGateway
 
         try
         {
-            var user = await _client.Rest.GetUserAsync(id).ConfigureAwait(false);
+            var user = await _client.Rest.GetUserAsync(id, once).ConfigureAwait(false);
             if (user is null)
                 return DiscordPostOutcome.Failed("Discord does not know that user.", permanent: true);
 
-            var channel = await user.CreateDMChannelAsync().ConfigureAwait(false);
+            var channel = await user.CreateDMChannelAsync(once).ConfigureAwait(false);
             var sent = await channel.SendMessageAsync(
                     text: text,
                     allowedMentions: AllowedMentions.None,
-                    components: Buttons(links, actions) is { Components.Count: > 0 } buttons ? buttons : null)
+                    components: Buttons(links, actions) is { Components.Count: > 0 } buttons ? buttons : null,
+                    options: once)
                 .ConfigureAwait(false);
 
             return DiscordPostOutcome.Posted(Text(sent.Id));
+        }
+        catch (HttpException e) when (once is not null && e.DiscordCode is { } code && (int)code == 40003)
+        {
+            return DiscordPostOutcome.TooManyRequests("Discord says the bot is opening direct messages too fast.");
         }
         catch (HttpException e) when (e.DiscordCode == DiscordErrorCode.CannotSendMessageToUser)
         {

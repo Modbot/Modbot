@@ -20,6 +20,7 @@ public sealed class JoinGateState
 {
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly SemaphoreSlim _wake = new(0, 1);
+    private readonly SemaphoreSlim _welcomeWake = new(0, 1);
 
     /// <summary>Why the last try to give the member role failed, or null when it worked or nobody tried.</summary>
     public string? RoleProblem { get; private set; }
@@ -70,6 +71,18 @@ public sealed class JoinGateState
     }
 
     /// <summary>
+    /// The least time between two welcomes. NOT MEASURED: Discord publishes no number for direct
+    /// messages, so this is a cautious placeholder.
+    /// </summary>
+    public static readonly TimeSpan WelcomeGap = TimeSpan.FromSeconds(10);
+
+    /// <summary>How long no welcome goes out after Discord said Modbot is sending too fast. NOT MEASURED.</summary>
+    public static readonly TimeSpan WelcomePauseAfterRateLimit = TimeSpan.FromMinutes(10);
+
+    /// <summary>When the next welcome may go. Kept in memory: after a restart one may go at once.</summary>
+    public DateTimeOffset? NextWelcomeAt { get; set; }
+
+    /// <summary>
     /// Where the next pass carries on in the open rows: after this join time. Null starts at the
     /// oldest (join gate design §6).
     /// </summary>
@@ -85,20 +98,27 @@ public sealed class JoinGateState
     }
 
     /// <summary>Asks for a pass now: somebody joined, linked, or a moderator lifted the hold.</summary>
-    public void Wake()
+    public void Wake() => ReleaseOnce(_wake);
+
+    public Task<bool> WaitAsync(TimeSpan timeout, CancellationToken ct) => _wake.WaitAsync(timeout, ct);
+
+    /// <summary>Asks the welcome loop to look now: somebody may be waiting for a welcome.</summary>
+    public void WakeWelcomes() => ReleaseOnce(_welcomeWake);
+
+    public Task<bool> WaitForWelcomesAsync(TimeSpan timeout, CancellationToken ct) => _welcomeWake.WaitAsync(timeout, ct);
+
+    private static void ReleaseOnce(SemaphoreSlim wake)
     {
         try
         {
-            if (_wake.CurrentCount == 0)
-                _wake.Release();
+            if (wake.CurrentCount == 0)
+                wake.Release();
         }
         catch (SemaphoreFullException)
         {
             // One pending wake is all that is wanted.
         }
     }
-
-    public Task<bool> WaitAsync(TimeSpan timeout, CancellationToken ct) => _wake.WaitAsync(timeout, ct);
 
     private sealed class Release(SemaphoreSlim held) : IDisposable
     {

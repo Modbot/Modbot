@@ -94,6 +94,10 @@ public sealed class FakeGateway : IDiscordGateway
     /// <summary>The action buttons on each direct message and mention, by the text it was sent with.</summary>
     public List<(string UserId, string Text, IReadOnlyList<DiscordActionButton> Actions)> ActionMessages { get; } = [];
 
+    public Task<DiscordPostOutcome> SendWelcomeDirectMessageAsync(
+        string userId, string text, IReadOnlyList<DiscordActionButton> actions, CancellationToken ct)
+        => SendDirectMessageAsync(userId, text, null, actions, ct);
+
     public async Task<DiscordPostOutcome> SendDirectMessageAsync(
         string userId,
         string text,

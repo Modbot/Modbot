@@ -1357,6 +1357,14 @@ public interface IDiscordGateway : IAsyncDisposable
         string channelId, string userId, string text, IReadOnlyList<DiscordLinkButton>? links, CancellationToken ct);
 
     /// <summary>
+    /// The join gate's welcome: a direct message with buttons the bot answers, <strong>never sent
+    /// again by the library</strong>, not even after a rate limit. Discord's "opening direct messages
+    /// too fast" (40003) comes back <see cref="DiscordPostOutcome.RateLimited"/> too.
+    /// </summary>
+    Task<DiscordPostOutcome> SendWelcomeDirectMessageAsync(
+        string userId, string text, IReadOnlyList<DiscordActionButton> actions, CancellationToken ct);
+
+    /// <summary>
     /// A direct message with buttons the bot answers when pressed as well as link buttons (join
     /// gate design §4). Refusals as <see cref="SendDirectMessageAsync(string, string, IReadOnlyList{DiscordLinkButton}?, CancellationToken)"/>.
     /// </summary>

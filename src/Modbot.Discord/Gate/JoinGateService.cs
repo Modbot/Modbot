@@ -10,7 +10,8 @@ namespace Modbot.Discord.Gate;
 
 /// <summary>
 /// Runs <see cref="JoinGate"/> once a minute while the bot has a ready session, and at once when
-/// somebody joins or the hold is lifted (join gate design §6).
+/// somebody joins or the hold is lifted (join gate design §6). Beside it, a second loop sends the
+/// waiting welcomes one at a time (§4).
 /// </summary>
 /// <remarks>
 /// Its own loop, like the linked roles: a server where the bot cannot give the member role must not
@@ -50,7 +51,10 @@ public sealed class JoinGateService : BackgroundService
         _log = (log ?? Log.Logger).ForContext(LogArea.Name, LogArea.Discord);
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+        => Task.WhenAll(PassLoopAsync(stoppingToken), WelcomeLoopAsync(stoppingToken));
+
+    private async Task PassLoopAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -86,6 +90,43 @@ public sealed class JoinGateService : BackgroundService
             try
             {
                 await _state.WaitAsync(PassInterval, stoppingToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+
+    private async Task WelcomeLoopAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            var wait = PassInterval;
+
+            if (_bot.ReadyGateway is { } gateway)
+            {
+                try
+                {
+                    using var scope = _scopes.CreateScope();
+                    wait = await scope.ServiceProvider.GetRequiredService<JoinGate>()
+                        .WelcomeNextAsync(gateway, stoppingToken)
+                        .ConfigureAwait(false) ?? PassInterval;
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception e)
+                {
+                    _log.Warning(e, "A join gate welcome failed; trying again shortly");
+                    wait = JoinGateState.WelcomeGap;
+                }
+            }
+
+            try
+            {
+                await _state.WaitForWelcomesAsync(wait, stoppingToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {

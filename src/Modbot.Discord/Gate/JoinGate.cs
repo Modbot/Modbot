@@ -76,7 +76,7 @@ public sealed record JoinGatePass(int Passed, int LetInInDiscord, int Warned, in
 /// </para>
 /// <para>
 /// <strong>Time counts only while the hold-up is the person's</strong> (§6): a pass adds at most two
-/// minutes, and none while the bot cannot give the role, VRChat is refusing reads for a gate that
+/// minutes, and none while their welcome waits its turn, the bot cannot give the role, VRChat is refusing reads for a gate that
 /// needs a link, linking is not set up, or the person has done every step and waits on Modbot or a
 /// hold. A Modbot that was down for a day counts as two minutes.
 /// </para>
@@ -141,8 +141,8 @@ public sealed class JoinGate
     // ── Joining ──────────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Somebody joined. Returns true when the gate took them and sent its own message, so the link
-    /// prompt is not sent as well.
+    /// Somebody joined. Returns true when the gate took them and owes them its own message, so the
+    /// link prompt is not sent as well. <see cref="WelcomeNextAsync"/> sends that message.
     /// </summary>
     public async Task<bool> JoinedAsync(IDiscordGateway gateway, DiscordMemberJoin member, CancellationToken ct)
     {
@@ -154,9 +154,8 @@ public sealed class JoinGate
 
         GateSettings settings;
 
-        // The row is made under the lock, with the settings read under it; the welcome goes out
-        // after it is released, so a raid's worth of direct messages never makes a Hold or a
-        // settings save wait.
+        // The row is made under the lock, with the settings read under it. The welcome is not sent
+        // here: many joins at once would be many direct messages at once.
         using (await _state.LockAsync(ct).ConfigureAwait(false))
         {
             settings = await SettingsAsync(ct).ConfigureAwait(false);
@@ -191,46 +190,87 @@ public sealed class JoinGate
                 return false;
         }
 
-        await WelcomeAsync(gateway, settings, member.UserId, ct).ConfigureAwait(false);
-
         _state.Wake();
+        _state.WakeWelcomes();
         return true;
     }
 
     // ── The pass ─────────────────────────────────────────────────────────────────────────────
-
-    /// <summary>Welcomes the pass owes people it caught up on, sent once the lock is released.</summary>
-    private sealed class Welcomes
-    {
-        public List<string> UserIds { get; } = [];
-
-        public GateSettings? Settings { get; set; }
-    }
 
     /// <summary>One pass: the gate message, a join spike, people missed while offline, and everybody waiting.</summary>
     public async Task<JoinGatePass> RunAsync(IDiscordGateway gateway, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(gateway);
 
-        var welcomes = new Welcomes();
         JoinGatePass pass;
 
         // The lock first, then the settings: a settings save waits for a running pass and runs
         // alone, so a pass never acts on a mode or a removal time that changed under it.
         using (await _state.LockAsync(ct).ConfigureAwait(false))
-            pass = await PassAsync(gateway, welcomes, ct).ConfigureAwait(false);
+            pass = await PassAsync(gateway, ct).ConfigureAwait(false);
 
-        // Welcomes go out after the lock, as a join's does.
-        if (welcomes.Settings is { Mode: DiscordGateModes.On } settings)
-        {
-            foreach (var userId in welcomes.UserIds)
-                await WelcomeAsync(gateway, settings, userId, ct).ConfigureAwait(false);
-        }
+        // The pass may have caught up on people who are owed a welcome.
+        _state.WakeWelcomes();
 
         return pass;
     }
 
-    private async Task<JoinGatePass> PassAsync(IDiscordGateway gateway, Welcomes welcomes, CancellationToken ct)
+    // ── Welcomes ─────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Sends the next welcome, at most one: to the person who has waited longest, and no sooner than
+    /// <see cref="JoinGateState.WelcomeGap"/> after the last. Returns how long until another may go,
+    /// or null when nobody is waiting.
+    /// </summary>
+    /// <remarks>
+    /// The rows with no <see cref="DiscordGateEntry.WelcomedAt"/> are the queue, so a restart loses
+    /// nobody. Sent without the gate lock: a Hold or a settings save never waits for Discord.
+    /// </remarks>
+    public async Task<TimeSpan?> WelcomeNextAsync(IDiscordGateway gateway, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(gateway);
+
+        var now = _clock.UtcNow;
+        if (_state.NextWelcomeAt is { } next && now < next)
+            return next - now;
+
+        var settings = await SettingsAsync(ct).ConfigureAwait(false);
+        if (settings is not { Mode: DiscordGateModes.On, GuildId: { } guildId, MemberRoleId: not null })
+            return null;
+
+        var waiting = await _db.DiscordGateEntries.AsNoTracking()
+            .Where(e => e.GuildId == guildId && e.ClosedAt == null && !e.WatchOnly && e.WelcomedAt == null
+                        && !_db.DiscordMembers.Any(m => m.GuildId == guildId && m.UserId == e.DiscordUserId && m.LeftAt != null))
+            .OrderBy(e => e.JoinedAt)
+            .Select(e => new { e.Id, e.DiscordUserId })
+            .FirstOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+
+        if (waiting is null)
+            return null;
+
+        // Taken before the send, so a send that throws still waits its turn.
+        _state.NextWelcomeAt = now + JoinGateState.WelcomeGap;
+
+        var tooFast = await WelcomeAsync(gateway, settings, waiting.DiscordUserId, ct).ConfigureAwait(false);
+
+        var sentAt = _clock.UtcNow;
+        var wait = tooFast ? JoinGateState.WelcomePauseAfterRateLimit : JoinGateState.WelcomeGap;
+        _state.NextWelcomeAt = sentAt + wait;
+
+        // Marked only once Discord has answered, so a crash in the middle sends it after the restart.
+        // Their time starts here: waiting for the welcome was not their hold-up.
+        await _db.DiscordGateEntries
+            .Where(e => e.Id == waiting.Id && e.WelcomedAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(e => e.WelcomedAt, sentAt)
+                .SetProperty(e => e.LastCountedAt, sentAt), ct)
+            .ConfigureAwait(false);
+
+        return wait;
+    }
+
+    private async Task<JoinGatePass> PassAsync(IDiscordGateway gateway, CancellationToken ct)
     {
         var settings = await SettingsAsync(ct).ConfigureAwait(false);
         if (settings.GuildId is null)
@@ -255,8 +295,7 @@ public sealed class JoinGate
         if (settings is not { GuildId: { } guildId, MemberRoleId: { } memberRoleId })
             return JoinGatePass.Nothing with { Problem = problem };
 
-        welcomes.Settings = settings;
-        welcomes.UserIds.AddRange(await CatchUpAsync(gateway, settings, ct).ConfigureAwait(false));
+        await CatchUpAsync(gateway, settings, ct).ConfigureAwait(false);
 
         var now = _clock.UtcNow;
 
@@ -354,7 +393,10 @@ public sealed class JoinGate
                 continue;
             }
 
-            CountTime(entry, now, timeIsTheirs && !roleBlocked && (!done || pending));
+            // Somebody still waiting for Modbot's welcome is not the one holding things up.
+            var welcomeDue = !entry.WatchOnly && entry.WelcomedAt is null;
+
+            CountTime(entry, now, timeIsTheirs && !roleBlocked && !welcomeDue && (!done || pending));
 
             // The warning, halfway. It counts only once it reached them; anything else is tried again
             // next pass, and nobody is removed before it is delivered.
@@ -516,6 +558,10 @@ public sealed class JoinGate
             var entry = await OpenEntryAsync(settings.GuildId, press.DiscordUserId, ct).ConfigureAwait(false);
             if (entry is null)
                 return DiscordReply.Say(AskStaff);
+
+            // Somebody who found a button needs no welcome, and their time starts now.
+            if (entry.WelcomedAt is null)
+                entry.WelcomedAt = entry.LastCountedAt = _clock.UtcNow;
 
             if (id == JoinGateButtons.Agree)
                 entry.AgreedAt ??= _clock.UtcNow;
@@ -1039,16 +1085,22 @@ public sealed class JoinGate
         return false;
     }
 
-    /// <summary>The DM a new member gets, or a mention in the gate channel when their DMs are closed.</summary>
-    private async Task WelcomeAsync(IDiscordGateway gateway, GateSettings settings, string userId, CancellationToken ct)
+    /// <summary>
+    /// The DM a new member gets, or, when it could not be sent for any reason, one mention in the
+    /// gate channel. Neither is tried again. True when Discord said Modbot is sending too fast.
+    /// </summary>
+    private async Task<bool> WelcomeAsync(IDiscordGateway gateway, GateSettings settings, string userId, CancellationToken ct)
     {
         var server = await ServerNameAsync(settings.GuildId, ct).ConfigureAwait(false);
         var getIn = new[] { new DiscordActionButton(JoinGateButtons.GetInLabel, DiscordActionButton.Marked(JoinGateButtons.GetIn, settings.GuildId!)) };
 
-        var dm = await gateway.SendDirectMessageAsync(userId, WelcomeText(server), null, getIn, ct).ConfigureAwait(false);
+        var dm = await gateway.SendWelcomeDirectMessageAsync(userId, WelcomeText(server), getIn, ct).ConfigureAwait(false);
 
-        if (!dm.Sent && dm.DirectMessagesClosed && settings.ChannelId is { } channel)
-            await gateway.MentionAsync(channel, userId, "welcome.", null, getIn, ct).ConfigureAwait(false);
+        if (dm.Sent || settings.ChannelId is not { } channel)
+            return dm.RateLimited;
+
+        var mention = await gateway.MentionAsync(channel, userId, "welcome.", null, getIn, ct).ConfigureAwait(false);
+        return dm.RateLimited || mention.RateLimited;
     }
 
     /// <summary>The warning halfway to removal. Returns how it went: <c>dm</c>, <c>channel</c> or <c>none</c>.</summary>
@@ -1335,19 +1387,19 @@ public sealed class JoinGate
     /// <summary>
     /// People who joined while the bot was away: in the stored member list since the gate went on,
     /// without the member role, and with no row covering this time in the server. They get a row,
-    /// from now, and are returned so the pass can welcome them once it has let go of the lock.
+    /// from now, and so a place in the welcome queue.
     /// </summary>
-    private async Task<List<string>> CatchUpAsync(IDiscordGateway gateway, GateSettings settings, CancellationToken ct)
+    private async Task CatchUpAsync(IDiscordGateway gateway, GateSettings settings, CancellationToken ct)
     {
         if (settings.StartedAt is not { } started)
-            return [];
+            return;
 
         var listed = await _db.DiscordServers.AsNoTracking()
             .AnyAsync(s => s.GuildId == settings.GuildId && s.MembersListedAt != null, ct)
             .ConfigureAwait(false);
 
         if (!listed)
-            return [];
+            return;
 
         // Containment, as jsonb understands it: the stored list holds this role id. A string
         // Contains on the jsonb column would be sent as LIKE, which PostgreSQL has no operator for.
@@ -1369,8 +1421,6 @@ public sealed class JoinGate
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
-        var gated = new List<string>();
-
         foreach (var member in missed)
         {
             // The owner and anybody holding a role that moderates are not gated.
@@ -1380,10 +1430,7 @@ public sealed class JoinGate
             var entry = await StartAsync(settings, member.UserId, member.Username, _clock.UtcNow, ct).ConfigureAwait(false);
             entry.Pending = member.IsPending;
             await _db.SaveChangesAsync(ct).ConfigureAwait(false);
-            gated.Add(entry.DiscordUserId);
         }
-
-        return gated;
     }
 
     /// <summary>Rows made under another mode, or while the gate was off, end as "gate changed".</summary>
