@@ -415,6 +415,43 @@ internal static class States
         ]),
     ];
 
+    public static Switch[] Notifications { get; } =
+    [
+        new("popups", "Pop-ups", "Cards",
+        [
+            new("usual", "Flagged join, problem, action"),
+            new("update", "Update ready"),
+            new("armed", "Update asks to confirm"),
+            new("failed", "Update could not restart"),
+            new("crash", "Possible crash"),
+            new("headsup", "Heads-up placed"),
+        ]),
+    ];
+
+    public static Switch[] Dictate { get; } =
+    [
+        new("dictate", "Dictate button", "Button",
+        [
+            new("idle", "Ready"),
+            new("starting", "Starting", Was: "button-dictate-starting"),
+            new("listening", "Listening", Was: "button-dictate-listening"),
+            new("writing", "Writing", Was: "button-dictate-writing"),
+            new("sending", "Sending", Was: "button-dictate-sending"),
+            new("preparing", "Getting ready", Was: "button-dictate-getting-ready"),
+            new("notice", "Short notice", Was: "button-dictate-notice"),
+        ]),
+    ];
+
+    public static Switch[] Chat { get; } =
+    [
+        new("chat", "Chat", "Chat",
+        [
+            new("empty", "No messages"),
+            new("conversation", "Conversation", Was: "chat-conversation"),
+            new("error", "Answer failed", Was: "chat-error"),
+        ]),
+    ];
+
     /// <summary>Every position of every tile of <paramref name="tab"/>, the first ones too, row by row.</summary>
     public static IEnumerable<TileState> Of(Tab tab)
         => from row in tab.Rows

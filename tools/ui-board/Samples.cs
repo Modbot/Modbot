@@ -2,6 +2,7 @@ using Modbot.Companion.Chat;
 using Modbot.Companion.Overlay;
 using Modbot.Core.Users;
 using Modbot.Overlay.Views;
+using Modbot.Shared.HeadsUps;
 
 namespace Modbot.UiBoard;
 
@@ -158,6 +159,48 @@ internal static class Samples
         new ChatLine(false, "Could not reach AI Chat", ChatLineState.Error),
     ],
     new ChatMicScreen(DictateState.Idle));
+
+    /// <summary>
+    /// The other pop-ups, each one alone, by the id of its switch position: the update question (UpdatePrompt.Put: its words are the
+    /// app's own constants, and the failed one carries the sentence the app gives when no second copy could start), a possible crash
+    /// (what AlertHub.ForPossibleCrash sends, made a card by PopUp.FlaggedJoin) and a heads-up another moderator placed (PopUp.HeadsUp).
+    /// </summary>
+    public static IEnumerable<(string Position, NotificationScreen Cards)> NotificationStates()
+    {
+        const string Version = "2026.12.1";
+
+        PopUp Update(bool armed, string? problem) => new(
+            UpdatePrompt.CardId,
+            "Modbot",
+            $"Update {Version} is ready",
+            problem,
+            problem is null ? PopUpTone.Plain : PopUpTone.Problem,
+            Ask: new PopUpAsk(armed ? UpdatePrompt.RestartNowWords : UpdatePrompt.UpdateWords, UpdatePrompt.LaterWords));
+
+        var crash = new FlaggedJoinAlert(
+            "sample-crash",
+            string.Empty,
+            null,
+            Instance,
+            "5 people left within 20 seconds",
+            0,
+            Now,
+            Kind: FlaggedJoinAlert.CrashKind,
+            People:
+            [
+                new CrashPerson(Cosima.SubjectId, Cosima.DisplayName, "joined"),
+                new CrashPerson(Brindle.SubjectId, Brindle.DisplayName, "changed avatar"),
+            ]);
+
+        yield return ("update", new([Update(false, null)]));
+        yield return ("armed", new([Update(true, null)]));
+        yield return ("failed", new([Update(false, "Could not start another copy of Modbot.")]));
+        yield return ("crash", new([PopUp.FlaggedJoin(crash, Group, null)]));
+        yield return ("headsup", new(
+        [
+            PopUp.HeadsUp("sample-heads-up", HeadsUpKind.KeepAnEye, Aldric.DisplayName!, Fennick.DisplayName, "Was loud near the stage", new PersonInfo(Fennick.TrustRank, true)),
+        ]));
+    }
 
     /// <summary>A flagged person walking in, then a problem and an ordinary arrival, as the notification overlay shows them.</summary>
     public static NotificationScreen Notification() => new(

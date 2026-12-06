@@ -9,7 +9,17 @@ internal enum Side
 }
 
 /// <summary>One picture on the board. <paramref name="Id"/> is its file name (without .png); <paramref name="Colours"/> is empty or the colour set it is drawn in.</summary>
-internal sealed record Tile(string Id, string Name, Side Side, string Colours = "");
+internal sealed record Tile(string Id, string Name, Side Side, string Colours = "")
+{
+    /// <summary>
+    /// What the id of a headset or desktop picture ends with: "-vr", "-desktop", and "-vrchat" after it in VRChat colours. A
+    /// switch position of such a row names the old row's id without it in <see cref="Position.Was"/>, and each picture adds its own.
+    /// </summary>
+    public string Suffix => Side == Side.Companion ? "" : (Side == Side.Vr ? "-vr" : "-desktop") + (Colours == Names.VRChatColours ? "-vrchat" : "");
+
+    /// <summary>The id of the old picture a position that names <paramref name="was"/> takes the place of, for this picture.</summary>
+    public string WasId(string was) => was + Suffix;
+}
 
 /// <summary>
 /// One surface on the board: its pictures left to right (VR first, then desktop; Modbot colours, then VRChat colours), and
@@ -128,25 +138,17 @@ internal static class Names
             ]),
 
             // The desktop's Dictate button sits on the overlay's title strip, so its tiles are that strip.
-            Both("button-dictate-idle", "Dictate button: ready"),
-            Both("button-dictate-starting", "Dictate button: starting"),
-            Both("button-dictate-listening", "Dictate button: listening"),
-            Both("button-dictate-writing", "Dictate button: writing"),
-            Both("button-dictate-sending", "Dictate button: sending"),
-            Both("button-dictate-getting-ready", "Dictate button: getting ready"),
-            Both("button-dictate-notice", "Dictate button: short notice"),
+            Both("button-dictate-idle", "Dictate button", States.Dictate),
         ]),
 
         new Tab(Notifications, Panel.Notifications, 150,
         [
-            Both("notifications", Notifications),
+            Both("notifications", Notifications, States.Notifications),
         ]),
 
         new Tab(Chat, Panel.Chat, 60,
         [
-            Both("chat-empty", ChatPopUp + ": no messages"),
-            Both("chat-conversation", ChatPopUp + ": conversation"),
-            Both("chat-error", ChatPopUp + ": answer failed"),
+            Both("chat-empty", ChatPopUp, States.Chat),
         ]),
 
         // The companion app's own window: its pages as it opens, with Alerts, Overlay, Settings and Debug as whole pages.

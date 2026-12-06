@@ -19,8 +19,8 @@ internal static partial class Surfaces
         var draws = new Dictionary<string, Func<RenderTargetBitmap>>();
         var states = new Dictionary<string, Func<RenderTargetBitmap>>();
 
-        AddVr(draws);
-        AddDesktop(draws);
+        AddVr(draws, states);
+        AddDesktop(draws, states);
         AddCompanion(draws, states);
 
         foreach (var tile in Names.Tiles)

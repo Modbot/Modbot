@@ -385,7 +385,7 @@ internal static class Board
                         {
                             var id = $"{tile.Id}~{position.Key.Replace('/', '~')}";
                             var then = beforeStates.GetValueOrDefault(id)
-                                ?? (position.Was is { } was && before.TryGetValue(was, out var wasPicture) ? new Shot($"{Before.Folder}/{was}", wasPicture) : null);
+                                ?? (position.Was is { } was && tile.WasId(was) is var wasId && before.TryGetValue(wasId, out var wasPicture) ? new Shot($"{Before.Folder}/{wasId}", wasPicture) : null);
                             var today = !position.Removed && states.TryGetValue(id, out var s)
                                 ? new Shot(s.SameAsDefault ? tile.Id : id, s.Picture)
                                 : null;

@@ -13,13 +13,20 @@ internal static partial class Surfaces
     private const int ChatDrawScale = 2;
 
     /// <summary>Adds what draws the VR (SteamVR) tiles of <see cref="Names"/>: each one at the headset panel's own texture size.</summary>
-    private static void AddVr(Dictionary<string, Func<RenderTargetBitmap>> draws)
+    private static void AddVr(Dictionary<string, Func<RenderTargetBitmap>> draws, Dictionary<string, Func<RenderTargetBitmap>> states)
     {
         // Each surface in both colour sets: the tile id ends "-vr" for Modbot colours, "-vr-vrchat" for VRChat colours.
         void Both(string id, Func<OverlayLook, RenderTargetBitmap> draw)
         {
             draws[id + "-vr"] = () => draw(Looks.Headset);
             draws[id + "-vr-vrchat"] = () => draw(Looks.VRChat);
+        }
+
+        // One switch position of a surface, in both colour sets: "<switch id>/<position id>" under the tile's id.
+        void StateBoth(string id, string at, Func<OverlayLook, RenderTargetBitmap> draw)
+        {
+            states[$"{id}-vr/{at}"] = () => draw(Looks.Headset);
+            states[$"{id}-vr-vrchat/{at}"] = () => draw(Looks.VRChat);
         }
 
         // AI Chat is on in the made-up state, so the panel carries its Dictate button, as OverlayHost.SetDictate gives it.
@@ -35,31 +42,38 @@ internal static partial class Surfaces
         Overlay("overlay-four-instances", Samples.RosterFourInstances());
         Overlay("overlay-between-worlds", Samples.BetweenWorlds());
 
-        void Button(string id, ButtonScreen screen)
-            => Both(id, look => Drawing.Draw(ButtonView.Build(screen, look), OverlayButton.PanelPixels, OverlayButton.PanelPixels));
+        Func<OverlayLook, RenderTargetBitmap> ButtonDraw(ButtonScreen screen)
+            => look => Drawing.Draw(ButtonView.Build(screen, look), OverlayButton.PanelPixels, OverlayButton.PanelPixels);
+
+        void Button(string id, ButtonScreen screen) => Both(id, ButtonDraw(screen));
 
         Button("button-hide", ButtonScreen.Shown);
         Button("button-show", ButtonScreen.Hidden);
 
-        // The moving states are drawn part-way round.
+        // The Dictate button: each state is the button panel with the card in that state. The moving ones are drawn part-way round.
         const int Frame = 2;
         Button("button-dictate-idle", ButtonScreen.Shown with { Dictate = DictateState.Idle });
-        Button("button-dictate-starting", ButtonScreen.Shown with { Dictate = DictateState.Starting, Frame = Frame });
-        Button("button-dictate-listening", ButtonScreen.Shown with { Dictate = DictateState.Listening, Level = 5 });
-        Button("button-dictate-writing", ButtonScreen.Shown with { Dictate = DictateState.Writing, Frame = Frame });
-        Button("button-dictate-sending", ButtonScreen.Shown with { Dictate = DictateState.Sending, Frame = Frame });
-        Button("button-dictate-getting-ready", ButtonScreen.Shown with { Dictate = DictateState.GettingReady, Percent = 42, Frame = Frame });
-        Button("button-dictate-notice", ButtonScreen.Shown with { Dictate = DictateState.Idle, Notice = "Nothing heard" });
+        StateBoth("button-dictate-idle", "dictate/starting", ButtonDraw(ButtonScreen.Shown with { Dictate = DictateState.Starting, Frame = Frame }));
+        StateBoth("button-dictate-idle", "dictate/listening", ButtonDraw(ButtonScreen.Shown with { Dictate = DictateState.Listening, Level = 5 }));
+        StateBoth("button-dictate-idle", "dictate/writing", ButtonDraw(ButtonScreen.Shown with { Dictate = DictateState.Writing, Frame = Frame }));
+        StateBoth("button-dictate-idle", "dictate/sending", ButtonDraw(ButtonScreen.Shown with { Dictate = DictateState.Sending, Frame = Frame }));
+        StateBoth("button-dictate-idle", "dictate/preparing", ButtonDraw(ButtonScreen.Shown with { Dictate = DictateState.GettingReady, Percent = 42, Frame = Frame }));
+        StateBoth("button-dictate-idle", "dictate/notice", ButtonDraw(ButtonScreen.Shown with { Dictate = DictateState.Idle, Notice = "Nothing heard" }));
 
-        var cards = Samples.Notification();
-        Both("notifications", look => Drawing.Draw(HeadsetNotification(cards, look), OverlayHost.DefaultNotificationResolution, OverlayHost.DefaultNotificationResolution));
+        Func<OverlayLook, RenderTargetBitmap> NotificationDraw(NotificationScreen cards)
+            => look => Drawing.Draw(HeadsetNotification(cards, look), OverlayHost.DefaultNotificationResolution, OverlayHost.DefaultNotificationResolution);
 
-        void Chat(string id, ChatScreen screen)
-            => Both(id, look => Drawing.Draw(HeadsetChat(screen, look), ChatHost.DesignPixels * ChatDrawScale, ChatHost.DesignPixels * ChatDrawScale));
+        Both("notifications", NotificationDraw(Samples.Notification()));
 
-        Chat("chat-empty", Samples.ChatEmpty());
-        Chat("chat-conversation", Samples.ChatConversation());
-        Chat("chat-error", Samples.ChatError());
+        foreach (var (position, cards) in Samples.NotificationStates())
+            StateBoth("notifications", "popups/" + position, NotificationDraw(cards));
+
+        Func<OverlayLook, RenderTargetBitmap> ChatDraw(ChatScreen screen)
+            => look => Drawing.Draw(HeadsetChat(screen, look), ChatHost.DesignPixels * ChatDrawScale, ChatHost.DesignPixels * ChatDrawScale);
+
+        Both("chat-empty", ChatDraw(Samples.ChatEmpty()));
+        StateBoth("chat-empty", "chat/conversation", ChatDraw(Samples.ChatConversation()));
+        StateBoth("chat-empty", "chat/error", ChatDraw(Samples.ChatError()));
     }
 
     /// <summary>

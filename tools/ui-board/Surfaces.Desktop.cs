@@ -16,13 +16,20 @@ internal static partial class Surfaces
     /// windows, shown offscreen and photographed, so the shared frame and its title strip are the
     /// ones the moderator gets. Nothing here starts a watcher: the windows are only built and shown.
     /// </summary>
-    private static void AddDesktop(Dictionary<string, Func<RenderTargetBitmap>> draws)
+    private static void AddDesktop(Dictionary<string, Func<RenderTargetBitmap>> draws, Dictionary<string, Func<RenderTargetBitmap>> states)
     {
         // Each surface in both colour sets: the tile id ends "-desktop" for Modbot colours, "-desktop-vrchat" for VRChat colours.
         void Both(string id, Func<OverlayLook, RenderTargetBitmap> draw)
         {
             draws[id + "-desktop"] = () => draw(Looks.Headset);
             draws[id + "-desktop-vrchat"] = () => draw(Looks.VRChat);
+        }
+
+        // One switch position of a surface, in both colour sets: "<switch id>/<position id>" under the tile's id.
+        void StateBoth(string id, string at, Func<OverlayLook, RenderTargetBitmap> draw)
+        {
+            states[$"{id}-desktop/{at}"] = () => draw(Looks.Headset);
+            states[$"{id}-desktop-vrchat/{at}"] = () => draw(Looks.VRChat);
         }
 
         // AI Chat is on in the made-up state, so the strip carries its Dictate button.
@@ -42,28 +49,34 @@ internal static partial class Surfaces
         Both("overlay-instance-edit", look => Drawing.OfWindow(OverlayWindow(Samples.Roster(), ready, look, editMode: true)));
 
         // The Dictate states are drawn where the desktop has the button: on the title strip, so only the strip is kept.
-        void Dictate(string id, ButtonScreen card)
-            => Both(id, look => Drawing.OfWindowPart(OverlayWindow(Samples.Roster(), card, look), TitleStrip));
+        Func<OverlayLook, RenderTargetBitmap> DictateDraw(ButtonScreen card)
+            => look => Drawing.OfWindowPart(OverlayWindow(Samples.Roster(), card, look), TitleStrip);
 
-        Dictate("button-dictate-idle", ready);
-        Dictate("button-dictate-starting", ready with { Dictate = DictateState.Starting });
-        Dictate("button-dictate-listening", ready with { Dictate = DictateState.Listening, Level = 5 });
-        Dictate("button-dictate-writing", ready with { Dictate = DictateState.Writing });
-        Dictate("button-dictate-sending", ready with { Dictate = DictateState.Sending });
-        Dictate("button-dictate-getting-ready", ready with { Dictate = DictateState.GettingReady, Percent = 42 });
-        Dictate("button-dictate-notice", ready with { Dictate = DictateState.Idle, Notice = "Nothing heard" });
+        Both("button-dictate-idle", DictateDraw(ready));
+        StateBoth("button-dictate-idle", "dictate/starting", DictateDraw(ready with { Dictate = DictateState.Starting }));
+        StateBoth("button-dictate-idle", "dictate/listening", DictateDraw(ready with { Dictate = DictateState.Listening, Level = 5 }));
+        StateBoth("button-dictate-idle", "dictate/writing", DictateDraw(ready with { Dictate = DictateState.Writing }));
+        StateBoth("button-dictate-idle", "dictate/sending", DictateDraw(ready with { Dictate = DictateState.Sending }));
+        StateBoth("button-dictate-idle", "dictate/preparing", DictateDraw(ready with { Dictate = DictateState.GettingReady, Percent = 42 }));
+        StateBoth("button-dictate-idle", "dictate/notice", DictateDraw(ready with { Dictate = DictateState.Idle, Notice = "Nothing heard" }));
 
         draws["bubble-off-desktop"] = () => Drawing.OfWindow(BubbleWindow(false, ready));
         draws["bubble-on-desktop"] = () => Drawing.OfWindow(BubbleWindow(true, ready with { Dictate = DictateState.Listening, Level = 5 }));
 
-        Both("notifications", look => Drawing.OfWindow(NotifyWindow(Samples.Notification(), look)));
+        Func<OverlayLook, RenderTargetBitmap> NotificationDraw(NotificationScreen cards)
+            => look => Drawing.OfWindow(NotifyWindow(cards, look));
 
-        void Chat(string id, ChatScreen screen)
-            => Both(id, look => Drawing.OfWindow(ChatWindow(screen, look)));
+        Both("notifications", NotificationDraw(Samples.Notification()));
 
-        Chat("chat-empty", Samples.ChatEmpty());
-        Chat("chat-conversation", Samples.ChatConversation());
-        Chat("chat-error", Samples.ChatError());
+        foreach (var (position, cards) in Samples.NotificationStates())
+            StateBoth("notifications", "popups/" + position, NotificationDraw(cards));
+
+        Func<OverlayLook, RenderTargetBitmap> ChatDraw(ChatScreen screen)
+            => look => Drawing.OfWindow(ChatWindow(screen, look));
+
+        Both("chat-empty", ChatDraw(Samples.ChatEmpty()));
+        StateBoth("chat-empty", "chat/conversation", ChatDraw(Samples.ChatConversation()));
+        StateBoth("chat-empty", "chat/error", ChatDraw(Samples.ChatError()));
     }
 
     /// <summary>The desktop overlay, at its own size, with a screen and the Dictate card, in Modbot colours or VRChat colours; with Edit mode on when asked.</summary>

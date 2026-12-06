@@ -37,8 +37,9 @@ internal static class Before
         var current = tabs.SelectMany(t => t.Rows).SelectMany(r => r.Tiles).Select(t => t.Id).ToHashSet();
 
         // A tile that a switch position now takes the place of is shown in that position, not as Removed.
-        var folded = tabs.SelectMany(t => t.Rows).SelectMany(r => r.Switches ?? [])
-            .SelectMany(s => s.Positions).Select(p => p.Was).OfType<string>().ToHashSet();
+        var folded = tabs.SelectMany(t => t.Rows)
+            .SelectMany(r => (r.Switches ?? []).SelectMany(s => s.Positions).Select(p => p.Was).OfType<string>().SelectMany(was => r.Tiles.Select(tile => tile.WasId(was))))
+            .ToHashSet();
 
         for (var i = 0; i < order.Count; i++)
         {
