@@ -84,6 +84,8 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     // and which list of each kind that is (the driver counts it up when a list goes back to its top).
     private readonly ListScroll _rosterScroll = new();
     private readonly ListScroll _eventScroll = new();
+    private readonly ListScroll _rulesScroll = new();
+    private bool _scrolledRules;
     private int _rosterListId;
     private int _eventListId;
 
@@ -324,6 +326,8 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     private ListScroll ScrollFor(OverlayScreen? screen) => screen switch
     {
         { Page: OverlayPage.Events } => _eventScroll,
+        { Page: OverlayPage.Rules } => _rulesScroll,
+        { Page: OverlayPage.Rule, OpenRule: not null } => _personScroll,
         { Page: OverlayPage.Person, Person: not null } => _personScroll,
         _ => _rosterScroll,
     };
@@ -514,6 +518,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             // A list that was going stops: nothing is there to see it, and nothing would stop it.
             _rosterScroll.Touch();
             _eventScroll.Touch();
+            _rulesScroll.Touch();
             _personScroll.Touch();
             var barWasShowing = _rayOnPanel || _hints is not null || _lit is not null;
             _rayOnPanel = false;
@@ -683,6 +688,9 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         if (scroll != _eventScroll)
             _eventScroll.Touch();
 
+        if (scroll != _rulesScroll)
+            _rulesScroll.Touch();
+
         if (scroll != _personScroll)
             _personScroll.Touch();
 
@@ -844,14 +852,15 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     private bool IsListAt(float across, float down)
         => TargetAt(across, down) switch
         {
-            OverlayTarget.Roster or OverlayTarget.Person or OverlayTarget.Events => true,
+            OverlayTarget.Roster or OverlayTarget.Person or OverlayTarget.Events or OverlayTarget.Rules or OverlayTarget.Rule => true,
             var target => IsOnCard(target) && _root is { } root && ScrollingList.In(root) is { MaxOffset: > 0 },
         };
 
     /// <summary>Whether a target is the open person card or one of its buttons.</summary>
     private static bool IsOnCard(OverlayTarget? target)
         => target is OverlayTarget.PersonCard or OverlayTarget.BackFromPerson or OverlayTarget.RefreshPerson
-            or OverlayTarget.OpenPersonPage or OverlayTarget.CopyName or OverlayTarget.MarkAvatar;
+            or OverlayTarget.OpenPersonPage or OverlayTarget.CopyName or OverlayTarget.MarkAvatar
+            or OverlayTarget.RuleCard or OverlayTarget.BackFromRule or OverlayTarget.PutRuleInChat;
 
     /// <summary>
     /// What is drawn under a point and where on the panel it is, with whose card is open and the avatar it
@@ -864,7 +873,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             ? null
             : OverlayTargets.Find(_root).Where(placed => placed.Bounds.Contains(point)).Select(placed => (PlacedTarget?)placed).LastOrDefault();
 
-        return new Seen(under, _drawn?.Person?.SubjectId, _drawn?.Person?.AvatarName);
+        return new Seen(under, _drawn?.Person?.SubjectId, _drawn?.Person?.AvatarName, _drawn?.OpenRule?.Id);
     }
 
     /// <summary>
@@ -882,7 +891,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         return press is not null && !press.CardMoved && press.CardOffset == _personScroll.Offset && press.Saw == now;
     }
 
-    private readonly record struct Seen(PlacedTarget? Under, string? Person, string? Avatar);
+    private readonly record struct Seen(PlacedTarget? Under, string? Person, string? Avatar, Guid? Rule = null);
 
     /// <summary>A trigger held back as a tap or a drag: what it went down on, and how far down the card was scrolled.</summary>
     private sealed class HeldPress(Seen saw, double cardOffset)
@@ -1330,12 +1339,20 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             }
 
             // Kept before the wrist takes the page over, so the card is where it was when the panel comes off it.
-            var person = next.Page is OverlayPage.Person ? next.Person?.SubjectId : null;
+            var person = next.Page is OverlayPage.Person
+                ? next.Person?.SubjectId
+                : next.Page is OverlayPage.Rule ? "rule " + next.OpenRule?.Id : null;
             if (person != _scrolledPerson)
             {
                 _scrolledPerson = person;
                 _personScroll.Reset();
             }
+
+            // The Rules list starts from its top each time it is opened from another page; an open rule's Back leaves it where it was.
+            var inRules = next.Page is OverlayPage.Rules or OverlayPage.Rule;
+            if (inRules && !_scrolledRules)
+                _rulesScroll.Reset();
+            _scrolledRules = inRules;
 
             // The moderator's own row stays at the top while the others scroll under it, as in the desktop window.
             next = next with
