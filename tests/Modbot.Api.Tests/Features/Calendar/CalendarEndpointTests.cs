@@ -246,6 +246,10 @@ public class CalendarEndpointTests(PostgresFixture db)
         // An event cancelled before it was deleted stays cancelled.
         var cancelled = await CreateAsync(host, manager, Body(host));
         await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{cancelled}/cancel", null, manager, Ct);
+
+        // The test clock stands still, and Undo tells the two apart by the time; on a real clock the
+        // delete comes later than the cancel.
+        host.Clock.Advance(TimeSpan.FromSeconds(5));
         await host.SendJsonAsync(HttpMethod.Delete, $"/api/calendar/events/{cancelled}", null, manager, Ct);
         await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{cancelled}/restore", null, manager, Ct);
 
