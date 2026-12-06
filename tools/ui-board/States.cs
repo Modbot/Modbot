@@ -283,6 +283,19 @@ internal static class States
         Card: "Desktop"),
     ];
 
+    public static Switch[] Settings { get; } =
+    [
+        new("startup", "Start with Windows", "General",
+        [
+            new("off", "Off"),
+            new("hidden", "Not shown"),
+            new("on", "On"),
+            new("turnedoff", "Turned off in Windows"),
+        ],
+        Card: "General"),
+        new("debug", "Debug page", "General", [new("off", "Off"), new("on", "On"), new("kept", "On and kept there")], Card: "General"),
+    ];
+
     public static Switch[] Log { get; } =
     [
         new("status", "Status sentence", "Status",

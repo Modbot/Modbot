@@ -409,6 +409,21 @@ internal static partial class Surfaces
         DesktopIs("showing/showing", d => d with { Showing = true });
         DesktopIs("showing/off", d => d with { Settings = d.Settings with { On = false } });
 
+        // The Settings page, drawn at SettingsPageHeight like its base picture. Something is done in its window first, where a
+        // person would press a button.
+        void SettingsAre(string key, Func<CompanionAppSnapshot, CompanionAppSnapshot> change, Action<MainWindow>? act = null)
+            => OnWholePage($"companion-settings/{key}", "Settings", SettingsPageHeight, change, act);
+
+        // The Start with Windows box shows only in an installed copy, and reads off when Windows' own Startup apps list has it
+        // turned off, greyed (MainWindow.cs RefreshSettings; StartupState is Visible, On, TurnedOffInWindows).
+        SettingsAre("startup/hidden", s => s with { Startup = StartupState.Hidden });
+        SettingsAre("startup/on", s => s with { Startup = new StartupState(true, true, false) });
+        SettingsAre("startup/turnedoff", s => s with { Startup = new StartupState(true, false, true) });
+
+        // The Debug page box: on when somebody ticked it, and on and greyed while MODBOT_DEBUG_MODE keeps the page there.
+        SettingsAre("debug/on", s => s with { DebugPage = true });
+        SettingsAre("debug/kept", s => s with { DebugPage = true, DebugMode = true });
+
         // The Audit Log's rows: with none, and with a filter that lets none through (the page's own two lines).
         OnPage("companion-audit-log/rows/empty", "Audit Log", s => s with { Events = [] });
         OnPage("companion-audit-log/rows/nothing", "Audit Log", s => s with { EventsFilters = Filters(EventFilters.Text, EventFilterOperator.Contains, "zebra") });
