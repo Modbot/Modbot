@@ -263,7 +263,14 @@ public static class EventsHandler
         var ranks = await ContextHandler.TrustRanksAsync(database, people, ct);
         var rules = FlagRuleSettings.Read(
             await database.Settings.AsNoTracking().Where(s => s.Id == 1).Select(s => s.FlagRules).FirstOrDefaultAsync(ct));
-        var flagged = await FlagRules.ReadAsync(database, rules, people, ranks, clock.UtcNow, ct);
+        var joiningNames = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var e in submitted)
+        {
+            if (e.SubjectId is { Length: > 0 } who && e.Data?.GetValueOrDefault("displayName") is { Length: > 0 } joining)
+                joiningNames.TryAdd(who, joining);
+        }
+
+        var flagged = await FlagRules.ReadAsync(database, rules, people, ranks, clock.UtcNow, ct, joiningNames);
 
         if (!flagged.Values.Any(m => m.IsFlagged))
             return;

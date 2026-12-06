@@ -52,6 +52,13 @@ public sealed record FlagRuleSettings
     /// </summary>
     public bool NewAccounts { get; init; }
 
+    /// <summary>
+    /// The name is nearly a staff member's: up to two letters off, on an account that is not theirs.
+    /// Off by default, like New accounts: a deployment turns it on when it wants to hear about
+    /// copies of its team's names.
+    /// </summary>
+    public bool NameLikeStaff { get; init; }
+
     /// <summary>An AutoMod flag that nobody dismissed.</summary>
     public bool AutoMod { get; init; } = true;
 
@@ -208,7 +215,12 @@ public static class FlagRules
     /// <summary>What the new accounts rule says among the reasons.</summary>
     public const string NewAccount = "New account";
 
+    /// <summary>What the name like staff rule says among the reasons, before the staff member's name.</summary>
+    public const string NameLike = "Name like ";
+
     /// <summary>Reads the settings and decides every one of these people.</summary>
+    /// <param name="names">Display names the caller already has (the joining names it was sent),
+    /// by VRChat id. Used first by the name like staff rule; the stored names fill in the rest.</param>
     /// <param name="ranks">The stored trust ranks the caller already read; a person missing from it
     /// has no rank on record.</param>
     /// <param name="now">Modbot's clock: a watch past its end day, and a ban lifted long enough
@@ -218,7 +230,8 @@ public static class FlagRules
         IReadOnlyCollection<string> subjectIds,
         IReadOnlyDictionary<string, TrustRank?> ranks,
         DateTimeOffset now,
-        CancellationToken ct)
+        CancellationToken ct,
+        IReadOnlyDictionary<string, string>? names = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(subjectIds);
@@ -230,7 +243,7 @@ public static class FlagRules
         var settings = FlagRuleSettings.Read(
             await db.Settings.AsNoTracking().Where(s => s.Id == 1).Select(s => s.FlagRules).FirstOrDefaultAsync(ct));
 
-        return await ReadAsync(db, settings, subjectIds, ranks, now, ct);
+        return await ReadAsync(db, settings, subjectIds, ranks, now, ct, names);
     }
 
     /// <summary>The same, under settings the caller already has.</summary>
@@ -240,7 +253,8 @@ public static class FlagRules
         IReadOnlyCollection<string> subjectIds,
         IReadOnlyDictionary<string, TrustRank?> ranks,
         DateTimeOffset now,
-        CancellationToken ct)
+        CancellationToken ct,
+        IReadOnlyDictionary<string, string>? names = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(settings);
@@ -303,6 +317,10 @@ public static class FlagRules
             ? await AutoModRulesAsync(db, settings.AutoModRules, ids, links, ct)
             : new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
 
+        var nameLike = settings.NameLikeStaff
+            ? await NameLikeStaffAsync(db, ids, names, ct)
+            : new Dictionary<string, string>(StringComparer.Ordinal);
+
         foreach (var id in ids)
         {
             var actions = priorActions.GetValueOrDefault(id);
@@ -328,6 +346,9 @@ public static class FlagRules
             if (settings.NewAccounts && ranks.GetValueOrDefault(id) is TrustRank.Visitor or TrustRank.NewUser)
                 reasons.Add(NewAccount);
 
+            if (nameLike.TryGetValue(id, out var staffName))
+                reasons.Add(NameLike + staffName);
+
             if (autoMod.TryGetValue(id, out var rules) && rules.Count > 0)
                 reasons.Add("AutoMod: " + string.Join(", ", rules));
 
@@ -335,6 +356,52 @@ public static class FlagRules
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// For each of these people whose name is like a staff member's, that staff member's name.
+    /// </summary>
+    /// <remarks>
+    /// The team is the group's owner and every listed member with a role that can kick, remove or
+    /// ban, the same people the roster marks Staff. A person with no name known is never matched.
+    /// </remarks>
+    private static async Task<Dictionary<string, string>> NameLikeStaffAsync(
+        ModbotContext db,
+        List<string> ids,
+        IReadOnlyDictionary<string, string>? names,
+        CancellationToken ct)
+    {
+        var found = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var staffIds = await MembersAndStaff.StaffIdsAsync(db, ct);
+        if (staffIds.Count == 0)
+            return found;
+
+        var wanted = staffIds.Concat(ids).Distinct(StringComparer.Ordinal).ToList();
+        var stored = await db.VRChatUsers
+            .AsNoTracking()
+            .Where(u => wanted.Contains(u.UserId))
+            .Select(u => new { u.UserId, u.DisplayName })
+            .ToListAsync(ct);
+
+        var storedNames = stored
+            .Where(u => !string.IsNullOrWhiteSpace(u.DisplayName))
+            .ToDictionary(u => u.UserId, u => u.DisplayName!, StringComparer.Ordinal);
+
+        var staff = staffIds
+            .Where(storedNames.ContainsKey)
+            .Select(id => new KeyValuePair<string, string>(id, storedNames[id]))
+            .ToList();
+
+        foreach (var id in ids)
+        {
+            var name = names?.GetValueOrDefault(id) is { Length: > 0 } sent ? sent : storedNames.GetValueOrDefault(id);
+
+            if (NameLikeStaff.Find(name, id, staff) is { } like)
+                found[id] = like;
+        }
+
+        return found;
     }
 
     /// <summary>One active link between a Discord account and a VRChat one.</summary>
