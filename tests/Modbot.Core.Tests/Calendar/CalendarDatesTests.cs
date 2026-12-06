@@ -212,6 +212,31 @@ public class CalendarDatesTests
     }
 
     [Fact]
+    public void ADateWithNothingOfItsOwnIsNotListedEvenWhenVRChatOrGoogleStillHoldACopy()
+    {
+        // The moderator put these dates back as planned, so nothing they made is lost by dropping the
+        // row. The series write that follows makes VRChat's dates afresh and sends Google's again, so
+        // the outward copy is not left behind either (see CalendarVRChatPublisher, series write).
+        var e = Weekly();
+        var zone = CalendarRepeat.ZoneOf(e);
+        var onVRChat = Change(e, Oct4);
+        onVRChat.VRChatId = "calevt_old";
+        onVRChat.VRChatSentFingerprint = "moved";
+        var onGoogle = Change(e, Oct11);
+        onGoogle.GoogleSentFingerprint = "moved";
+        e.DateChanges.Add(onVRChat);
+        e.DateChanges.Add(onGoogle);
+
+        e.StartsAt += TimeSpan.FromDays(1);
+        e.EndsAt += TimeSpan.FromDays(1);
+        e.RepeatDays = ["MO"];
+        var dropped = CalendarDates.Rematch(e, zone, Sep20);
+
+        Assert.Empty(dropped);
+        Assert.Empty(e.DateChanges);
+    }
+
+    [Fact]
     public void MovingTheSeriesToAnotherWeekdayKeepsEachDatesOwnChanges()
     {
         var e = Weekly();
