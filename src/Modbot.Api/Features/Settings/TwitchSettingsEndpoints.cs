@@ -20,6 +20,10 @@ namespace Modbot.Api.Features.Settings;
 /// <param name="SecretStored">Whether a client secret is saved.</param>
 /// <param name="Channel">The channel's login name.</param>
 /// <param name="Check">What the last Check found. Null when it has not run since the client id, the secret or the channel changed.</param>
+/// <param name="SignedInAs">The login Sign in to Twitch is signed in as. Null when nobody is signed in.</param>
+/// <param name="SignInProblem">What is wrong with the sign-in, or null.</param>
+/// <param name="ChannelKind">What Twitch calls the channel: affiliate, partner or empty for a normal one. Null until a Check or sign-in has read it.</param>
+/// <param name="CallbackAddress">The redirect address to enter on the Twitch app. Null when there is no usable public address.</param>
 /// <param name="LimitedUntil">Twitch is limiting Modbot: nothing is sent to Twitch, Check included, before this. Null once it has passed.</param>
 /// <param name="Live">Whether Modbot asks Twitch once a minute if the channel is live. Off until turned on after a good Check.</param>
 /// <param name="CanGoLive">The last Check passed: Live may be turned on.</param>
@@ -36,6 +40,10 @@ public sealed record TwitchSettingsView(
     bool SecretStored,
     string? Channel,
     TwitchCheckView? Check,
+    string? SignedInAs,
+    string? SignInProblem,
+    string? ChannelKind,
+    string? CallbackAddress,
     DateTimeOffset? LimitedUntil,
     bool Live,
     bool CanGoLive,
@@ -194,6 +202,8 @@ public static class TwitchSettingsEndpoints
                 var secretChanged = secret is not null && secret != protector.Unprotect(settings.TwitchClientSecretEncrypted);
                 var channelChanged = !string.Equals(channelBefore, channelAfter, StringComparison.Ordinal);
 
+                var appOrChannelChanged = idChanged || secretChanged || channelChanged;
+
                 var liveBefore = settings.TwitchLiveOn;
                 var liveAfter = body.Live ?? liveBefore;
 
@@ -213,6 +223,7 @@ public static class TwitchSettingsEndpoints
                     .Field("twitchClientId", idBefore, idAfter)
                     .Secret("twitchClientSecret", secretChanged)
                     .Field("twitchChannel", channelBefore, channelAfter)
+                    .Secret("twitchSignIn", appOrChannelChanged && settings.TwitchUserTokenEncrypted is not null)
                     .Field("twitchLive", liveBefore, liveAfter)
                     .Field("postAfterMinutes", settings.TwitchPostAfterMinutes, afterMinutes)
                     .Field("postEveryHours", settings.TwitchPostEveryHours, everyHours)
@@ -231,9 +242,12 @@ public static class TwitchSettingsEndpoints
 
                 settings.TwitchChannelLogin = channelAfter;
 
-                // What Check found was about the app and channel it was found with.
-                if (idChanged || secretChanged || channelChanged)
+                // What Check found, and the owner's sign-in, were about the app and channel they were made with.
+                if (appOrChannelChanged)
+                {
                     ClearCheck(settings);
+                    TwitchUserSignIn.Clear(settings);
+                }
 
                 settings.TwitchLiveOn = liveAfter;
                 settings.TwitchPostAfterMinutes = afterMinutes;
@@ -277,6 +291,7 @@ public static class TwitchSettingsEndpoints
                     .Field("twitchClientId", settings.TwitchClientId, null)
                     .Secret("twitchClientSecret", settings.TwitchClientSecretEncrypted is not null)
                     .Field("twitchChannel", settings.TwitchChannelLogin, null)
+                    .Secret("twitchSignIn", settings.TwitchUserTokenEncrypted is not null)
                     .Field("twitchLive", settings.TwitchLiveOn, false);
 
                 await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -285,6 +300,7 @@ public static class TwitchSettingsEndpoints
                 settings.TwitchClientSecretEncrypted = null;
                 settings.TwitchChannelLogin = null;
                 ClearCheck(settings);
+                TwitchUserSignIn.Clear(settings);
 
                 // A secret put back later starts with the poll off, as a first one does.
                 settings.TwitchLiveOn = false;
@@ -315,6 +331,7 @@ public static class TwitchSettingsEndpoints
                 [FromServices] ISecretProtector protector,
                 [FromServices] IModbotClock clock,
                 [FromServices] TwitchSignIn signIn,
+                [FromServices] TwitchUserSignIn userSignIn,
                 [FromServices] TwitchClient twitch,
                 CancellationToken ct) =>
             {
@@ -332,11 +349,16 @@ public static class TwitchSettingsEndpoints
                 if (TwitchRules.Stopped(settings, now))
                     return Results.Ok(View(settings, now));
 
-                var found = await CheckAsync(settings, login, protector, signIn, twitch, ct);
+                var found = await CheckAsync(db, settings, login, protector, signIn, userSignIn, twitch, ct);
+
+                // Reading the schedule may have renewed or cleared the owner's tokens, straight in the table.
+                if (found.ScheduleAsked)
+                    await db.Entry(settings).ReloadAsync(ct);
 
                 var change = new SettingsChange("twitch")
                     .Field("checkedChannelName", settings.TwitchChannelName, found.Name)
-                    .Field("checkedProblem", settings.TwitchProblem, found.Problem);
+                    .Field("checkedProblem", settings.TwitchProblem, found.Problem)
+                    .Field("scheduleProblem", settings.TwitchScheduleProblem, found.ScheduleAsked ? found.ScheduleProblem : settings.TwitchScheduleProblem);
 
                 await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
@@ -344,6 +366,10 @@ public static class TwitchSettingsEndpoints
                 settings.TwitchChannelId = found.ChannelId;
                 settings.TwitchChannelName = found.Name;
                 settings.TwitchProblem = found.Problem;
+                settings.TwitchChannelKind = found.Kind;
+
+                if (found.ScheduleAsked)
+                    settings.TwitchScheduleProblem = found.ScheduleProblem;
 
                 if (found.Failure is { IsALimit: true } stop)
                     settings.TwitchStoppedUntil = TwitchErrors.StopUntil(stop, now);
@@ -373,13 +399,18 @@ public static class TwitchSettingsEndpoints
         string? ChannelId = null,
         string? Name = null,
         string? Problem = null,
-        TwitchFailure? Failure = null);
+        TwitchFailure? Failure = null,
+        string? Kind = null,
+        bool ScheduleAsked = false,
+        string? ScheduleProblem = null);
 
     private static async Task<Found> CheckAsync(
+        ModbotContext db,
         Core.Data.Entities.Settings settings,
         string login,
         ISecretProtector protector,
         TwitchSignIn signIn,
+        TwitchUserSignIn userSignIn,
         TwitchClient twitch,
         CancellationToken ct)
     {
@@ -417,10 +448,43 @@ public static class TwitchSettingsEndpoints
             if (streamFailure.Problem == TwitchProblem.Unauthorized)
                 signIn.Refused(accessToken);
 
-            return Refused(streamFailure) with { ChannelId = found.Id, Name = found.DisplayName };
+            return Refused(streamFailure) with { ChannelId = found.Id, Name = found.DisplayName, Kind = found.Kind };
         }
 
-        return new Found(found.Id, found.DisplayName);
+        var passed = new Found(found.Id, found.DisplayName, Kind: found.Kind);
+
+        // With the owner signed in, one cheap read of the schedule proves that token still works too.
+        return settings.TwitchUserTokenEncrypted is null
+            ? passed
+            : await CheckScheduleAsync(db, passed, clientId, userSignIn, twitch, ct);
+    }
+
+    private static async Task<Found> CheckScheduleAsync(
+        ModbotContext db,
+        Found passed,
+        string clientId,
+        TwitchUserSignIn userSignIn,
+        TwitchClient twitch,
+        CancellationToken ct)
+    {
+        var asked = passed with { ScheduleAsked = true };
+        var access = await userSignIn.AccessTokenAsync(db, ct);
+
+        if (access.Failure is { } noToken)
+            return asked with { ScheduleProblem = TwitchErrors.Sentence(noToken), Failure = noToken.IsALimit ? noToken : null };
+
+        var tested = await twitch.TestScheduleAsync(access.Value!, clientId, passed.ChannelId!, ct);
+
+        if (tested.Failure is not { } refused)
+            return asked;
+
+        if (refused.Problem == TwitchProblem.Unauthorized)
+        {
+            await userSignIn.RefusedAsync(db, access.Value!, ct);
+            return asked with { ScheduleProblem = TwitchErrors.SignInAgain };
+        }
+
+        return asked with { ScheduleProblem = TwitchErrors.Sentence(refused), Failure = refused.IsALimit ? refused : null };
     }
 
     private static Found Refused(TwitchFailure failure) => new(Problem: TwitchErrors.Sentence(failure), Failure: failure);
@@ -431,6 +495,7 @@ public static class TwitchSettingsEndpoints
         settings.TwitchChannelId = null;
         settings.TwitchChannelName = null;
         settings.TwitchProblem = null;
+        settings.TwitchChannelKind = null;
     }
 
     internal static TwitchSettingsView View(Core.Data.Entities.Settings settings, DateTimeOffset now)
@@ -444,6 +509,10 @@ public static class TwitchSettingsEndpoints
             settings.TwitchClientSecretEncrypted is not null,
             settings.TwitchChannelLogin,
             check,
+            settings.TwitchUserTokenEncrypted is not null ? settings.TwitchSignedInLogin : null,
+            settings.TwitchScheduleProblem,
+            settings.TwitchChannelKind,
+            TwitchUserSignIn.RedirectFor(settings.PublicAddress),
             settings.TwitchStoppedUntil is { } until && now < until ? until : null,
             settings.TwitchLiveOn,
             TwitchRules.SetUp(settings),
