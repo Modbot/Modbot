@@ -93,7 +93,7 @@ public static class CaptchaPageEndpoints
             {
                 var (gate, found) = await LookUpAsync(db, tickets, body.Ticket, ct);
 
-                if (!limit.TryTake(found.State == CaptchaTicketState.Open, clock.UtcNow))
+                if (!limit.TryTake(answer: false, found.EntryId, clock.UtcNow))
                     return Results.Json(new { error = TooMany }, statusCode: StatusCodes.Status429TooManyRequests);
 
                 if (gate is null)
@@ -132,7 +132,7 @@ public static class CaptchaPageEndpoints
             {
                 var (gate, found) = await LookUpAsync(db, tickets, body.Ticket, ct);
 
-                if (!limit.TryTake(found.State == CaptchaTicketState.Open, clock.UtcNow))
+                if (!limit.TryTake(answer: true, found.EntryId, clock.UtcNow))
                     return Results.Json(new { error = TooMany }, statusCode: StatusCodes.Status429TooManyRequests);
 
                 if (gate is null)

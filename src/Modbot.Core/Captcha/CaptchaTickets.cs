@@ -25,8 +25,12 @@ public enum CaptchaTicketState
     Used,
 }
 
-/// <summary>A looked-up ticket. The server and the name are set only while it is open.</summary>
-public sealed record CaptchaTicket(CaptchaTicketState State, string? GuildId = null, string? DiscordUsername = null);
+/// <summary>A looked-up ticket. The server, the name and the gate row are set only while it is open.</summary>
+public sealed record CaptchaTicket(
+    CaptchaTicketState State,
+    string? GuildId = null,
+    string? DiscordUsername = null,
+    Guid? EntryId = null);
 
 /// <summary>
 /// The private tickets that open the captcha page for one person at the join gate
@@ -104,6 +108,7 @@ public sealed class CaptchaTickets(ModbotContext db, IModbotClock clock)
             .Where(e => e.CaptchaTicketHash == hash)
             .Select(e => new
             {
+                e.Id,
                 e.GuildId,
                 e.DiscordUsername,
                 e.ClosedAt,
@@ -129,7 +134,7 @@ public sealed class CaptchaTickets(ModbotContext db, IModbotClock clock)
             return new CaptchaTicket(CaptchaTicketState.Expired);
         }
 
-        return new CaptchaTicket(CaptchaTicketState.Open, row.GuildId, row.DiscordUsername);
+        return new CaptchaTicket(CaptchaTicketState.Open, row.GuildId, row.DiscordUsername, row.Id);
     }
 
     /// <summary>

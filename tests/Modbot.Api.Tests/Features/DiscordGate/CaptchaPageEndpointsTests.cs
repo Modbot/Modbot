@@ -359,7 +359,10 @@ public class CaptchaPageEndpointsTests
         var limit = host.Services.GetRequiredService<CaptchaPageLimit>();
 
         for (var i = 0; i < CaptchaPageLimit.PerMinute; i++)
-            Assert.True(limit.TryTake(openTicket: true, host.Clock.UtcNow));
+        {
+            Assert.True(limit.TryTake(answer: false, Guid.NewGuid(), host.Clock.UtcNow));
+            Assert.True(limit.TryTake(answer: true, Guid.NewGuid(), host.Clock.UtcNow));
+        }
 
         Assert.Equal(HttpStatusCode.TooManyRequests, (await ReadAsync(host, ticket)).StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await AnswerAsync(host, ticket)).StatusCode);
@@ -379,7 +382,10 @@ public class CaptchaPageEndpointsTests
         var limit = host.Services.GetRequiredService<CaptchaPageLimit>();
 
         for (var i = 0; i < CaptchaPageLimit.PerMinute; i++)
-            Assert.True(limit.TryTake(openTicket: false, host.Clock.UtcNow));
+        {
+            Assert.True(limit.TryTake(answer: false, openRow: null, host.Clock.UtcNow));
+            Assert.True(limit.TryTake(answer: true, openRow: null, host.Clock.UtcNow));
+        }
 
         Assert.Equal(HttpStatusCode.TooManyRequests, (await ReadAsync(host, "made-up")).StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await AnswerAsync(host, "made-up")).StatusCode);
@@ -387,6 +393,56 @@ public class CaptchaPageEndpointsTests
         Assert.Equal(CaptchaPageStates.Open, await StateAsync(ReadAsync(host, ticket)));
         Assert.Equal(CaptchaPageStates.Done, await StateAsync(AnswerAsync(host, ticket)));
         Assert.NotNull((await EntryAsync(id)).CaptchaPassedAt);
+    }
+
+    [Fact]
+    public async Task OneTicketUsesOnlyItsOwnAllowanceOfTheSharedOnes()
+    {
+        var check = new FakeCheck();
+        await using var host = await StartAsync(check);
+        var (id, ticket) = await TicketAsync(host);
+        var (_, other) = await TicketAsync(host);
+        var limit = host.Services.GetRequiredService<CaptchaPageLimit>();
+
+        for (var i = 0; i < CaptchaPageLimit.PerTicket; i++)
+            Assert.Equal(CaptchaPageStates.Open, await StateAsync(ReadAsync(host, ticket)));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await ReadAsync(host, ticket)).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await AnswerAsync(host, ticket)).StatusCode);
+
+        // A new link for the same person gives no new allowance.
+        var newer = await IssueAsync(host, id);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await ReadAsync(host, newer)).StatusCode);
+
+        // The refused requests took nothing from the shared allowance.
+        for (var i = CaptchaPageLimit.PerTicket; i < CaptchaPageLimit.PerMinute; i++)
+            Assert.True(limit.TryTake(answer: false, Guid.NewGuid(), host.Clock.UtcNow));
+
+        Assert.False(limit.TryTake(answer: false, Guid.NewGuid(), host.Clock.UtcNow));
+
+        // Full of reads, and somebody else's answer still goes through.
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await ReadAsync(host, other)).StatusCode);
+        Assert.Equal(CaptchaPageStates.Done, await StateAsync(AnswerAsync(host, other)));
+
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.Equal(CaptchaPageStates.Open, await StateAsync(ReadAsync(host, newer)));
+    }
+
+    [Fact]
+    public void RowsAreForgottenAfterTheirMinute()
+    {
+        var limit = new CaptchaPageLimit();
+        var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        for (var i = 0; i < 5; i++)
+            Assert.True(limit.TryTake(answer: false, Guid.NewGuid(), start));
+
+        Assert.Equal(5, limit.Rows);
+
+        Assert.True(limit.TryTake(answer: false, Guid.NewGuid(), start.AddMinutes(1)));
+
+        Assert.Equal(1, limit.Rows);
     }
 
     [Fact]
