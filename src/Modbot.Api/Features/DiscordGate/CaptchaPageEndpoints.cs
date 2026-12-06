@@ -91,13 +91,13 @@ public static class CaptchaPageEndpoints
                 [FromServices] IModbotClock clock,
                 CancellationToken ct) =>
             {
-                if (!limit.TryRead(clock.UtcNow))
+                var (gate, found) = await LookUpAsync(db, tickets, body.Ticket, ct);
+
+                if (!limit.TryTake(found.State == CaptchaTicketState.Open, clock.UtcNow))
                     return Results.Json(new { error = TooMany }, statusCode: StatusCodes.Status429TooManyRequests);
 
-                if (await GateAsync(db, ct) is not { } gate)
+                if (gate is null)
                     return View(CaptchaPageStates.WrongLink);
-
-                var found = await tickets.ReadAsync(body.Ticket, ct);
 
                 if (found.State != CaptchaTicketState.Open)
                     return View(StateOf(found.State));
@@ -130,10 +130,12 @@ public static class CaptchaPageEndpoints
                 [FromServices] IModbotClock clock,
                 CancellationToken ct) =>
             {
-                if (!limit.TryAnswer(clock.UtcNow))
+                var (gate, found) = await LookUpAsync(db, tickets, body.Ticket, ct);
+
+                if (!limit.TryTake(found.State == CaptchaTicketState.Open, clock.UtcNow))
                     return Results.Json(new { error = TooMany }, statusCode: StatusCodes.Status429TooManyRequests);
 
-                if (await GateAsync(db, ct) is not { } gate)
+                if (gate is null)
                     return View(CaptchaPageStates.WrongLink);
 
                 // Refused here: the check would call it a wrong answer without asking the provider,
@@ -174,6 +176,16 @@ public static class CaptchaPageEndpoints
     }
 
     private sealed record CaptchaGate(string? SiteKey, string? SecretEncrypted);
+
+    /// <summary>
+    /// The gate and the ticket, looked up before the request is counted: which allowance it comes out
+    /// of depends on the ticket. Without a gate asking for the captcha, no ticket is any good.
+    /// </summary>
+    private static async Task<(CaptchaGate? Gate, CaptchaTicket Ticket)> LookUpAsync(
+        ModbotContext db, CaptchaTickets tickets, string? ticket, CancellationToken ct)
+        => await GateAsync(db, ct) is { } gate
+            ? (gate, await tickets.ReadAsync(ticket, ct))
+            : (null, new CaptchaTicket(CaptchaTicketState.Unknown));
 
     /// <summary>The captcha's keys, or null when the gate is not on or does not ask for the captcha.</summary>
     private static async Task<CaptchaGate?> GateAsync(ModbotContext db, CancellationToken ct)

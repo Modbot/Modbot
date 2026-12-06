@@ -327,10 +327,7 @@ public class CaptchaPageEndpointsTests
         var limit = host.Services.GetRequiredService<CaptchaPageLimit>();
 
         for (var i = 0; i < CaptchaPageLimit.PerMinute; i++)
-        {
-            Assert.True(limit.TryRead(host.Clock.UtcNow));
-            Assert.True(limit.TryAnswer(host.Clock.UtcNow));
-        }
+            Assert.True(limit.TryTake(openTicket: true, host.Clock.UtcNow));
 
         Assert.Equal(HttpStatusCode.TooManyRequests, (await ReadAsync(host, ticket)).StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await AnswerAsync(host, ticket)).StatusCode);
@@ -339,5 +336,24 @@ public class CaptchaPageEndpointsTests
         host.Clock.Advance(TimeSpan.FromMinutes(1));
 
         Assert.Equal(CaptchaPageStates.Open, await StateAsync(ReadAsync(host, ticket)));
+    }
+
+    [Fact]
+    public async Task AFullMinuteOfMadeUpTicketsLeavesRealOnesTheirOwnAllowance()
+    {
+        var check = new FakeCheck();
+        await using var host = await StartAsync(check);
+        var (id, ticket) = await TicketAsync(host);
+        var limit = host.Services.GetRequiredService<CaptchaPageLimit>();
+
+        for (var i = 0; i < CaptchaPageLimit.PerMinute; i++)
+            Assert.True(limit.TryTake(openTicket: false, host.Clock.UtcNow));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await ReadAsync(host, "made-up")).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await AnswerAsync(host, "made-up")).StatusCode);
+
+        Assert.Equal(CaptchaPageStates.Open, await StateAsync(ReadAsync(host, ticket)));
+        Assert.Equal(CaptchaPageStates.Done, await StateAsync(AnswerAsync(host, ticket)));
+        Assert.NotNull((await EntryAsync(id)).CaptchaPassedAt);
     }
 }
