@@ -34,6 +34,9 @@ public sealed partial class MainWindow
         (TestEventKind.Message, "Message"),
         (TestEventKind.AskForHelp, "Ask for help"),
         (TestEventKind.UpdateReady, "Update ready"),
+        (TestEventKind.UpdateFailed, "Update failed"),
+        (TestEventKind.UpdateDidNotStart, "Update did not start"),
+        (TestEventKind.UpdateGoBackFailed, "Go back failed"),
     ];
 
     private readonly ComboBox _testKind = new();

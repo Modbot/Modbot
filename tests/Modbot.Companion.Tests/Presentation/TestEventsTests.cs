@@ -6,6 +6,7 @@ using Modbot.Companion.Overlay;
 using Modbot.Companion.Pipeline;
 using Modbot.Companion.Presentation;
 using Modbot.Companion.Sounds;
+using Modbot.Companion.Updating;
 using Modbot.Core.Users;
 using Modbot.TestSupport;
 
@@ -33,7 +34,7 @@ public class TestEventsTests
     }
 
     /// <summary>Wired the way the client wires it: the notifier asks the test events for a made-up person's info first.</summary>
-    private Wired Wire(bool debugMode = true, bool overlayTakesIt = false, Action<string>? updateReady = null)
+    private Wired Wire(bool debugMode = true, bool overlayTakesIt = false, Action<string>? updateReady = null, Action<UpdateTrouble?>? updateFailed = null)
     {
         var wired = new Wired { PopUps = new PopUps(_clock) };
 
@@ -57,7 +58,8 @@ public class TestEventsTests
                 return overlayTakesIt;
             },
             wired.Alerts.Add,
-            updateReady);
+            updateReady,
+            updateFailed);
 
         return wired;
     }
@@ -89,6 +91,53 @@ public class TestEventsTests
         Assert.Equal([TestEvents.TestUpdateVersion], shown);
         Assert.Empty(wired.PopUps.Current());
         Assert.Empty(wired.Live);
+    }
+
+    [Theory]
+    [InlineData(TestEventKind.UpdateFailed, UpdateTroubleKind.InstallFailed)]
+    [InlineData(TestEventKind.UpdateDidNotStart, UpdateTroubleKind.DidNotStart)]
+    [InlineData(TestEventKind.UpdateGoBackFailed, UpdateTroubleKind.GoBackFailed)]
+    public void AnUpdateFailureEventHandsOverAMadeUpTroubleMarkedAsATest(TestEventKind kind, UpdateTroubleKind trouble)
+    {
+        var told = new List<UpdateTrouble?>();
+        var wired = Wire(updateFailed: told.Add);
+
+        Assert.True(wired.Tests.Send(new TestEvent(kind)));
+
+        var sent = Assert.Single(told);
+        Assert.Equal(trouble, sent!.Kind);
+        Assert.Equal(TestEvents.TestUpdateVersion, sent.Version);
+        Assert.Equal(TestEvents.TestRunningVersion, sent.Running);
+        Assert.True(sent.IsTest);
+        Assert.Empty(wired.PopUps.Current());
+    }
+
+    [Fact]
+    public void TheNextEventOfAnotherKindTakesTheMadeUpTroubleAway()
+    {
+        var told = new List<UpdateTrouble?>();
+        var wired = Wire(updateFailed: told.Add);
+
+        wired.Tests.Send(new TestEvent(TestEventKind.UpdateFailed));
+        wired.Tests.Send(new TestEvent(TestEventKind.UpdateDidNotStart));
+        Assert.Equal(2, told.Count);
+
+        wired.Tests.Send(new TestEvent(TestEventKind.Joined, "Rin"));
+        wired.Tests.Send(new TestEvent(TestEventKind.Left, "Rin"));
+
+        Assert.Equal(3, told.Count);
+        Assert.Null(told[2]);
+    }
+
+    [Fact]
+    public void AnEventOfAnotherKindWithNoTroubleUpTellsNothing()
+    {
+        var told = new List<UpdateTrouble?>();
+        var wired = Wire(updateFailed: told.Add);
+
+        wired.Tests.Send(new TestEvent(TestEventKind.Joined, "Rin"));
+
+        Assert.Empty(told);
     }
 
     [Fact]

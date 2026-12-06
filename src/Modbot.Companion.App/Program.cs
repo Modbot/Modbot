@@ -4281,6 +4281,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 // the wait ran out, still has them written onto it if they come while it is up.
                 _notices?.TellWaiting();
                 _updatePrompt?.Tick(_state?.UpdateReady);
+                _updatePrompt?.TellFailed(_state?.UpdateTrouble?.Line);
                 var overlay = _overlay;
                 EventNotifier.AddInfo(_popUps, (subjectId, instance) => overlay.InfoOf(subjectId, instance));
                 ShowPopUps();
@@ -5112,7 +5113,22 @@ internal sealed partial class CompanionHost : IOverlayListener
             () => _overlay?.ShownInstance ?? CurrentInstance,
             live => _overlay?.TakeTestEvent(live) == true,
             alert => ((IOverlayListener)this).AlertShown(alert),
-            version => _updatePrompt?.ShowTest(version));
+            version => _updatePrompt?.ShowTest(version),
+            ShowTestUpdateTrouble);
+    }
+
+    /// <summary>
+    /// The Debug page's made-up failed update: the red line and buttons in the sidebar and the
+    /// pop-up, or null to take them away. A real failure that is up is never replaced or cleared.
+    /// </summary>
+    private void ShowTestUpdateTrouble(UpdateTrouble? trouble)
+    {
+        if (_state is not { } state || state.UpdateTrouble is { IsTest: false })
+            return;
+
+        state.UpdateTrouble = trouble;
+        if (trouble is not null)
+            _updatePrompt?.ShowFailed(trouble.Line);
     }
 
     /// <summary>What the Debug page needs besides its row in the window, when it is switched on mid-run.</summary>
@@ -5145,6 +5161,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _testRunStop.Cancel();
         _testRunStop = new CancellationTokenSource();
         _testEvents = null;
+        ShowTestUpdateTrouble(null);
 
         _preview?.Close();
         _escapeBubble?.Close();

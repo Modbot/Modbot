@@ -24,6 +24,9 @@ public sealed class UpdatePrompt
     /// <summary>The card's id: there is only ever one.</summary>
     public const string CardId = "update";
 
+    /// <summary>The id of the card that says an update or a go-back went wrong. It has no buttons.</summary>
+    public const string FailedCardId = "update-failed";
+
     public const string UpdateWords = "Update";
     public const string LaterWords = "Later";
     public const string RestartNowWords = "Restart now";
@@ -36,6 +39,7 @@ public sealed class UpdatePrompt
     private readonly Func<Task<bool>> _restart;
 
     private string? _asked;
+    private string? _toldFailed;
     private string? _testVersion;
     private bool _realCardWasUp;
     private DateTimeOffset? _armedAt;
@@ -77,6 +81,37 @@ public sealed class UpdatePrompt
             _armedAt = null;
             Put(null);
         }
+    }
+
+    /// <summary>
+    /// Called often with the line the sidebar shows for a failed update, or null: puts the card up
+    /// for a line it has not told yet. A line that stays is told once; null forgets it, so the same
+    /// line coming back later is told again.
+    /// </summary>
+    public void TellFailed(string? line)
+    {
+        if (string.IsNullOrEmpty(line))
+        {
+            _toldFailed = null;
+            return;
+        }
+
+        if (string.Equals(line, _toldFailed, StringComparison.Ordinal))
+            return;
+
+        ShowFailed(line);
+    }
+
+    /// <summary>
+    /// Puts the failure card up now, whatever was told before: the Debug page's test, and what
+    /// <see cref="TellFailed"/> does for a new line.
+    /// </summary>
+    public void ShowFailed(string line)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(line);
+
+        _toldFailed = line;
+        _popUps.Show(new PopUp(FailedCardId, "Modbot", line, null, PopUpTone.Problem));
     }
 
     /// <summary>
