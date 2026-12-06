@@ -87,6 +87,9 @@ internal static class States
         {
             if (state.IsBase)
             {
+                if (state.Position.Was is not null)
+                    throw new InvalidOperationException($"'{state.Key}' is its switch's first position, which is the tile's own picture: it takes no Was.");
+
                 if (changes.Contains(state.Key))
                     throw new InvalidOperationException($"'{state.Key}' is its switch's first position, which is the base picture: it takes no change.");
 

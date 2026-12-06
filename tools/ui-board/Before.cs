@@ -27,7 +27,8 @@ internal static class Before
 
     /// <summary>
     /// <paramref name="tabs"/> with every tile that only <paramref name="before"/> has, each after the tile it came after
-    /// in the before manifest. A tab or row that is gone is made again. The old card tiles are left out.
+    /// in the before manifest. A tab or row that is gone is made again. The old card tiles are left out, and so is a tile
+    /// that a switch position names in <c>Was</c>.
     /// </summary>
     public static List<Tab> WithRemoved(IReadOnlyList<Tab> tabs, IReadOnlyDictionary<string, Board.Drawn> before)
     {
@@ -35,11 +36,15 @@ internal static class Before
         var order = before.Keys.ToList();
         var current = tabs.SelectMany(t => t.Rows).SelectMany(r => r.Tiles).Select(t => t.Id).ToHashSet();
 
+        // A tile that a switch position now takes the place of is shown in that position, not as Removed.
+        var folded = tabs.SelectMany(t => t.Rows).SelectMany(r => r.Switches ?? [])
+            .SelectMany(s => s.Positions).Select(p => p.Was).OfType<string>().ToHashSet();
+
         for (var i = 0; i < order.Count; i++)
         {
             var id = order[i];
 
-            if (current.Contains(id) || CardTiles.Any(start => id.StartsWith(start, StringComparison.Ordinal)))
+            if (current.Contains(id) || folded.Contains(id) || CardTiles.Any(start => id.StartsWith(start, StringComparison.Ordinal)))
                 continue;
 
             var earlier = order.Take(i).Reverse().ToList();
@@ -153,6 +158,9 @@ internal static class Before
         var missing = Board.ReadManifest(board)
             .Where(t => t.Value is not { Error: null } || !File.Exists(Path.Combine(board, t.Key + ".png")))
             .Select(t => t.Key)
+            .Concat(Board.ReadManifestStates(board)
+                .Where(s => s.Value.Error is not null || (!s.Value.SameAsDefault && !File.Exists(Path.Combine(board, s.Key + ".png"))))
+                .Select(s => s.Key))
             .ToList();
 
         if (missing.Count > 0)
@@ -161,7 +169,10 @@ internal static class Before
         Copy(board, Path.Combine(board, Folder));
     }
 
-    /// <summary>Copies a draw's manifest and the pictures it names, with their layout files. The old pictures go only once the new ones are in their place.</summary>
+    /// <summary>
+    /// Copies a draw's manifest and the pictures it names, tiles and switch positions, with their layout files. A position that
+    /// looked like its tile's own has no file to copy. The old pictures go only once the new ones are in their place.
+    /// </summary>
     private static void Copy(string from, string to)
     {
         var temp = to + ".tmp";
@@ -173,6 +184,7 @@ internal static class Before
         MustBeOwn(old);
 
         var tiles = Board.ReadManifest(from);
+        var states = Board.ReadManifestStates(from);
 
         Remove(temp);
         Remove(old);
@@ -181,21 +193,10 @@ internal static class Before
         // First, so that a copy which stops part-way is still known as the tool's own.
         File.Copy(Path.Combine(from, Manifest), Path.Combine(temp, Manifest));
 
-        foreach (var (id, drawn) in tiles)
-        {
-            var picture = Path.Combine(from, id + ".png");
-
-            // A tile that failed to draw may have an older picture lying beside it: that one is not current.
-            if (drawn is not { Error: null } || !File.Exists(picture))
-                continue;
-
-            File.Copy(picture, Path.Combine(temp, id + ".png"));
-
-            var layout = Path.Combine(from, Layouts.FileName(id));
-
-            if (File.Exists(layout))
-                File.Copy(layout, Path.Combine(temp, Layouts.FileName(id)));
-        }
+        // A picture that failed to draw may have an older one lying beside it: that one is not current.
+        foreach (var id in tiles.Where(t => t.Value.Error is null).Select(t => t.Key)
+                     .Concat(states.Where(s => s.Value.Error is null && !s.Value.SameAsDefault).Select(s => s.Key)))
+            CopyPicture(from, temp, id);
 
         if (Directory.Exists(to))
             Directory.Move(to, old);
@@ -219,6 +220,22 @@ internal static class Before
             // The new pictures are in place; the next save tries again.
             Console.Error.WriteLine($"Could not remove {old}: {ex.Message}");
         }
+    }
+
+    /// <summary>Copies <paramref name="id"/>.png and its layout file. A picture that is not there is skipped: the before set then has none, which the board shows as New.</summary>
+    private static void CopyPicture(string from, string to, string id)
+    {
+        var picture = Path.Combine(from, id + ".png");
+
+        if (!File.Exists(picture))
+            return;
+
+        File.Copy(picture, Path.Combine(to, id + ".png"));
+
+        var layout = Path.Combine(from, Layouts.FileName(id));
+
+        if (File.Exists(layout))
+            File.Copy(layout, Path.Combine(to, Layouts.FileName(id)));
     }
 
     /// <summary>A save that stopped between its two moves left the pictures in <c>before.old/</c>: they are put back.</summary>

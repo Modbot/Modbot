@@ -31,7 +31,7 @@ internal static class Board
     private sealed record DrawnState(string Tile, Drawn Picture, StateOf State, bool SameAsDefault);
 
     /// <summary>A switch position as a manifest records it.</summary>
-    private sealed record SavedState(int Width, int Height, string Hash, string? Error, StateOf? State, bool SameAsDefault);
+    internal sealed record SavedState(int Width, int Height, string Hash, string? Error, StateOf? State, bool SameAsDefault);
 
     private sealed record Manifest(Dictionary<string, Drawn> Tiles, Dictionary<string, SavedState>? States);
 
@@ -41,8 +41,9 @@ internal static class Board
         public string Src => $"{File}.png?h={Picture.Hash}";
     }
 
-    /// <summary>One position on a row's strip. <paramref name="Key"/> is <c>switch/position</c>, or empty for a switch's first one, the base picture.</summary>
-    private sealed record RowPosition(string Key, string Name, bool Removed = false, bool Reserve = true);
+    /// <summary>One position on a row's strip. <paramref name="Key"/> is <c>switch/position</c>, or empty for a switch's first one, the base picture.
+    /// <paramref name="Was"/> is the old tile whose before picture stands for the position while the before set has none of its own.</summary>
+    private sealed record RowPosition(string Key, string Name, bool Removed = false, bool Reserve = true, string? Was = null);
 
     /// <summary>One switch on a row's strip. <paramref name="Removed"/>: only the before pictures have it.</summary>
     private sealed record RowSwitch(string Id, string Name, bool Removed, List<RowPosition> Positions, string? Card = null);
@@ -52,6 +53,9 @@ internal static class Board
 
     /// <summary>The tiles a draw's <c>manifest.json</c> in <paramref name="folder"/> names.</summary>
     public static Dictionary<string, Drawn> ReadManifest(string folder) => Read(folder).Tiles;
+
+    /// <summary>The switch positions a draw's <c>manifest.json</c> in <paramref name="folder"/> names; none for a manifest from before there were any.</summary>
+    public static Dictionary<string, SavedState> ReadManifestStates(string folder) => Read(folder).States ?? [];
 
     private static Manifest Read(string folder)
         => JsonSerializer.Deserialize<Manifest>(File.ReadAllText(Path.Combine(folder, "manifest.json")), new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) is { Tiles: not null } manifest
@@ -70,6 +74,8 @@ internal static class Board
         Directory.CreateDirectory(folder);
         Before.Seed(folder);
 
+        // Asked before this draw writes its own manifest: a folder that is not the board's is not swept for stale pictures.
+        var ownFolder = HoldsBoard(folder);
         var draws = Surfaces.All();
         var drawn = new Dictionary<string, Drawn>();
         var states = new Dictionary<string, DrawnState>();
@@ -107,7 +113,9 @@ internal static class Board
 
         Console.WriteLine($"Pass 2: {states.Count} states in {(clock.Elapsed - firstPass).TotalSeconds:0.0} s; total {clock.Elapsed.TotalSeconds:0.0} s");
         CheckNothingLeftBehind(draws, drawn);
-        RemoveStale(folder, drawn, states);
+
+        if (ownFolder)
+            RemoveStale(folder, drawn, states);
 
         var failed = drawn.Values.Count(d => d.Error is not null) + states.Values.Count(s => s.Picture.Error is not null);
         var notSaved = false;
@@ -131,6 +139,19 @@ internal static class Board
 
         Console.WriteLine($"Board {version}: {drawn.Values.Count(d => d.Error is null)} of {drawn.Count} pictures and {states.Values.Count(s => s.Picture.Error is null)} of {states.Count} states drawn into {folder}");
         return notSaved ? Math.Max(failed, 1) : failed;
+    }
+
+    /// <summary>Whether <paramref name="folder"/> already holds a manifest of this tool's: the proof that the pictures in it are the board's own.</summary>
+    private static bool HoldsBoard(string folder)
+    {
+        try
+        {
+            return File.Exists(Path.Combine(folder, "manifest.json")) && Read(folder).Tiles.Count > 0;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>A picture or layout file in the folder that no tile or state names any more: a state that was taken out leaves them behind.</summary>
@@ -363,7 +384,8 @@ internal static class Board
                         foreach (var position in switches.SelectMany(s => s.Positions).Where(p => p.Key.Length > 0))
                         {
                             var id = $"{tile.Id}~{position.Key.Replace('/', '~')}";
-                            var then = beforeStates.GetValueOrDefault(id);
+                            var then = beforeStates.GetValueOrDefault(id)
+                                ?? (position.Was is { } was && before.TryGetValue(was, out var wasPicture) ? new Shot($"{Before.Folder}/{was}", wasPicture) : null);
                             var today = !position.Removed && states.TryGetValue(id, out var s)
                                 ? new Shot(s.SameAsDefault ? tile.Id : id, s.Picture)
                                 : null;
@@ -475,7 +497,7 @@ internal static class Board
     {
         var switches = (row.Switches ?? [])
             .Select(s => new RowSwitch(s.Id, s.Name, false,
-                [.. s.Positions.Select((p, i) => new RowPosition(i == 0 ? "" : $"{s.Id}/{p.Id}", p.Name, Reserve: p.Reserve))], s.Card))
+                [.. s.Positions.Select((p, i) => new RowPosition(i == 0 ? "" : $"{s.Id}/{p.Id}", p.Name, Reserve: p.Reserve, Was: p.Was))], s.Card))
             .ToList();
         var known = (row.Switches ?? []).SelectMany(s => s.Positions.Select(p => $"{s.Id}/{p.Id}")).ToHashSet();
 
