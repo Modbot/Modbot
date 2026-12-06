@@ -14,7 +14,8 @@ namespace Modbot.Companion.Ingest;
 /// nothing else — it cannot read the member list, cannot read a profile, and cannot ban anyone. A
 /// moderator acting from the overlay goes through the normal API as themselves.</para>
 /// <para><strong>Nothing here is transmitted except the token</strong>, as a bearer header, to the
-/// one server it belongs to.</para>
+/// one server it belongs to. What this client sends that token with is listed on the senders
+/// themselves: the events, the small health report, and the requests the moderator makes by hand.</para>
 /// </remarks>
 public sealed record ServerPairing
 {
@@ -119,6 +120,10 @@ public sealed record ServerPairing
     /// <summary>Where the words that were said are sent to be tidied into a draft.</summary>
     public Uri FeedbackTidyEndpoint()
         => new(BaseUri, $"/api/v{ApiVersion}/companion/feedback/tidy");
+
+    /// <summary>Where the health report goes: how this companion is doing, in words (see <c>CompanionHealthSender</c>).</summary>
+    public Uri HealthEndpoint()
+        => new(BaseUri, $"/api/v{ApiVersion}/companion/health");
 
     /// <summary>Where a heads-up is placed, in the instance the moderator is standing in.</summary>
     public Uri HeadsUpsEndpoint()
