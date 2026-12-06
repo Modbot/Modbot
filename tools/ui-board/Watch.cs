@@ -31,6 +31,9 @@ internal static class Watch
     /// <summary>Held while the pictures are being drawn or copied, so the before pictures are never a half-drawn board.</summary>
     private static readonly object Pictures = new();
 
+    /// <summary>The tab the page has open (its slug), told with every poll: the next draw does that tab's switch positions first.</summary>
+    private static volatile string? _openTab;
+
     private static DateTime _lastChange = DateTime.MinValue;
     private static bool _dirty;
 
@@ -131,14 +134,27 @@ internal static class Watch
             return;
         }
 
-        if (Child("dotnet", [Path.Combine(built, "Modbot.UiBoard.dll"), "--out", folder], repo, out var drawOutput) is not (0 or 2))
+        var drawArguments = new List<string> { Path.Combine(built, "Modbot.UiBoard.dll"), "--out", folder };
+
+        if (_openTab is { } openTab)
+            drawArguments.AddRange(["--first", openTab]);
+
+        if (Child("dotnet", drawArguments, repo, out var drawOutput) is not (0 or 2))
         {
             Console.Error.WriteLine("The drawing stopped:");
             Console.Error.WriteLine(Tail(drawOutput, 20));
             return;
         }
 
-        Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {Tail(drawOutput, 1)} ({started.Elapsed.TotalSeconds:0.0} s)");
+        // What the draw said that matters: a warning or a picture that failed, the time of each pass, and the last line.
+        foreach (var line in drawOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).SkipLast(1))
+        {
+            if (line.StartsWith("Warning", StringComparison.Ordinal) || line.StartsWith("Pass ", StringComparison.Ordinal)
+                || line.StartsWith("Could not", StringComparison.Ordinal) || line.Contains(" failed: ", StringComparison.Ordinal))
+                Console.WriteLine($"  {line}");
+        }
+
+        Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {Tail(drawOutput, 1)} ({started.Elapsed.TotalSeconds:0.0} s in all)");
     }
 
     private static int Child(string file, IEnumerable<string> arguments, string workingFolder, out string output)
@@ -217,10 +233,24 @@ internal static class Watch
             return;
         }
 
+        // The board answers while a draw is under way, and this one says so instead of waiting for it to end.
+        if (!Monitor.TryEnter(Pictures))
+        {
+            context.Response.StatusCode = 409;
+            context.Response.Close();
+            return;
+        }
+
         try
         {
-            lock (Pictures)
+            try
+            {
                 Before.Save(folder);
+            }
+            finally
+            {
+                Monitor.Exit(Pictures);
+            }
 
             Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] Before pictures replaced.");
             context.Response.StatusCode = 204;
@@ -240,6 +270,10 @@ internal static class Watch
     private static void Answer(HttpListenerContext context, string folder)
     {
         var name = Uri.UnescapeDataString(context.Request.Url?.AbsolutePath ?? "/").TrimStart('/');
+
+        // The page's poll says which tab it has open (a slug: lower-case words and dashes only).
+        if (name == "manifest.json" && context.Request.QueryString["tab"] is { Length: > 0 and <= 60 } tab && tab.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-'))
+            _openTab = tab;
 
         if (name.Length == 0)
             name = "board.html";

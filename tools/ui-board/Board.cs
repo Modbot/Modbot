@@ -60,11 +60,12 @@ internal static class Board
 
     /// <summary>
     /// Draws every tile and writes the page, then draws every switch position, naming each tab's in the manifest as they are
-    /// done. A picture that fails shows why instead; the rest still draw. Returns how many failed.
+    /// done, the tab named <paramref name="first"/> (a tab's slug, the one the page has open) before the others. A picture that
+    /// fails shows why instead; the rest still draw. Returns how many failed.
     /// With <paramref name="saveBefore"/> the pictures just drawn then become the before pictures; when they cannot, it says why
     /// and returns at least 1.
     /// </summary>
-    public static int Render(string folder, bool saveBefore)
+    public static int Render(string folder, bool saveBefore, string? first = null)
     {
         Directory.CreateDirectory(folder);
         Before.Seed(folder);
@@ -85,7 +86,7 @@ internal static class Board
         var firstPass = clock.Elapsed;
         Console.WriteLine($"Pass 1: {drawn.Count} pictures in {firstPass.TotalSeconds:0.0} s");
 
-        foreach (var tab in Names.Tabs)
+        foreach (var tab in Names.Tabs.OrderBy(t => Slug(t.Name) == first ? 0 : 1))
         {
             var positions = States.Of(tab).Where(s => !s.IsBase).ToList();
 
@@ -106,6 +107,7 @@ internal static class Board
 
         Console.WriteLine($"Pass 2: {states.Count} states in {(clock.Elapsed - firstPass).TotalSeconds:0.0} s; total {clock.Elapsed.TotalSeconds:0.0} s");
         CheckNothingLeftBehind(draws, drawn);
+        RemoveStale(folder, drawn, states);
 
         var failed = drawn.Values.Count(d => d.Error is not null) + states.Values.Count(s => s.Picture.Error is not null);
         var notSaved = false;
@@ -129,6 +131,29 @@ internal static class Board
 
         Console.WriteLine($"Board {version}: {drawn.Values.Count(d => d.Error is null)} of {drawn.Count} pictures and {states.Values.Count(s => s.Picture.Error is null)} of {states.Count} states drawn into {folder}");
         return notSaved ? Math.Max(failed, 1) : failed;
+    }
+
+    /// <summary>A picture or layout file in the folder that no tile or state names any more: a state that was taken out leaves them behind.</summary>
+    private static void RemoveStale(string folder, Dictionary<string, Drawn> drawn, Dictionary<string, DrawnState> states)
+    {
+        foreach (var file in Directory.EnumerateFiles(folder, "*.png").Concat(Directory.EnumerateFiles(folder, "*.layout.json")))
+        {
+            var name = Path.GetFileName(file);
+            var id = name.EndsWith(".layout.json", StringComparison.Ordinal) ? name[..^".layout.json".Length] : name[..^".png".Length];
+
+            if (drawn.ContainsKey(id) || states.ContainsKey(id))
+                continue;
+
+            try
+            {
+                File.Delete(file);
+                Console.WriteLine($"  {name}: no longer drawn, removed");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Could not remove {file}: {ex.Message}");
+            }
+        }
     }
 
     /// <summary>
@@ -753,7 +778,7 @@ internal static class Board
         .menu.all .option.on { border-color: #4a6fb0; }
         #full { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; overflow: auto; background: rgba(0, 0, 0, 0.88); cursor: zoom-out; }
         #full[hidden] { display: none; }
-        #full .bar { position: sticky; top: 0; left: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; align-self: flex-start; box-sizing: border-box; max-width: 100%; gap: 8px 24px; padding: 10px 24px; }
+        #full .bar { position: sticky; top: 0; left: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; align-self: flex-start; box-sizing: border-box; max-width: 100%; gap: 8px 24px; padding: 10px 24px; }
         body:not([data-pull="off"]) #full .bar:has(.group) { align-self: stretch; background: #101010; }
         #full .strip { align-items: center; gap: 6px 20px; }
         #full .middle { position: relative; flex: none; margin: auto; padding: 0 80px 24px; }
@@ -1034,6 +1059,8 @@ internal static class Board
           const cards = named.length ? cardsOf(img.getAttribute('src')) : null;
           const pins = named.flatMap(sw => { const card = cards?.find(c => c.Name === sw.card); return card ? [{ sw, card }] : []; });
           // Until the layout file is in, those switches wait, so they do not flash in the header.
+          // A flip to a picture whose layout is still on its way keeps the rail and the header as they were until it lands.
+          if (cards === undefined && middle.querySelector('.rail')) return;
           const away = new Set(cards === undefined ? named.map(s => s.id) : pins.map(p => p.sw.id));
 
           holder.dataset.row = row?.dataset.row ?? '';
@@ -1380,7 +1407,9 @@ internal static class Board
         async function saveBefore() {
           if (!confirm('Replace the before pictures?')) return;
           try {
-            if (!(await fetch('save-before', { method: 'POST' })).ok) throw new Error();
+            const answer = await fetch('save-before', { method: 'POST' });
+            if (answer.status === 409) { alert('The board is still drawing. Try again when it is done.'); return; }
+            if (!answer.ok) throw new Error();
           } catch (e) { alert('Could not save the before pictures.'); }
         }
 
@@ -1424,12 +1453,14 @@ internal static class Board
           }
           document.getElementById('board').replaceWith(next);
           version = doc.body.dataset.version;
+          // A layout file that was missing or failed is asked for again: the draw that came now may have it.
+          for (const [file, cards] of layouts) if (cards === null) layouts.delete(file);
           show();
         }
 
         async function poll() {
           try {
-            const manifest = await (await fetch('manifest.json?t=' + Date.now(), { cache: 'no-store' })).json();
+            const manifest = await (await fetch('manifest.json?t=' + Date.now() + '&tab=' + encodeURIComponent(state.tab), { cache: 'no-store' })).json();
             if (manifest.version !== version) await refresh();
           } catch (e) { /* the file is being written, or the tool is not running: try again */ }
           setTimeout(poll, 3000);
