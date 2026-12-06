@@ -219,14 +219,32 @@ public static class CalendarVRChatRequests
 
         var date = CalendarRepeat.Changed(change, CalendarRepeat.LengthOf(e));
 
-        return CalendarFingerprint.Of(
+        List<object?> parts =
+        [
             "date", change.PlannedStartsAt, date.StartsAt, date.EndsAt,
-            CalendarRepeat.TitleOf(e, date, CalendarSite.VRChat), CalendarRepeat.DescriptionOf(e, date, CalendarSite.VRChat));
+            CalendarRepeat.TitleOf(e, date, CalendarSite.VRChat), CalendarRepeat.DescriptionOf(e, date, CalendarSite.VRChat),
+        ];
+
+        // A date with values of its own is written again when one of them changes. Added only for such
+        // a date, so one that follows the series keeps the fingerprint it was sent with.
+        if (CalendarDateValues.HasOwn(change))
+        {
+            var day = CalendarDateValues.EventOn(e, change);
+
+            parts.AddRange(
+            [
+                "own", day.Category, day.Languages, day.Platforms, day.Tags, day.Visibility, day.VRChatImageId, day.Featured,
+            ]);
+        }
+
+        return CalendarFingerprint.Of([.. parts]);
     }
 
     /// <summary>
     /// The update for one date of the series, sent to that date's own id: the series' settings with
-    /// the date's times and words, and no repeat, since it is one date.
+    /// the date's times and words, and no repeat, since it is one date. A date with values of its own sends
+    /// them (category, who sees it, tags, languages, platforms, picture, Featured and its words) in place of
+    /// the series'.
     /// </summary>
     public static CalendarUpdateBody UpdateDate(CalendarEvent e, CalendarDateChange change, bool canFeature = true)
     {
@@ -234,7 +252,7 @@ public static class CalendarVRChatRequests
         ArgumentNullException.ThrowIfNull(change);
 
         var date = CalendarRepeat.Changed(change, CalendarRepeat.LengthOf(e));
-        var request = Update(e, canFeature);
+        var request = Update(CalendarDateValues.OnDate(e, date), canFeature);
 
         request.StartsAt = date.StartsAt.UtcDateTime;
         request.EndsAt = date.EndsAt.UtcDateTime;

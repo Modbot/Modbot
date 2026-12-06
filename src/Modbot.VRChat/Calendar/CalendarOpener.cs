@@ -153,18 +153,23 @@ public sealed class CalendarOpener
         var found = await CheckAsync(groupId, settings.GroupInstancesPolledAt, now, ct).ConfigureAwait(false);
 
         var candidates = await _db.CalendarEvents
-            .Where(e => e.AutoOpen
-                && e.DeletedAt == null
-                && e.WorldId != null
-                && (e.State == CalendarEventStates.Scheduled || e.State == CalendarEventStates.Open))
+            .Where(e => e.DeletedAt == null
+                && (e.State == CalendarEventStates.Scheduled || e.State == CalendarEventStates.Open)
+                && ((e.AutoOpen && e.WorldId != null) || e.DateChanges.Any(c => c.OwnValues != null)))
             .ToListAsync(ct).ConfigureAwait(false);
 
         var opened = found;
         var failed = 0;
 
-        foreach (var calendarEvent in candidates)
+        foreach (var series in candidates)
         {
-            if (CalendarRepeat.Next(calendarEvent, now) is not { } occurrence)
+            if (CalendarRepeat.Next(series, now) is not { } occurrence)
+                continue;
+
+            // The date's own values win: it may open when the series does not, or not open when it does.
+            var calendarEvent = CalendarDateValues.OnDate(series, occurrence);
+
+            if (!calendarEvent.AutoOpen || calendarEvent.WorldId is null)
                 continue;
 
             if (now < CalendarRepeat.OpensAt(calendarEvent, occurrence) || now >= occurrence.EndsAt)
@@ -247,11 +252,18 @@ public sealed class CalendarOpener
         if (calendarEvent is null || !CalendarEventStates.IsLive(calendarEvent.State))
             return new CalendarOpenNowResult(CalendarOpenNowOutcome.NoSuchEvent);
 
+        if (CalendarRepeat.Next(calendarEvent, now) is not { } occurrence || now >= occurrence.EndsAt)
+        {
+            return calendarEvent.WorldId is null
+                ? new CalendarOpenNowResult(CalendarOpenNowOutcome.NoWorld)
+                : new CalendarOpenNowResult(CalendarOpenNowOutcome.Over);
+        }
+
+        // The date's own world, access and region, when it has them.
+        calendarEvent = CalendarDateValues.OnDate(calendarEvent, occurrence);
+
         if (calendarEvent.WorldId is null)
             return new CalendarOpenNowResult(CalendarOpenNowOutcome.NoWorld);
-
-        if (CalendarRepeat.Next(calendarEvent, now) is not { } occurrence || now >= occurrence.EndsAt)
-            return new CalendarOpenNowResult(CalendarOpenNowOutcome.Over);
 
         if (now < occurrence.StartsAt - OpenNowEarliest)
             return new CalendarOpenNowResult(CalendarOpenNowOutcome.TooEarly);
@@ -419,8 +431,11 @@ public sealed class CalendarOpener
 
         foreach (var attempt in checking)
         {
-            var calendarEvent = await _db.CalendarEvents.AsNoTracking()
+            var series = await _db.CalendarEvents.AsNoTracking()
                 .FirstOrDefaultAsync(e => e.Id == attempt.EventId, ct).ConfigureAwait(false);
+
+            // The attempt is for one date: the date's own world and access are what to look for.
+            var calendarEvent = series is null ? null : CalendarDateValues.OnDateAt(series, attempt.OccurrenceStartsAt);
 
             if (calendarEvent?.WorldId is null)
             {

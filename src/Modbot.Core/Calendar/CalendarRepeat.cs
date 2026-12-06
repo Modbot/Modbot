@@ -295,6 +295,11 @@ public static class CalendarRepeat
     public static string TitleOf(CalendarEvent calendarEvent, CalendarOccurrence occurrence, CalendarSite site)
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
+
+        // A date with values of its own says its own site words too (CalendarDateValues.EventOn).
+        if (occurrence.Change is { } change && CalendarDateValues.HasOwn(change))
+            return CalendarSiteText.Title(CalendarDateValues.EventOn(calendarEvent, occurrence), site);
+
         return occurrence.Change?.Title is { Length: > 0 } own ? own : CalendarSiteText.Title(calendarEvent, site);
     }
 
@@ -309,6 +314,9 @@ public static class CalendarRepeat
         // A date held apart is sent once and again only when it is edited, so it never holds the
         // Discord event's address, which moves on with every date (CalendarAutoLinks.For).
         var ofADate = occurrence.Change is not null;
+
+        if (occurrence.Change is { } change && CalendarDateValues.HasOwn(change))
+            return CalendarSiteText.Description(CalendarDateValues.EventOn(calendarEvent, occurrence), site, ofADate);
 
         return occurrence.Change?.Description is { Length: > 0 } own
             ? CalendarAutoLinks.Fill(own, CalendarAutoLinks.For(calendarEvent, site, ofADate))

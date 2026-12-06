@@ -224,6 +224,21 @@ public static class CalendarDateValues
     }
 
     /// <summary>
+    /// What a place says for the date of <paramref name="occurrence"/>: <see cref="EventOn(CalendarEvent, CalendarOccurrence)"/>
+    /// when the date has values of its own, the series itself when it has none, so a date that follows the
+    /// series is sent exactly as it was before dates could have values of their own.
+    /// </summary>
+    public static CalendarEvent OnDate(CalendarEvent series, CalendarOccurrence occurrence) =>
+        occurrence.Change is { } change && HasOwn(change) ? EventOn(series, occurrence) : series;
+
+    /// <summary>
+    /// <see cref="OnDate"/> for the date that starts at <paramref name="startsAt"/> (as a row kept per date
+    /// names it); the series itself when the repeat has no date starting then.
+    /// </summary>
+    public static CalendarEvent OnDateAt(CalendarEvent series, DateTimeOffset startsAt) =>
+        CalendarRepeat.StartingAt(series, startsAt) is { } occurrence ? OnDate(series, occurrence) : series;
+
+    /// <summary>
     /// What <paramref name="effective"/>, an edited copy of the event on one date, says differently from the
     /// series on that date; null when nothing. Only differences are kept, compared by what they say when
     /// written out, so lists and records compare the same way as text. The date's own times, title and
