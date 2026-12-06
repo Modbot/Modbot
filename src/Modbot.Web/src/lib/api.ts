@@ -4357,6 +4357,23 @@ export type UnwrittenBanList = {
   now: string
 }
 
+export type CopiedBanNeedingReason = {
+  factId: number
+  userId: string
+  displayName: string | null
+  copiedAt: string
+  discordUserId: string | null
+  discordReason: string | null
+}
+
+export type NeedsReasonList = {
+  bans: CopiedBanNeedingReason[]
+  total: number
+  days: number
+  since: string
+  now: string
+}
+
 export type CaseFileLookup = { userId: string; caseId: string | null; count: number }
 
 /** Phase 1 of an evidence upload: where the bytes go. `presigned`: straight to the bucket, not through Modbot. */
@@ -6858,6 +6875,19 @@ export const api = {
     const search = q.toString()
     return request<UnwrittenBanList>(`/api/cases/missing${search ? `?${search}` : ''}`)
   },
+
+  /** Bans copied from Discord into the group in the last `days` with no case file, newest first. Needs ViewProfile. */
+  copiedBansNeedingReason: (days?: number, limit?: number) => {
+    const q = new URLSearchParams()
+    if (days) q.set('days', String(days))
+    if (limit) q.set('limit', String(limit))
+    const search = q.toString()
+    return request<NeedsReasonList>(`/api/cases/needs-reason${search ? `?${search}` : ''}`)
+  },
+
+  /** Picks the reasons for a copied ban and writes its case file in one step. A 409 carries `detail.caseId`. */
+  pickReasonForCopiedBan: (factId: number, body: { reasonIds: string[]; writtenReason: string }) =>
+    post<CaseFileCreated>(`/api/cases/needs-reason/${factId}`, body),
 
   /** Whether each of these people has a case file -- the badge on a ban list. */
   caseLookup: (userIds: string[]) => {

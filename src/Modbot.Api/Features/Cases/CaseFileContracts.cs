@@ -243,6 +243,33 @@ public sealed record UnwrittenBanListResponse(
     DateTimeOffset Since,
     DateTimeOffset Now);
 
+/// <summary>One ban copied from Discord into the group that has no reason from the list and no case file yet.</summary>
+/// <param name="FactId">The <c>Ban copied from the other platform</c> fact. Send it back to pick a reason.</param>
+/// <param name="CopiedAt">When Modbot made the group ban, on Modbot's clock.</param>
+/// <param name="DiscordUserId">The person's linked Discord account.</param>
+/// <param name="DiscordReason">What the moderator typed in Discord, when they typed anything.</param>
+public sealed record CopiedBanNeedingReason(
+    long FactId,
+    string UserId,
+    string? DisplayName,
+    DateTimeOffset CopiedAt,
+    string? DiscordUserId,
+    string? DiscordReason);
+
+/// <param name="Days">The window asked for.</param>
+/// <param name="Since">Where the window starts.</param>
+/// <param name="Total">Every copied ban in the window with no case file, whatever the page holds.</param>
+public sealed record NeedsReasonListResponse(
+    IReadOnlyList<CopiedBanNeedingReason> Bans,
+    int Total,
+    int Days,
+    DateTimeOffset Since,
+    DateTimeOffset Now);
+
+/// <param name="ReasonIds">At least one.</param>
+/// <param name="WrittenReason">Markdown. Required when any picked reason needs it.</param>
+public sealed record PickReasonForCopiedBanRequest(IReadOnlyList<Guid> ReasonIds, string? WrittenReason);
+
 /// <summary>Whether a person has a case file, for the badge beside their name on a ban list.</summary>
 /// <param name="CaseId">The newest case file that stands, or null.</param>
 /// <param name="Count">Every case file for the person, withdrawn ones included.</param>
