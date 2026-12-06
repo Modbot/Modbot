@@ -168,6 +168,23 @@ internal static class States
         ]),
     ];
 
+    public static Switch[] Alerts { get; } =
+    [
+        new("voice", "Voice", "Voice",
+        [
+            new("ready", "Ready"),
+            new("off", "Switched off"),
+            new("nooutput", "No output device"),
+            new("notdownloaded", "Not downloaded"),
+            new("downloading", "Downloading"),
+            new("replacing", "Getting the new voice"),
+            new("failed", "Failed, with a reason"),
+            new("failednotext", "Failed, no reason"),
+            new("notconnected", "Chosen device not connected"),
+        ],
+        Card: "Voice"),
+    ];
+
     public static Switch[] Log { get; } =
     [
         new("status", "Status sentence", "Status",

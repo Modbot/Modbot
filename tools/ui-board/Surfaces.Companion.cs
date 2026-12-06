@@ -23,6 +23,7 @@ using Modbot.Companion.Pairing;
 using Modbot.Companion.Pipeline;
 using Modbot.Companion.Presentation;
 using Modbot.Companion.Startup;
+using Modbot.Companion.Voice;
 
 namespace Modbot.UiBoard;
 
@@ -267,6 +268,27 @@ internal static partial class Surfaces
                 Settle(window);
                 return Drawing.OfWindow(window);
             });
+
+        // A position that is a whole page with the made-up snapshot changed, drawn at the base picture's height with its card marks.
+        void OnWholePage(string key, string page, double height, Func<CompanionAppSnapshot, CompanionAppSnapshot> change)
+            => states.Add(key, () => WholePage(key[..key.IndexOf('/')], page, height, change(MadeUpSnapshot())));
+
+        // The Voice card (MainWindow.cs RefreshVoiceControls). The line under Test is the app's own: ready, no output, not downloaded,
+        // how far a download is, or why it failed. Every state is the voice the host reports (VoiceHost.Status).
+        void VoiceIs(string position, Func<VoiceStatus, VoiceStatus> change)
+            => OnWholePage($"companion-alerts/voice/{position}", "Alerts", AlertsPageHeight, s => s with { Voice = change(ReadyVoice) });
+
+        VoiceIs("off", v => v with { Settings = v.Settings with { On = false } });
+        // A PC with no way to play sound, and the voice not asked for: how the page looks before the host has said anything.
+        VoiceIs("nooutput", _ => VoiceStatus.None);
+        VoiceIs("notdownloaded", v => v with { Settings = v.Settings with { On = false }, State = VoiceState.NotDownloaded });
+        VoiceIs("downloading", v => v with { State = VoiceState.Downloading, DownloadProgress = 0.42 });
+        VoiceIs("replacing", v => v with { State = VoiceState.Replacing, DownloadProgress = 0.15 });
+        // The words VoiceHost.cs gives a download that answered with an error (its Unreachable outcome and the address's reply).
+        VoiceIs("failed", v => v with { State = VoiceState.Failed, Problem = "The voice could not be downloaded. The address answered 404." });
+        VoiceIs("failednotext", v => v with { State = VoiceState.Failed });
+        // A device that was chosen and is not plugged in: the list adds it as "Not connected" and shows it chosen.
+        VoiceIs("notconnected", v => v with { Settings = v.Settings with { OutputDeviceId = "sample-unplugged" } });
 
         // The Audit Log's rows: with none, and with a filter that lets none through (the page's own two lines).
         OnPage("companion-audit-log/rows/empty", "Audit Log", s => s with { Events = [] });
@@ -572,6 +594,25 @@ internal static partial class Surfaces
             Settings = new ListeningSettings(On: true),
             State = ListeningState.Waiting,
         },
+        Voice = ReadyVoice,
+    };
+
+    /// <summary>The output devices a PC can have: the names Windows gives them.</summary>
+    private static readonly OutputDevice[] OutputDevices =
+    [
+        new("sample-speakers", "Speakers (Sample Sound Card)"),
+        new("sample-headphones", "Headphones (Sample USB Headset)"),
+        new("sample-monitor", "Monitor (Sample HDMI Audio)"),
+    ];
+
+    /// <summary>The voice with its files on this PC, switched on, and a way to play sound.</summary>
+    private static VoiceStatus ReadyVoice { get; } = VoiceStatus.None with
+    {
+        Settings = VoiceSettings.Default with { On = true },
+        Devices = OutputDevices,
+        DefaultDevice = OutputDevices[0],
+        HasOutput = true,
+        State = VoiceState.Ready,
     };
 
     /// <summary>The update the made-up client has downloaded.</summary>

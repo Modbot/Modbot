@@ -155,7 +155,7 @@ internal static class Names
             One("companion-servers", "Servers", States.Servers),
             One("companion-audit-log", "Audit Log", States.AuditLog),
             One("companion-sidebar-sections", "Sidebar: the open page's sections"),
-            One("companion-alerts", "Alerts: whole page"),
+            One("companion-alerts", "Alerts: whole page", States.Alerts),
             One("companion-overlay", "Overlay: whole page"),
             One("companion-settings", "Settings: whole page"),
             One("companion-log", "VRChat log", States.Log),
