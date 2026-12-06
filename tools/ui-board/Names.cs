@@ -117,7 +117,6 @@ internal static class Names
             Both("overlay-choices", Overlay + ": Instance list, Rank choices open"),
             Both("overlay-two-instances", Overlay + ": two instances"),
             Both("overlay-four-instances", Overlay + ": four instances, two in one world"),
-            Both("overlay-between-worlds", Overlay + ": between worlds, others in instances"),
 
             // The lock and the hand bar below the list is on the desktop only; the headset's bar shows when a controller points at the panel.
             Desktop("overlay-instance-edit", Overlay + ": Instance list, Edit mode on"),

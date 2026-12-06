@@ -1,5 +1,7 @@
 using Modbot.Companion.Chat;
+using Modbot.Companion.Clips;
 using Modbot.Companion.Overlay;
+using Modbot.Companion.Talk;
 using Modbot.Core.Users;
 using Modbot.Overlay.Views;
 using Modbot.Shared.HeadsUps;
@@ -251,6 +253,35 @@ internal static class Samples
         yield return ("page/events-filtered", events with { EventFilters = filter });
         yield return ("page/person", open with { Person = person });
         yield return ("page/wrist", roster with { Page = OverlayPage.Wrist });
+
+        // Save a clip, under the tabs: ready, said for a few seconds after a press, and the six reasons nothing is being kept.
+        yield return ("clip/ready", roster with { Clips = new ClipButton(ClipButtonState.Ready, "Clip", true) });
+        yield return ("clip/saved", roster with { Clips = new ClipButton(ClipButtonState.Saved, "Clip saved", true) });
+        yield return ("clip/notsaved", roster with { Clips = new ClipButton(ClipButtonState.NotSaved, "Clip not saved", true) });
+        yield return ("clip/waiting", roster with { Clips = new ClipButton(ClipButtonState.Stopped, "Waiting for VRChat", false) });
+        yield return ("clip/nowindow", roster with { Clips = new ClipButton(ClipButtonState.Stopped, "Waiting for VRChat's window", false) });
+        yield return ("clip/nothing", roster with { Clips = new ClipButton(ClipButtonState.Stopped, "Nothing recorded yet", false) });
+        yield return ("clip/unsupported", roster with { Clips = new ClipButton(ClipButtonState.Stopped, "Not available on this machine", false) });
+        yield return ("clip/folder", roster with { Clips = new ClipButton(ClipButtonState.Stopped, "The folder cannot be used", false) });
+        yield return ("clip/stopped", roster with { Clips = new ClipButton(ClipButtonState.Stopped, "Recording stopped", false) });
+
+        // Talk in Discord or VRChat, beside Save a clip: which side the microphone is on, and each thing that changes its words.
+        yield return ("talk/discord", roster with { Talk = new TalkRow(true, TalkSide.Discord, false, false, null) });
+        yield return ("talk/vrchat", roster with { Talk = new TalkRow(true, TalkSide.VRChat, false, false, null) });
+        yield return ("talk/muted", roster with { Talk = new TalkRow(true, TalkSide.Discord, true, false, null) });
+        yield return ("talk/deafened", roster with { Talk = new TalkRow(true, TalkSide.Discord, false, true, null) });
+        yield return ("talk/vrchatmuted", roster with { Talk = new TalkRow(true, TalkSide.VRChat, false, false, null, true) });
+        yield return ("talk/problem", roster with { Talk = new TalkRow(true, TalkSide.VRChat, false, false, TalkController.DidntAnswer) });
+
+        // With nothing to list: the panel is nothing, or the idle card, or the buttons alone, or the instance tabs.
+        yield return ("idle/plain", OverlayScreen.Idle);
+        yield return ("idle/card", OverlayScreen.Idle with { ShowIdleCard = true });
+        yield return ("idle/clips-talk", OverlayScreen.Idle with
+        {
+            Clips = new ClipButton(ClipButtonState.Ready, "Clip", true),
+            Talk = new TalkRow(true, TalkSide.Discord, false, false, null),
+        });
+        yield return ("idle/instances", BetweenWorlds());
 
         // The person card, each part of it that comes and goes.
         yield return ("person/plain", open with { Person = person });
