@@ -532,6 +532,10 @@ export type DiscordGateMode = 'off' | 'watch' | 'on'
 export type DiscordGateSettings = {
   mode: DiscordGateMode
   memberRoleId: string | null
+  /** The lock role a pass takes away. */
+  lockRoleId: string | null
+  /** Modbot puts the lock role on new members itself. */
+  putsOnLockRole: boolean
   channelId: string | null
   message: string | null
   needsLink: boolean
@@ -555,6 +559,9 @@ export type DiscordGateSettings = {
 export type DiscordGateSettingsInput = {
   mode: DiscordGateMode
   memberRoleId: string
+  /** Empty clears it. */
+  lockRoleId: string
+  putsOnLockRole: boolean
   channelId: string
   message: string
   needsLink: boolean
