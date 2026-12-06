@@ -678,6 +678,12 @@ public class OverlayReadTests
         using (var scope = host.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+
+            // Profile rows outlive a test: the ingest tests leave these two ids behind.
+            await db.VRChatUsers
+                .Where(u => u.UserId == "usr_marked" || u.UserId == "usr_plain")
+                .ExecuteDeleteAsync(ct);
+
             db.VRChatUsers.AddRange(
                 new VRChatUser
                 {

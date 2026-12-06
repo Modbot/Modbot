@@ -450,13 +450,15 @@ public class CaptchaPageEndpointsTests
     {
         var check = new FakeCheck { Result = CaptchaResult.BadToken };
         await using var host = await StartAsync(check);
-        var (_, ticket) = await TicketAsync(host);
+        var (entryId, ticket) = await TicketAsync(host);
+        string userId;
 
         await using (var db = _db.NewContext())
         {
             var settings = await db.GetSettingsAsync(Ct);
             settings.DiscordGuildId = Guild;
             await db.SaveChangesAsync(Ct);
+            userId = (await db.DiscordGateEntries.AsNoTracking().SingleAsync(e => e.Id == entryId, Ct)).DiscordUserId;
         }
 
         var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ViewMembers, Ct);
@@ -465,7 +467,11 @@ public class CaptchaPageEndpointsTests
         {
             var response = await host.SendJsonAsync(HttpMethod.Get, "/api/discord/gate", null, cookie, Ct);
             var body = await ApiTestHost.BodyOf(response, Ct);
-            var row = Assert.Single(body.GetProperty("waiting").EnumerateArray());
+
+            // The tests of this class share one database, so the list holds the people the others added too.
+            var row = Assert.Single(
+                body.GetProperty("waiting").EnumerateArray(),
+                r => r.GetProperty("discordUserId").GetString() == userId);
 
             return (body.GetProperty("needsCaptcha").GetBoolean(),
                 row.GetProperty("captchaPassed").GetBoolean(),
