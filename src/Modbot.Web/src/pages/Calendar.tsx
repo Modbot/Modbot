@@ -787,6 +787,11 @@ export function Calendar({ me }: { me: CurrentUser }) {
         <DateForm
           event={editingDate.event}
           occurrence={editingDate.occurrence}
+          categories={data.view.categories}
+          platforms={data.view.platforms}
+          ready={data.view.ready}
+          pictureUploads={data.view.pictureUploads}
+          vrchatPlus={data.view.vrChatPlus}
           onClose={() => setEditingDate(null)}
           onSaved={(saved) => {
             const id = editingDate.event.id

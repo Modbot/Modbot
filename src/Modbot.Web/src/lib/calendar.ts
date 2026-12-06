@@ -68,6 +68,12 @@ export type CalendarOccurrence = {
   vrChatError?: string | null
   /** What Google said when it refused this date's own change. */
   googleError?: string | null
+  /**
+   * What the event says on this date, in the shape the event form sends: the series' values with the date's
+   * own laid over them. Filled in the event's lists only for a date that keeps values of its own, and always
+   * when the date is asked for by itself (`calendarApi.date`).
+   */
+  values?: CalendarEventInput | null
 }
 
 /** A change to one date of a repeating event: its times and, when they differ, its own words. */
@@ -77,6 +83,11 @@ export type CalendarDateInput = {
   endsAt: string
   title: string | null
   description: string | null
+  /**
+   * The whole form of the date. A field that says what the series says follows the series; any other is the
+   * date's own. Left out, the date's own values stay as they are (a drag sends none).
+   */
+  values?: CalendarEventInput
 }
 /** How far the current time's invites have got (calendar auto-invite design §10). */
 export type CalendarInvites = {
@@ -652,7 +663,10 @@ export const calendarApi = {
   /** The form's input drawn the way each place would show it. Saves nothing. */
   preview: (eventId: string | null, input: CalendarEventInput) =>
     http.post<CalendarPreview>(`${base}/preview`, { eventId, event: input }),
-  /** Moves one date of a repeating event, or gives it its own words; the other dates stay. */
+  /** One date of a repeating event, with everything it says in `values`. 404: not a date of the repeat; 409: cancelled. */
+  date: (id: string, plannedStartsAt: string) =>
+    http.request<CalendarOccurrence>(`${base}/events/${encodeURIComponent(id)}/dates?plannedStartsAt=${encodeURIComponent(plannedStartsAt)}`),
+  /** Moves one date of a repeating event, or gives it its own values; the other dates stay. */
   changeDate: (id: string, body: CalendarDateInput) => http.put<CalendarEvent>(`${base}/events/${id}/dates`, body),
   /** Cancels one date of a repeating event; the other dates stay. `postInChannel` as for `cancel`. */
   cancelDate: (id: string, plannedStartsAt: string, postInChannel = false) =>

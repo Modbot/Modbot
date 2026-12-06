@@ -47,6 +47,7 @@ import {
   type CalendarServiceTab,
   type CalendarTab,
 } from '@/lib/calendarPlaces'
+import { dateRequest } from '@/lib/calendarDate'
 import { calendarTemplateApi } from '@/lib/calendarTemplateApi'
 import { useCanManageSettings } from '@/lib/manageSettings'
 import { AUTO_LINKS, autoLinkOf, cleanFillInName, FILL_IN_TEXTS, fillInKey, fillInMarker, fillInsIn } from '@/lib/calendarFillIns'
@@ -130,6 +131,7 @@ export function CalendarEventForm({
   template,
   templateTitle,
   emptyPlaces = false,
+  date,
   onClose,
   onSaved,
   onTemplateSaved,
@@ -151,10 +153,18 @@ export function CalendarEventForm({
   templateTitle?: string
   /** A new event made from nothing: it goes nowhere until a place's tab is changed. */
   emptyPlaces?: boolean
+  /**
+   * Set, the form is the event's form for one date of it (calendar design §2.2): `event` is the series and
+   * `initial` the date as the server answers it. What a date cannot differ in (the repeat, the time zone,
+   * notifying members, the places it goes to, the categories, the world list) is not shown, and Save sends
+   * the form as that one date's own values.
+   */
+  date?: { plannedStartsAt: string; onSaved: (saved: { startsAt: Date; endsAt: Date }) => void }
   onClose: () => void
   onSaved?: (saved: CalendarEvent) => void
   onTemplateSaved?: () => void
 }) {
+  const dated = date !== undefined
   const [input, setInput] = useState<CalendarEventInput>(() => {
     const first = initial ?? (event ? inputFrom(event) : blankEvent(new Date()))
     return emptyPlaces ? { ...first, ...NO_PLACES } : first
@@ -301,7 +311,8 @@ export function CalendarEventForm({
       [key]: current[key].includes(value) ? current[key].filter((v) => v !== value) : [...current[key], value],
     }))
 
-  const fromList = pickingList || Boolean(input.worldListId)
+  // A date's world is the one it has (a list's pick, or its own); the list stays the series'.
+  const fromList = !dated && (pickingList || Boolean(input.worldListId))
   const choice = worldChoice({ fromList, typedWorld, worldId: input.worldId })
 
   const pickRepeatEnd = (next: RepeatEnd) => {
@@ -420,7 +431,7 @@ export function CalendarEventForm({
 
     // A draft is not published, so it is not looked over. Warnings never refuse a save: the same
     // warnings shown once are not shown again, and the save goes through.
-    if (!template && !draft) {
+    if (!template && !draft && !dated) {
       const found = await warningsFor(saving)
       const going = DESTINATIONS.filter((place) => place !== 'feed' && on(place)).map((place) => DESTINATION_LABEL[place])
       if (turnedOn.current && going.length > 0) found.push(`Goes to ${going.join(', ')}`)
@@ -495,6 +506,23 @@ export function CalendarEventForm({
       return
     }
 
+    if (dated && event) {
+      const asked = dateRequest(date.plannedStartsAt, saving)
+
+      if (!asked) {
+        setError(['The start and end need a date and time.'])
+        setBusy(false)
+        return
+      }
+
+      calendarApi
+        .changeDate(event.id, asked)
+        .then(() => date.onSaved({ startsAt: new Date(asked.startsAt), endsAt: new Date(asked.endsAt) }))
+        .catch((e: unknown) => setError(e instanceof ApiError ? problemsOf(e) : ['Could not save the date.']))
+        .finally(() => setBusy(false))
+      return
+    }
+
     const request = event ? calendarApi.update(event.id, saving) : calendarApi.create(saving)
 
     request
@@ -503,7 +531,7 @@ export function CalendarEventForm({
       .finally(() => setBusy(false))
   }
 
-  const isDraft = !event || event.state === 'draft'
+  const isDraft = !dated && (!event || event.state === 'draft')
 
   // Anything typed or picked since the form opened, a crop not uploaded yet included.
   const unsaved =
@@ -639,7 +667,8 @@ export function CalendarEventForm({
 
   const sharedNow = () => sharedWords(input, SERVICE_TABS.filter((place) => on(place)))
 
-  const tabs = tabsFor((place) => on(place) || placeReady(place, ready))
+  // A date has a tab for each place its series goes to; it cannot go to another.
+  const tabs = tabsFor((place) => on(place) || (!dated && placeReady(place, ready)))
   // A place goes off, or a Google tick goes off with its setting: the tab goes with it, so turning
   // it back on does not open the tab again.
   const active: CalendarTab = tabs.includes(tab) ? tab : 'event'
@@ -651,6 +680,8 @@ export function CalendarEventForm({
   // Whether a place was turned on by changing its tab, so Schedule asks once.
   const turnedOn = useRef(false)
   const turnOn = (place: CalendarServiceTab | 'instance') => {
+    // A date goes where its series goes: only opening the instance is the date's to switch.
+    if (dated && place !== 'instance') return
     const key = place === 'googleCalendar' ? 'publishToGoogle' : DESTINATION_SWITCH[place]
     turnedOn.current = true
     setInput((current) => (current[key] ? current : { ...current, [key]: true }))
@@ -885,7 +916,7 @@ export function CalendarEventForm({
   return (
     <Dialog open onOpenChange={(open) => !open && leave()}>
       <DialogContent
-        title={template ? (template.id ? 'Edit template' : 'New template') : event ? 'Edit event' : 'New event'}
+        title={template ? (template.id ? 'Edit template' : 'New template') : dated ? 'Edit date' : event ? 'Edit event' : 'New event'}
         // Always as tall as a dialog may be, so switching tabs never changes its height; the body scrolls.
         className="h-[calc(100dvh-1.5rem)] max-w-[720px] sheet:h-[calc(var(--visible-h,100dvh)*0.85)]"
         foot={
@@ -931,7 +962,7 @@ export function CalendarEventForm({
               label: value === discordTab ? 'Discord' : TAB_LABEL[value],
               mark: value !== 'event' && (on(value) || (value === 'vrchat' && input.autoOpen) || (value === discordTab && DISCORD_PARTS.some(on))),
             }))}
-          end={<AddPlace ready={ready} />}
+          end={dated ? undefined : <AddPlace ready={ready} />}
           panelClassName="overflow-visible pt-4"
         >
           {active === 'event' ? (
@@ -939,7 +970,7 @@ export function CalendarEventForm({
               {template && <Field label="Name" value={templateName} onChange={setTemplateName} />}
               {insertRows}
 
-              {categoryChoices.length > 0 && (
+              {!dated && categoryChoices.length > 0 && (
                 <Section title="Categories">
                   <div role="group" aria-label="Categories" className="flex flex-wrap gap-2">
                     {categoryChoices.map((c) => (
@@ -987,29 +1018,33 @@ export function CalendarEventForm({
                       <Labelled label="Ends">
                         <Input type="datetime-local" value={input.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
                       </Labelled>
-                      <Labelled label="Time zone">
-                        <Select value={input.timeZone} onChange={(v) => set('timeZone', v)} aria-label="Time zone">
-                          {!zones.includes(input.timeZone) && <option value={input.timeZone}>{input.timeZone}</option>}
-                          {zones.map((z) => (
-                            <option key={z} value={z}>
-                              {z}
-                            </option>
-                          ))}
-                        </Select>
-                      </Labelled>
+                      {!dated && (
+                        <Labelled label="Time zone">
+                          <Select value={input.timeZone} onChange={(v) => set('timeZone', v)} aria-label="Time zone">
+                            {!zones.includes(input.timeZone) && <option value={input.timeZone}>{input.timeZone}</option>}
+                            {zones.map((z) => (
+                              <option key={z} value={z}>
+                                {z}
+                              </option>
+                            ))}
+                          </Select>
+                        </Labelled>
+                      )}
                     </>
                   )}
-                  <Labelled label="Repeat">
-                    <Select value={input.repeat} onChange={(v) => set('repeat', v as CalendarRepeat)} aria-label="Repeat">
-                      <option value="none">Does not repeat</option>
-                      <option value="daily">Daily</option>
-                      <option value="weekly">Weekly</option>
-                      <option value="monthly">Monthly</option>
-                    </Select>
-                  </Labelled>
+                  {!dated && (
+                    <Labelled label="Repeat">
+                      <Select value={input.repeat} onChange={(v) => set('repeat', v as CalendarRepeat)} aria-label="Repeat">
+                        <option value="none">Does not repeat</option>
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                        <option value="monthly">Monthly</option>
+                      </Select>
+                    </Labelled>
+                  )}
                 </div>
 
-                {input.repeat === 'weekly' && (
+                {!dated && input.repeat === 'weekly' && (
                   <div className="flex flex-wrap gap-3">
                     {DAYS.map((d) => (
                       <Checkbox key={d.value} checked={input.repeatDays.includes(d.value)} onChange={() => toggle('repeatDays', d.value)}>
@@ -1019,7 +1054,7 @@ export function CalendarEventForm({
                   </div>
                 )}
 
-                {input.repeat !== 'none' && (
+                {!dated && input.repeat !== 'none' && (
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Labelled label="Every">
                       <span className="flex items-center gap-2">
@@ -1230,8 +1265,8 @@ export function CalendarEventForm({
                     // No channel means no channel post: the server refuses a post with nowhere to go.
                     onChange={(id) => {
                       // Only when something changes, or the flag would swallow the next real change.
-                      if (!id && (input.channelId || input.postToChannel)) turningOff.current = true
-                      setInput((current) => ({ ...current, channelId: id || null, postToChannel: id ? current.postToChannel : false }))
+                      if (!id && !dated && (input.channelId || input.postToChannel)) turningOff.current = true
+                      setInput((current) => ({ ...current, channelId: id || null, postToChannel: id || dated ? current.postToChannel : false }))
                     }}
                     needs={['viewChannel', 'sendMessages', 'embedLinks']}
                     allowNone
@@ -1405,6 +1440,13 @@ export function CalendarEventForm({
                       aria-label="World"
                       value={choice}
                       onChange={(v) => {
+                        // A date has the world it has, or one of its own; the series' list is not its to change.
+                        if (dated) {
+                          setTypedWorld(v === OTHER_WORLD)
+                          if (v !== OTHER_WORLD) set('worldId', null)
+                          return
+                        }
+
                         if (v === FROM_LIST) {
                           setTypedWorld(false)
                           setPickingList(true)
@@ -1427,7 +1469,7 @@ export function CalendarEventForm({
                     >
                       <option value={NO_WORLD}>None</option>
                       <option value={OTHER_WORLD}>World id</option>
-                      <option value={FROM_LIST}>Pick from a list</option>
+                      {!dated && <option value={FROM_LIST}>Pick from a list</option>}
                     </Select>
                   </Labelled>
                   {choice === FROM_LIST && (
@@ -1494,9 +1536,11 @@ export function CalendarEventForm({
                     />
                   </div>
                   <div className="flex flex-wrap gap-3">
-                    <Checkbox checked={input.notifyMembers} onChange={(v) => set('notifyMembers', v)}>
-                      Notify group members
-                    </Checkbox>
+                    {!dated && (
+                      <Checkbox checked={input.notifyMembers} onChange={(v) => set('notifyMembers', v)}>
+                        Notify group members
+                      </Checkbox>
+                    )}
                     <Checkbox checked={input.featured} onChange={(v) => set('featured', v)}>
                       Featured
                     </Checkbox>
