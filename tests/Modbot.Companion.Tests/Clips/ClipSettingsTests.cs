@@ -133,6 +133,41 @@ public class ClipSettingsTests
     }
 
     [Fact]
+    public void SavingAClipOnACrashOrOnHelpIsOffUntilSomebodyTurnsItOn()
+    {
+        Assert.False(ClipSettings.Default.SaveOnCrash);
+        Assert.False(ClipSettings.Default.SaveOnHelp);
+        Assert.False(new ClipSettings(On: true).SaveOnCrash);
+        Assert.False(new ClipSettings(On: true).SaveOnHelp);
+
+        var path = TempFile("""{ "clips": { "on": true, "minutes": 10 } }""");
+        var loaded = CompanionSettings.Load(path, _ => null).Clips;
+        Assert.False(loaded.SaveOnCrash);
+        Assert.False(loaded.SaveOnHelp);
+    }
+
+    [Fact]
+    public void SavingAClipOnACrashOrOnHelpSurvivesARoundTripAndIsWrittenEvenWhenOff()
+    {
+        var path = TempFile("{}");
+
+        Assert.True(CompanionSettings.SaveClips(path, ClipSettings.Default));
+        var text = File.ReadAllText(path);
+        Assert.Contains("\"saveOnCrash\": false", text, StringComparison.Ordinal);
+        Assert.Contains("\"saveOnHelp\": false", text, StringComparison.Ordinal);
+
+        Assert.True(CompanionSettings.SaveClips(path, ClipSettings.Default with { On = true, SaveOnCrash = true }));
+        var crashOnly = CompanionSettings.Load(path, _ => null).Clips;
+        Assert.True(crashOnly.SaveOnCrash);
+        Assert.False(crashOnly.SaveOnHelp);
+
+        Assert.True(CompanionSettings.SaveClips(path, ClipSettings.Default with { On = true, SaveOnHelp = true }));
+        var helpOnly = CompanionSettings.Load(path, _ => null).Clips;
+        Assert.False(helpOnly.SaveOnCrash);
+        Assert.True(helpOnly.SaveOnHelp);
+    }
+
+    [Fact]
     public void DiscordsSoundIsOffUntilSomebodyTurnsItOn()
     {
         // VRChat's sound is what Clips means and has no field. Discord's is a second program and a

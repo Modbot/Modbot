@@ -1035,7 +1035,7 @@ internal static partial class Surfaces
             [new CreditContributor("sample-contributor", "https://example.invalid/sample-contributor", "")]),
         Clips = ClipsStatus.None with
         {
-            Settings = new ClipSettings(On: true, Minutes: 4),
+            Settings = new ClipSettings(On: true, Minutes: 4, SaveOnCrash: true),
             State = ClipRecordingState.Recording,
             LastSaved = "Clip 2.mp4",
             Folder = new ClipsFolderCheck("C:\\Users\\Sample\\Videos\\Modbot clips", null),

@@ -24,8 +24,8 @@ namespace Modbot.Overlay.Driving;
 public readonly record struct OverlayTick(bool Drew, bool ContextRefreshed, bool AlertShown);
 
 /// <summary>
-/// Told the two things the loop learns that somebody other than the panel wants to hear: the
-/// companion's voice, today.
+/// Told what the loop learns that somebody other than the panel wants to hear: the companion's
+/// voice, and the clip saver, today.
 /// </summary>
 /// <remarks>
 /// Told after the loop has decided, so a listener hears exactly what the panel shows — an alert
@@ -38,6 +38,11 @@ public interface IOverlayListener
 
     /// <summary>A server rejected this device's token; reads from it have stopped.</summary>
     void TokenRejected(string label);
+
+    /// <summary>
+    /// The moderator's own Ask for help was taken by the server. A teammate's never reaches this.
+    /// </summary>
+    void HelpAsked();
 }
 
 /// <summary>
@@ -1105,6 +1110,11 @@ public sealed class OverlayDriver : IDisposable
         {
             sent = new HeadsUpSent(HeadsUpSendOutcome.Unreachable);
         }
+
+        // Told before the walked-away check below: the help was placed whether or not the strip is
+        // still there.
+        if (sent.Outcome is HeadsUpSendOutcome.Done && draft.Kind is HeadsUpKind.AskForHelp)
+            _listener?.HelpAsked();
 
         // The moderator walked somewhere else while it was on its way: the strip is gone already.
         if (asked != _shownChanges || _draft is not { Sending: true } waiting)

@@ -1400,6 +1400,35 @@ internal sealed partial class CompanionHost : IOverlayListener
         Render();
     }
 
+    /// <summary>
+    /// The possible-crash card came up, or the moderator's own Ask for help was placed: the same cut
+    /// as a press, when that reason's switch on the Clips card is on.
+    /// </summary>
+    /// <remarks>
+    /// When the switch is on but nothing is being kept — the moderator's own VRChat going down is
+    /// the usual cause — there is no clip to cut, and the journal says why. A save still waiting for
+    /// its answer already holds the minutes this one would, so it is not asked twice.
+    /// </remarks>
+    private void SaveClipByItself(ClipAutomaticReason reason)
+    {
+        if (_state is null)
+            return;
+
+        switch (ClipAutomaticRule.Decide(_state.Clips, reason))
+        {
+            case ClipAutomaticAnswer.Save when _clipAskedAt is null:
+                SaveClip();
+                break;
+            case ClipAutomaticAnswer.CannotSave:
+                var why = ClipAutomaticRule.WhyNot(reason, _state.Clips.State);
+                _journal?.RecordNote("this PC", why);
+                Log.Information("{Why}", why);
+                break;
+            default:
+                break;
+        }
+    }
+
     /// <summary>What <see cref="TellServerAboutClipAsync"/> needs to know about a press of Save a clip.</summary>
     private sealed record ClipToTell(
         string Folder,
@@ -1984,12 +2013,24 @@ internal sealed partial class CompanionHost : IOverlayListener
         _bleep?.Ask(NotificationKind.FlaggedJoin, alert.DisplayName ?? alert.SubjectId);
 
         if (alert.IsCrash)
+        {
             _voice?.Announcer.Problem("Possible crash");
+            Dispatcher.UIThread.Post(() => CrashGuard.Run(
+                "saving a clip for a possible crash", () => SaveClipByItself(ClipAutomaticReason.PossibleCrash)));
+        }
         else
+        {
             _voice?.Announcer.FlaggedJoin(alert.DisplayName);
+        }
     }
 
     void IOverlayListener.TokenRejected(string label) => AnnounceTokenRejected(label);
+
+    // The placing finishes on whatever thread the server answered on; the recorder and the window
+    // belong to the window's own.
+    void IOverlayListener.HelpAsked()
+        => Dispatcher.UIThread.Post(() => CrashGuard.Run(
+            "saving a clip for a help call", () => SaveClipByItself(ClipAutomaticReason.AskedForHelp)));
 
     /// <summary>The Events page's filter bar changed. Remembered in settings.json so the page opens the way it was left.</summary>
     private void SetEventsFilters(EventFilterSet filters)

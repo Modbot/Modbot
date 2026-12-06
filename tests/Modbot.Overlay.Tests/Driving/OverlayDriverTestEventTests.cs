@@ -23,6 +23,8 @@ public class OverlayDriverTestEventTests
         public void AlertShown(FlaggedJoinAlert alert) => Alerts.Add(alert.SubjectId);
 
         public void TokenRejected(string label) { }
+
+        public void HelpAsked() { }
     }
 
     private sealed class LastScreen : IOverlayPresenter
