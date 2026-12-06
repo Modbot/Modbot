@@ -1314,22 +1314,30 @@ public sealed class JoinGate
     /// <summary>
     /// The captcha page with this person's own ticket, for the private reply only. Get in makes a
     /// new ticket, which ends the one before. I agree and Check show the one already sent while it
-    /// still works, so they use up none of the hour's tickets and end nobody's open page. Null
-    /// when no ticket can be had.
+    /// still works, so they use up none of the hour's tickets and end nobody's open page. Get in
+    /// with the hour's tickets used up shows it too. Null when no ticket can be had.
     /// </summary>
     private async Task<string?> CaptchaLinkAsync(GateSettings settings, DiscordGateEntry entry, bool getIn, CancellationToken ct)
     {
-        if (!getIn && _state.SentCaptchaTicket(entry.Id) is { } sent
-            && (await _tickets.ReadAsync(sent, ct).ConfigureAwait(false)).State == CaptchaTicketState.Open)
-        {
+        if (!getIn && await StillWorkingAsync().ConfigureAwait(false) is { } sent)
             return CaptchaTickets.PageFor(settings.PublicAddress, sent);
-        }
 
         if (await _tickets.IssueAsync(entry.Id, ct).ConfigureAwait(false) is not { } ticket)
-            return null;
+        {
+            return await StillWorkingAsync().ConfigureAwait(false) is { } last
+                ? CaptchaTickets.PageFor(settings.PublicAddress, last)
+                : null;
+        }
 
         _state.KeepCaptchaTicket(entry.Id, ticket, _clock.UtcNow);
         return CaptchaTickets.PageFor(settings.PublicAddress, ticket);
+
+        // The ticket already sent for this person, while it still works.
+        async Task<string?> StillWorkingAsync()
+            => _state.SentCaptchaTicket(entry.Id) is { } kept
+               && (await _tickets.ReadAsync(kept, ct).ConfigureAwait(false)).State == CaptchaTicketState.Open
+                ? kept
+                : null;
     }
 
     /// <summary>

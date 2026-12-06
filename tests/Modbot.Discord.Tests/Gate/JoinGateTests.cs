@@ -1098,7 +1098,23 @@ public class JoinGateTests
     }
 
     [Fact]
-    public async Task WithNoTicketsLeftThisHour_ThereIsNoLink_OnlyAskStaff()
+    public async Task WithNoTicketsLeftThisHour_GetInShowsTheLastLinkWhileItWorks()
+    {
+        await using var services = await SetUpAsync(_db, more: AsksForCaptcha);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "4105");
+        string? last = null;
+
+        for (var i = 0; i < CaptchaTickets.MostTicketsAnHour; i++)
+            last = CaptchaTicketIn(await PressAsync(services, gateway, "4105", JoinGateButtons.GetIn));
+
+        Assert.NotNull(last);
+        Assert.Equal(last, CaptchaTicketIn(await PressAsync(services, gateway, "4105", JoinGateButtons.GetIn)));
+        Assert.Equal(CaptchaTicketState.Open, await TicketStateAsync(services, last));
+    }
+
+    [Fact]
+    public async Task WithNoTicketsLeftThisHour_AndTheLastRunOut_ThereIsNoLink_OnlyAskStaff()
     {
         await using var services = await SetUpAsync(_db, more: AsksForCaptcha);
         var gateway = new FakeGateway();
@@ -1107,6 +1123,7 @@ public class JoinGateTests
         for (var i = 0; i < CaptchaTickets.MostTicketsAnHour; i++)
             Assert.NotNull(CaptchaTicketIn(await PressAsync(services, gateway, "4103", JoinGateButtons.GetIn)));
 
+        services.Clock.Advance(CaptchaTickets.Lifetime);
         var reply = await PressAsync(services, gateway, "4103", JoinGateButtons.GetIn);
 
         Assert.Null(CaptchaTicketIn(reply));
