@@ -261,12 +261,13 @@ public sealed record SyncHealth(
     // The VRChat group permissions Modbot uses that its own VRChat account lacks, as last read by
     // the group-info poll. Null until that poll has read them.
     VRChatGroupPermissionsHealth? VRChatGroupPermissions = null,
-    // The join gate's captcha check is failing, so nobody can pass it. Null when it is working, or
-    // the gate is not on or does not ask for the captcha.
+    // The join gate's captcha is not set up, or its check is failing, so nobody can pass it. Null
+    // when it is working, or the gate is not on or does not ask for the captcha.
     CaptchaHealth? Captcha = null);
 
-/// <param name="FailedAt">When the captcha check last failed.</param>
-public sealed record CaptchaHealth(DateTimeOffset FailedAt);
+/// <param name="FailedAt">When the captcha check last failed. Null when the captcha is not set up.</param>
+/// <param name="NotSetUp">A Turnstile key or the public address is missing.</param>
+public sealed record CaptchaHealth(DateTimeOffset? FailedAt, bool NotSetUp);
 
 /// <param name="GroupId">The managed group, for the link to its roles page.</param>
 /// <param name="Missing">VRChat's ids for the permissions Modbot uses that the account lacks. Empty when none.</param>

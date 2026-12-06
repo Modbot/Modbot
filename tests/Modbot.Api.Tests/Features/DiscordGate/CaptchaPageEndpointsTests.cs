@@ -69,6 +69,7 @@ public class CaptchaPageEndpointsTests
         settings.DiscordGateNeedsCaptcha = needsCaptcha;
         settings.DiscordGateTurnstileSiteKey = "site-key";
         settings.DiscordGateTurnstileSecretEncrypted = secret;
+        settings.PublicAddress = "https://modbot.example.com";
 
         db.DiscordServers.Add(new DiscordServer
         {
@@ -293,11 +294,42 @@ public class CaptchaPageEndpointsTests
         var failing = await HealthCaptchaAsync(host);
         Assert.NotNull(failing);
         Assert.Equal(host.Clock.UtcNow, failing.Value.GetProperty("failedAt").GetDateTimeOffset());
+        Assert.False(failing.Value.GetProperty("notSetUp").GetBoolean());
 
         check.Result = CaptchaResult.BadToken;
         await StateAsync(AnswerAsync(host, ticket));
 
         Assert.Null(await HealthCaptchaAsync(host));
+    }
+
+    [Theory]
+    [InlineData("siteKey")]
+    [InlineData("secret")]
+    [InlineData("publicAddress")]
+    public async Task AMissingKeyOrPublicAddressReachesHealthAsNotSetUp(string missing)
+    {
+        await using var host = await StartAsync(new FakeCheck());
+
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+            var settings = await db.GetSettingsAsync(Ct);
+
+            if (missing == "siteKey")
+                settings.DiscordGateTurnstileSiteKey = null;
+            if (missing == "secret")
+                settings.DiscordGateTurnstileSecretEncrypted = null;
+            if (missing == "publicAddress")
+                settings.PublicAddress = null;
+
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var captcha = await HealthCaptchaAsync(host);
+
+        Assert.NotNull(captcha);
+        Assert.True(captcha.Value.GetProperty("notSetUp").GetBoolean());
+        Assert.False(captcha.Value.TryGetProperty("failedAt", out var failedAt) && failedAt.ValueKind != JsonValueKind.Null);
     }
 
     [Theory]

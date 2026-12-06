@@ -341,16 +341,27 @@ public static class SyncHealthEndpoints
             : null;
 
     /// <summary>
-    /// The join gate's captcha check, while the gate asks for the captcha and the check is failing
-    /// (captcha-on-join research §3).
+    /// The join gate's captcha, while the gate asks for it and it is not set up or its check is
+    /// failing (captcha-on-join research §3).
     /// </summary>
     private static CaptchaHealth? Captcha(
-        Modbot.Core.Data.Entities.Settings? settings, CaptchaCheckState check, DateTimeOffset now) =>
-        settings is { DiscordGateMode: DiscordGateModes.On, DiscordGateNeedsCaptcha: true }
-        && check.IsFailing(now)
-        && check.LastFailureAt is { } failedAt
-            ? new CaptchaHealth(failedAt)
+        Modbot.Core.Data.Entities.Settings? settings, CaptchaCheckState check, DateTimeOffset now)
+    {
+        if (settings is not { DiscordGateMode: DiscordGateModes.On, DiscordGateNeedsCaptcha: true })
+            return null;
+
+        // The same test the gate uses to decide that nobody can solve it.
+        if (string.IsNullOrWhiteSpace(settings.DiscordGateTurnstileSiteKey)
+            || settings.DiscordGateTurnstileSecretEncrypted is null
+            || string.IsNullOrWhiteSpace(settings.PublicAddress))
+        {
+            return new CaptchaHealth(null, NotSetUp: true);
+        }
+
+        return check.IsFailing(now) && check.LastFailureAt is { } failedAt
+            ? new CaptchaHealth(failedAt, NotSetUp: false)
             : null;
+    }
 
     /// <summary>
     /// Calendar places that failed, instances that did not open for the current occurrence, a
