@@ -7,6 +7,7 @@ import { timeOfDay } from '@/lib/format'
 import { placesEqual, TWITCH_WORDS } from '@/lib/twitch'
 import { useStillAhead } from '@/lib/useStillAhead'
 import { ConfirmButton, Fact, Field, NumberField, Outcome, PasswordField, Placeholder, Switch } from '../fields'
+import { CopyValue } from '../discord/LinkingCard'
 import { PostPlacesPicker } from '../PostPlacesPicker'
 import { SettingsCard, SettingsSection } from '../SettingsCard'
 
@@ -56,15 +57,44 @@ export function TwitchSection() {
   )
 }
 
+/** What the page says after Twitch sends the browser back, by the server's `?twitch=` word. */
+const SIGN_IN_RESULTS: Record<string, { ok: boolean; text: string }> = {
+  'signed-in': { ok: true, text: 'Signed in.' },
+  cancelled: { ok: false, text: 'Twitch sign-in was cancelled.' },
+  expired: { ok: false, text: 'The Twitch sign-in took too long. Try again.' },
+  'signed-out': { ok: false, text: 'You were signed out of Modbot before Twitch sent you back.' },
+  used: { ok: false, text: 'This Twitch sign-in was already used.' },
+  'wrong-channel': { ok: false, text: 'Twitch signed in another account than this channel.' },
+  refused: { ok: false, text: 'Twitch did not finish the sign-in.' },
+  unreachable: { ok: false, text: 'Could not reach Twitch.' },
+  limited: { ok: false, text: 'Twitch is limiting Modbot.' },
+}
+
+/** The `?twitch=` word Twitch's sign-in came back with, read once and taken off the address. */
+function useSignInResult() {
+  const [result] = useState(() => {
+    const word = new URLSearchParams(window.location.search).get('twitch')
+    return word ? (SIGN_IN_RESULTS[word] ?? null) : null
+  })
+
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has('twitch')) return
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.hash)
+  }, [])
+
+  return result
+}
+
 function AppCard({ settings, onSaved }: { settings: TwitchSettings; onSaved: (next: TwitchSettings) => void }) {
   // Null until somebody types, so a field follows what is stored: after a save, which may have
   // read the channel out of a pasted address, and after Forget.
   const [typedId, setTypedId] = useState<string | null>(null)
   const [typedChannel, setTypedChannel] = useState<string | null>(null)
   const [secret, setSecret] = useState('')
-  const [busy, setBusy] = useState<'saving' | 'checking' | 'forgetting' | null>(null)
-  const [saved, setSaved] = useState<string | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
+  const [busy, setBusy] = useState<'saving' | 'checking' | 'forgetting' | 'signing-in' | 'signing-out' | null>(null)
+  const signInResult = useSignInResult()
+  const [saved, setSaved] = useState<string | null>(signInResult?.ok ? signInResult.text : null)
+  const [problem, setProblem] = useState<string | null>(signInResult && !signInResult.ok ? signInResult.text : null)
   const limitedUntil = useStillAhead(settings.limitedUntil)
 
   const clientId = typedId ?? settings.clientId ?? ''
@@ -74,7 +104,7 @@ function AppCard({ settings, onSaved }: { settings: TwitchSettings; onSaved: (ne
     channel.trim().toLowerCase() !== (settings.channel ?? '') ||
     secret.trim() !== ''
 
-  const run = (kind: 'saving' | 'checking' | 'forgetting', call: () => Promise<TwitchSettings>, done?: string) => {
+  const run = (kind: 'saving' | 'checking' | 'forgetting' | 'signing-out', call: () => Promise<TwitchSettings>, done?: string) => {
     setBusy(kind)
     setSaved(null)
     setProblem(null)
@@ -107,8 +137,25 @@ function AppCard({ settings, onSaved }: { settings: TwitchSettings; onSaved: (ne
 
   const check = () => run('checking', () => api.checkTwitch())
   const forget = () => run('forgetting', () => api.forgetTwitchSettings())
+  const signOut = () => run('signing-out', () => api.twitchSignOut())
+
+  // Leaves the page for Twitch's; only a refusal before that comes back here.
+  const signIn = () => {
+    setBusy('signing-in')
+    setSaved(null)
+    setProblem(null)
+
+    api
+      .startTwitchSignIn()
+      .then(({ url }) => window.location.assign(url))
+      .catch((e: unknown) => {
+        setProblem(e instanceof ApiError ? e.message : 'Could not reach Twitch.')
+        setBusy(null)
+      })
+  }
 
   const result = settings.check
+  const checked = result !== null && !result.problem
 
   return (
     <SettingsCard
@@ -129,6 +176,20 @@ function AppCard({ settings, onSaved }: { settings: TwitchSettings; onSaved: (ne
           >
             {busy === 'checking' ? 'Checking…' : 'Check'}
           </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            disabled={busy !== null || changed || !checked || !settings.callbackAddress || limitedUntil !== null}
+            onClick={signIn}
+          >
+            {!settings.callbackAddress ? 'Needs a public address' : busy === 'signing-in' ? 'Signing in…' : 'Sign in to Twitch'}
+          </Button>
+          {settings.signedInAs && (
+            <ConfirmButton variant="outline" disabled={busy !== null} onConfirm={signOut}>
+              Sign out
+            </ConfirmButton>
+          )}
           {(settings.clientId || settings.secretStored || settings.channel) && (
             <ConfirmButton variant="outline" disabled={busy !== null} onConfirm={forget}>
               Forget
@@ -144,7 +205,11 @@ function AppCard({ settings, onSaved }: { settings: TwitchSettings; onSaved: (ne
       <PasswordField label="Client secret" mono value={secret} onChange={setSecret} />
       <Field label="Channel" value={channel} maxLength={200} onChange={setTypedChannel} />
 
+      <CopyValue label="Redirect address" value={settings.callbackAddress} />
+
       {result && !result.problem && <Fact label="Channel" value={result.channelName ?? settings.channel ?? '—'} />}
+      {settings.signedInAs && <Fact label="Signed in as" value={settings.signedInAs} />}
+      <Outcome tone="problem">{settings.signInProblem}</Outcome>
 
       {limitedUntil ? (
         <Outcome tone="problem">Twitch is limiting Modbot. Try again after {timeOfDay(limitedUntil)}.</Outcome>

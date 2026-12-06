@@ -4549,6 +4549,14 @@ export type TwitchSettings = {
   channel: string | null
   /** Null when Check has not run since the client id, the secret or the channel changed. */
   check: TwitchCheck | null
+  /** The login Sign in to Twitch is signed in as. Null when nobody is. */
+  signedInAs: string | null
+  /** What is wrong with the sign-in, or null. */
+  signInProblem: string | null
+  /** What Twitch calls the channel: `affiliate`, `partner`, or empty for a normal one. Null until read. */
+  channelKind: string | null
+  /** The redirect address to enter on the Twitch app. Null when there is no usable public address. */
+  callbackAddress: string | null
   /** Nothing goes to Twitch before this, Check included. In the past once it has passed. */
   limitedUntil: string | null
   /** Modbot asks Twitch once a minute if the channel is live. */
@@ -6018,6 +6026,15 @@ export const api = {
 
   /** Asks for a token and reads the channel. A 200 either way; `check.problem` says what went wrong. */
   checkTwitch: () => post<TwitchSettings>('/api/settings/twitch/check'),
+
+  /**
+   * Starts signing in to Twitch as the channel's owner. Answers the address of Twitch's own sign-in page;
+   * Twitch sends the browser back to Settings → Twitch with `?twitch=` saying how it went.
+   */
+  startTwitchSignIn: () => post<{ url: string }>('/api/settings/twitch/sign-in'),
+
+  /** Forgets the owner's sign-in. The client id, secret and channel are kept. */
+  twitchSignOut: () => del<TwitchSettings>('/api/settings/twitch/sign-in'),
 
   twitchLive: () => request<TwitchLive>('/api/twitch/live'),
 
