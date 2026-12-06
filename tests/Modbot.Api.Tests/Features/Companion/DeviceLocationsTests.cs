@@ -454,4 +454,100 @@ public class DeviceLocationsTests
 
         AssertIn(0, X, Y);
     }
+
+    // ---- Away: a device whose moderators have all been away for five minutes is not attending.
+
+    private bool Attending(double minutes, string instance = X)
+        => _locations.DevicesAttending(instance, Noon.AddMinutes(minutes), World).Contains(Pc);
+
+    [Fact]
+    public void ADeviceAwayForFiveMinutes_IsStillInTheInstance_ButNotAttending()
+    {
+        Report(One, X);
+        _locations.RecordAway(Pc, X, Noon, World, One, away: true, since: Noon);
+
+        Assert.True(Attending(4.9));
+        Assert.False(Attending(5));
+        Assert.True(_locations.IsIn(Pc, X, Noon.AddMinutes(5), World));
+        Assert.Contains(Pc, _locations.DevicesIn(X, Noon.AddMinutes(5), World));
+    }
+
+    [Fact]
+    public void BackEndsTheAway()
+    {
+        Report(One, X);
+        _locations.RecordAway(Pc, X, Noon, World, One, away: true, since: Noon);
+        _locations.RecordAway(Pc, X, Noon.AddMinutes(6), World, One, away: false, since: Noon.AddMinutes(6));
+
+        Assert.True(Attending(7));
+    }
+
+    [Fact]
+    public void AnotherClientThatIsNotAway_KeepsTheDeviceAttending()
+    {
+        Report(One, X);
+        Report(Two, X);
+        _locations.RecordAway(Pc, X, Noon, World, One, away: true, since: Noon);
+
+        Assert.True(Attending(8));
+
+        _locations.RecordAway(Pc, X, Noon.AddMinutes(1), World, Two, away: true, since: Noon.AddMinutes(1));
+
+        Assert.True(Attending(5.5));
+        Assert.False(Attending(6));
+    }
+
+    [Fact]
+    public void AClientThatMovesOnOrLeaves_IsNoLongerAwayInTheOldInstance()
+    {
+        Report(One, X);
+        _locations.RecordAway(Pc, X, Noon, World, One, away: true, since: Noon);
+        Report(One, Y, 1);
+
+        // Where it went is attending: nothing was said about it there.
+        Assert.True(Attending(8, Y));
+
+        Report(One, X, 2);
+        Assert.True(Attending(8));
+    }
+
+    [Fact]
+    public void ADeviceThatNeverSaidItIsAway_IsAttending()
+    {
+        _locations.Record(Pc, X, Noon, World);
+
+        Assert.True(Attending(9));
+    }
+
+    [Fact]
+    public void ADeviceNotInTheInstance_IsNeverAttending()
+    {
+        Report(One, X);
+
+        Assert.False(Attending(0, Y));
+    }
+
+    [Fact]
+    public void AnAwayFactInABatch_IsNotedWithItsOwnTime()
+    {
+        Apply(Joins(One, X, 0), Fact(FactType.InstanceAway, One, One, X, 0));
+
+        Assert.True(Attending(4.9));
+        Assert.False(Attending(5));
+
+        Apply(Fact(FactType.InstanceBack, One, One, X, 30));
+
+        Assert.True(Attending(5));
+    }
+
+    [Fact]
+    public void AnAwayFactWithNoAccount_IsJustAReport()
+    {
+        var away = Fact(FactType.InstanceAway, One, One, X, 0);
+        away.Data!.Remove(ClientReport.SignedInAsKey);
+        Apply(away);
+
+        AssertIn(0, X);
+        Assert.True(Attending(9));
+    }
 }
