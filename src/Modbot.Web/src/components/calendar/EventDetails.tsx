@@ -25,6 +25,7 @@ import {
 import { worldPickApi } from '@/lib/worldLists'
 import { sameDay } from '@/lib/calendarGrid'
 import { anySending, DESTINATION_LABEL, notSetUp, placeLines, type CalendarReady } from '@/lib/calendarPlaces'
+import { DELETE_CHOICE_WORDS, deleteWords, detailButtons, type DetailButtons } from '@/lib/calendarDetailButtons'
 import { timeOfDay } from '@/lib/format'
 import { openInstance } from '@/lib/subject'
 import { dateAt, type Spot } from './entry'
@@ -91,6 +92,8 @@ type Actions = {
   onSaveAsTemplate?: () => void
   /** After a cancel, a delete, a Pick again or a place's Try again went through. */
   onChanged: () => void
+  /** After a delete went through: the page reads again and offers Undo. */
+  onDeleted: (id: string) => void
   onClose: () => void
 }
 
@@ -421,10 +424,45 @@ function OpenNowButton({ event, onChanged }: { event: CalendarEvent; onChanged: 
   )
 }
 
+/** Brings a cancelled date of a repeating event back. */
+function BringBackButton({
+  event,
+  plannedStartsAt,
+  onChanged,
+}: {
+  event: CalendarEvent
+  plannedStartsAt: string
+  onChanged: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const bringBack = () => {
+    setBusy(true)
+    setError(null)
+    calendarApi
+      .bringBackDate(event.id, plannedStartsAt)
+      .then(onChanged)
+      .catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Could not bring the date back.'))
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <>
+      <Button size="sm" disabled={busy} onClick={bringBack}>
+        Bring back
+      </Button>
+      {error && <span className="basis-full text-destructive">{error}</span>}
+    </>
+  )
+}
+
 /** Edit, Open now, Duplicate, Cancel event and Delete, for somebody who may change the event. */
 function EventButtons({
   event,
   now,
+  shown,
+  plannedStartsAt,
   onEdit,
   onDuplicate,
   onSaveAsTemplate,
@@ -433,16 +471,20 @@ function EventButtons({
 }: Pick<Actions, 'onEdit' | 'onDuplicate' | 'onSaveAsTemplate' | 'onChanged'> & {
   event: CalendarEvent
   now: Date
+  shown: DetailButtons
+  /** The clicked date, as the repeat plans it; null when the click was on no date. */
+  plannedStartsAt: string | null
   onAsk: (what: 'cancel' | 'delete') => void
 }) {
-  const live = event.state === 'scheduled' || event.state === 'open'
-
   return (
     <>
-      {event.state !== 'cancelled' && (
+      {shown.edit && (
         <Button size="sm" onClick={onEdit}>
           Edit
         </Button>
+      )}
+      {shown.bringBack && plannedStartsAt && (
+        <BringBackButton event={event} plannedStartsAt={plannedStartsAt} onChanged={onChanged} />
       )}
       {canOpenNow(event, now) && <OpenNowButton event={event} onChanged={onChanged} />}
       <Button size="sm" variant="outline" onClick={onDuplicate}>
@@ -453,7 +495,7 @@ function EventButtons({
           Save as template
         </Button>
       )}
-      {live && (
+      {shown.cancelEvent && (
         <Button size="sm" variant="outline" onClick={() => onAsk('cancel')}>
           Cancel event
         </Button>
@@ -577,7 +619,7 @@ export function EventDetails({
   now: Date
 }) {
   const [confirm, setConfirm] = useState<'cancel' | 'delete' | null>(null)
-  const [choosing, setChoosing] = useState<'edit' | 'cancel' | null>(null)
+  const [choosing, setChoosing] = useState<'edit' | 'cancel' | 'delete' | null>(null)
   const sheet = useMedia(SHEET)
 
   // While anything is being sent, the event is read again every few seconds (calendar design
@@ -599,28 +641,36 @@ export function EventDetails({
     return () => window.clearInterval(timer)
   }, [sending])
 
-  // The date clicked. A repeating event's Edit and Cancel ask "This date" or "All dates" while that
-  // date is still to come and was not cancelled on its own (calendar design §2.2).
+  // The date clicked. A repeating event's Edit asks "This date" or "All dates" while that date is
+  // still to come, and so do Cancel and Delete unless the date was cancelled on its own (calendar
+  // design §2.2). A cancelled date has Bring back instead of Cancel event.
   const found = dateAt(event, start)
   const occurrence = found?.occurrence ?? null
   const dateCancelled = found?.cancelled ?? false
   const title = titleOf(occurrence?.title || event.title)
-  const ownDate =
-    event.repeat !== 'none' &&
-    (event.state === 'scheduled' || event.state === 'open') &&
-    occurrence !== null &&
-    !dateCancelled &&
-    end.getTime() > now.getTime()
+  const allowed = detailButtons({
+    repeat: event.repeat,
+    state: event.state,
+    hasDate: occurrence !== null,
+    dateCancelled,
+    future: end.getTime() > now.getTime(),
+  })
 
   const buttons = actions.canManage ? (
     <EventButtons
       event={event}
       now={now}
-      onEdit={() => (ownDate ? setChoosing('edit') : actions.onEdit())}
+      shown={allowed}
+      plannedStartsAt={occurrence?.plannedStartsAt ?? null}
+      onEdit={() => (allowed.editAsks ? setChoosing('edit') : actions.onEdit())}
       onDuplicate={actions.onDuplicate}
       onSaveAsTemplate={actions.onSaveAsTemplate}
       onChanged={actions.onChanged}
-      onAsk={(what) => (what === 'cancel' && ownDate ? setChoosing('cancel') : setConfirm(what))}
+      onAsk={(what) => {
+        if (what === 'cancel' && allowed.cancelAsks) setChoosing('cancel')
+        else if (what === 'delete' && allowed.deleteAsks) setChoosing('delete')
+        else setConfirm(what)
+      }}
     />
   ) : (
     actions.onSaveAsTemplate && (
@@ -650,6 +700,12 @@ export function EventDetails({
     actions.onClose()
   }
 
+  // A deleted event is read again and offered back, by the page.
+  const deleted = () => {
+    actions.onDeleted(event.id)
+    actions.onClose()
+  }
+
   // Beside the popover rather than inside it, so the confirmation is not taken for a click outside
   // the popover that closes both.
   const confirmation = (
@@ -658,26 +714,42 @@ export function EventDetails({
         open={confirm === 'delete'}
         onOpenChange={(open) => !open && setConfirm(null)}
         title={`Delete “${titleOf(event.title)}”?`}
+        subtitle={deleteWords(event.repeat) ?? undefined}
         action="Delete"
         failed="Could not delete the event."
         onConfirm={() => calendarApi.remove(event.id)}
-        onDone={done}
+        onDone={deleted}
       />
       <Dialog open={confirm === 'cancel'} onOpenChange={(open) => !open && setConfirm(null)}>
         {confirm === 'cancel' && <CancelBody event={event} onClose={() => setConfirm(null)} onDone={done} />}
       </Dialog>
       {choosing && occurrence && (
         <DatesDialog
-          title={choosing === 'cancel' ? `Cancel “${title}”?` : `Edit “${title}”?`}
+          title={`${choosing === 'cancel' ? 'Cancel' : choosing === 'delete' ? 'Delete' : 'Edit'} “${title}”?`}
           when={when(start, end)}
-          destructive={choosing === 'cancel'}
-          failed={choosing === 'cancel' ? 'Could not cancel the event.' : 'Could not open the event.'}
+          words={choosing === 'delete' ? DELETE_CHOICE_WORDS : null}
+          destructive={choosing !== 'edit'}
+          failed={
+            choosing === 'cancel'
+              ? 'Could not cancel the event.'
+              : choosing === 'delete'
+                ? 'Could not delete the event.'
+                : 'Could not open the event.'
+          }
           channelTick={choosing === 'cancel' && !!event.channelId ? event.postToChannel : null}
           onClose={() => setChoosing(null)}
           onThisDate={(post) => {
             if (choosing === 'edit') {
-              actions.onEditDate(occurrence)
-              return null
+              // A cancelled date is brought back first: the form changes a date that happens.
+              if (!dateCancelled) {
+                actions.onEditDate(occurrence)
+                return null
+              }
+
+              return calendarApi.bringBackDate(event.id, occurrence.plannedStartsAt).then(() => {
+                actions.onChanged()
+                actions.onEditDate(occurrence)
+              })
             }
             return calendarApi.cancelDate(event.id, occurrence.plannedStartsAt, post).then(done)
           }}
@@ -686,6 +758,7 @@ export function EventDetails({
               actions.onEdit()
               return null
             }
+            if (choosing === 'delete') return calendarApi.remove(event.id).then(deleted)
             return calendarApi.cancel(event.id, post).then(done)
           }}
         />
@@ -782,6 +855,7 @@ export function EventDetails({
 function DatesDialog({
   title,
   when,
+  words,
   destructive,
   failed,
   channelTick,
@@ -791,6 +865,8 @@ function DatesDialog({
 }: {
   title: string
   when: string
+  /** What each answer does, for a delete; null for the others. */
+  words: string | null
   destructive: boolean
   failed: string
   /** Where the channel-post tick starts, or null to show none. */
@@ -836,8 +912,9 @@ function DatesDialog({
           </DialogFoot>
         }
       >
-        {channelTick !== null || problem ? (
+        {words || channelTick !== null || problem ? (
           <div className="flex flex-col gap-3">
+            {words && <p>{words}</p>}
             {channelTick !== null && (
               <Checkbox checked={post} onChange={setPost}>
                 Post that it&apos;s cancelled in the channel

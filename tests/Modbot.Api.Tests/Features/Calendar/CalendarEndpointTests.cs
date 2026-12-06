@@ -224,6 +224,38 @@ public class CalendarEndpointTests(PostgresFixture db)
     }
 
     [Fact]
+    public async Task ADeletedEventComesBackWithUndo_ScheduledAgain()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+        var id = await CreateAsync(host, manager, Body(host));
+
+        Assert.Equal(HttpStatusCode.NotFound, (await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{id}/restore", null, manager, Ct)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await host.SendJsonAsync(HttpMethod.Delete, $"/api/calendar/events/{id}", null, manager, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{id}/restore", null, manager, Ct)).StatusCode);
+
+        await using (var context = db.NewContext())
+        {
+            var restored = await context.CalendarEvents.SingleAsync(e => e.Id == id, Ct);
+            Assert.Null(restored.DeletedAt);
+            Assert.Null(restored.CancelledAt);
+            Assert.Equal(CalendarEventStates.Scheduled, restored.State);
+        }
+
+        // An event cancelled before it was deleted stays cancelled.
+        var cancelled = await CreateAsync(host, manager, Body(host));
+        await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{cancelled}/cancel", null, manager, Ct);
+        await host.SendJsonAsync(HttpMethod.Delete, $"/api/calendar/events/{cancelled}", null, manager, Ct);
+        await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{cancelled}/restore", null, manager, Ct);
+
+        await using var after = db.NewContext();
+        var back = await after.CalendarEvents.SingleAsync(e => e.Id == cancelled, Ct);
+        Assert.Null(back.DeletedAt);
+        Assert.Equal(CalendarEventStates.Cancelled, back.State);
+    }
+
+    [Fact]
     public async Task TheFeedIsBehindAToken_AndANewLinkStopsTheOldOne()
     {
         await using var host = await StartAsync();
