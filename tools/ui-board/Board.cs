@@ -434,6 +434,8 @@ internal static class Board
                     };
                 }),
             }),
+            // Whether the row's usual pictures are not as the before ones.
+            changed = positions.GetValueOrDefault("")?.Any(d => d.Changed) ?? false,
             views,
         };
 
@@ -704,7 +706,7 @@ internal static class Board
         .box > .error { place-self: stretch; box-sizing: border-box; max-width: none; margin: 0; padding: 8px; border: 1px solid #444; }
         .box > .error:not(:only-child) { contain: size; overflow: auto; }
         /* The switches stand on the row's heading line. The line takes the pictures' width and never widens the row. */
-        .head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2px 12px; width: 0; min-width: 100%; margin: 12px 0 6px; }
+        .head { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2px 12px; width: 0; min-width: 100%; margin: 12px 0 6px; }
         .head h3 { margin: 0; }
         .head .strip { flex: 1 1 140px; min-width: 0; }
         .strip { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px; cursor: default; }
@@ -713,17 +715,20 @@ internal static class Board
         .chip { position: relative; display: inline-flex; background: #1c1c1c; border: 1px solid #333; border-radius: 6px 6px 0 0; }
         .chip > button { background: none; border: 0; border-radius: 0; }
         .chip .flip { display: inline-flex; align-items: center; gap: 6px; }
-        .chip .x { padding: 1px 6px 1px 0; visibility: hidden; }
+        .chip > .x { padding: 1px 6px 1px 0; visibility: hidden; }
         .chip.lit { background: #2f4a7a; border-color: #4a6fb0; }
         .chip.lit > button { color: #fff; }
-        .chip.lit .x { visibility: visible; }
+        .chip.lit > .x { visibility: visible; }
         .of { color: #888; }
-        .chip.lit .of { color: #b8cbee; }
+        .chip.lit > .flip .of { color: #b8cbee; }
+        /* The keys' row has a bar beside its name, in the page's margin, so it takes no room. */
+        .row.current > .head::before { content: ''; position: absolute; left: -10px; top: 2px; width: 3px; height: 17px; border-radius: 2px; background: #4a6fb0; }
         .values { display: grid; text-align: left; }
         .values > * { grid-area: 1 / 1; white-space: nowrap; }
         .values > .unseen { visibility: hidden; }
         .caret::after { content: '\25BE'; }
-        .chip.waiting > .flip, .chip.waiting .of { color: #666; }
+        .chip.waiting > .flip, .chip.waiting > .flip .of { color: #666; }
+        .chip.failed > .flip, .chip.failed > .flip .of { color: #ff7a7a; }
         .dot { width: 7px; height: 7px; border-radius: 50%; background: #e6c36a; }
         .chip > .dot { position: absolute; top: -3px; right: -3px; pointer-events: none; }
         .chip > .drawing { position: absolute; bottom: 100%; left: 6px; font-size: 9px; line-height: 10px; color: #888; pointer-events: none; }
@@ -768,6 +773,8 @@ internal static class Board
         const LOOKS = ['modbot', 'vrchat', 'both'];
         const WHENS = ['before', 'now', 'both'];
         const state = { tab: '', look: 'vrchat', when: 'now', marks: true, sizes: {}, flips: {} };
+        // The keys' row, set below and marked by show().
+        let cursor = '';
 
         try {
           const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -802,6 +809,7 @@ internal static class Board
           document.getElementById('size').value = percent;
           document.getElementById('percent').textContent = percent + '%';
           for (const row of document.querySelectorAll('.row[data-row]')) apply(row);
+          mark();
         }
 
         // Switches. A row with switches carries their positions and what each figure holds in each, and shows one position
@@ -872,8 +880,15 @@ internal static class Board
           button.disabled = position.drawing;
           if (number) button.append(make('span', 'number', number));
           button.append(make('span', 'what', position.name));
-          if (position.differs) button.append(make('span', 'dot'));
+          // Every switch's first position is the one base picture, so no switch is marked for it: its caption says Changed.
+          if (position.key && position.differs) button.append(make('span', 'dot'));
           if (position.drawing || position.removed) button.append(make('span', 'tag', position.removed ? 'Removed' : 'drawing'));
+          return button;
+        }
+
+        function cross() {
+          const button = make('button', 'x', '×');
+          button.setAttribute('aria-label', 'Reset');
           return button;
         }
 
@@ -885,7 +900,9 @@ internal static class Board
           const open = openMenu?.row === row.dataset.row && openMenu.id === sw.id;
           const chip = make('span', 'chip');
           chip.dataset.switch = sw.id;
-          for (const [name, on] of [['lit', lit], ['gone', sw.removed], ['gone-now', current?.removed], ['waiting', waiting], ['open', open]])
+          // A toggle has no list to show a failed position in, so the switch says so before it is flipped.
+          const failed = current?.error || (!list && sw.positions[1].error);
+          for (const [name, on] of [['lit', lit], ['gone', sw.removed], ['gone-now', current?.removed], ['waiting', waiting], ['failed', failed], ['open', open]])
             chip.classList.toggle(name, !!on);
 
           const flip = make('button', 'flip');
@@ -895,10 +912,8 @@ internal static class Board
           if (sw.removed) values.append(make('span', current ? 'unseen' : '', 'Removed'));
           flip.append(make('span', 'of', sw.name), values);
           if (list) flip.append(make('span', 'caret'));
-          const reset = make('button', 'x', '×');
-          reset.setAttribute('aria-label', 'Reset');
-          chip.append(flip, reset);
-          if (current?.differs) chip.append(make('span', 'dot'));
+          chip.append(flip, cross());
+          if (current?.key && current.differs) chip.append(make('span', 'dot'));
           if (waiting) chip.append(make('span', 'drawing', 'drawing'));
 
           if (open) {
@@ -911,18 +926,25 @@ internal static class Board
 
         function strip(row) { row.querySelector('.strip').replaceChildren(...statesOf(row).switches.map(sw => chip(row, sw))); }
 
+        // Every position of every switch, in sight.
+        function groups(row) {
+          return statesOf(row).switches.map(sw => {
+            const current = currentOf(row, sw);
+            const group = make('span', sw.removed ? 'group gone' : 'group');
+            group.dataset.switch = sw.id;
+            group.append(make('span', 'of', sw.name), ...sw.positions.map(position => option(sw, position, current)));
+            // A switch only the before pictures have has no usual position to click, so a cross goes back.
+            if (sw.removed && current) group.append(cross());
+            return group;
+          });
+        }
+
         // The enlarged view has room for every position of every switch, so it has no lists to open.
         function fullStrip() {
           const holder = document.querySelector('#full .strip');
           const row = figureOf(fullTile)?.closest('.row[data-row]');
           holder.dataset.row = row?.dataset.row ?? '';
-          holder.replaceChildren(...(row ? statesOf(row).switches : []).map(sw => {
-            const current = currentOf(row, sw);
-            const group = make('span', sw.removed ? 'group gone' : 'group');
-            group.dataset.switch = sw.id;
-            group.append(make('span', 'of', sw.name), ...sw.positions.map(position => option(sw, position, current)));
-            return group;
-          }));
+          holder.replaceChildren(...(row ? groups(row) : []));
         }
 
         function closeMenu() {
@@ -934,7 +956,7 @@ internal static class Board
         function pick(id, key) {
           if (key) state.flips[id] = key;
           else delete state.flips[id];
-          openMenu = null;
+          closeMenu();
           save();
           const row = rowOf(id);
           if (row) apply(row);
@@ -1006,6 +1028,97 @@ internal static class Board
           document.getElementById('full').scrollTo(0, 0);
         }
 
+        // The keys' row (cursor) is the one the pointer was last moved over, or the one a key moved to; '' is a row without switches.
+        let pointerAt = '';
+
+        function mark() {
+          for (const row of document.querySelectorAll('.row[data-row]')) row.classList.toggle('current', row.dataset.row === cursor);
+        }
+
+        // In the enlarged view it is the row of the picture on show.
+        function currentRow() {
+          if (!document.getElementById('full').hidden) return figureOf(fullTile)?.closest('.row[data-row]') ?? null;
+          const row = rowOf(cursor);
+          return row && !row.closest('.page').hidden ? row : null;
+        }
+
+        // The open tab's rows with switches; those the colours choice empties are skipped.
+        function rowsOnShow() {
+          return [...document.querySelectorAll('.page:not([hidden]) .row[data-row]')]
+            .filter(row => [...row.querySelectorAll('.slot')].some(slot => slot.getClientRects().length > 0));
+        }
+
+        // A row's states in one line: the usual one, then each switch's others. A position still being drawn is left out.
+        function keysOf(row) {
+          return ['', ...statesOf(row).switches.flatMap(s => s.positions).filter(p => p.key && !p.drawing).map(p => p.key)];
+        }
+
+        // Puts a row in a state. Going to another row brings it into view, and its picture into the enlarged view.
+        function goTo(row, key, move) {
+          const full = document.getElementById('full');
+          cursor = row.dataset.row;
+          if (move && !full.hidden && figureOf(fullTile)?.closest('.row') !== row) {
+            const slot = [...row.querySelectorAll('.slot')].find(s => s.getClientRects().length > 0);
+            fullTile = slot.querySelector('figure.now').dataset.id;
+            full.scrollTo(0, 0);
+          }
+          pick(cursor, key);
+          mark();
+          if (!full.hidden) fill();
+          if (!move) return;
+          const top = document.querySelector('header').offsetHeight + 8;
+          const box = row.getBoundingClientRect();
+          if (box.top < top || box.bottom > innerHeight) window.scrollBy(0, box.top - top);
+        }
+
+        // The next (1) or previous (-1) state. Past a row's last it goes back to the usual one and on to the next row;
+        // back from the usual one it goes to the row before, at its last.
+        function stepState(by) {
+          const row = currentRow();
+          if (!row) return;
+          const keys = keysOf(row);
+          const at = Math.max(0, keys.indexOf(wanted(row))) + by;
+          if (at >= 0 && at < keys.length) { goTo(row, keys[at], false); return; }
+
+          const rows = rowsOnShow();
+          const here = rows.indexOf(row);
+          if (here < 0) return;
+          const other = rows[(here + by + rows.length) % rows.length];
+          if (by > 0) pick(row.dataset.row, '');
+          goTo(other, by > 0 ? '' : keysOf(other).at(-1), other !== row);
+        }
+
+        // The next or previous state on the tab that is not as the before pictures have it.
+        function jump(by) {
+          const all = rowsOnShow().flatMap(row => keysOf(row).map(key => {
+            const position = key ? positionOf(row, key) : null;
+            return { row, key, changed: position ? position.differs || position.removed : statesOf(row).changed };
+          }));
+          const row = currentRow();
+          let from = all.findIndex(s => s.row === row && s.key === wanted(row));
+          if (from < 0) from = by > 0 ? -1 : all.length;
+
+          for (let i = 1; i <= all.length; i++) {
+            const next = all[(((from + by * i) % all.length) + all.length) % all.length];
+            if (next.changed) { goTo(next.row, next.key, true); return; }
+          }
+        }
+
+        function typing(target) {
+          return target instanceof Element && !!target.closest('input:not([type=range]), textarea, select, [contenteditable]');
+        }
+
+        document.addEventListener('pointermove', e => {
+          // Only the pointer really moving picks a row, not the page scrolling under it.
+          const at = e.screenX + ' ' + e.screenY;
+          if (at === pointerAt) return;
+          pointerAt = at;
+          const row = e.target instanceof Element ? e.target.closest('.row') : null;
+          if (!row) return;
+          cursor = row.dataset.row ?? '';
+          mark();
+        });
+
         document.addEventListener('click', e => {
           const from = e.target instanceof Element ? e.target : null;
           const tab = from?.closest('.tabs button');
@@ -1062,13 +1175,16 @@ internal static class Board
             e.preventDefault();
             step(e.key === 'ArrowLeft' ? -1 : 1);
           }
-          else if ((e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat
-            && !(e.target instanceof Element && e.target.closest('input:not([type=range]), textarea, select, [contenteditable]'))) {
+          else if (e.ctrlKey || e.altKey || e.metaKey || typing(e.target)) return;
+          else if ((e.key === 'b' || e.key === 'B') && !e.repeat) {
             state.when = state.when === 'now' ? 'before' : 'now';
             save();
             show();
             if (!document.getElementById('full').hidden) fill();
           }
+          else if (e.key === '[' || e.key === ']') { e.preventDefault(); stepState(e.key === ']' ? 1 : -1); }
+          else if (e.key === '0') { const row = currentRow(); if (row) goTo(row, '', false); }
+          else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); jump(e.shiftKey ? -1 : 1); }
         });
 
         // The tool copies the pictures, then draws again, and the live refresh brings the new before pictures in.
