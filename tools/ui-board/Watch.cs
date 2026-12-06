@@ -115,8 +115,16 @@ internal static class Watch
     /// <summary>Builds the tool into a folder of its own, then runs that copy to draw into <paramref name="folder"/>.</summary>
     private static void Draw(string repo, string folder, string why)
     {
-        lock (Pictures)
-            BuildAndDraw(repo, folder, why);
+        try
+        {
+            lock (Pictures)
+                BuildAndDraw(repo, folder, why);
+        }
+        catch (Exception ex)
+        {
+            // One failed draw must not end the loop: the board waits for the next change.
+            Console.Error.WriteLine($"[{DateTime.Now:HH:mm:ss}] The draw failed: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     private static void BuildAndDraw(string repo, string folder, string why)
@@ -292,7 +300,10 @@ internal static class Watch
 
         try
         {
-            bytes = File.ReadAllBytes(path);
+            // Opened so that a draw can still replace or delete the file while this read goes on.
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            bytes = new byte[file.Length];
+            file.ReadExactly(bytes);
         }
         catch (IOException)
         {

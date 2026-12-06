@@ -311,7 +311,22 @@ internal static class Board
     {
         var temp = path + ".tmp";
         File.WriteAllText(temp, text, new UTF8Encoding(false));
-        File.Move(temp, path, overwrite: true);
+
+        // A page that is reading the file at this moment keeps Windows from replacing it, as an access error or a
+        // sharing error. The read ends in a moment, so ask again a few times before giving up.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, path, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && attempt < 20)
+            {
+                // Uneven waits, so the tries do not keep landing at the same moment of a reader that comes round again and again.
+                Thread.Sleep(100 + attempt % 3 * 50);
+            }
+        }
     }
 
     /// <summary>The page inside <c>#board</c>: the header (tabs, colours switch, before switch, marks switch, size slider) and one page per tab. The live refresh swaps all of it.</summary>
