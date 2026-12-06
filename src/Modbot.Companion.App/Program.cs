@@ -4837,6 +4837,8 @@ internal sealed partial class CompanionHost : IOverlayListener
                 ChoosePopUpSpot = ChoosePopUpSpot,
                 SetClips = SetClips,
                 SaveClip = SaveClip,
+                StandingFor = id => _standing?.Latest(id),
+                TestClip = () => { if (_clipTest is not null) _ = CrashGuard.RunAsync("testing a clip", () => _clipTest.RunAsync(_clipTestStop.Token)); },
                 SetListening = SetListening,
                 SetTalk = SetTalk,
                 SetTalkRecording = SetTalkRecording,
