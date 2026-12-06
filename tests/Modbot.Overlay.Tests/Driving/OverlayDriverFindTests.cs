@@ -75,16 +75,24 @@ public class OverlayDriverFindTests
             new RosterMember("usr_Mira", "Mira", RosterStanding.Member, 0, []),
         ]);
 
-    private static async Task<(OverlayDriver Driver, RecordingPresenter Presenter, Reads Reads)> Build()
+    private static async Task<(OverlayDriver Driver, RecordingPresenter Presenter, Reads Reads, FakeClock Clock)> Build()
     {
         var presenter = new RecordingPresenter();
         var reads = new Reads();
-        var driver = new OverlayDriver(presenter, reads, new FakeClock());
+        var clock = new FakeClock();
+        var driver = new OverlayDriver(presenter, reads, clock);
         driver.Add(new ServerPairing("cats", new Uri("https://cats.example"), "token", Group), "Cat Lounge");
         driver.EnteredInstance(Location());
         reads.Contexts.Enqueue(new ReadResult<InstanceContext>(ReadOutcome.Fetched, Roster()));
         await driver.TickAsync(TestContext.Current.CancellationToken);
-        return (driver, presenter, reads);
+        return (driver, presenter, reads, clock);
+    }
+
+    /// <summary>Waits out the typing pause and takes the turn that asks the server.</summary>
+    private static async Task Ask(OverlayDriver driver, FakeClock clock)
+    {
+        clock.Advance(OverlayDriver.FindPause);
+        await driver.TickAsync(TestContext.Current.CancellationToken);
     }
 
     private static string[] Ids(OverlayDriver driver) => [.. driver.FoundPeople.Select(p => p.SubjectId)];
@@ -92,7 +100,7 @@ public class OverlayDriverFindTests
     [Fact]
     public async Task APieceOfANameGivesThePeopleSeenTonightAtOnceWhileTheServerIsStillAsked()
     {
-        var (driver, _, reads) = await Build();
+        var (driver, _, reads, clock) = await Build();
 
         driver.SetFind("ri");
 
@@ -100,15 +108,20 @@ public class OverlayDriverFindTests
         Assert.Equal("ri", driver.FindText);
         Assert.Equal(["usr_Rin"], Ids(driver));
         Assert.False(driver.FindDone);
+        Assert.Empty(reads.Finds);
+
+        await Ask(driver, clock);
+
         Assert.Equal(["ri"], reads.Finds.Select(f => f.Term));
     }
 
     [Fact]
     public async Task TheServersRecordsComeAfterThePeopleSeenTonightAndNobodyIsListedTwice()
     {
-        var (driver, _, reads) = await Build();
+        var (driver, _, reads, clock) = await Build();
 
         driver.SetFind("ri");
+        await Ask(driver, clock);
         reads.Answer(0, new FoundPerson("usr_Rina", "Rina"), new FoundPerson("usr_Rin", "Rin"));
 
         Assert.Equal(["usr_Rin", "usr_Rina"], Ids(driver));
@@ -118,9 +131,10 @@ public class OverlayDriverFindTests
     [Fact]
     public async Task AnUnreachableServerLeavesThePeopleSeenTonightAndFinishesTheSearch()
     {
-        var (driver, _, reads) = await Build();
+        var (driver, _, reads, clock) = await Build();
 
         driver.SetFind("ri");
+        await Ask(driver, clock);
         reads.Finds[0].Answer.SetResult(new ReadResult<FindResults>(ReadOutcome.Unreachable));
 
         Assert.Equal(["usr_Rin"], Ids(driver));
@@ -130,10 +144,12 @@ public class OverlayDriverFindTests
     [Fact]
     public async Task AnAnswerToAnEarlierSearchIsDropped()
     {
-        var (driver, _, reads) = await Build();
+        var (driver, _, reads, clock) = await Build();
 
         driver.SetFind("ri");
+        await Ask(driver, clock);
         driver.SetFind("ka");
+        await Ask(driver, clock);
         reads.Answer(0, new FoundPerson("usr_Rina", "Rina"));
 
         Assert.Equal(["usr_Kai"], Ids(driver));
@@ -148,9 +164,10 @@ public class OverlayDriverFindTests
     [Fact]
     public async Task ABlankBoxClearsWhatWasFoundAndDropsALateAnswer()
     {
-        var (driver, _, reads) = await Build();
+        var (driver, _, reads, clock) = await Build();
 
         driver.SetFind("ri");
+        await Ask(driver, clock);
         driver.SetFind("   ");
 
         Assert.Empty(driver.FoundPeople);
@@ -166,9 +183,10 @@ public class OverlayDriverFindTests
     [Fact]
     public async Task SomebodyTheDebugPageMadeUpIsNeverListedFromTheServer()
     {
-        var (driver, _, reads) = await Build();
+        var (driver, _, reads, clock) = await Build();
 
         driver.SetFind("ri");
+        await Ask(driver, clock);
         reads.Answer(0, new FoundPerson(TestPeople.Prefix + "rina", "Rina"), new FoundPerson("usr_Rina", "Rina"));
 
         Assert.Equal(["usr_Rin", "usr_Rina"], Ids(driver));
@@ -177,9 +195,10 @@ public class OverlayDriverFindTests
     [Fact]
     public async Task ATapOnAMatchOpensTheUsualCardWithTheFoundName()
     {
-        var (driver, presenter, reads) = await Build();
+        var (driver, presenter, reads, clock) = await Build();
 
         driver.SetFind("quill");
+        await Ask(driver, clock);
         reads.Answer(0, new FoundPerson("usr_Zed", "Zed Quill"));
 
         await driver.OpenPersonAsync("usr_Zed");
@@ -193,9 +212,10 @@ public class OverlayDriverFindTests
     [Fact]
     public async Task TheScreenCarriesTheBoxAndWhatItFound()
     {
-        var (driver, presenter, reads) = await Build();
+        var (driver, presenter, reads, clock) = await Build();
 
         driver.SetFind("ri");
+        await Ask(driver, clock);
         reads.Answer(0);
         await driver.TickAsync(TestContext.Current.CancellationToken);
 
@@ -209,7 +229,7 @@ public class OverlayDriverFindTests
     [Fact]
     public async Task TheFindButtonOpensTheBoxAndShutsItWithWhatItFound()
     {
-        var (driver, _, _) = await Build();
+        var (driver, _, _, clock) = await Build();
 
         Assert.False(driver.FindOpen);
 
@@ -227,9 +247,10 @@ public class OverlayDriverFindTests
     [Fact]
     public async Task TheCrossEmptiesTheBoxAndLeavesItOpen()
     {
-        var (driver, _, reads) = await Build();
+        var (driver, _, reads, clock) = await Build();
 
         driver.SetFind("ri");
+        await Ask(driver, clock);
         driver.Tap(new OverlayTarget.FindClear());
 
         Assert.True(driver.FindOpen);
@@ -243,7 +264,7 @@ public class OverlayDriverFindTests
     [Fact]
     public async Task AnotherInstanceStartsWithTheBoxShut()
     {
-        var (driver, _, _) = await Build();
+        var (driver, _, _, clock) = await Build();
 
         driver.SetFind("ri");
         driver.EnteredInstance(Location("40022"));
@@ -252,5 +273,78 @@ public class OverlayDriverFindTests
         Assert.Equal("", driver.FindText);
         Assert.Empty(driver.FoundPeople);
         Assert.False(driver.FindDone);
+    }
+
+    [Fact]
+    public async Task NineLettersTypedQuicklyAreOneSearchForTheLastText()
+    {
+        var (driver, _, reads, clock) = await Build();
+        var turn = TestContext.Current.CancellationToken;
+
+        foreach (var typed in new[] { "k", "ka", "kai", "kait", "kaito", "kaitok", "kaitoku", "kaitokun", "kaitokuns" })
+        {
+            driver.SetFind(typed);
+            clock.Advance(TimeSpan.FromMilliseconds(100));
+            await driver.TickAsync(turn);
+        }
+
+        Assert.Empty(reads.Finds);
+
+        await Ask(driver, clock);
+
+        Assert.Equal(["kaitokuns"], reads.Finds.Select(f => f.Term));
+    }
+
+    [Fact]
+    public async Task ATurnBeforeThePauseIsUpAsksNothing()
+    {
+        var (driver, _, reads, clock) = await Build();
+
+        driver.SetFind("ri");
+        clock.Advance(OverlayDriver.FindPause - TimeSpan.FromMilliseconds(1));
+        await driver.TickAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(reads.Finds);
+    }
+
+    [Fact]
+    public async Task AChangeAfterThePauseIsASecondSearch()
+    {
+        var (driver, _, reads, clock) = await Build();
+
+        driver.SetFind("ri");
+        await Ask(driver, clock);
+        driver.SetFind("rin");
+        await Ask(driver, clock);
+
+        Assert.Equal(["ri", "rin"], reads.Finds.Select(f => f.Term));
+    }
+
+    [Fact]
+    public async Task ClearingTheBoxWhileASearchWaitsCancelsIt()
+    {
+        var (driver, _, reads, clock) = await Build();
+
+        driver.SetFind("ri");
+        driver.SetFind("");
+        await Ask(driver, clock);
+
+        Assert.Empty(reads.Finds);
+
+        driver.SetFind("ri");
+        driver.Tap(new OverlayTarget.FindClear());
+        await Ask(driver, clock);
+
+        Assert.Empty(reads.Finds);
+    }
+
+    [Fact]
+    public async Task ThePeopleSeenTonightShowAtOnceWithoutWaitingForThePause()
+    {
+        var (driver, _, _, _) = await Build();
+
+        driver.SetFind("ri");
+
+        Assert.Equal(["usr_Rin"], Ids(driver));
     }
 }

@@ -203,6 +203,14 @@ public sealed class OverlayDriver : IDisposable
     private bool _findDone;
     private int _findVersion;
 
+    // The search the server has yet to be asked, and when. Each change to the box moves the time
+    // on, so a name typed letter by letter is asked once, after the typing stops.
+    private string? _findAskTerm;
+    private DateTimeOffset _findAskAt;
+
+    /// <summary>How long the Find box waits after the last change before it asks the server.</summary>
+    public static readonly TimeSpan FindPause = TimeSpan.FromMilliseconds(300);
+
     private HashSet<string> _headsUpsTold => _state.HeadsUpsTold;
 
     /// <summary>Reads VRChat's timestamps, which carry no zone, as instants on this PC's clock.</summary>
@@ -767,6 +775,7 @@ public sealed class OverlayDriver : IDisposable
         var term = typed.Trim();
         _findText = typed;
         _findVersion++;
+        _findAskTerm = null;
 
         if (term.Length == 0)
         {
@@ -780,13 +789,37 @@ public sealed class OverlayDriver : IDisposable
         _findMatches = Matched(term, []);
         _findDone = server is null;
 
+        // The server is asked on the next turn after the pause, not now: the desktop box sends
+        // every key, and nine letters are one search, not nine.
         if (server is not null)
-            _ = FindAsync(server, term, _findVersion);
+        {
+            _findAskTerm = term;
+            _findAskAt = _clock.UtcNow + FindPause;
+        }
+    }
+
+    /// <summary>Asks the server for the search that has waited out the pause, if one has.</summary>
+    private void AskFindIfDue()
+    {
+        if (_findAskTerm is not { } term || _clock.UtcNow < _findAskAt)
+            return;
+
+        _findAskTerm = null;
+        var server = Current() ?? (NotSynced ? SyncServer() : null);
+
+        if (server is null)
+        {
+            _findDone = true;
+            return;
+        }
+
+        _ = FindAsync(server, term, _findVersion);
     }
 
     private void ClearFind(bool closeBox)
     {
         _findVersion++;
+        _findAskTerm = null;
         _findText = "";
         _findMatches = [];
         _findDone = false;
@@ -1430,6 +1463,8 @@ public sealed class OverlayDriver : IDisposable
     /// </summary>
     public async Task<OverlayTick> TickAsync(CancellationToken cancellationToken = default)
     {
+        AskFindIfDue();
+
         var server = Current();
 
         if (server is null)
