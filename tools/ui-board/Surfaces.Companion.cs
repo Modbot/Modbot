@@ -693,9 +693,8 @@ internal static partial class Surfaces
 
         // The Debug page, at the size of its whole-page picture. Pinning any of the four sample screens only turns the Live button
         // primary, so they would draw the same: one position stands for all four.
-        OnPage("companion-debug/pin/pinned", "Debug",
-            s => s with { DebugPage = true, Overlay = s.OverlayOrNone with { PinnedSample = OverlaySamples.Name(OverlaySample.Idle) } },
-            height: DebugPageHeight);
+        OnWholePage("companion-debug/pin/pinned", "Debug", DebugPageHeight,
+            s => s with { DebugPage = true, Overlay = s.OverlayOrNone with { PinnedSample = OverlaySamples.Name(OverlaySample.Idle) } });
 
         // The palette's "On this page" group on each page that has more than Restart there, and the sheet where it lists more than
         // the base's keys (the Audit Log's own keys; the Debug page's go-to key). Settings, Log and Credits have only Restart, so
