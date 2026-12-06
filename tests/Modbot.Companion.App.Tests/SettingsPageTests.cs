@@ -1494,9 +1494,22 @@ public sealed class SettingsPageTests
         return input as Button ?? input.GetLogicalDescendants().OfType<Button>().First();
     }
 
+    /// <summary>
+    /// Presses a shortcut button with the mouse, as a moderator does. The press is what gives the
+    /// button keyboard focus, which every test window shares: without it the keys that follow go to
+    /// whatever an earlier test left focused in its own window.
+    /// </summary>
     private static void PressShortcutButton(Harness harness, string label)
     {
-        ShortcutButton(harness, label).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var button = ShortcutButton(harness, label);
+        button.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        harness.Window.UpdateLayout();
+
+        var at = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), harness.Window);
+        Assert.NotNull(at);
+        harness.Window.MouseDown(at.Value, MouseButton.Left);
+        harness.Window.MouseUp(at.Value, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
     }
 

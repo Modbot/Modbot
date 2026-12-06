@@ -222,8 +222,8 @@ public sealed class PaletteSettingsTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            // Short enough that the page has to scroll to reach the Clips card.
-            var window = Open(height: 700);
+            // As short as the window goes, so the page has to scroll to reach the Minutes slider.
+            var window = Open(height: 480);
 
             Pick(window, "minutes");
             window.UpdateLayout();
