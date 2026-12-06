@@ -3326,13 +3326,15 @@ export type SyncHealth = {
   cloudReport?: CloudReportHealth | null
   /** Null until the group-info poll has read the account's permissions. */
   vrChatGroupPermissions?: VRChatGroupPermissionsHealth | null
-  /** The join gate's captcha check, while it is failing. */
+  /** The join gate's captcha, while it is not set up or its check is failing. */
   captcha?: CaptchaHealth | null
   now: string
 }
 
 export type CaptchaHealth = {
-  failedAt: string
+  notSetUp: boolean
+  /** When the check last failed; null while it is not set up. */
+  failedAt: string | null
 }
 
 export type LogHealth = {

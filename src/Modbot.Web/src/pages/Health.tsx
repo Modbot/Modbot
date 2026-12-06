@@ -1127,13 +1127,18 @@ function AiCalls({ calls }: { calls: AiCallsHealth }) {
   )
 }
 
-/** The join gate's captcha check. Shown only while it is failing. */
+/** The join gate's captcha. Shown only while it is not set up, or its check is failing. */
 function JoinGateCaptcha({ captcha, now }: { captcha: CaptchaHealth; now: string }) {
   return (
-    <Part title="Join gate" state={<State tone="bad">captcha check failing</State>}>
-      <p className="max-w-3xl text-destructive">
-        Last failed <Ago iso={captcha.failedAt} now={now} />
-      </p>
+    <Part
+      title="Join gate"
+      state={<State tone="bad">{captcha.notSetUp ? 'captcha not set up' : 'captcha check failing'}</State>}
+    >
+      {captcha.failedAt && (
+        <p className="max-w-3xl text-destructive">
+          Last failed <Ago iso={captcha.failedAt} now={now} />
+        </p>
+      )}
     </Part>
   )
 }
