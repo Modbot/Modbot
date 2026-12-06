@@ -362,7 +362,42 @@ Video is large, so three things bound it:
    the thing you just saved.
 
 Only `.mp4` files the companion wrote are ever counted or deleted. Your own videos sitting in the
-same folder are not Modbot's to touch.
+same folder are not Modbot's to touch. A clip's text file (below) goes when its clip goes.
+
+## What was said, as text
+
+After a clip is saved, the companion can write out what was said in it as a text file beside it, so
+you can read it and search for a word instead of listening. It has the clip's name and ends in
+`.txt`:
+
+```
+The Black Cat_98874_2026-09-19 18-02-29.mp4
+The Black Cat_98874_2026-09-19 18-02-29.txt
+```
+
+Each line starts with where in the clip it was said:
+
+```
+[0:12] he said he would ban everyone
+[1:25] and then he left
+```
+
+- **It uses Dictate's speech model.** It is only written if you have already used
+  [Dictate](/companion/dictate), which is what downloads the model. Clips never downloads it; with
+  no model on your PC, a clip gets no text.
+- **It is only for clips you save** with the button, from the headset or by voice. A clip the group's
+  Modbot asked for is not written out.
+- **It waits until VRChat is closed**, or Clips is off. While the last few minutes are being recorded
+  nothing is written out, so the game keeps the processor. Clips still waiting when the companion
+  closes are not written out later.
+- **Nothing leaves your PC.** The sound is turned into text on your own processor and the file is
+  written next to the clip. It is not uploaded, to Modbot Cloud or to anyone else, and it is not
+  attached to a case: search the folder, or use Windows search, and attach a clip yourself as
+  before.
+- **A clip where nothing was said gets no text file.**
+- **It is deleted with its clip** when the folder's limit makes room.
+- The text is a guess at the words, and can be wrong, most of all on quiet or overlapping voices.
+  Dictate understands English only, so this does too.
 
 ## What leaves your PC
 
