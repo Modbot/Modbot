@@ -1775,6 +1775,32 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("google_link");
 
+                    b.Property<string>("GoogleNote")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("google_note");
+
+                    b.Property<DateTimeOffset?>("GoogleNoteAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("google_note_at");
+
+                    b.Property<DateTimeOffset?>("GoogleSeenEndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("google_seen_ends_at");
+
+                    b.Property<string>("GoogleSeenRest")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("google_seen_rest");
+
+                    b.Property<DateTimeOffset?>("GoogleSeenStartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("google_seen_starts_at");
+
+                    b.Property<string>("GoogleSeenTitle")
+                        .HasColumnType("text")
+                        .HasColumnName("google_seen_title");
+
                     b.Property<string>("MissingGroupPermission")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -10141,6 +10167,14 @@ namespace Modbot.Core.Data.Migrations
                     b.Property<string>("GooglePublic")
                         .HasColumnType("text")
                         .HasColumnName("google_public");
+
+                    b.Property<DateTimeOffset?>("GoogleReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("google_read_at");
+
+                    b.Property<DateTimeOffset?>("GoogleReadFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("google_read_from");
 
                     b.Property<bool>("GoogleRemovingEvents")
                         .HasColumnType("boolean")

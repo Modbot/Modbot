@@ -305,6 +305,15 @@ public class Settings
     public DateTimeOffset? GoogleStoppedUntil { get; set; }
 
     /// <summary>
+    /// Where the next read of the calendar's changes starts: the newest change time Google gave, less
+    /// a short overlap. Null before the first read.
+    /// </summary>
+    public DateTimeOffset? GoogleReadFrom { get; set; }
+
+    /// <summary>When Google's changes were last read; they are read once a minute at most.</summary>
+    public DateTimeOffset? GoogleReadAt { get; set; }
+
+    /// <summary>
     /// Pause all posting (posts design §4.6): while on, no post goes to any site, Marketing posts and
     /// event posts alike. Posts wait, and one more than an hour late turns Failed with Post now.
     /// The calendar's own copies (its VRChat entry, the Discord event and the channel card) are not
