@@ -13,13 +13,26 @@ namespace Modbot.Companion.App;
 /// window that was already found by name, never of a list, and it is the whole of how the sound
 /// in a clip can be VRChat's rather than the machine's.
 /// </param>
+/// <param name="FrameLeft">
+/// Where the whole window as it is drawn starts across the desktop, title bar and borders
+/// included. The same as <paramref name="Left"/> when Windows would not say.
+/// </param>
+/// <param name="FrameTop">Where the whole window as it is drawn starts down the desktop.</param>
 internal readonly record struct GameWindowLook(
     nint Handle,
     GameWindow Window,
     int Left,
     int Top,
-    uint Owner = 0)
+    uint Owner = 0,
+    int FrameLeft = 0,
+    int FrameTop = 0)
 {
+    /// <summary>How far in from the left of the whole window its own picture starts.</summary>
+    public int ClientInsetX => Left - FrameLeft;
+
+    /// <summary>How far down from the top of the whole window its own picture starts.</summary>
+    public int ClientInsetY => Top - FrameTop;
+
     public int CentreX => Left + (Window.Width / 2);
 
     public int CentreY => Top + (Window.Height / 2);
@@ -50,6 +63,9 @@ internal static class VRChatWindow
     /// <summary>VRChat's own window title.</summary>
     private const string Title = "VRChat";
 
+    /// <summary>Windows' name for the box a window is really drawn in, without its invisible edges.</summary>
+    private const int ExtendedFrameBounds = 9;
+
     /// <summary>Where VRChat's window is right now. A handle of zero asks Windows for it afresh.</summary>
     public static GameWindowLook Look(nint known)
     {
@@ -73,6 +89,17 @@ internal static class VRChatWindow
         // in a clip be VRChat's own rather than everything the speakers are playing.
         _ = GetWindowThreadProcessId(handle, out var owner);
 
+        // Where the whole window is drawn, which a picture of the window itself starts from: it
+        // has the title bar and borders, and the picture of VRChat is the part inside them. When
+        // Windows would not say, the window's own picture is taken to start at the frame's edge.
+        var frameLeft = corner.X;
+        var frameTop = corner.Y;
+        if (DwmGetWindowAttribute(handle, ExtendedFrameBounds, out var frame, Marshal.SizeOf<Rect>()) == 0)
+        {
+            frameLeft = frame.Left;
+            frameTop = frame.Top;
+        }
+
         return new GameWindowLook(
             handle,
             new GameWindow(
@@ -83,7 +110,9 @@ internal static class VRChatWindow
                 Height: client.Bottom - client.Top),
             corner.X,
             corner.Y,
-            owner);
+            owner,
+            frameLeft,
+            frameTop);
     }
 
     /// <summary>
@@ -149,4 +178,7 @@ internal static class VRChatWindow
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint GetWindowThreadProcessId(nint hWnd, out uint lpdwProcessId);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(nint hWnd, int attribute, out Rect value, int size);
 }
