@@ -22,6 +22,7 @@ internal static partial class Surfaces
         AddVr(draws, states);
         AddDesktop(draws, states);
         AddCompanion(draws, states);
+        AddWindows(draws, states);
 
         foreach (var tile in Names.Tiles)
         {

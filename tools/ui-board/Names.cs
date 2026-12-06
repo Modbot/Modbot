@@ -162,6 +162,11 @@ internal static class Names
             One("companion-log", "VRChat log", States.Log),
             One("companion-debug", "Debug: whole page", States.Debug),
             One("companion-credits", "Credits", States.Credits),
+
+            // The small windows outside the main one. Windows draws the tray menu and the message boxes itself, so these two are stand-ins.
+            One("companion-tray-notice", "Pop-ups and tray: tray notice"),
+            One("companion-tray-menu", "Pop-ups and tray: tray menu (stand-in)", States.TrayMenu),
+            One("companion-message-box", "Pop-ups and tray: Windows message box (stand-in)", States.MessageBox),
         ]),
     ];
 

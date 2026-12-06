@@ -45,7 +45,7 @@ One tab per area, across the top:
 | Button panel | The Hide and Show panel (headset), the desktop's show and hide button, and the Dictate button's states | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Notifications | The pop-ups | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Chat | The chat pop-up | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
-| Companion app | The main window's pages and the sidebar's section list; Alerts, Overlay, Settings and Debug as whole pages | `Surfaces.Companion.cs` |
+| Companion app | The main window's pages and the sidebar's section list; Alerts, Overlay, Settings and Debug as whole pages; then "Pop-ups and tray": the tray notice, the tray menu with its tooltip, and the Windows message boxes | `Surfaces.Companion.cs`, `Surfaces.Windows.cs` |
 
 The desktop tiles are the real windows (`DesktopOverlayWindow` and the others), shown offscreen and
 photographed, so their own top strip and frame are there. The companion tiles are the real
@@ -167,6 +167,20 @@ Audit Log, Alerts, Overlay and Debug) holds what a page opens over itself:
 | Overlay | None, Search "this page" (Bring to me; also with the headset not attached, which adds Look for SteamVR now) |
 | Debug | None, Search "this page" (Show overlay window), Keyboard shortcuts (adds the Debug go-to key) |
 
+The last rows of the Companion app tab, "Pop-ups and tray", are the small windows outside the main one:
+
+| Row | Switch: positions (the first is the usual one) |
+|---|---|
+| Pop-ups and tray: tray notice | none: the real `TrayNoticeWindow`, with its line ("Modbot is minimised to the tray") |
+| Pop-ups and tray: tray menu (stand-in) | Tooltip: usual ("Modbot: reporting presence for your groups"), test copy ("Modbot (Test copy): ...") |
+| Pop-ups and tray: Windows message box (stand-in) | Message box: a problem and it is still running (`CrashGuard`'s box), a problem and it has to close, will not start (the box `RefusedStart` shows for a test copy pointed at the real data folder) |
+
+Windows draws the tray menu, its tooltip and the message boxes itself, so the board cannot photograph them. Each is a **stand-in
+card** with the strip "Stand-in: Windows draws this, not Modbot" above it: the app's own words (the menu items and tooltips from
+`InstallTray`, the box text and caption from `CrashGuard.BoxWords` and `DataFolder.Choose`) in a plain card that only looks
+roughly like Windows'. Check the words and their order there, never the look. The tray notice is the app's own window and is drawn
+for real, apart from where it sits (the corner of the screen). The made-up error and log folder in the message boxes are samples.
+
 The Search palette and the shortcuts sheet are a layer inside the main window (`MainWindow.Keyboard.cs`), not windows: they are
 drawn after the keys that open them (`OpenPalette`, `OpenSheet`), and the palette is drawn only if its search box has the cursor.
 The Feedback draft is a window of its own, drawn over the page, put in the middle of it (the offscreen screen is larger than the
@@ -217,7 +231,8 @@ an id is used twice or has characters other than a to z, 0 to 9 and `-`.
 - A state picture is drawn after the tile's own pictures, so it comes up a few seconds later than the usual ones.
 - A draw removes the pictures and layout files in its folder that no tile or state names any more, but only in a folder
   that already holds its `manifest.json`.
-- The companion's pop-ups, tray menu and command palette are not on the board.
+- The folder picker (the Choose folder button on the VRChat log page) is Windows' own and carries no text of ours, so it is not drawn.
+- The tray menu's tooltip, the tray menu and the message boxes are stand-in cards, not Windows' own look (see above). The tray notice's static `Show` (which times it out and moves it to the corner of the screen) is not drawn.
 - The headset's size on the page is a choice (1000 pixels per metre); only the sizes relative to each other are true.
 - The Alerts, Overlay, Settings and Debug windows have a fixed height (1830, 1620, 1480 and 660 pixels), so a page that grows past it is cut off, and so are its card marks.
 - Card marks cover cards with a heading. A change elsewhere on a page (the sidebar, a section heading) shows only as the caption's **Changed**.

@@ -605,6 +605,21 @@ internal static class States
         ]),
     ];
 
+    public static Switch[] TrayMenu { get; } =
+    [
+        new("tooltip", "Tooltip", "Tray menu", [new("usual", "Usual"), new("test", "Test copy")]),
+    ];
+
+    public static Switch[] MessageBox { get; } =
+    [
+        new("box", "Message box", "Message box",
+        [
+            new("problem", "A problem, still running"),
+            new("fatal", "A problem, has to close"),
+            new("refused", "Will not start"),
+        ]),
+    ];
+
     /// <summary>Every position of every tile of <paramref name="tab"/>, the first ones too, row by row.</summary>
     public static IEnumerable<TileState> Of(Tab tab)
         => from row in tab.Rows
