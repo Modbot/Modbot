@@ -195,6 +195,14 @@ public sealed class OverlayDriver : IDisposable
     // The heads-up being written, if one is.
     private HeadsUpDraft? _draft;
 
+    // The Find box: whether it is open, what is typed in it, the people it found, whether the
+    // server has answered, and a count that makes an answer to an earlier search go unheard.
+    private bool _findOpen;
+    private string _findText = "";
+    private IReadOnlyList<FoundPerson> _findMatches = [];
+    private bool _findDone;
+    private int _findVersion;
+
     private HashSet<string> _headsUpsTold => _state.HeadsUpsTold;
 
     /// <summary>Reads VRChat's timestamps, which carry no zone, as instants on this PC's clock.</summary>
@@ -561,6 +569,7 @@ public sealed class OverlayDriver : IDisposable
         _rosterFilters = ListFilters.None;
         _eventFilters = ListFilters.None;
         _draft = null;
+        ClearFind(closeBox: true);
 
         // Pop-ups about another live instance still stand.
         if (!othersLive)
@@ -735,6 +744,101 @@ public sealed class OverlayDriver : IDisposable
         Change(list, filters => filters with { Name = clean });
     }
 
+    /// <summary>Whether the Find box is open.</summary>
+    public bool FindOpen => _findOpen;
+
+    /// <summary>What is typed in the Find box.</summary>
+    public string FindText => _findText;
+
+    /// <summary>The people the Find box found, best first, at most five.</summary>
+    public IReadOnlyList<FoundPerson> FoundPeople => _findMatches;
+
+    /// <summary>False while the server's answer to the last search is still on its way.</summary>
+    public bool FindDone => _findDone;
+
+    /// <summary>
+    /// What the Find box is searched for, as typed on SteamVR's keyboard or the desktop window, or
+    /// spoken. The people seen here tonight are matched at once; the server's records are asked
+    /// for the rest, and an answer to an earlier search is dropped. Blank clears the box.
+    /// </summary>
+    public void SetFind(string? text)
+    {
+        var typed = text ?? "";
+        var term = typed.Trim();
+        _findText = typed;
+        _findVersion++;
+
+        if (term.Length == 0)
+        {
+            _findMatches = [];
+            _findDone = false;
+            return;
+        }
+
+        _findOpen = true;
+        var server = Current() ?? (NotSynced ? SyncServer() : null);
+        _findMatches = Matched(term, []);
+        _findDone = server is null;
+
+        if (server is not null)
+            _ = FindAsync(server, term, _findVersion);
+    }
+
+    private void ClearFind(bool closeBox)
+    {
+        _findVersion++;
+        _findText = "";
+        _findMatches = [];
+        _findDone = false;
+
+        if (closeBox)
+            _findOpen = false;
+    }
+
+    private IReadOnlyList<FoundPerson> Matched(string term, IEnumerable<FoundPerson> fromServer)
+        => FindMatches.Combine(term, SeenTonight(), fromServer);
+
+    /// <summary>Everybody this client knows from the instance it is in, as the Find box lists them.</summary>
+    private IEnumerable<FoundPerson> SeenTonight()
+    {
+        var seen = new List<FoundPerson>();
+
+        if (RosterHere() is { } context)
+            seen.AddRange(context.Members.Select(m => new FoundPerson(m.SubjectId, m.DisplayName)));
+
+        seen.AddRange(_leavers.Current().Select(l => new FoundPerson(l.Member.SubjectId, l.Member.DisplayName)));
+
+        foreach (var person in (NotSynced ? _localEvents : _events).Select(e => e.Person))
+        {
+            if (person is not null)
+                seen.Add(new FoundPerson(person.SubjectId, person.DisplayName));
+        }
+
+        seen.AddRange(LocalMembers().Select(m => new FoundPerson(m.SubjectId, m.DisplayName)));
+        return seen;
+    }
+
+    private async Task FindAsync(Server server, string term, int version)
+    {
+        IReadOnlyList<FoundPerson> fromServer = [];
+
+        try
+        {
+            var read = await _reads.FindPeopleAsync(server.Pairing, term, FindMatches.Limit, CancellationToken.None);
+            if (read.Outcome == ReadOutcome.Fetched && read.Value is { } found)
+                fromServer = [.. found.People.Where(p => !TestPeople.IsTest(p.SubjectId))];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException)
+        {
+        }
+
+        if (version != _findVersion)
+            return;
+
+        _findMatches = Matched(term, fromServer);
+        _findDone = true;
+    }
+
     private void Change(OverlayPage list, Func<ListFilters, ListFilters> change)
     {
         if (list is OverlayPage.Events)
@@ -871,6 +975,15 @@ public sealed class OverlayDriver : IDisposable
                 // A filter's choices and a heads-up being written share the space under the tabs.
                 _draft = _draft is { Sending: true } ? _draft : null;
                 Filter(target);
+                break;
+            case OverlayTarget.FindToggle:
+                if (_findOpen)
+                    ClearFind(closeBox: true);
+                else
+                    _findOpen = true;
+                break;
+            case OverlayTarget.FindClear:
+                ClearFind(closeBox: false);
                 break;
             case OverlayTarget.AddHeadsUp add:
                 StartHeadsUp(add.SubjectId);
@@ -1187,7 +1300,7 @@ public sealed class OverlayDriver : IDisposable
                 : LocalMembers().FirstOrDefault(m => m.SubjectId == subjectId))
             ?? _leavers.Find(subjectId);
         _person = known is null
-            ? new UserSummary(subjectId, null, RosterStanding.Ordinary, 0, null, [], [])
+            ? new UserSummary(subjectId, _findMatches.FirstOrDefault(m => m.SubjectId == subjectId)?.DisplayName, RosterStanding.Ordinary, 0, null, [], [])
             : new UserSummary(known.SubjectId, known.DisplayName, known.Standing, known.PriorActions, null, known.Flags, [], Invitation: known.Invitation, CompanionRunning: known.CompanionRunning);
 
         // Somebody the Debug page made up exists only on this PC: their card is what the Events
