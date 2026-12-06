@@ -189,7 +189,12 @@ public sealed class CalendarDiscordPublisher
         foreach (var row in takenDown)
             _removed[(row.EventId, row.Place)] = row;
 
-        var worldIds = events.Where(e => e.WorldId != null).Select(e => e.WorldId!).Distinct().ToList();
+        // The series' worlds, and the worlds dates name for themselves.
+        var worldIds = events
+            .SelectMany(e => e.DateChanges.Select(c => c.OwnValues?.WorldId?.Value).Append(e.WorldId))
+            .OfType<string>()
+            .Distinct()
+            .ToList();
         var worlds = await _db.VRChatWorlds.AsNoTracking()
             .Where(w => worldIds.Contains(w.WorldId))
             .ToDictionaryAsync(w => w.WorldId, StringComparer.Ordinal, ct).ConfigureAwait(false);
@@ -208,7 +213,10 @@ public sealed class CalendarDiscordPublisher
 
         // Which dates have pinged their role already: every date, not only the latest, so a post
         // turned off and on, or an event moved to another date and back, does not ping one twice.
-        var withRole = events.Where(e => e.MentionRoleId != null).Select(e => e.Id).ToList();
+        var withRole = events
+            .Where(e => e.MentionRoleId != null || e.DateChanges.Any(c => c.OwnValues?.MentionRoleId?.Value != null))
+            .Select(e => e.Id)
+            .ToList();
 
         if (withRole.Count > 0)
         {
@@ -308,6 +316,9 @@ public sealed class CalendarDiscordPublisher
         // Discord event and has it updated, rather than ended and made again (calendar design §2.2).
         var occurrence = CalendarRepeat.Current(e);
 
+        // What the date says for itself (its own world, picture and the like); the series' own otherwise.
+        var date = CalendarDateValues.OnDate(e, occurrence);
+
         // The occurrence moved on -- or the date was cancelled on its own, which moves it on too --
         // or the event is not wanted in Discord any more: end the one there is.
         if (place?.ExternalId is { } existing && (!wants || place.OccurrenceStartsAt != occurrence.PlannedStartsAt))
@@ -349,7 +360,7 @@ public sealed class CalendarDiscordPublisher
         var open = e.State == CalendarEventStates.Open;
         var title = CalendarRepeat.TitleOf(e, occurrence, CalendarSite.Discord);
         var description = CalendarRepeat.DescriptionOf(e, occurrence, CalendarSite.Discord);
-        var world = pass.WorldOf(e);
+        var world = pass.WorldOf(date);
 
         // Modbot's short address only leads somewhere while there is a join link behind it: an
         // instance Modbot opened for this occurrence that has not closed. Until 2026-10-01 it was
@@ -362,7 +373,7 @@ public sealed class CalendarDiscordPublisher
         object?[] sent =
         [
             "discordEvent", title, description, occurrence.StartsAt, occurrence.EndsAt,
-            location, joinLink, open, e.ImageUrl, world?.Name, world?.ImageUrl, e.WorldId,
+            location, joinLink, open, date.ImageUrl, world?.Name, world?.ImageUrl, date.WorldId,
         ];
 
         // Added only with a cropped picture or categories, so an event without them keeps the
@@ -370,7 +381,7 @@ public sealed class CalendarDiscordPublisher
         var fingerprint = CalendarFingerprint.Of(
         [
             .. sent,
-            .. e.CoverPictureId is { } coverId ? new object?[] { coverId } : [],
+            .. date.CoverPictureId is { } coverId ? new object?[] { coverId } : [],
             .. CalendarCard.CategoryLine(e) is { } categoryLine ? new object?[] { categoryLine } : [],
         ]);
 
@@ -396,7 +407,7 @@ public sealed class CalendarDiscordPublisher
 
         // The picture cropped in the form for Discord goes in place of the link (§15.4), read only
         // now that something is to be sent.
-        if (await CoverAsync(e, pass.Ct).ConfigureAwait(false) is { } cover)
+        if (await CoverAsync(date, pass.Ct).ConfigureAwait(false) is { } cover)
             details = details with { CoverImageUrl = null, CoverBytes = cover.Bytes };
 
         var guildId = pass.GuildId!;
@@ -461,8 +472,9 @@ public sealed class CalendarDiscordPublisher
         var link = open ? joinLink : null;
         var startsAt = occurrence.StartsAt > now ? occurrence.StartsAt : now + LateStartAhead;
 
+        // The date's own picture, when it has one; the caller's world is the date's too.
         return CalendarCard.EventDetails(
-            calendarEvent,
+            CalendarDateValues.OnDate(calendarEvent, occurrence),
             world,
             startsAt,
             occurrence.EndsAt,
@@ -614,13 +626,16 @@ public sealed class CalendarDiscordPublisher
 
     private async Task SyncPostAsync(Pass pass, CalendarEvent e, CalendarEventPlace? place, string? joinLink)
     {
-        var channelId = e.ChannelId?.Trim();
         var removedInModbot = e.State == CalendarEventStates.Cancelled || e.DeletedAt is not null;
         var current = CalendarRepeat.Current(e);
 
+        // What the date says for itself (its own channel, role, world and picture); the series' otherwise.
+        var onDate = CalendarDateValues.OnDate(e, current);
+        var channelId = onDate.ChannelId?.Trim();
+
         // The role above the card, kept on every edit so the post goes on showing it. Only the
         // date's first post pings it (§3.3.1); an edit never does.
-        var mention = RoleMention(e, pass.GuildId);
+        var mention = RoleMention(onDate, pass.GuildId);
 
         if (place?.ExternalId is { } messageId && place.ChannelId is { } postedIn)
         {
@@ -654,9 +669,10 @@ public sealed class CalendarDiscordPublisher
                 // The last word carries its picture again rather than trusting the message to still
                 // have it: a deleted event's cropped picture is gone by now (§15.4), and the card
                 // falls back to a picture the message never carried.
-                var closingWorld = pass.WorldOf(e);
-                var closing = await PostPictureAsync(e, closingWorld, pass).ConfigureAwait(false);
-                var closingFiles = await FilesAsync(e, closing, pass.Ct).ConfigureAwait(false);
+                var closingDate = CalendarDateValues.OnDate(e, occurrence);
+                var closingWorld = pass.WorldOf(closingDate);
+                var closing = await PostPictureAsync(closingDate, closingWorld, pass).ConfigureAwait(false);
+                var closingFiles = await FilesAsync(closingDate, closing, pass.Ct).ConfigureAwait(false);
 
                 // A cropped picture deleted between the two reads: the last word goes without one.
                 var card = CalendarCard.For(
@@ -724,10 +740,10 @@ public sealed class CalendarDiscordPublisher
 
         place ??= AddPlace(e, CalendarPlaces.ChannelPost);
 
-        var world = pass.WorldOf(e);
+        var world = pass.WorldOf(onDate);
         var first = place.ExternalId is null;
 
-        var picture = await PostPictureAsync(e, world, pass).ConfigureAwait(false);
+        var picture = await PostPictureAsync(onDate, world, pass).ConfigureAwait(false);
         var (embed, links) = Post(e, world, joinLink, pass.Style, picture.Image);
 
         object?[] said =
@@ -760,7 +776,7 @@ public sealed class CalendarDiscordPublisher
 
         // A cropped picture deleted since its name was read: its event no longer points at it, and
         // the next pass draws the card without it.
-        if (await FilesAsync(e, picture, pass.Ct).ConfigureAwait(false) is not { } files)
+        if (await FilesAsync(onDate, picture, pass.Ct).ConfigureAwait(false) is not { } files)
             return;
 
         DiscordPostOutcome outcome;
@@ -774,7 +790,7 @@ public sealed class CalendarDiscordPublisher
 
             outcome = ping
                 ? await pass
-                    .Call(g => g.PostMentioningRoleAsync(channelId!, e.MentionRoleId!.Trim(), [embed], links, files, actions, pass.Ct))
+                    .Call(g => g.PostMentioningRoleAsync(channelId!, onDate.MentionRoleId!.Trim(), [embed], links, files, actions, pass.Ct))
                     .ConfigureAwait(false)
                 : await pass
                     .Call(g => g.PostAsync(channelId!, mention, [embed], links, files, actions, pass.Ct))

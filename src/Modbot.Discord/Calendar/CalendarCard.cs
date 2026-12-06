@@ -61,6 +61,9 @@ public static class CalendarCard
 
         style ??= CardStyle.None;
 
+        // The date's own world, access, region and colour, when it has them; the series' otherwise.
+        var date = CalendarDateValues.OnDate(calendarEvent, occurrence);
+
         var fields = new List<DiscordEmbedField>
         {
             new("When", $"{Stamp(occurrence.StartsAt, "F")} ({Stamp(occurrence.StartsAt, "R")})", Inline: false),
@@ -70,13 +73,13 @@ public static class CalendarCard
         // The world's name, opening the world's page on vrchat.com. This card is for members, who
         // cannot sign in to Modbot, so the link other cards use -- the world in Modbot -- led them
         // to a sign-in page (changed 2026-10-01, calendar design §3.3). The id stays out of the card.
-        if (calendarEvent.WorldId is { Length: > 0 } worldId)
+        if (date.WorldId is { Length: > 0 } worldId)
             fields.Add(new DiscordEmbedField("World", CardLink.WorldOnVRChat(world?.Name, worldId), Inline: true));
-        else if (WorldName(calendarEvent, world) is { } place)
+        else if (WorldName(date, world) is { } place)
             fields.Add(new DiscordEmbedField("World", CardText.EscapeName(place), Inline: true));
 
-        fields.Add(new DiscordEmbedField("Who can join", Access(calendarEvent.AccessType), Inline: true));
-        fields.Add(new DiscordEmbedField("Region", calendarEvent.Region.ToUpperInvariant(), Inline: true));
+        fields.Add(new DiscordEmbedField("Who can join", Access(date.AccessType), Inline: true));
+        fields.Add(new DiscordEmbedField("Region", date.Region.ToUpperInvariant(), Inline: true));
 
         if (CategoryNames(calendarEvent) is { } categories)
             fields.Add(new DiscordEmbedField(calendarEvent.Categories.Count == 1 ? "Category" : "Categories", categories, Inline: false));
@@ -94,7 +97,7 @@ public static class CalendarCard
                 CalendarCardState.Open => Green,
                 CalendarCardState.Finished => Dark,
                 CalendarCardState.Cancelled => Red,
-                _ => ScheduledColour(calendarEvent),
+                _ => ScheduledColour(date),
             },
             Fields: fields,
             Timestamp: occurrence.StartsAt,
