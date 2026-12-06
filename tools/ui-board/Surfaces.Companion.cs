@@ -37,8 +37,9 @@ internal static partial class Surfaces
     /// <summary>How tall the main window is made for the whole Settings tile: the page, with little left under it.</summary>
     private const double SettingsPageHeight = 1420;
 
-    /// <summary>How tall the main window is made for the Overlay page, which scrolls at the usual height.</summary>
-    private const double OverlayWindowHeight = 1490;
+    /// <summary>How tall the main window is made for the Overlay page, which scrolls at the usual height: the page, with room for the
+    /// Headset card's longest status and problem lines.</summary>
+    private const double OverlayWindowHeight = 1620;
 
     /// <summary>How tall the main window is made for the whole Debug tile: the usual height, which the page fits.</summary>
     private const double DebugPageHeight = 660;
@@ -272,8 +273,9 @@ internal static partial class Surfaces
             });
 
         // A position that is a whole page with the made-up snapshot changed, drawn at the base picture's height with its card marks.
-        void OnWholePage(string key, string page, double height, Func<CompanionAppSnapshot, CompanionAppSnapshot> change)
-            => states.Add(key, () => WholePage(key[..key.IndexOf('/')], page, height, change(MadeUpSnapshot())));
+        // With act, something is done in its window first, as OnPage does: a button pressed.
+        void OnWholePage(string key, string page, double height, Func<CompanionAppSnapshot, CompanionAppSnapshot> change, Action<MainWindow>? act = null)
+            => states.Add(key, () => WholePage(key[..key.IndexOf('/')], page, height, change(MadeUpSnapshot()), act));
 
         // The Voice card (MainWindow.cs RefreshVoiceControls). The line under Test is the app's own: ready, no output, not downloaded,
         // how far a download is, or why it failed. Every state is the voice the host reports (VoiceHost.Status).
@@ -332,6 +334,34 @@ internal static partial class Surfaces
         {
             NotifyOverlay = s.NotifyOverlayOrNone with { Settings = NotifyOverlaySettings.Default with { Placed = new OverlayPose(0.2f, -0.1f, -1f) } },
         });
+
+        // The Overlay page, which draws at OverlayWindowHeight like its base picture. Something is done in its window first, where
+        // a person would press a button.
+        void OverlayIs(string key, Func<CompanionAppSnapshot, CompanionAppSnapshot> change, Action<MainWindow>? act = null)
+            => OnWholePage($"companion-overlay/{key}", "Overlay", OverlayWindowHeight, change, act);
+
+        void HeadsetIs(string key, Func<OverlayStatus, OverlayStatus> change)
+            => OverlayIs(key, s => s with { Overlay = change(s.OverlayOrNone) });
+
+        // The Headset card's pill and the sentence under it (MainWindow.OverlayPage.cs FillHeadsetStatus). The states and sentences
+        // are the host's own (Program.cs DescribeOverlay; OpenVrSession.cs for the sentences).
+        HeadsetIs("status/off", _ => OverlayStatus.Off);
+        HeadsetIs("status/notrunning", o => o with { Attached = false, State = "SteamVR not running", Detail = "SteamVR is not running." });
+        HeadsetIs("status/notinstalled", o => o with { Attached = false, State = "SteamVR not installed", Detail = "SteamVR is not installed on this PC." });
+        HeadsetIs("status/notsetup", _ => OverlayStatus.None);
+        HeadsetIs("status/refused", o => o with { Attached = false, State = "refused", Detail = "SteamVR answered Init_InstallationNotFound." });
+        HeadsetIs("status/couldnotstart", _ => OverlayStatus.CouldNotStart("Could not start: the graphics card ran out of memory."));
+
+        // The Problem line while the panel is up: OverlayDriver.cs Health, with the group's name where it says the server.
+        HeadsetIs("problem/rejected", o => o with
+        {
+            Problem = $"{Samples.Group} rejected this device. Reporting and lookups have stopped; if you were removed from that group's staff, this is expected.",
+        });
+        HeadsetIs("problem/unreachable", o => o with { Problem = $"Cannot reach {Samples.Group}. Showing what was last known." });
+
+        // The Held in line (Program.cs DescribeOverlay: the hand the panel is carried in).
+        HeadsetIs("held/left", o => o with { Holding = "left hand" });
+        HeadsetIs("held/right", o => o with { Holding = "right hand" });
 
         // The Audit Log's rows: with none, and with a filter that lets none through (the page's own two lines).
         OnPage("companion-audit-log/rows/empty", "Audit Log", s => s with { Events = [] });
@@ -438,11 +468,19 @@ internal static partial class Surfaces
     }
 
     /// <summary>A whole page in one picture, and where its cards are in it (<see cref="PageCards"/>).</summary>
-    private static RenderTargetBitmap WholePage(string id, string page, double height, CompanionAppSnapshot? snapshot = null)
+    private static RenderTargetBitmap WholePage(string id, string page, double height, CompanionAppSnapshot? snapshot = null, Action<MainWindow>? act = null)
     {
         List<(string Name, Rect Area)> areas = [];
 
-        var picture = Drawing.OfWindowPart(MainWindowOn(page, height, snapshot), window =>
+        var shown = MainWindowOn(page, height, snapshot);
+
+        if (act is not null)
+        {
+            act(shown);
+            Settle(shown);
+        }
+
+        var picture = Drawing.OfWindowPart(shown, window =>
         {
             areas = CardAreas((MainWindow)window);
             return null;

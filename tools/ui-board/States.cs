@@ -206,6 +206,35 @@ internal static class States
         new("spots", "Where pop-ups appear", "Pop-ups", [new("lit", "A spot is lit"), new("notlit", "No spot is lit")], Card: "Pop-ups"),
     ];
 
+    public static Switch[] Overlay { get; } =
+    [
+        new("status", "Headset status", "Headset",
+        [
+            new("attached", "Attached"),
+            new("off", "Off"),
+            new("notrunning", "SteamVR not running"),
+            new("notinstalled", "SteamVR not installed"),
+            new("notsetup", "Not set up"),
+            new("refused", "Refused"),
+            new("couldnotstart", "Could not start"),
+        ],
+        Card: "Headset"),
+        new("problem", "Headset problem line", "Headset",
+        [
+            new("none", "None"),
+            new("rejected", "A server rejected this device"),
+            new("unreachable", "A server cannot be reached"),
+        ],
+        Card: "Headset"),
+        new("held", "Held in", "Headset",
+        [
+            new("none", "Not held"),
+            new("left", "Left hand"),
+            new("right", "Right hand"),
+        ],
+        Card: "Headset"),
+    ];
+
     public static Switch[] Log { get; } =
     [
         new("status", "Status sentence", "Status",
