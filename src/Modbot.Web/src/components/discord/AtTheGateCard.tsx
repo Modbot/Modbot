@@ -8,6 +8,7 @@ import { dateTime } from '@/components/charts'
 import { Avatar } from '@/components/discord/DiscordMemberParts'
 import { DiscordPersonLink } from '@/components/facts'
 import { api, ApiError, type CurrentUser, type DiscordGate, type DiscordGateRow } from '@/lib/api'
+import { captchaStanding } from '@/lib/gateCaptcha'
 import { can } from '@/lib/permissions'
 import { timeAgo } from '@/lib/serverOverview'
 
@@ -100,6 +101,15 @@ export function AtTheGateCard({ me }: { me: CurrentUser }) {
                   key={r.discordUserId}
                   picture={<Avatar url={r.avatarUrl} className="size-8" />}
                   main={<span className="truncate font-medium">{r.displayName ?? r.username}</span>}
+                  // Beside the name: the facts line is one line, and one more fact on it would push
+                  // the removal time off a phone.
+                  side={
+                    gate.needsCaptcha && (
+                      <span className="text-muted-foreground" style={{ fontSize: 'var(--text-small)' }}>
+                        Captcha: {captchaStanding(r.captchaPassed, r.captchaTries)}
+                      </span>
+                    )
+                  }
                   facts={[
                     <span key="joined">joined {timeAgo(r.joinedAt, now) ?? dateTime(r.joinedAt)}</span>,
                     steps(gate, r),
@@ -121,6 +131,7 @@ export function AtTheGateCard({ me }: { me: CurrentUser }) {
               <Th>Person</Th>
               <Th>Joined</Th>
               <Th>Steps</Th>
+              {gate.needsCaptcha && <Th>Captcha</Th>}
               <Th>{gate.mode === 'watch' ? 'Would remove' : 'Earliest removal'}</Th>
               {acts && (
                 <Th>
@@ -149,6 +160,7 @@ export function AtTheGateCard({ me }: { me: CurrentUser }) {
                 <span title={dateTime(r.joinedAt)}>{timeAgo(r.joinedAt, now) ?? dateTime(r.joinedAt)}</span>
               </Td>
               <Td>{steps(gate, r)}</Td>
+              {gate.needsCaptcha && <Td>{captchaStanding(r.captchaPassed, r.captchaTries)}</Td>}
               <Td className="font-mono">{removal(gate, r)}</Td>
               {acts && (
                 <Td>

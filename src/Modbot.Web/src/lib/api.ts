@@ -650,6 +650,9 @@ export type DiscordGateRow = {
   /** Watch only: when they would have been removed. */
   wouldRemoveAt: string | null
   problem: string | null
+  captchaPassed: boolean
+  /** How many of their captcha answers have been checked. */
+  captchaTries: number
 }
 
 /** The join gate as staff see it. */
@@ -659,6 +662,7 @@ export type DiscordGate = {
   pauseInvites: boolean
   needsLink: boolean
   needsEighteenPlus: boolean
+  needsCaptcha: boolean
   removeAfterMinutes: number | null
   waiting: DiscordGateRow[]
 }
