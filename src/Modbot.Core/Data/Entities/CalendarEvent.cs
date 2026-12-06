@@ -475,6 +475,12 @@ public class CalendarDateChange
     /// <summary>Its own description. Null uses the event's.</summary>
     public string? Description { get; set; }
 
+    /// <summary>
+    /// What else this date says differently from its series: only the differences, null when it follows
+    /// the series in every field. Kept as JSON in <c>own_values</c> (<see cref="CalendarDateValues"/>).
+    /// </summary>
+    public CalendarDateOwnValues? OwnValues { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>When a person last changed it. What quick edits are folded against before VRChat hears.</summary>

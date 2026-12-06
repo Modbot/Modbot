@@ -25,6 +25,9 @@ public static class CalendarBlueskyVideosInUse
             .Select(e => e.BlueskyVideoId!.Value)
             .ToListAsync(ct).ConfigureAwait(false));
 
+        // A date of a repeating event may have a video of its own.
+        ids.UnionWith((await CalendarDateOwnFiles.ReadAsync(db, ct).ConfigureAwait(false)).Videos);
+
         // A template keeps its video inside its fields (JSON); there are few templates.
         var templates = await db.CalendarTemplates.Select(t => t.Fields).ToListAsync(ct).ConfigureAwait(false);
 

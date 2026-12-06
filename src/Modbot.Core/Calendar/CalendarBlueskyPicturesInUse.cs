@@ -29,6 +29,9 @@ public static class CalendarBlueskyPicturesInUse
         foreach (var list in events)
             ids.UnionWith(list);
 
+        // A date of a repeating event may list pictures of its own.
+        ids.UnionWith((await CalendarDateOwnFiles.ReadAsync(db, ct).ConfigureAwait(false)).Pictures);
+
         // A template keeps its list inside its fields (JSON); there are few templates.
         var templates = await db.CalendarTemplates.Select(t => t.Fields).ToListAsync(ct).ConfigureAwait(false);
 

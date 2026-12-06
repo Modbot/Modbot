@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Modbot.Core.Calendar;
 using Modbot.Core.Data.Entities;
 
 namespace Modbot.Core.Data;
@@ -3320,6 +3322,17 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
 
             entity.Property(e => e.Title).HasMaxLength(CalendarEvent.MaxTitleLength);
             entity.Property(e => e.Description).HasMaxLength(CalendarEvent.MaxDescriptionLength);
+
+            // The date's own values as JSON text; two values compare equal when they write out the same.
+            entity.Property(e => e.OwnValues)
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    v => CalendarDateValues.Write(v),
+                    s => CalendarDateValues.Read(s),
+                    new ValueComparer<CalendarDateOwnValues?>(
+                        (a, b) => CalendarDateValues.Write(a) == CalendarDateValues.Write(b),
+                        v => (CalendarDateValues.Write(v) ?? string.Empty).GetHashCode(),
+                        v => CalendarDateValues.Read(CalendarDateValues.Write(v))));
             entity.Property(e => e.VRChatId).HasColumnType("text").HasColumnName("vrchat_id");
             entity.Property(e => e.VRChatSentStartsAt).HasColumnName("vrchat_sent_starts_at");
             entity.Property(e => e.CancelPostChannelId).HasColumnType("text");

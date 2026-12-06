@@ -17,7 +17,7 @@ public static class CalendarDates
     /// <remarks>
     /// By the day rather than the exact time, so moving the whole series an hour later keeps the
     /// dates cancelled in it cancelled. A date given its own times keeps them; one that only had its
-    /// own title or description follows the series to its new time. A change that has been matched
+    /// own title, description or values (<see cref="CalendarDateChange.OwnValues"/>) follows the series to its new time. A change that has been matched
     /// to a different date is sent to VRChat again (§3.1). A date that is over is left as it was: it
     /// is what happened, and Past events counts it as it ran.
     /// </remarks>
@@ -139,7 +139,7 @@ public static class CalendarDates
         change.GoogleErrorAt = null;
     }
 
-    /// <summary>A change that changes nothing: the planned time and the event's own words.</summary>
+    /// <summary>A change that changes nothing: the planned time, the event's own words and no value of its own.</summary>
     public static bool IsPlain(CalendarDateChange change, TimeSpan length)
     {
         ArgumentNullException.ThrowIfNull(change);
@@ -151,7 +151,8 @@ public static class CalendarDates
             && starts == change.PlannedStartsAt
             && ends == change.PlannedStartsAt + length
             && change.Title is null
-            && change.Description is null;
+            && change.Description is null
+            && !CalendarDateValues.HasOwn(change);
     }
 
     /// <summary>The start of the event's date on <paramref name="day"/> in its zone, or null when it has none that day.</summary>

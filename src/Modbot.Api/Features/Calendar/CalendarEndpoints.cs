@@ -1709,6 +1709,10 @@ public static class CalendarEndpoints
         if ((await CalendarBlueskyPicturesInUse.ReadAsync(db, ct)).Contains(id))
             return;
 
+        // Or a date of a repeating event that has a cover of its own.
+        if ((await CalendarDateOwnFiles.ReadAsync(db, ct)).Covers.Contains(id))
+            return;
+
         // So may a template.
         if (await db.CalendarTemplates.AnyAsync(t => t.CoverPictureId == id, ct))
             return;

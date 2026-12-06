@@ -1296,6 +1296,10 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("google_sent_fingerprint");
 
+                    b.Property<string>("OwnValues")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("own_values");
+
                     b.Property<DateTimeOffset>("PlannedStartsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("planned_starts_at");

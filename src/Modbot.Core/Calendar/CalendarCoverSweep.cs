@@ -34,6 +34,9 @@ public sealed class CalendarCoverSweep(ModbotContext db, IModbotClock clock)
         // The pictures of Bluesky's posts: an event's, a template's, and those a post was sent with.
         var inBlueskyPosts = (await CalendarBlueskyPicturesInUse.ReadAsync(db, ct).ConfigureAwait(false)).ToList();
 
+        // And the covers of dates of repeating events that have a cover of their own.
+        inBlueskyPosts.AddRange((await CalendarDateOwnFiles.ReadAsync(db, ct).ConfigureAwait(false)).Covers);
+
         var pictures = await db.CalendarCoverPictures
             .Where(c => c.CreatedAt < before
                 && !inBlueskyPosts.Contains(c.Id)
