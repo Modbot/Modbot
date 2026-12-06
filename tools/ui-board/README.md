@@ -156,7 +156,21 @@ it in VRChat colours) to find its old picture, which is `Tile.WasId`.
 | Chat pop-up | No messages, conversation, answer failed |
 | Notifications | Pop-ups: flagged join, problem and action; update ready; update asks to confirm; update could not restart; possible crash; heads-up placed |
 
-The companion app's rows have their own switches, listed in `States.cs`.
+The companion app's rows have their own switches, listed in `States.cs`. Their **Window** switch (Search and shortcuts, on the
+Audit Log, Alerts, Overlay and Debug) holds what a page opens over itself:
+
+| Row | Window: positions (the first is the usual one) |
+|---|---|
+| Servers | None, Quit confirm, the Feedback draft (no kind chosen, Bug, Idea, Change, nothing written, could not send, sending), Search (Ctrl K) open, a word typed, nothing matches, "this page" (the page's own actions and keys), Keyboard shortcuts |
+| Audit Log | None, Search "this page" (also with filters set, which adds Clear filters), Keyboard shortcuts (adds the Lists and Filters keys) |
+| Alerts | None, Search "this page" (Test voice) |
+| Overlay | None, Search "this page" (Bring to me; also with the headset not attached, which adds Look for SteamVR now) |
+| Debug | None, Search "this page" (Show overlay window), Keyboard shortcuts (adds the Debug go-to key) |
+
+The Search palette and the shortcuts sheet are a layer inside the main window (`MainWindow.Keyboard.cs`), not windows: they are
+drawn after the keys that open them (`OpenPalette`, `OpenSheet`), and the palette is drawn only if its search box has the cursor.
+The Feedback draft is a window of its own, drawn over the page, put in the middle of it (the offscreen screen is larger than the
+picture). Settings, VRChat log and Credits have only Restart under "this page", so they have no Search picture.
 
 ## Real size
 
