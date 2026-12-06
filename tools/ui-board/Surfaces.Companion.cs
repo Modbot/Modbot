@@ -435,7 +435,12 @@ internal static partial class Surfaces
         ClipsAre("clips/nowindow", c => c with { State = ClipRecordingState.NoWindow });
         ClipsAre("clips/nothingyet", c => c with { State = ClipRecordingState.NothingRecordedYet });
         ClipsAre("clips/notmachine", c => c with { State = ClipRecordingState.NotOnThisMachine, Supported = false });
-        ClipsAre("clips/failed", c => c with { State = ClipRecordingState.Failed });
+        // The recorder stopped on a failure, and says it in one sentence (ScreenRecording.cs Plainly: a write that failed, with the system's own words).
+        ClipsAre("clips/failed", c => c with
+        {
+            State = ClipRecordingState.Failed,
+            LastProblem = "Writing the recording failed: There is not enough space on the disk.",
+        });
 
         // The line beside Clip is the last clip, and only while Recording.
         SettingsAre("lastclip/none", s => s with { Clips = s.ClipsOrNone with { LastSaved = null } });
@@ -464,9 +469,11 @@ internal static partial class Surfaces
         // Said while the recorder has a window and no picture of it yet (ScreenRecording.cs, where it sets this line).
         ClipsSay("nowindow", "Nothing has been recorded from VRChat's window yet.", ClipRecordingState.NothingRecordedYet);
         ClipsSay("nothingyet", "Nothing has been recorded yet.");
-        ClipsSay("notstopped", "The last recording has not stopped yet.");
-        ClipsSay("notallowed", "Modbot is not allowed to write where clips are kept.");
-        ClipsSay("missingparts", "This machine is missing the Windows parts Modbot records with.");
+        // A recording that was let go of while VRChat was closing and would not stop: the card is Waiting, with that line under it.
+        ClipsSay("notstopped", "The last recording has not stopped yet.", ClipRecordingState.Waiting);
+        // A recorder that could not be started is the card's Not available on this machine (Program.cs ApplyClips), with its reason.
+        ClipsSay("notallowed", "Modbot is not allowed to write where clips are kept.", ClipRecordingState.NotOnThisMachine);
+        ClipsSay("missingparts", "This machine is missing the Windows parts Modbot records with.", ClipRecordingState.NotOnThisMachine);
 
         // The Listening card (MainWindow.Listening.cs): the header's pill is the listener's state, and the line under the words is
         // the download's progress or the last thing heard. A machine that cannot listen says why and greys the controls.
@@ -796,7 +803,6 @@ internal static partial class Surfaces
     }
 
     /// <summary>The titled cards showing in the window, top to bottom, each with its heading and where it is.</summary>
-
     private static List<(string Name, Rect Area)> CardAreas(MainWindow window)
         => [.. window.GetLogicalDescendants()
             .OfType<Border>()
