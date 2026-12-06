@@ -53888,7 +53888,10 @@
             "type": "boolean"
           },
           "offerGroupInvite": {
-            "type": "boolean"
+            "type": [
+              "null",
+              "boolean"
+            ]
           },
           "backupChannelId": {
             "type": [

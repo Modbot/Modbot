@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Modbot.Api.Auth;
 using Modbot.Api.Features.Auth.Account;
 using Modbot.Api.Features.Auth.VRChatLink;
