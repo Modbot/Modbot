@@ -1581,6 +1581,7 @@ public sealed class SettingsPageTests
     [InlineData("VRChat log")]
     [InlineData("Settings")]
     [InlineData("Credits")]
+    [InlineData("Check my setup")]
     public void EveryPageOpensTheFirstTimeWithoutWritingAnything(string page)
     {
         AvaloniaTestHost.Run(() =>

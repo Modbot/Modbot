@@ -2023,6 +2023,71 @@ internal sealed partial class CompanionHost : IOverlayListener
         Render();
     }
 
+    /// <summary>
+    /// Check my setup: every part tried live, the answer kept for the page and put up in the headset.
+    /// </summary>
+    private void CheckSetup()
+    {
+        if (_state is not { } state)
+            return;
+
+        // Drawn first so what is checked is what is current.
+        Render();
+
+        _ = CrashGuard.RunAsync(
+            "checking the setup",
+            () => CheckSetupAsync(state, _popUps, new LiveSetupDevices(this), Render, SetupTimeouts.Default));
+    }
+
+    /// <summary>The whole of one press, apart from the client it is pressed in, so it can be tested.</summary>
+    /// <remarks>
+    /// A press while the checks are running does nothing. The last answer's cards are taken away
+    /// before the new ones go up, so a part that now passes does not keep a failed card. Shown to the
+    /// pop-ups without a kind, so the Tell me about card never hides it: somebody pressed the button
+    /// to see it. Called on the UI thread and comes back to it.
+    /// </remarks>
+    internal static async Task CheckSetupAsync(
+        CompanionAppState state,
+        PopUps? popUps,
+        ISetupDevices devices,
+        Action render,
+        SetupTimeouts timeouts)
+    {
+        if (state.SetupRunning)
+            return;
+
+        state.SetupRunning = true;
+        render();
+
+        try
+        {
+            var result = await SetupCheck.RunAsync(
+                state.Snapshot(),
+                devices,
+                timeouts,
+                open =>
+                {
+                    state.SetupMicrophoneOpen = open;
+                    render();
+                });
+            state.Setup = result;
+
+            if (popUps is null)
+                return;
+
+            foreach (var id in SetupCheck.CardIds())
+                popUps.Clear(id);
+
+            foreach (var card in result.Cards())
+                popUps.Show(card);
+        }
+        finally
+        {
+            state.SetupRunning = false;
+            render();
+        }
+    }
+
     private void TestVoice()
     {
         _voice?.Test();
@@ -4824,6 +4889,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 TogglePause, Unpair, PairAsync, OpenPairingPageAsync, SetStartWithWindows, SetLogFolder,
                 AttachSteamVr, ShowOverlayWindow, PinOverlaySample, PlaceOverlay, AnchorOverlay, SetVoice, TestVoice)
             {
+                CheckSetup = CheckSetup,
                 ShowEscapeBubble = ShowEscapeBubble,
                 SetEventsFilters = SetEventsFilters,
                 SendTestEvent = SendTestEvent,

@@ -329,6 +329,10 @@ internal static partial class Surfaces
             "companion-standing", "Settings", SettingsPageHeight, actions: Standing(Samples.SampleStanding(true))));
         states.Add("companion-standing/test/ready", () => WholePage(
             "companion-standing", "Settings", SettingsPageHeight, actions: Standing(Samples.ReadyStanding())));
+        // The Check my setup page with an answer on it (MainWindow.Setup.cs). The base is every part passed.
+        draws["companion-setup"] = () => Photo(
+            "companion-setup",
+            MainWindowOn(SetupCheck.Title, snapshot: MadeUpSnapshot() with { Setup = SetupFound() }));
         // The Debug page is in the sidebar only while its switch is on.
         draws["companion-debug"] = () => WholePage("companion-debug", "Debug", DebugPageHeight, MadeUpSnapshot() with { DebugPage = true });
         draws["companion-credits"] = () => Photo("companion-credits", MainWindowOn("Credits"));
@@ -695,6 +699,22 @@ internal static partial class Surfaces
             LogFolderConfigured = "D:\\Sample\\VRChat",
         });
 
+        // The Check my setup page: parts that failed carry a How to fix line, and parts switched off say Off.
+        OnPage("companion-setup/result/failed", SetupCheck.Title, s => s with
+        {
+            Setup = SetupFound(
+                new SetupRow(SetupPart.Microphone, SetupOutcome.Failed, "Sample Headset Microphone sent no sound.",
+                    "Close programs using it, or pick another on the Listening card."),
+                new SetupRow(SetupPart.Site, SetupOutcome.Failed, $"No answer from {StripServer}.",
+                    "Check the internet and that the site is up.")),
+        });
+        OnPage("companion-setup/result/off", SetupCheck.Title, s => s with
+        {
+            Setup = SetupFound(
+                new SetupRow(SetupPart.Microphone, SetupOutcome.Off, "Listening is switched off.", null),
+                new SetupRow(SetupPart.Overlay, SetupOutcome.Off, "The headset overlay is switched off.", null)),
+        });
+
         // The Credits page: a list that is empty draws no card, so none at all is a blank page. The pictures are made-up ones handed over
         // a made-up connection. A group's banner comes with a group, so the banner position makes the two groups of them. Whether a tile
         // is a link (an https address) makes no difference to how it looks, so that is not a position.
@@ -957,6 +977,21 @@ internal static partial class Surfaces
 
         Settle(window);
         return window;
+    }
+
+    /// <summary>A made-up answer of Check my setup: every part passed, with the given rows in place of theirs.</summary>
+    private static SetupResult SetupFound(params SetupRow[] changed)
+    {
+        SetupRow[] passed =
+        [
+            new(SetupPart.Log, SetupOutcome.Passed, "Reading VRChat's log: 214 events understood.", null),
+            new(SetupPart.Microphone, SetupOutcome.Passed, "Sample Headset Microphone is sending sound.", null),
+            new(SetupPart.Clips, SetupOutcome.Passed, "A test clip was recorded and played back.", null),
+            new(SetupPart.Overlay, SetupOutcome.Passed, "The panel is up in SteamVR.", null),
+            new(SetupPart.Site, SetupOutcome.Passed, "All 3 servers answered.", null),
+        ];
+
+        return new SetupResult(passed.Select(row => changed.FirstOrDefault(c => c.Part == row.Part) ?? row).ToList());
     }
 
     /// <summary>Every picture address the Credits page asks for, each once.</summary>
