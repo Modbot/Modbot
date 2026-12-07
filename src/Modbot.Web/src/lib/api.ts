@@ -4577,6 +4577,16 @@ export type TwitchSettings = {
   places: TwitchPostPlaces
   /** The VRChat group's roles, for choosing who a VRChat post is for. */
   vrChatRoles: { id: string; name: string }[]
+  /** What the last Check found the channel to be. Null before a Check. */
+  channelKind: 'affiliate' | 'partner' | 'none' | null
+  /** The channel's owner is signed in to Twitch. */
+  signedIn: boolean
+  /** The Twitch login that signed in. */
+  signedInLogin: string | null
+  /** Why the sign-in cannot be used, as a sentence. Null when nothing is wrong. */
+  signInProblem: string | null
+  /** The address to add to the Twitch app's OAuth Redirect URLs. Null when the public address cannot be one. */
+  callbackAddress: string | null
 }
 
 /** What a save of Settings → Twitch may carry. A field left out keeps what is stored. */
@@ -6031,6 +6041,15 @@ export const api = {
 
   /** Asks for a token and reads the channel. A 200 either way; `check.problem` says what went wrong. */
   checkTwitch: () => post<TwitchSettings>('/api/settings/twitch/check'),
+
+  /**
+   * Starts signing in to Twitch as the channel's owner. The answer is Twitch's sign-in page; Twitch sends
+   * the browser back to Settings → Twitch with `?twitch=` saying how it went.
+   */
+  startTwitchSignIn: () => post<{ url: string }>('/api/settings/twitch/sign-in'),
+
+  /** Forgets the owner's sign-in. The client id, the secret and the channel stay. */
+  signOutTwitch: () => del<TwitchSettings>('/api/settings/twitch/sign-in'),
 
   twitchLive: () => request<TwitchLive>('/api/twitch/live'),
 
