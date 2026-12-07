@@ -458,11 +458,37 @@ Under the name, short lines say what your server holds about the person:
 - **Notes** and **Watched**: how many notes stand on them (notes taken back are not counted; what a
   note says is not shown here), and whether somebody is watching them.
 - **Last action**: the last kick, ban, unban or warn your group gave them, and its date.
+- **Came in with** and **Often here with**: the people who joined at about the same time as them
+  ([below](#who-came-in-together)).
 
 A part with nothing behind it is left out, and so is its line: a person nobody has seen arrive has
 no **Seen**, and a person with no action has no **Last action**. These come from the records your
 server already holds, so no request goes to VRChat and the request that fetches the card is the same
 as before. A server too old to send them shows the card without these lines.
+
+### Who came in together
+
+Modbot lists who joined an instance within 10 seconds of each other. It is a fact about the joins and
+says nothing about why.
+
+- **On the list**, people who joined within 10 seconds of each other carry the same small letter, **A**
+  for the first group to arrive, then **B**, and so on. Each join counts against the one before it, so
+  a line of people who each joined within 10 seconds of the last is one group. Somebody who came in
+  alone has no letter, and neither has somebody who was already here when you arrived, because their
+  join time is not known.
+- **Came in with** on a person's card names the people who joined within 10 seconds of that person's
+  latest join, in the order they arrived, up to five. It only looks back 90 days.
+- **Often here with** names the people who joined within 10 seconds of them in at least three separate
+  visits in the last 90 days, the ones they shared most visits with first, up to five. Each name says how
+  many times, such as `Rin (4 times)`. Two visits are not enough to be listed.
+
+Next to a name, in brackets, is that person's own flag, when they have one. A line with nobody to name is left out.
+
+**Often here with** needs [**See the audit log**](/accounts/roles-and-permissions#see-the-audit-log),
+because it comes from past joins; without it the line is not on the card. **Came in with** and the
+letters need nothing more than the list and the card already do. Nothing is stored for this: it is worked
+out from the join records each time a card is opened, so a pair stops showing when the joins are older
+than 90 days or have been removed.
 
 ### Outside group instances
 
