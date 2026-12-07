@@ -104,7 +104,8 @@ public sealed record InstanceContextDto(
 /// <param name="CameInWith">
 /// The people who joined within <see cref="CameInTogether.Window"/> of this person's latest join in the last
 /// <see cref="CameInTogether.OftenLookBack"/>, in order of arrival, at most <see cref="CameInTogether.MostListed"/>.
-/// Null when there is nobody. Older companions ignore it.
+/// Null when there is nobody, and always null for a device whose owner may not read the join
+/// entries of the audit log. Older companions ignore it.
 /// </param>
 /// <param name="OftenWith">
 /// The people who joined within <see cref="CameInTogether.Window"/> of them in at least
@@ -264,8 +265,10 @@ public static class ContextHandler
         var running = await CompanionsRunningAsync(database, subjects, clock.UtcNow, ct);
 
         // Only people seen arriving have an arrival time; the ones already here when a moderator came have none.
-        var together = CameInTogether.Marks(
-            people.Here.Where(p => p.SeenArriving).Select(p => (p.UserId, p.Since)));
+        // The marks come from join entries, so they are left out for somebody who may not read those.
+        var together = AuditVisibility.CanSeeType(authentication.OwnerPermissions, FactType.InstanceJoined)
+            ? CameInTogether.Marks(people.Here.Where(p => p.SeenArriving).Select(p => (p.UserId, p.Since)))
+            : new Dictionary<string, int>();
 
         var roster = people.Here
             .Select(person => Describe(
@@ -410,7 +413,7 @@ public static class ContextHandler
 
     /// <summary>
     /// The two lists of people on the card (<see cref="UserSummaryDto.CameInWith"/>, <see cref="UserSummaryDto.OftenWith"/>),
-    /// each person with their own flag. A list with nobody in it is null. The second is left out unless
+    /// each person with their own flag. A list with nobody in it is null. Both are null unless
     /// <paramref name="mayReadJoins"/>.
     /// </summary>
     private static async Task<(IReadOnlyList<TogetherPersonDto>? CameInWith, IReadOnlyList<TogetherPersonDto>? OftenWith)> TogetherAsync(
@@ -420,10 +423,12 @@ public static class ContextHandler
         DateTimeOffset now,
         CancellationToken ct)
     {
+        // Both lists come from join entries: for somebody who may not read those, do not even look.
+        if (!mayReadJoins)
+            return (null, null);
+
         var rows = await CameInTogether.ReadAsync(database, subjectId, now, ct);
         var (came, often) = CameInTogether.Count(rows, now - CameInTogether.OftenLookBack);
-        if (!mayReadJoins)
-            often = [];
 
         var ids = came.Concat(often).Select(n => n.SubjectId).Distinct(StringComparer.Ordinal).ToList();
         if (ids.Count == 0)

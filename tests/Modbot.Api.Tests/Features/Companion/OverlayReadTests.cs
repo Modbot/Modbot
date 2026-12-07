@@ -888,8 +888,9 @@ public class OverlayReadTests
     public async Task PeopleWhoJoinedWithinTenSecondsOfEachOtherShareAGroupNumberOnTheRoster()
     {
         var ct = TestContext.Current.CancellationToken;
-        var (host, token) = await ReadyAsync(ct);
+        var (host, _) = await ReadyAsync(ct);
         await using var _ = host;
+        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion | ModbotPermissions.ViewAuditLog, ct);
 
         var moderator = await host.PairModeratorAsync(ct);
         var now = host.Clock.UtcNow;
@@ -912,6 +913,29 @@ public class OverlayReadTests
         Assert.Equal(2, GroupOf("usr_c"));
         Assert.Equal(2, GroupOf("usr_d"));
         Assert.Null(GroupOf("usr_alone"));
+    }
+
+    [Fact]
+    public async Task TheRosterLeavesOutGroupNumbers_ForSomebodyWhoMayNotReadTheAuditLog()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion, ct);
+
+        var moderator = await host.PairModeratorAsync(ct);
+        var now = host.Clock.UtcNow;
+
+        await WriteAsync(host,
+            Fact(FactType.InstanceJoined, moderator.VRChatUserId, now.AddMinutes(-40), device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_a", now.AddMinutes(-30), "A", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_b", now.AddMinutes(-30).AddSeconds(5), "B", device: moderator.DeviceId));
+
+        var roster = await GetAsync<InstanceContextDto>(
+            host, token, $"/api/v1/companion/context?instanceId={Instance}", ct);
+
+        Assert.NotEmpty(roster.Members);
+        Assert.All(roster.Members, m => Assert.Null(m.CameInGroup));
     }
 
     /// <summary>
@@ -958,7 +982,7 @@ public class OverlayReadTests
     }
 
     [Fact]
-    public async Task ACardLeavesOutOftenHereWith_ForSomebodyWhoMayNotReadTheAuditLog()
+    public async Task ACardLeavesOutBothLines_ForSomebodyWhoMayNotReadTheAuditLog()
     {
         var ct = TestContext.Current.CancellationToken;
         var (host, _) = await ReadyAsync(ct);
@@ -968,7 +992,7 @@ public class OverlayReadTests
 
         var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_subject", ct);
 
-        Assert.Equal(["usr_a", "usr_c"], summary.CameInWith!.Select(p => p.SubjectId));
+        Assert.Null(summary.CameInWith);
         Assert.Null(summary.OftenWith);
     }
 
@@ -979,7 +1003,7 @@ public class OverlayReadTests
         var (host, _) = await ReadyAsync(ct);
         await using var _ = host;
         await SeedCameInTogetherAsync(host);
-        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion, ct);
+        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion | ModbotPermissions.ViewAuditLog, ct);
 
         var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_subject", ct);
 
