@@ -455,6 +455,16 @@ internal static class States
         new("folder", "Log folder", "Folder", [new("usual", "Blank"), new("set", "A folder set")]),
     ];
 
+    public static Switch[] Setup { get; } =
+    [
+        new("result", "What the check found", "Result",
+        [
+            new("passed", "All passed"),
+            new("failed", "Some failed"),
+            new("off", "Some off"),
+        ]),
+    ];
+
     public static Switch[] Debug { get; } =
     [
         new("pin", "Sample screen", "Sample screens",

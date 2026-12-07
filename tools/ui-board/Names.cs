@@ -168,6 +168,7 @@ internal static class Names
             One("companion-overlay", "Overlay: whole page", States.Overlay),
             One("companion-settings", "Settings: whole page", States.Settings),
             One("companion-standing", "Settings: Where you stand", States.Standing),
+            One("companion-setup", "Check my setup", States.Setup),
             One("companion-log", "VRChat log", States.Log),
             One("companion-debug", "Debug: whole page", States.Debug),
             One("companion-credits", "Credits", States.Credits),
