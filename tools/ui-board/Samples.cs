@@ -397,10 +397,24 @@ internal static class Samples
         });
         yield return ("person/older-names", open with { Person = person with { OlderNames = ["Fenn", "Fennick Old", "Nick"] } });
         yield return ("person/open-report", open with { Person = person with { OpenReport = true } });
+        TogetherPerson[] cameInWith =
+        [
+            new(Cosima.SubjectId, Cosima.DisplayName),
+            new(Elowen.SubjectId, Elowen.DisplayName, "2 kicks or bans · 5 warns"),
+        ];
+        TogetherPerson[] oftenWith =
+        [
+            new(Elowen.SubjectId, Elowen.DisplayName, "2 kicks or bans · 5 warns", 4),
+            new(Brindle.SubjectId, Brindle.DisplayName, null, 3),
+        ];
+        yield return ("person/came-in-with", open with { Person = person with { CameInWith = cameInWith } });
+        yield return ("person/often-here-with", open with { Person = person with { OftenWith = oftenWith } });
         yield return ("person/all-lines", open with
         {
             Person = person with
             {
+                CameInWith = cameInWith,
+                OftenWith = oftenWith,
                 NoteCount = 2,
                 Watched = true,
                 LastAction = "Warn",
@@ -414,6 +428,25 @@ internal static class Samples
         });
         yield return ("person/invited", open with { Person = person with { Standing = RosterStanding.Ordinary, Invitation = Invitation.Invited } });
         yield return ("person/asked", open with { Person = person with { Standing = RosterStanding.Ordinary, Invitation = Invitation.AskedToJoin } });
+
+        // The list when two sets of people walked in together: a small letter beside each.
+        static RosterMember InGroup(RosterMember m, IReadOnlyDictionary<string, int> groups)
+            => groups.TryGetValue(m.SubjectId, out var group) ? m with { CameInGroup = group } : m;
+
+        var together = new Dictionary<string, int>
+        {
+            [Brindle.SubjectId] = 1,
+            [Cosima.SubjectId] = 1,
+            [Elowen.SubjectId] = 2,
+            [Fennick.SubjectId] = 2,
+        };
+        yield return ("together/groups", roster with
+        {
+            Roster = new Cached<InstanceContext>(
+                new InstanceContext(Instance, [.. roster.Roster.Value!.Members.Select(m => InGroup(m, together))]),
+                Freshness.Fresh,
+                TimeSpan.Zero),
+        });
 
         // Heads-ups: the ones standing, and the one being written.
         var draft = new HeadsUpDraft(Fennick.SubjectId, Fennick.DisplayName, HeadsUpKind.Message, Text: "Watch the stage");
