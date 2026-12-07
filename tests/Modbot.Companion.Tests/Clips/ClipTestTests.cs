@@ -274,10 +274,29 @@ public sealed class ClipTestTests : IDisposable
         var looks = 0;
         var test = new ClipTest(_source, _cutter, _playback, _clock, _folder, realClipBusy: () => ++looks > 1);
 
-        await test.RunAsync(Ct);
+        var ran = await test.RunAsync(Ct);
 
+        Assert.False(ran);
         Assert.Equal(ClipTestState.Failed, test.State);
         Assert.Equal(ClipTest.StoppedForRealClip, test.Failure);
+        Assert.Equal(0, _source.Copies);
+    }
+
+    [Fact]
+    public async Task APassAlreadyEarned_IsKept_WhenARealClipArrivesDuringATest()
+    {
+        var looks = 0;
+        var saved = new List<DateTimeOffset?>();
+        var test = new ClipTest(
+            _source, _cutter, _playback, _clock, _folder,
+            passedAt: Noon, remember: saved.Add, realClipBusy: () => ++looks > 1);
+
+        var ran = await test.RunAsync(Ct);
+
+        Assert.False(ran);
+        Assert.True(test.Passed);
+        Assert.Null(test.Failure);
+        Assert.Empty(saved);
         Assert.Equal(0, _source.Copies);
     }
 

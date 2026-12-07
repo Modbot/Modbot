@@ -126,8 +126,8 @@ public sealed class ClipTest
 
     /// <summary>
     /// Runs a test now, or joins the one running. The press on Test clip. Never throws; a failure is
-    /// the <see cref="State"/>. False when none ran because a real clip was being taken, in which case
-    /// <see cref="State"/> may still be an earlier pass.
+    /// the <see cref="State"/>. False when none ran, or one stopped, because a real clip was being
+    /// taken, in which case <see cref="State"/> may still be an earlier pass.
     /// </summary>
     public Task<bool> RunAsync(CancellationToken ct)
     {
@@ -178,19 +178,32 @@ public sealed class ClipTest
         // this can finish and clear it.
         await Task.Yield();
 
+        var passedBefore = Passed;
         Set(ClipTestState.Running, null);
 
         var failure = await TryAsync(ct).ConfigureAwait(false);
 
+        // Stopping for a real clip finds nothing broken, so a pass already earned stays.
+        var stopped = failure == StoppedForRealClip;
+        var keepPass = stopped && passedBefore;
+
         lock (_gate)
         {
-            _failedAt = failure is null ? null : _clock.UtcNow;
+            _failedAt = failure is null || keepPass ? null : _clock.UtcNow;
             _running = null;
         }
 
-        Set(failure is null ? ClipTestState.Passed : ClipTestState.Failed, failure);
-        _remember?.Invoke(failure is null ? _clock.UtcNow : null);
-        return true;
+        if (keepPass)
+        {
+            Set(ClipTestState.Passed, null);
+        }
+        else
+        {
+            Set(failure is null ? ClipTestState.Passed : ClipTestState.Failed, failure);
+            _remember?.Invoke(failure is null ? _clock.UtcNow : null);
+        }
+
+        return !stopped;
     }
 
     /// <summary>The steps. Returns why the test failed, or null when it passed.</summary>
