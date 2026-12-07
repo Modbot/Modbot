@@ -53,7 +53,7 @@ Discord in your group's name.
 
 The page works like Google Calendar. At the top are **Today**, the arrows for back and forward, the
 dates on screen (for example **September 2026** or **Sep 21 – 27, 2026**), and a switch between four
-views:
+views. The page reads only the dates on screen, not every event there is:
 
 - **Day** and **Week** show the hours down the side, in your own clock, and one column a day, Monday
   first. The page opens scrolled to an hour before the first event on screen, or to 8 AM when there
@@ -327,6 +327,11 @@ the **VRChat** tab and says **Pick a list**.
 The buttons stay at the bottom of the form while you scroll, and are the same on every tab, on a
 phone too. When you edit an event
 that is already scheduled, **Save** takes the place of **Schedule** and **Save draft**.
+
+If someone else changed the event after you opened it, **Save** is refused with **This event was
+changed since you opened it.** Nothing is saved, and their change stays. **Reload** opens the form
+again on the event as it is now; what you typed is gone. Dragging an event follows the same rule,
+and so does its **Undo**.
 
 **Schedule** and **Save** first look the event over. If something looks off, the form stays open and
 says what, above the buttons, and the button becomes **Schedule anyway** or **Save anyway**. Click it

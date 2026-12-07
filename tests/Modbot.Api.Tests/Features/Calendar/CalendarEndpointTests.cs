@@ -29,9 +29,9 @@ public class CalendarEndpointTests(PostgresFixture db)
 
     private static object Body(
         ApiTestHost host, string title = "Movie night", bool draft = false, string repeat = "none", string[]? days = null,
-        string description = "Bring snacks")
+        string description = "Bring snacks", int startsInDays = 2, int? version = null)
     {
-        var start = host.Clock.UtcNow.AddDays(2);
+        var start = host.Clock.UtcNow.AddDays(startsInDays);
 
         return new
         {
@@ -58,7 +58,19 @@ public class CalendarEndpointTests(PostgresFixture db)
             autoOpen = true,
             openMinutesBefore = 10,
             draft,
+            version,
         };
+    }
+
+    private static async Task<List<string>> TitlesAsync(ApiTestHost host, string cookie, int fromDays, int toDays)
+    {
+        var now = host.Clock.UtcNow;
+        var from = Uri.EscapeDataString(now.AddDays(fromDays).ToString("O", CultureInfo.InvariantCulture));
+        var to = Uri.EscapeDataString(now.AddDays(toDays).ToString("O", CultureInfo.InvariantCulture));
+        var response = await host.SendJsonAsync(HttpMethod.Get, $"/api/calendar?from={from}&to={to}", null, cookie, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        return [.. (await ApiTestHost.BodyOf(response, Ct)).GetProperty("events").EnumerateArray().Select(e => e.GetProperty("title").GetString()!)];
     }
 
     private static async Task<Guid> CreateAsync(ApiTestHost host, string cookie, object body)
@@ -151,6 +163,55 @@ public class CalendarEndpointTests(PostgresFixture db)
 
         var fact = Assert.Single(await host.FactsAsync(FactType.PlannedEventChanged, id.ToString(), Ct));
         Assert.Contains("Movie night: Alien", fact.Data, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheCalendarReadsOnlyTheEventsWithADateOnScreen_AndEveryDraft()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+
+        await CreateAsync(host, manager, Body(host, "Soon", startsInDays: 2));
+        await CreateAsync(host, manager, Body(host, "Later", startsInDays: 40));
+        await CreateAsync(host, manager, Body(host, "Every week", repeat: "weekly", days: [], startsInDays: 2));
+        await CreateAsync(host, manager, Body(host, "Idea", draft: true, startsInDays: 100));
+
+        // The next ten days: the one-off event this week and the repeat, no one-off event of next month.
+        Assert.Equal(["Every week", "Idea", "Soon"], (await TitlesAsync(host, manager, 0, 10)).Order().ToList());
+
+        // Next month: the repeat reaches it, the event this week does not.
+        Assert.Equal(["Every week", "Idea", "Later"], (await TitlesAsync(host, manager, 38, 45)).Order().ToList());
+
+        // A stretch with nothing of its own: only the repeat and the draft.
+        Assert.Equal(["Every week", "Idea"], (await TitlesAsync(host, manager, 12, 30)).Order().ToList());
+    }
+
+    [Fact]
+    public async Task ASaveIsRefusedWhenTheEventChangedSinceTheFormOpened()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+        var id = await CreateAsync(host, manager, Body(host));
+
+        // Two people open the event at version 1; the first saves.
+        var first = await host.SendJsonAsync(HttpMethod.Put, $"/api/calendar/events/{id}", Body(host, "First edit", version: 1), manager, Ct);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(2, (await ApiTestHost.BodyOf(first, Ct)).GetProperty("version").GetInt32());
+
+        var second = await host.SendJsonAsync(HttpMethod.Put, $"/api/calendar/events/{id}", Body(host, "Second edit", version: 1), manager, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Equal("This event was changed since you opened it.", (await ApiTestHost.BodyOf(second, Ct)).GetProperty("error").GetString());
+
+        await using (var context = db.NewContext())
+        {
+            var stored = await context.CalendarEvents.SingleAsync(e => e.Id == id, Ct);
+            Assert.Equal("First edit", stored.Title);
+            Assert.Equal(2, stored.Version);
+        }
+
+        // Opened again, at version 2, it saves; and a caller that sends no version saves as before.
+        Assert.Equal(HttpStatusCode.OK, (await host.SendJsonAsync(HttpMethod.Put, $"/api/calendar/events/{id}", Body(host, "Third edit", version: 2), manager, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await host.SendJsonAsync(HttpMethod.Put, $"/api/calendar/events/{id}", Body(host, "Fourth edit"), manager, Ct)).StatusCode);
     }
 
     [Fact]
