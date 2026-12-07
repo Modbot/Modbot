@@ -55,13 +55,16 @@ this one, with a 300 second timeout. See [Railway](/self-hosting/railway).
 
 ## The Health page
 
-**Health** opens from the status rows at the bottom of the sidebar. You need the
+**Health** opens from the one row at the bottom of the sidebar. You need the
 [**See the operational log**](/accounts/roles-and-permissions) permission, which is also what makes
-those rows appear.
+that row appear.
 
-Each row is a part of Modbot and one word for how it is doing: **VRChat**, **Discord**,
-**Database**, **Sync**, and **AI** once this deployment is using it. Clicking a row opens this page
-at that part's card.
+The row reads **All working**, or names the part that is not, such as *VRChat needs you*. When
+several parts are not, it gives a count, such as *2 parts need attention*. A part that has not
+answered yet reads *unknown*, never **All working**. The parts are **VRChat**, **Discord**,
+**Database**, **Sync**, and **AI** once this deployment is using it. Clicking the row opens this
+page at the first part that is not working, or at the top when all are. On a phone the same line is
+at the foot of the **Menu**, and it names every part that is not working instead of counting them.
 
 The page refreshes itself every 20 seconds. It is a stack of cards. Five are always there —
 **VRChat**, **Database**, **What Modbot reads**, **VRChat request limits** and **Kinds of audit log
