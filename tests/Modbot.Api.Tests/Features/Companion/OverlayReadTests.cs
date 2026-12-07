@@ -1034,9 +1034,12 @@ public class OverlayReadTests
         await using var _ = host;
         var now = host.Clock.UtcNow;
         await WriteAsync(host,
-            Fact(FactType.InstanceJoined, "usr_old", now.AddDays(-100), "Old", instance: "821"),
-            Fact(FactType.InstanceJoined, "usr_oldmate", now.AddDays(-100).AddSeconds(2), "Mate", instance: "821"));
+            Fact(FactType.InstanceJoined, "usr_old", now.AddDays(-30), "Old", instance: "821"),
+            Fact(FactType.InstanceJoined, "usr_oldmate", now.AddDays(-30).AddSeconds(2), "Mate", instance: "821"));
         var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion | ModbotPermissions.ViewAuditLog, ct);
+
+        // The log has no month far enough back, so the clock moves on instead: the joins are now 100 days old.
+        host.Clock.Advance(TimeSpan.FromDays(70));
 
         var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_old", ct);
 
