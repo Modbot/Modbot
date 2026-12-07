@@ -381,6 +381,7 @@ public static class TwitchServices
 
         services.TryAddSingleton<TwitchClient>();
         services.TryAddSingleton<TwitchSignIn>();
+        services.TryAddSingleton<TwitchUserSignIn>();
 
         return services;
     }
