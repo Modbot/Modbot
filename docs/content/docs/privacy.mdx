@@ -338,7 +338,9 @@ wherever you choose to store them. These pages describe what is kept and how it 
 - [Twitch](/integrations/twitch): nothing until someone with **Change settings** saves a client id, a
   client secret and a channel in **Settings**, **Twitch**. Then each **Check** sends the client id and
   secret to `id.twitch.tv` to get an app token, and asks `api.twitch.tv` for the channel by its name
-  and whether it is live. It never changes anything on Twitch, and nobody signs in to Twitch. Once
+  and whether it is live. It never changes anything on Twitch. If the channel's owner presses **Sign
+  in to Twitch**, Modbot also sends the sign-in code, then later the refresh token, and each **Check**
+  the access token, to `id.twitch.tv`, and keeps the tokens encrypted. Once
   someone turns **Live** on, Modbot asks `api.twitch.tv` about once a minute whether the channel is
   live, sending the app token, the client id and the channel's id. Twitch sees your server asking
   about that public channel, and nothing else. What comes back (the stream's title, category and
