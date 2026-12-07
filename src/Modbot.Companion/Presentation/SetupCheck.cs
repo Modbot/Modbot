@@ -1,5 +1,4 @@
 using Modbot.Companion.Clips;
-using Modbot.Companion.Ingest;
 using Modbot.Companion.Listening;
 using Modbot.Companion.LogReading;
 using Modbot.Companion.Overlay;
@@ -26,10 +25,23 @@ public enum SetupPart
     Site,
 }
 
-/// <summary>One part's answer: whether it works, what was found, and how to fix it when it does not.</summary>
+/// <summary>How one part came out.</summary>
+public enum SetupOutcome
+{
+    /// <summary>It works, or there is nothing to find wrong yet.</summary>
+    Passed,
+
+    /// <summary>It does not work.</summary>
+    Failed,
+
+    /// <summary>The moderator switched it off, so it is not counted either way.</summary>
+    Off,
+}
+
+/// <summary>One part's answer: how it came out, what was found, and how to fix it when it failed.</summary>
 /// <param name="Detail">What was found, in one sentence.</param>
-/// <param name="Fix">What to do about it, or null when the part passed.</param>
-public sealed record SetupRow(SetupPart Part, bool Passed, string Detail, string? Fix)
+/// <param name="Fix">What to do about it, or null unless the part failed.</param>
+public sealed record SetupRow(SetupPart Part, SetupOutcome Outcome, string Detail, string? Fix)
 {
     /// <summary>The part's name, as the page and the headset card call it.</summary>
     public string Name => SetupCheck.NameOf(Part);
@@ -43,10 +55,19 @@ public sealed record SetupRow(SetupPart Part, bool Passed, string Detail, string
 public sealed record SetupResult(IReadOnlyList<SetupRow> Rows)
 {
     /// <summary>How many parts passed.</summary>
-    public int PassedCount => Rows.Count(r => r.Passed);
+    public int PassedCount => Rows.Count(r => r.Outcome is SetupOutcome.Passed);
 
-    /// <summary>Whether every part passed.</summary>
-    public bool AllPassed => PassedCount == Rows.Count;
+    /// <summary>How many parts failed.</summary>
+    public int FailedCount => Rows.Count(r => r.Outcome is SetupOutcome.Failed);
+
+    /// <summary>How many parts are switched off.</summary>
+    public int OffCount => Rows.Count(r => r.Outcome is SetupOutcome.Off);
+
+    /// <summary>The result in a few words.</summary>
+    public string Summary =>
+        FailedCount > 0 ? $"{FailedCount} of {Rows.Count} failed"
+        : OffCount > 0 ? $"{PassedCount} passed, {OffCount} off"
+        : $"All {Rows.Count} passed";
 
     /// <summary>
     /// The headset cards for this result: one for each part that failed, with how to fix it, and
@@ -58,52 +79,59 @@ public sealed record SetupResult(IReadOnlyList<SetupRow> Rows)
     /// </remarks>
     public IReadOnlyList<PopUp> Cards()
     {
-        var cards = new List<PopUp>();
+        var failed = Rows.Where(r => r.Outcome is SetupOutcome.Failed).ToList();
 
-        foreach (var row in Rows.Where(r => !r.Passed))
-        {
-            cards.Add(new PopUp(
+        var cards = failed
+            .Select(row => new PopUp(
                 SetupCheck.CardId(row.Part),
                 SetupCheck.Title + " · " + row.Name,
                 "Failed",
                 row.Fix,
-                PopUpTone.Problem));
-        }
-
-        var failed = Rows.Where(r => !r.Passed).Select(r => r.Name).ToList();
+                PopUpTone.Problem))
+            .ToList();
 
         cards.Add(new PopUp(
             SetupCheck.SummaryCardId,
             SetupCheck.Title,
-            AllPassed ? $"All {Rows.Count} passed" : $"{failed.Count} of {Rows.Count} failed",
-            AllPassed ? null : string.Join(", ", failed),
-            AllPassed ? PopUpTone.Plain : PopUpTone.Problem));
+            Summary,
+            failed.Count == 0 ? null : string.Join(", ", failed.Select(r => r.Name)),
+            failed.Count == 0 ? PopUpTone.Plain : PopUpTone.Problem));
 
         return cards;
     }
 }
 
 /// <summary>
-/// The Check my setup page's rules: what makes each part pass or fail, from what the client
-/// already knows.
+/// The Check my setup page's rules: each part is tried as it is now, and passes, fails or is off.
 /// </summary>
 /// <remarks>
-/// <para><strong>It reads nothing and sends nothing.</strong> It looks at the same snapshot the
-/// window draws from, the same facts the warnings and the cards already show, and answers pass or
-/// fail for each part with the fix beside it. There is no path from here to the network, the disk
-/// or a microphone.</para>
-/// <para><strong>A part that is switched off fails</strong>, with the switch as its fix: the page
-/// answers "does this work", and a switched-off part does not.</para>
-/// <para><strong>A part that is waiting for VRChat passes.</strong> The log reader, the recorder
-/// and the microphone all start with VRChat; before it runs there is nothing to find wrong.</para>
+/// <para><strong>It tries the part rather than trusting what the client last saw.</strong> The
+/// microphone is opened, the site is called, a test clip is made and the panel is asked where it is.
+/// All of that goes through <see cref="ISetupDevices"/>; nothing here touches a device or the network
+/// itself. Only the log is judged from the snapshot, because the reader is already reading it.</para>
+/// <para><strong>A part the moderator switched off is Off</strong>, not failed, and nothing is asked
+/// about it.</para>
+/// <para><strong>The checks run side by side and each has a time limit</strong>, so one that hangs
+/// fails on its own and the page still answers.</para>
+/// <para>Called on the UI thread and kept there, because the panel and the recorder are looked at
+/// from it.</para>
 /// </remarks>
 public static class SetupCheck
 {
     /// <summary>The page's name, and the heading on its headset cards.</summary>
     public const string Title = "Check my setup";
 
+    /// <summary>The button's words while the checks are running.</summary>
+    public const string Checking = "Checking...";
+
     /// <summary>The id of the headset card that sums the result up.</summary>
     public const string SummaryCardId = "setup:summary";
+
+    private const string LogFileFix = "See the log file in %APPDATA%\\Modbot\\logs.";
+
+    private const string MicrophoneFix = "Close programs using it, or pick another on the Listening card.";
+
+    private static readonly TimeSpan RecordingPoll = TimeSpan.FromMilliseconds(250);
 
     /// <summary>Every part, in the order the page lists them.</summary>
     public static IReadOnlyList<SetupPart> Parts { get; } =
@@ -125,33 +153,56 @@ public static class SetupCheck
     /// <summary>Every id a result can put on the headset, so the last result's cards can be taken away first.</summary>
     public static IEnumerable<string> CardIds() => Parts.Select(CardId).Append(SummaryCardId);
 
-    /// <summary>Checks every part against what the window is showing now.</summary>
-    public static SetupResult Run(CompanionAppSnapshot snapshot)
+    /// <summary>Checks every part now.</summary>
+    public static async Task<SetupResult> RunAsync(
+        CompanionAppSnapshot snapshot,
+        ISetupDevices devices,
+        SetupTimeouts? timeouts = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(devices);
 
-        return new SetupResult(
-        [
-            Log(snapshot),
-            Microphone(snapshot.ListeningOrNone),
-            Clips(snapshot.ClipsOrNone),
-            Overlay(snapshot.OverlayOrNone),
-            Site(snapshot.Servers),
-        ]);
+        var limits = timeouts ?? SetupTimeouts.Default;
+
+        var rows = await Task.WhenAll(
+            Task.FromResult(Log(snapshot)),
+            Guarded(SetupPart.Microphone, () => MicrophoneAsync(snapshot.ListeningOrNone, devices, limits)),
+            Guarded(SetupPart.Clips, () => ClipsAsync(snapshot.ClipsOrNone, devices, limits)),
+            Guarded(SetupPart.Overlay, () => Task.FromResult(Overlay(devices.Overlay()))),
+            Guarded(SetupPart.Site, () => SiteAsync(devices, limits)));
+
+        return new SetupResult(rows);
     }
 
-    private static SetupRow Pass(SetupPart part, string detail) => new(part, true, detail, null);
+    /// <summary>A check that throws fails its own part and leaves the others their answers.</summary>
+    private static async Task<SetupRow> Guarded(SetupPart part, Func<Task<SetupRow>> check)
+    {
+        try
+        {
+            return await check();
+        }
+        catch (Exception ex)
+        {
+            return Fail(part, $"The check failed: {ex.GetType().Name}.", LogFileFix);
+        }
+    }
 
-    private static SetupRow Fail(SetupPart part, string detail, string fix) => new(part, false, detail, fix);
+    private static SetupRow Pass(SetupPart part, string detail) => new(part, SetupOutcome.Passed, detail, null);
+
+    private static SetupRow Fail(SetupPart part, string detail, string fix) => new(part, SetupOutcome.Failed, detail, fix);
+
+    private static SetupRow SwitchedOff(SetupPart part, string detail) => new(part, SetupOutcome.Off, detail, null);
 
     private static SetupRow Log(CompanionAppSnapshot snapshot)
     {
+        const string flagsFix = "Restart VRChat with verbose logging on, or update Modbot.";
+
         if (snapshot.LogStatus is LogHealthStatus.NotUnderstood)
         {
             return Fail(
                 SetupPart.Log,
                 "VRChat is writing the lines Modbot reads and none of them were understood recently.",
-                "Start VRChat again with its verbose logging flags on. If you already do, update Modbot: VRChat's log format may have changed.");
+                flagsFix);
         }
 
         // The look at the start of VRChat's log raises the same warning at once, until a line is
@@ -161,7 +212,7 @@ public static class SetupCheck
             return Fail(
                 SetupPart.Log,
                 "VRChat is writing its log, but not the lines Modbot reads.",
-                "Start VRChat again with its verbose logging flags on. If you already do, update Modbot: VRChat's log format may have changed.");
+                flagsFix);
         }
 
         // The reading fault is set by the reader itself and cleared when reading works again, so
@@ -171,7 +222,7 @@ public static class SetupCheck
             return Fail(
                 SetupPart.Log,
                 $"Reading VRChat's log failed: {fault}.",
-                "Check the folder on the VRChat log page. The details are in the client's log file under %APPDATA%\\Modbot\\logs.");
+                "Check the folder on the VRChat log page.");
         }
 
         return snapshot.LogStatus is LogHealthStatus.Idle
@@ -179,77 +230,140 @@ public static class SetupCheck
             : Pass(SetupPart.Log, $"Reading VRChat's log: {snapshot.RecognisedEvents:N0} events understood.");
     }
 
-    private static SetupRow Microphone(ListeningStatus listening)
+    private static async Task<SetupRow> MicrophoneAsync(
+        ListeningStatus listening,
+        ISetupDevices devices,
+        SetupTimeouts timeouts)
     {
         const SetupPart part = SetupPart.Microphone;
 
-        return listening.State switch
+        switch (listening.State)
         {
-            ListeningState.Off => Fail(
+            // Nothing is asked: a client with listening off asks Windows' audio system nothing.
+            case ListeningState.Off:
+                return SwitchedOff(part, "Listening is switched off.");
+
+            case ListeningState.NotOnThisMachine:
+                return Fail(part, "This PC cannot listen.", "Listening only works on Windows.");
+
+            case ListeningState.Getting:
+                return Fail(
+                    part,
+                    "The phrase model is still being fetched.",
+                    "Wait for the download on the Listening card, then check again.");
+
+            case ListeningState.NoModel:
+                return Fail(
+                    part,
+                    listening.LastProblem ?? "The phrase model could not be fetched.",
+                    "Check the internet, then switch Listening off and on.");
+        }
+
+        var choice = MicrophoneChoice.Resolve(listening.Settings.MicrophoneId, devices.Microphones());
+
+        if (choice.FellBack)
+        {
+            return Fail(
                 part,
-                "Listening is switched off, so no microphone is open.",
-                "Switch on Listening on the Settings page."),
-            ListeningState.NotOnThisMachine => Fail(
-                part,
-                "This PC cannot listen.",
-                "Listening only works on Windows."),
-            ListeningState.Getting => Fail(
-                part,
-                "The phrase model is still being fetched.",
-                "Wait for the download on the Listening card to finish, then check again."),
-            ListeningState.NoModel => Fail(
-                part,
-                listening.LastProblem ?? "The phrase model could not be fetched.",
-                "Check this PC's internet connection, then switch Listening off and on again to fetch it."),
-            ListeningState.NoMicrophone => Fail(
-                part,
-                "The microphone could not be opened.",
-                "Plug in a microphone, or pick another on the Listening card. Another program may be holding this one."),
-            _ when listening.MicrophoneMissing => Fail(
-                part,
-                "The microphone you picked is not plugged in. The Windows default is standing in for it.",
-                "Plug it in again, or pick another on the Listening card."),
-            ListeningState.Waiting => Pass(part, "Ready. The microphone opens when VRChat starts."),
-            _ => Pass(part, "The microphone is open."),
-        };
+                "The microphone you picked is not plugged in.",
+                "Plug it in, or pick another on the Listening card.");
+        }
+
+        var name = choice.Microphone?.Name ?? "The Windows default microphone";
+
+        using var stop = new CancellationTokenSource(timeouts.Quick);
+
+        try
+        {
+            var heard = await devices
+                .MicrophoneHearsAsync(choice.Microphone?.Id, stop.Token)
+                .WaitAsync(timeouts.Quick);
+
+            return heard
+                ? Pass(part, $"{name} is sending sound.")
+                : Fail(part, $"{name} sent no sound.", MicrophoneFix);
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
+        {
+            return Fail(part, $"{name} sent no sound.", MicrophoneFix);
+        }
+        catch (Exception)
+        {
+            return Fail(part, $"{name} could not be opened.", MicrophoneFix);
+        }
     }
 
-    private static SetupRow Clips(ClipsStatus clips)
+    private static async Task<SetupRow> ClipsAsync(ClipsStatus clips, ISetupDevices devices, SetupTimeouts timeouts)
     {
         const SetupPart part = SetupPart.Clips;
 
         if (!clips.Supported)
             return Fail(part, "This PC cannot keep the last few minutes.", "Clips only work on Windows.");
 
-        return clips.State switch
+        switch (clips.State)
         {
-            ClipRecordingState.Off => Fail(
-                part,
-                "Clips are switched off, so nothing is being kept.",
-                "Switch on Clips on the Settings page."),
-            ClipRecordingState.NotOnThisMachine => Fail(
-                part,
-                "This PC cannot record: it has no video encoder.",
-                "Update the graphics card's driver, then restart Modbot."),
-            ClipRecordingState.FolderUnusable => Fail(
-                part,
-                $"The clips folder cannot be used: {clips.Folder.Problem ?? "it cannot be written to"}.",
-                "Choose another folder on the Clips card."),
-            ClipRecordingState.Failed => Fail(
-                part,
-                clips.LastProblem ?? "Setting up the recorder failed.",
-                "Switch Clips off and on again. If it fails again, the details are in the client's log file under %APPDATA%\\Modbot\\logs."),
-            ClipRecordingState.NoWindow => Fail(
-                part,
-                "Windows has not handed over VRChat's window yet.",
-                "Make sure VRChat's window is open and not hidden, then check again."),
-            ClipRecordingState.NothingRecordedYet or ClipRecordingState.MinimisedNothingRecordedYet => Fail(
-                part,
-                "Not one picture of VRChat has been captured yet.",
-                "Bring VRChat's window to the front for a moment, then check again."),
-            ClipRecordingState.Waiting => Pass(part, "Ready. The last few minutes are kept once VRChat starts."),
-            _ => Pass(part, "The last few minutes of VRChat are being kept."),
-        };
+            case ClipRecordingState.Off:
+                return SwitchedOff(part, "Clips are switched off.");
+
+            case ClipRecordingState.NotOnThisMachine:
+                return Fail(
+                    part,
+                    "This PC cannot record: it has no video encoder.",
+                    "Update the graphics driver, then restart Modbot.");
+
+            case ClipRecordingState.FolderUnusable:
+                return Fail(
+                    part,
+                    $"The clips folder cannot be used: {clips.Folder.Problem ?? "it cannot be written to"}.",
+                    "Choose another folder on the Clips card.");
+
+            case ClipRecordingState.Failed:
+                return Fail(
+                    part,
+                    clips.LastProblem ?? "Setting up the recorder failed.",
+                    "Switch Clips off and on again.");
+        }
+
+        // A test with too little recorded fails and takes the saved pass with it, so it is not run
+        // until there is enough.
+        if (!devices.ClipRecorded)
+        {
+            // Nothing is expected of a recorder that is waiting for VRChat or its window.
+            if (clips.State is not (ClipRecordingState.Recording or ClipRecordingState.RecordingOlderWay))
+                return Pass(part, "Not tested: VRChat has not been recorded yet.");
+
+            var tries = (int)(timeouts.Clip / RecordingPoll);
+
+            while (!devices.ClipRecorded && tries-- > 0)
+                await Task.Delay(RecordingPoll);
+
+            if (!devices.ClipRecorded)
+                return Fail(part, "Nothing is being recorded.", "Switch Clips off and on again.");
+        }
+
+        const string busy = "Not tested: a real clip is being taken.";
+
+        if (devices.RealClipBusy)
+            return Pass(part, busy);
+
+        SetupClipAnswer answer;
+
+        try
+        {
+            // Waited for rather than cancelled: a test stopped half way would count as a failed one.
+            answer = await devices.TestClipAsync().WaitAsync(timeouts.Clip);
+        }
+        catch (TimeoutException)
+        {
+            return Fail(part, "The test clip took too long.", "Check again in a moment.");
+        }
+
+        if (answer.Passed)
+            return Pass(part, "A test clip was recorded and played back.");
+
+        return answer.Failure == ClipTest.StoppedForRealClip
+            ? Pass(part, busy)
+            : Fail(part, $"The test clip failed: {answer.Failure ?? "no reason given"}.", LogFileFix);
     }
 
     private static SetupRow Overlay(OverlayStatus overlay)
@@ -257,12 +371,7 @@ public static class SetupCheck
         const SetupPart part = SetupPart.Overlay;
 
         if (!overlay.On)
-        {
-            return Fail(
-                part,
-                "The headset overlay is switched off.",
-                "Switch on the headset overlay on the Overlay page.");
-        }
+            return SwitchedOff(part, "The headset overlay is switched off.");
 
         if (overlay.Attached)
             return Pass(part, "The panel is up in SteamVR.");
@@ -280,61 +389,66 @@ public static class SetupCheck
             OverlayStatus.CouldNotStartState => Fail(
                 part,
                 overlay.Detail.Length > 0 ? overlay.Detail : "The overlay could not start.",
-                "Update the graphics card's driver, then restart Modbot."),
+                "Update the graphics driver, then restart Modbot."),
             "not set up" => Fail(
                 part,
                 "The overlay could not be set up on this PC.",
-                "The details are in the client's log file under %APPDATA%\\Modbot\\logs."),
+                LogFileFix),
             _ => Fail(
                 part,
                 "SteamVR is not running.",
-                "Start SteamVR. The panel attaches within a few seconds, or press Look for SteamVR now on the Overlay page."),
+                "Start SteamVR, then check again."),
         };
     }
 
-    private static SetupRow Site(IReadOnlyList<ServerRow> servers)
+    private static async Task<SetupRow> SiteAsync(ISetupDevices devices, SetupTimeouts timeouts)
     {
         const SetupPart part = SetupPart.Site;
 
-        if (servers.Count == 0)
-        {
-            return Fail(
-                part,
-                "This client is not paired with any server.",
-                "Pair with your Modbot on the Servers page.");
-        }
+        var servers = devices.Servers();
 
-        var broken = servers.Where(s => s.State is not ConnectionState.Healthy || s.Live == "Stopped").ToList();
+        if (servers.Count == 0)
+            return Fail(part, "This client is not paired with any server.", "Pair on the Servers page.");
+
+        var reporting = servers.Where(s => !s.Paused).ToList();
+
+        if (reporting.Count == 0)
+            return SwitchedOff(part, "Reporting is paused.");
+
+        var answers = await Task.WhenAll(reporting.Select(s => AskAsync(s, devices, timeouts)));
+
+        var broken = reporting.Zip(answers).Where(a => a.Second is not SetupSiteAnswer.Reached).ToList();
 
         if (broken.Count == 0)
-            return Pass(part, servers.Count == 1 ? $"Connected to {servers[0].GroupName}." : $"Connected to all {servers.Count} servers.");
-
-        var names = string.Join(", ", broken.Select(s => s.GroupName));
-
-        var first = broken[0];
-
-        return first.State switch
         {
-            ConnectionState.Stopped => Fail(
+            return Pass(
                 part,
-                $"{names} rejected this device, so nothing is being sent.",
-                "Pair with that server again on the Servers page. If you were removed from its staff, there is nothing to fix."),
-            ConnectionState.NeedsRenegotiation => Fail(
-                part,
-                $"{names} has been upgraded past what this client speaks.",
-                "Update Modbot's client."),
-            ConnectionState.Paused => Fail(
-                part,
-                $"{names} is paused.",
-                "Press Resume reporting on that server on the Servers page."),
-            ConnectionState.Waiting => Fail(
-                part,
-                $"Could not reach {names} on the last attempt.",
-                "Check this PC's internet connection and that the server is up. Modbot retries on its own."),
-            _ => Fail(
-                part,
-                $"The live link to {names} has stopped.",
-                "Pair with that server again on the Servers page."),
+                reporting.Count == 1 ? $"{reporting[0].Name} answered." : $"All {reporting.Count} servers answered.");
+        }
+
+        var first = broken[0].Second;
+        var names = string.Join(", ", broken.Where(a => a.Second == first).Select(a => a.First.Name));
+
+        return first switch
+        {
+            SetupSiteAnswer.SignedOut => Fail(part, $"{names} signed this device out.", "Pair again on the Servers page."),
+            SetupSiteAnswer.TooOld => Fail(part, $"{names} needs a newer Modbot.", "Update Modbot."),
+            SetupSiteAnswer.SiteError => Fail(part, $"{names} answered with an error.", "Check the site, then check again."),
+            _ => Fail(part, $"No answer from {names}.", "Check the internet and that the site is up."),
         };
+    }
+
+    private static async Task<SetupSiteAnswer> AskAsync(SetupServer server, ISetupDevices devices, SetupTimeouts timeouts)
+    {
+        using var stop = new CancellationTokenSource(timeouts.Quick);
+
+        try
+        {
+            return await devices.AskSiteAsync(server.Pairing, stop.Token).WaitAsync(timeouts.Quick);
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or HttpRequestException)
+        {
+            return SetupSiteAnswer.NoNetwork;
+        }
     }
 }

@@ -303,6 +303,9 @@ public sealed record CompanionAppSnapshot(
     /// <summary>What the last press of Check my setup found, or null before the first press.</summary>
     public SetupResult? Setup { get; init; }
 
+    /// <summary>Whether Check my setup is running its checks now.</summary>
+    public bool SetupRunning { get; init; }
+
     /// <summary>The desktop overlay row, never null: <see cref="DesktopOverlayStatus.None"/> until the host has said.</summary>
     public DesktopOverlayStatus DesktopOverlayOrNone => DesktopOverlay ?? DesktopOverlayStatus.None;
 
@@ -644,11 +647,15 @@ public sealed class CompanionAppState
             ReadingFault = ReadingFault,
             LogSetup = LogSetup,
             Setup = Setup,
+            SetupRunning = SetupRunning,
         };
     }
 
     /// <summary>What the last press of Check my setup found, or null before the first press. Set by the host.</summary>
     public SetupResult? Setup { get; set; }
+
+    /// <summary>Whether Check my setup is running its checks now. Set by the host.</summary>
+    public bool SetupRunning { get; set; }
 
     /// <summary>What went wrong with the Talk feature last, or null. Set by the host from the controller's readout.</summary>
     public string? TalkProblem { get; set; }
