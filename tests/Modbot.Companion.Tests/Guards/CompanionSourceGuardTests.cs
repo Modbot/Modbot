@@ -624,10 +624,10 @@ public class CompanionSourceGuardTests
     }
 
     [Fact]
-    public void OnlyTheFifteenDeclaredPlacesMakeOutboundRequests()
+    public void OnlyTheSeventeenDeclaredPlacesMakeOutboundRequests()
     {
         // "What does this program send, and where" should have a short, complete answer findable
-        // by somebody who has never seen the codebase. Fifteen files, each with a remarks block
+        // by somebody who has never seen the codebase. Seventeen files, each with a remarks block
         // saying what it sends: one posts observations, one asks the time, one trades a pairing
         // code for a token, one reads the overlay's context, one holds the overlay's live
         // WebSocket open, one backs the client's events up to Modbot Cloud (cloud event backup
@@ -650,8 +650,12 @@ public class CompanionSourceGuardTests
         // tidy and one POST of the confirmed text per send, to the paired server only, with the device
         // token, never to Modbot Cloud or GitHub), and one marks a person's avatar as a problem when a
         // moderator presses Mark avatar on their card (ProblemAvatars.cs, added 2026-11-17: one POST per
-        // press carrying only the person's VRChat id, to the paired server only, with the device token).
-        // Nothing else reaches the network.
+        // press carrying only the person's VRChat id, to the paired server only, with the device token),
+        // and one asks each paired server whether it is there when somebody presses Check my setup
+        // (SetupSiteProbe.cs, added 2026-12-06: one GET of the group's rules with no body, to the paired
+        // server only, with the device token), and one reads where the device's owner stands on the automatic
+        // roles (StandingClient.cs, added 2026-12-06: a GET with no body per paired server, at most once a
+        // minute, with the device token). Nothing else reaches the network.
         //
         // The ninth is a download and nothing else, and so is the twelfth. The thirteenth and the
         // fourteenth send text and never a sound. Nothing a microphone hears reaches the network
@@ -670,7 +674,7 @@ public class CompanionSourceGuardTests
         var senders = ClientSources()
             .Where(f => Regex.IsMatch(
                 File.ReadAllText(f),
-                @"_http\.(SendAsync|GetAsync|PostAsync|PutAsync|DeleteAsync)|new ClientWebSocket\("))
+                @"\b_?http\s*\.(SendAsync|GetAsync|PostAsync|PutAsync|DeleteAsync)|new ClientWebSocket\("))
             .Select(Path.GetFileName)
             .Order()
             .ToList();
@@ -691,6 +695,8 @@ public class CompanionSourceGuardTests
                 "LiveSocket.cs",
                 "PhraseDownload.cs",
                 "ProblemAvatars.cs",
+                "SetupSiteProbe.cs",
+                "StandingClient.cs",
                 "VoiceDownload.cs",
             ],
             senders);

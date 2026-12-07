@@ -30,7 +30,9 @@ public sealed class SetupHeadsetTests
 
         public IReadOnlyList<Microphone> Microphones() => [];
 
-        public Task<bool> MicrophoneHearsAsync(string? microphoneId, CancellationToken ct) => Task.FromResult(true);
+        public Task<bool> Hears { get; set; } = Task.FromResult(true);
+
+        public Task<bool> MicrophoneHearsAsync(string? microphoneId, CancellationToken ct) => Hears;
 
         public OverlayStatus Overlay() => Panel;
 
@@ -126,6 +128,25 @@ public sealed class SetupHeadsetTests
 
         Assert.False(press.State.SetupRunning);
         Assert.Equal([SetupCheck.SummaryCardId], press.Cards());
+    }
+
+    [Fact]
+    public async Task TheWindowSaysTheMicrophoneIsOpenWhileTheCheckHasIt()
+    {
+        var hears = new TaskCompletionSource<bool>();
+        var press = new Press();
+        press.Devices.Hears = hears.Task;
+        press.State.Listening = ListeningStatus.None with { State = ListeningState.Waiting };
+        bool SaysOpen() => press.State.Snapshot().Warnings.Any(w => w.Message.StartsWith("Modbot is listening for", StringComparison.Ordinal));
+
+        var check = press.Check(popUps: null);
+
+        Assert.True(SaysOpen());
+
+        hears.SetResult(true);
+        await check;
+
+        Assert.False(SaysOpen());
     }
 
     [Fact]

@@ -2061,7 +2061,15 @@ internal sealed partial class CompanionHost : IOverlayListener
 
         try
         {
-            var result = await SetupCheck.RunAsync(state.Snapshot(), devices, timeouts);
+            var result = await SetupCheck.RunAsync(
+                state.Snapshot(),
+                devices,
+                timeouts,
+                open =>
+                {
+                    state.SetupMicrophoneOpen = open;
+                    render();
+                });
             state.Setup = result;
 
             if (popUps is null)

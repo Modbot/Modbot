@@ -657,6 +657,12 @@ public sealed class CompanionAppState
     /// <summary>Whether Check my setup is running its checks now. Set by the host.</summary>
     public bool SetupRunning { get; set; }
 
+    /// <summary>
+    /// Whether Check my setup's try of the microphone has it open now. Nothing is listened to, but the
+    /// microphone is open, so the window says so like any other time. Set by the host.
+    /// </summary>
+    public bool SetupMicrophoneOpen { get; set; }
+
     /// <summary>What went wrong with the Talk feature last, or null. Set by the host from the controller's readout.</summary>
     public string? TalkProblem { get; set; }
 
@@ -665,7 +671,8 @@ public sealed class CompanionAppState
         // A microphone that is open says so, on every page, for as long as it is open. Nothing
         // else in this client needs that, and this does: a program listening quietly is the thing
         // a moderator is right to be afraid of, so it is never quiet about it. It goes away by
-        // itself the moment VRChat closes or the switch is turned off.
+        // itself the moment VRChat closes or the switch is turned off, and the moment Check my setup's
+        // try of the microphone lets it go.
         //
         // The second wording is the few seconds after the name was heard, when an instruction
         // would actually be acted on. It is worked out from the clock every time a snapshot is
@@ -673,7 +680,7 @@ public sealed class CompanionAppState
         // thing this banner must never do is say "waiting" about a client that is not.
         if (Listening.IsWaitingForCommand)
             yield return CompanionWords.Listening(heardName: true, Listening.Called);
-        else if (Listening.IsListening)
+        else if (Listening.IsListening || SetupMicrophoneOpen)
             yield return CompanionWords.Listening(heardName: false, Listening.Called);
 
         if (ReadingFault is { } fault)

@@ -51,7 +51,10 @@ public sealed record SetupClipAnswer(bool Passed, string? Failure);
 
 /// <summary>How long each live check may take, so the page never hangs.</summary>
 /// <param name="Quick">The microphone and the site.</param>
-/// <param name="Clip">The test clip, which has to be recorded, cut and played back.</param>
+/// <param name="Clip">
+/// The whole of the clips check: the wait for something recorded, then the test clip, which has to be
+/// cut and played back.
+/// </param>
 public sealed record SetupTimeouts(TimeSpan Quick, TimeSpan Clip)
 {
     public static SetupTimeouts Default { get; } = new(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15));

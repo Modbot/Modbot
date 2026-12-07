@@ -196,6 +196,7 @@ the sidebar is where its change shows; a change that is a strip above a page sta
 |---|---|
 | Sidebar | Open page: Servers, Alerts (its sections are listed). Health line: reading VRChat's log, VRChat not running, log not understood. Update: nothing new, ready to install, check for updates, checking, up to date, could not check, downloading, asks to confirm, restarting to update, could not restart to update. Feedback button: Feedback, hidden, sent, nothing heard, starting, listening, writing, tidying, sending, getting ready. Crash details: none, nothing to copy yet, could not reach the clipboard, copied. Restart: Restart, asks to confirm, restarting, could not restart. Debug row: hidden, shown |
 | Servers | The page's own changes: Server states, Group pictures, Paired servers, the pairing line, the strips (listening, log problem, server problem, server warning, update; each one at a time, none by default), Window (above) |
+| Check my setup | Result: all passed, some failed (with the How to fix lines), some off |
 
 The base of every companion page has no update waiting, so no update strip and no update line in its sidebar: the Update switch
 of the Sidebar row holds the line, and the Servers row's "Strip: update" switch holds the strip above the page (the app's words,

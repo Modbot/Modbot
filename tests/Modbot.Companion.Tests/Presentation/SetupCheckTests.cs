@@ -26,7 +26,9 @@ public class SetupCheckTests
 
         public OverlayStatus Panel { get; set; } = Attached();
 
-        public bool ClipRecorded { get; set; } = true;
+        public Func<bool> Recorded { get; set; } = () => true;
+
+        public bool ClipRecorded => Recorded();
 
         public bool RealClipBusy { get; set; }
 
@@ -51,9 +53,12 @@ public class SetupCheckTests
             return PluggedIn;
         }
 
+        public CancellationToken OpenedWith { get; private set; }
+
         public Task<bool> MicrophoneHearsAsync(string? microphoneId, CancellationToken ct)
         {
             Opened.Add(microphoneId);
+            OpenedWith = ct;
             return Hears();
         }
 
@@ -317,10 +322,42 @@ public class SetupCheckTests
     [Fact]
     public async Task TheMicrophoneFailsWhenTryingItHangs()
     {
-        var row = await Row(SetupPart.Microphone, devices: new Devices { Hears = Never<bool> }, timeouts: Short);
+        var devices = new Devices { Hears = Never<bool> };
+
+        var row = await Row(SetupPart.Microphone, devices: devices, timeouts: Short);
 
         AssertFails(row);
         Assert.Contains("sent no sound", row.Detail);
+
+        // The token is what closes the microphone, so the wait must not give up before it fires.
+        Assert.True(devices.OpenedWith.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task TheMicrophoneCountsAsOpenUntilTheTryLetsItGoEvenPastTheWait()
+    {
+        var hears = new TaskCompletionSource<bool>();
+        var closed = new TaskCompletionSource();
+        var told = new List<bool>();
+
+        await SetupCheck.RunAsync(
+            Snapshot(),
+            new Devices { Hears = () => hears.Task },
+            Short,
+            open =>
+            {
+                told.Add(open);
+
+                if (!open)
+                    closed.SetResult();
+            });
+
+        Assert.Equal([true], told);
+
+        hears.SetResult(false);
+        await closed.Task;
+
+        Assert.Equal([true, false], told);
     }
 
     [Fact]
@@ -360,7 +397,7 @@ public class SetupCheckTests
     [InlineData(ClipRecordingState.RecordingOlderWay)]
     public async Task ClipsFailWhenNothingIsRecordedWhileRecording(ClipRecordingState state)
     {
-        var devices = new Devices { ClipRecorded = false };
+        var devices = new Devices { Recorded = () => false };
 
         var row = await Row(SetupPart.Clips, Snapshot(clips: state), devices, Short);
 
@@ -374,7 +411,7 @@ public class SetupCheckTests
     [InlineData(ClipRecordingState.NoWindow)]
     public async Task ClipsPassUntestedWhileThereIsNothingToRecordYet(ClipRecordingState state)
     {
-        var devices = new Devices { ClipRecorded = false };
+        var devices = new Devices { Recorded = () => false };
 
         var row = await Row(SetupPart.Clips, Snapshot(clips: state), devices);
 
@@ -401,6 +438,29 @@ public class SetupCheckTests
 
         AssertFails(row);
         Assert.Contains("too long", row.Detail);
+    }
+
+    [Fact]
+    public async Task TheWaitForSomethingRecordedAndTheTestClipShareOneLimit()
+    {
+        // Something is recorded only once the limit has gone by, so a test that needs any time at
+        // all has none left.
+        var reads = 0;
+        var devices = new Devices
+        {
+            Recorded = () => ++reads > 2,
+            Clip = async () =>
+            {
+                await Task.Delay(50);
+                return new SetupClipAnswer(true, null);
+            },
+        };
+
+        var row = await Row(SetupPart.Clips, devices: devices, timeouts: Short);
+
+        AssertFails(row);
+        Assert.Contains("too long", row.Detail);
+        Assert.Equal(1, devices.ClipTests);
     }
 
     [Fact]

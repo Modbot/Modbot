@@ -133,6 +133,12 @@ public static class SetupCheck
 
     private static readonly TimeSpan RecordingPoll = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>
+    /// How much longer the microphone is waited for than it is given. The try closes the microphone
+    /// when its token fires, so the wait has to outlast the token or the token is thrown away unfired.
+    /// </summary>
+    private static readonly TimeSpan MicrophoneGrace = TimeSpan.FromSeconds(1);
+
     /// <summary>Every part, in the order the page lists them.</summary>
     public static IReadOnlyList<SetupPart> Parts { get; } =
         [SetupPart.Log, SetupPart.Microphone, SetupPart.Clips, SetupPart.Overlay, SetupPart.Site];
@@ -154,10 +160,15 @@ public static class SetupCheck
     public static IEnumerable<string> CardIds() => Parts.Select(CardId).Append(SummaryCardId);
 
     /// <summary>Checks every part now.</summary>
+    /// <param name="microphoneOpen">
+    /// Told true as the microphone is about to be opened and false once it has been let go, so the
+    /// window can say it is open. Not told anything when no microphone is tried.
+    /// </param>
     public static async Task<SetupResult> RunAsync(
         CompanionAppSnapshot snapshot,
         ISetupDevices devices,
-        SetupTimeouts? timeouts = null)
+        SetupTimeouts? timeouts = null,
+        Action<bool>? microphoneOpen = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(devices);
@@ -166,7 +177,7 @@ public static class SetupCheck
 
         var rows = await Task.WhenAll(
             Task.FromResult(Log(snapshot)),
-            Guarded(SetupPart.Microphone, () => MicrophoneAsync(snapshot.ListeningOrNone, devices, limits)),
+            Guarded(SetupPart.Microphone, () => MicrophoneAsync(snapshot.ListeningOrNone, devices, limits, microphoneOpen)),
             Guarded(SetupPart.Clips, () => ClipsAsync(snapshot.ClipsOrNone, devices, limits)),
             Guarded(SetupPart.Overlay, () => Task.FromResult(Overlay(devices.Overlay()))),
             Guarded(SetupPart.Site, () => SiteAsync(devices, limits)));
@@ -233,7 +244,8 @@ public static class SetupCheck
     private static async Task<SetupRow> MicrophoneAsync(
         ListeningStatus listening,
         ISetupDevices devices,
-        SetupTimeouts timeouts)
+        SetupTimeouts timeouts,
+        Action<bool>? microphoneOpen)
     {
         const SetupPart part = SetupPart.Microphone;
 
@@ -275,9 +287,8 @@ public static class SetupCheck
 
         try
         {
-            var heard = await devices
-                .MicrophoneHearsAsync(choice.Microphone?.Id, stop.Token)
-                .WaitAsync(timeouts.Quick);
+            var heard = await TryMicrophoneAsync(devices, choice.Microphone?.Id, microphoneOpen, stop.Token)
+                .WaitAsync(timeouts.Quick + MicrophoneGrace);
 
             return heard
                 ? Pass(part, $"{name} is sending sound.")
@@ -290,6 +301,29 @@ public static class SetupCheck
         catch (Exception)
         {
             return Fail(part, $"{name} could not be opened.", MicrophoneFix);
+        }
+    }
+
+    /// <summary>
+    /// The try itself, with the window told for exactly as long as it runs: a try that is no longer
+    /// waited for may still hold the microphone, so this does not end with the wait.
+    /// </summary>
+    private static async Task<bool> TryMicrophoneAsync(
+        ISetupDevices devices,
+        string? microphoneId,
+        Action<bool>? microphoneOpen,
+        CancellationToken ct)
+    {
+        try
+        {
+            microphoneOpen?.Invoke(true);
+
+            // Back on the caller's thread afterwards, which for the window is the one it is drawn on.
+            return await devices.MicrophoneHearsAsync(microphoneId, ct);
+        }
+        finally
+        {
+            microphoneOpen?.Invoke(false);
         }
     }
 
@@ -324,6 +358,10 @@ public static class SetupCheck
                     "Switch Clips off and on again.");
         }
 
+        // One limit for the wait for something recorded and the test together. It stops the waiting
+        // only: the test is never given it.
+        using var deadline = new CancellationTokenSource(timeouts.Clip);
+
         // A test with too little recorded fails and takes the saved pass with it, so it is not run
         // until there is enough.
         if (!devices.ClipRecorded)
@@ -332,9 +370,7 @@ public static class SetupCheck
             if (clips.State is not (ClipRecordingState.Recording or ClipRecordingState.RecordingOlderWay))
                 return Pass(part, "Not tested: VRChat has not been recorded yet.");
 
-            var tries = (int)(timeouts.Clip / RecordingPoll);
-
-            while (!devices.ClipRecorded && tries-- > 0)
+            while (!devices.ClipRecorded && !deadline.IsCancellationRequested)
                 await Task.Delay(RecordingPoll);
 
             if (!devices.ClipRecorded)
@@ -351,9 +387,9 @@ public static class SetupCheck
         try
         {
             // Waited for rather than cancelled: a test stopped half way would count as a failed one.
-            answer = await devices.TestClipAsync().WaitAsync(timeouts.Clip);
+            answer = await devices.TestClipAsync().WaitAsync(deadline.Token);
         }
-        catch (TimeoutException)
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
         {
             return Fail(part, "The test clip took too long.", "Check again in a moment.");
         }

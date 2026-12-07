@@ -58,8 +58,10 @@ namespace Modbot.Companion.App.Listening;
 /// (<see cref="MicrophoneChoice"/>).</para>
 /// <para><strong>When it listens.</strong> Only while the switch is on — off unless a person turned
 /// it on — and only while VRChat is running, which the client knows because lines are arriving in
-/// VRChat's log (<see cref="ListeningRule"/>). VRChat closing closes the microphone. While it is
-/// open the client says so on every page of its own window, for as long as it is open.</para>
+/// VRChat's log (<see cref="ListeningRule"/>). VRChat closing closes the microphone. The one other
+/// time is a press of Check my setup with the switch on, which opens it for a few seconds to see that
+/// sound arrives and listens to none of it (<see cref="HearsAsync"/>). While it is open, either way,
+/// the client says so on every page of its own window, for as long as it is open.</para>
 /// <para><strong>What this reads.</strong> The four files of the phrase model in the client's own
 /// <c>phrases</c> folder, once, when it starts. Nothing else on the disk.</para>
 /// <para><strong>Its own thread.</strong> Matching must never hold up the loop that reads VRChat's
