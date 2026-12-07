@@ -884,6 +884,142 @@ public class OverlayReadTests
         }
     }
 
+    [Fact]
+    public async Task PeopleWhoJoinedWithinTenSecondsOfEachOtherShareAGroupNumberOnTheRoster()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, token) = await ReadyAsync(ct);
+        await using var _ = host;
+
+        var moderator = await host.PairModeratorAsync(ct);
+        var now = host.Clock.UtcNow;
+
+        await WriteAsync(host,
+            Fact(FactType.InstanceJoined, moderator.VRChatUserId, now.AddMinutes(-40), device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_a", now.AddMinutes(-30), "A", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_b", now.AddMinutes(-30).AddSeconds(5), "B", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_alone", now.AddMinutes(-20), "Alone", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_c", now.AddMinutes(-10), "C", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_d", now.AddMinutes(-10).AddSeconds(9), "D", device: moderator.DeviceId));
+
+        var roster = await GetAsync<InstanceContextDto>(
+            host, token, $"/api/v1/companion/context?instanceId={Instance}", ct);
+
+        int? GroupOf(string id) => roster.Members.Single(m => m.SubjectId == id).CameInGroup;
+
+        Assert.Equal(1, GroupOf("usr_a"));
+        Assert.Equal(1, GroupOf("usr_b"));
+        Assert.Equal(2, GroupOf("usr_c"));
+        Assert.Equal(2, GroupOf("usr_d"));
+        Assert.Null(GroupOf("usr_alone"));
+    }
+
+    /// <summary>
+    /// "usr_subject" joined three separate instances with "usr_a" a few seconds apart, and in the last one also
+    /// with "usr_c" (who is flagged). "usr_far" joined that last instance a minute later.
+    /// </summary>
+    private static async Task SeedCameInTogetherAsync(CompanionApiTestHost host)
+    {
+        var now = host.Clock.UtcNow;
+
+        await WriteAsync(host,
+            Fact(FactType.MemberKicked, "usr_c", now.AddDays(-40), instance: null),
+            Fact(FactType.MemberKicked, "usr_c", now.AddDays(-20), instance: null),
+            Fact(FactType.InstanceJoined, "usr_subject", now.AddDays(-30), "Subject", instance: "801"),
+            Fact(FactType.InstanceJoined, "usr_a", now.AddDays(-30).AddSeconds(3), "Aldric", instance: "801"),
+            Fact(FactType.InstanceJoined, "usr_subject", now.AddDays(-20), "Subject", instance: "802"),
+            Fact(FactType.InstanceJoined, "usr_a", now.AddDays(-20).AddSeconds(3), "Aldric", instance: "802"),
+            Fact(FactType.InstanceJoined, "usr_subject", now.AddDays(-2), "Subject", instance: "803"),
+            Fact(FactType.InstanceJoined, "usr_a", now.AddDays(-2).AddSeconds(2), "Aldric", instance: "803"),
+            Fact(FactType.InstanceJoined, "usr_c", now.AddDays(-2).AddSeconds(6), "Cosima", instance: "803"),
+            Fact(FactType.InstanceJoined, "usr_far", now.AddDays(-2).AddSeconds(66), "Far", instance: "803"));
+    }
+
+    [Fact]
+    public async Task ACardNamesWhoCameInWithAndWhoIsOftenHereWith_ForSomebodyWhoMayReadTheAuditLog()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedCameInTogetherAsync(host);
+        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion | ModbotPermissions.ViewAuditLog, ct);
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_subject", ct);
+
+        // Only the latest visit, in the order they arrived; the one a minute later is not with them.
+        Assert.Equal(["usr_a", "usr_c"], summary.CameInWith!.Select(p => p.SubjectId));
+        Assert.Equal("Aldric", summary.CameInWith![0].DisplayName);
+        Assert.Null(summary.CameInWith![0].Visits);
+
+        // Three separate visits: usr_a is often here with them, usr_c (one visit) is not.
+        var often = Assert.Single(summary.OftenWith!);
+        Assert.Equal("usr_a", often.SubjectId);
+        Assert.Equal(3, often.Visits);
+    }
+
+    [Fact]
+    public async Task ACardLeavesOutOftenHereWith_ForSomebodyWhoMayNotReadTheAuditLog()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedCameInTogetherAsync(host);
+        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion, ct);
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_subject", ct);
+
+        Assert.Equal(["usr_a", "usr_c"], summary.CameInWith!.Select(p => p.SubjectId));
+        Assert.Null(summary.OftenWith);
+    }
+
+    [Fact]
+    public async Task APersonNamedOnACardCarriesTheirOwnFlag()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedCameInTogetherAsync(host);
+        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion, ct);
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_subject", ct);
+
+        Assert.Null(summary.CameInWith!.Single(p => p.SubjectId == "usr_a").Flag);
+        Assert.Equal("2 kicks or bans", summary.CameInWith!.Single(p => p.SubjectId == "usr_c").Flag);
+    }
+
+    [Fact]
+    public async Task ACardWithNobodyWhoCameInWithThemLeavesBothLinesOut()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await WriteAsync(host, Fact(FactType.InstanceJoined, "usr_solo", host.Clock.UtcNow.AddDays(-1), "Solo", instance: "811"));
+        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion | ModbotPermissions.ViewAuditLog, ct);
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_solo", ct);
+
+        Assert.Null(summary.CameInWith);
+        Assert.Null(summary.OftenWith);
+    }
+
+    [Fact]
+    public async Task CameInWithOnlyLooksBackNinetyDays()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        var now = host.Clock.UtcNow;
+        await WriteAsync(host,
+            Fact(FactType.InstanceJoined, "usr_old", now.AddDays(-100), "Old", instance: "821"),
+            Fact(FactType.InstanceJoined, "usr_oldmate", now.AddDays(-100).AddSeconds(2), "Mate", instance: "821"));
+        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion | ModbotPermissions.ViewAuditLog, ct);
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_old", ct);
+
+        Assert.Null(summary.CameInWith);
+        Assert.Null(summary.OftenWith);
+    }
+
     private const ModbotPermissions ReadsPeople =
         ModbotPermissions.PairCompanion | ModbotPermissions.ViewProfile | ModbotPermissions.ViewReports;
 

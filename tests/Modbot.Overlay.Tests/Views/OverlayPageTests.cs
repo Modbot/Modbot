@@ -466,12 +466,15 @@ public class OverlayPageTests
         bool? discordLinked = null,
         DateTimeOffset? eighteenPlusCheckedAt = null,
         IReadOnlyList<string>? olderNames = null,
-        bool? openReport = null) =>
+        bool? openReport = null,
+        IReadOnlyList<TogetherPerson>? cameInWith = null,
+        IReadOnlyList<TogetherPerson>? oftenWith = null) =>
         new("usr_rin", "Rin", RosterStanding.Flagged, 2, null, [], [],
             TimesSeen: timesSeen, FirstSeenAt: firstSeenAt, NoteCount: noteCount,
             LastAction: lastAction, LastActionAt: lastActionAt, Watched: watched,
             AccountMadeOn: accountMadeOn, DiscordLinked: discordLinked,
-            EighteenPlusCheckedAt: eighteenPlusCheckedAt, OlderNames: olderNames, OpenReport: openReport);
+            EighteenPlusCheckedAt: eighteenPlusCheckedAt, OlderNames: olderNames, OpenReport: openReport,
+            CameInWith: cameInWith, OftenWith: oftenWith);
 
     /// <summary>A label and a value each, in the order seen, notes, last action: three short lines at most.</summary>
     [Fact]
@@ -565,5 +568,58 @@ public class OverlayPageTests
         var after = Screen(OverlayPage.Wrist, Person(openReport: true));
 
         Assert.False(before.LooksTheSameAs(after));
+    }
+
+    /// <summary>Each name, then in brackets how many visits (the second line only) and their own flag; "1 time" for one.</summary>
+    [Fact]
+    public void ThePersonCardNamesWhoCameInWithAndWhoIsOftenHereWith()
+    {
+        var lines = OverlayView.PersonDetailLines(Person(
+            cameInWith: [new TogetherPerson("usr_a", "Rin", "Nuisance"), new TogetherPerson("usr_b", "Sam")],
+            oftenWith:
+            [
+                new TogetherPerson("usr_a", "Rin", "Nuisance", 4),
+                new TogetherPerson("usr_b", "Sam", null, 3),
+                new TogetherPerson("usr_c", "Kit", null, 1),
+            ]));
+
+        Assert.Equal(
+            [
+                "Came in with: Rin (Nuisance), Sam",
+                "Often here with: Rin (4 times · Nuisance), Sam (3 times), Kit (1 time)",
+            ],
+            lines);
+    }
+
+    /// <summary>A name that is not known is shown as the id; no list, or an empty one, leaves its line out.</summary>
+    [Fact]
+    public void ThePersonCardLeavesOutAnEmptyCameInWithAndOftenHereWithLine()
+    {
+        Assert.Empty(OverlayView.PersonDetailLines(Person(cameInWith: null, oftenWith: null)));
+        Assert.Empty(OverlayView.PersonDetailLines(Person(cameInWith: [], oftenWith: [])));
+        Assert.Equal(
+            ["Came in with: usr_x"],
+            OverlayView.PersonDetailLines(Person(cameInWith: [new TogetherPerson("usr_x", null)])));
+    }
+
+    [Fact]
+    public void TheScreenIsRedrawnWhenSomebodyWhoCameInWithAppears()
+    {
+        var before = Screen(OverlayPage.Wrist, Person());
+        var after = Screen(OverlayPage.Wrist, Person(cameInWith: [new TogetherPerson("usr_a", "Rin")]));
+
+        Assert.False(before.LooksTheSameAs(after));
+        Assert.True(after.LooksTheSameAs(Screen(OverlayPage.Wrist, Person(cameInWith: [new TogetherPerson("usr_a", "Rin")]))));
+    }
+
+    [Theory]
+    [InlineData(1, "A")]
+    [InlineData(2, "B")]
+    [InlineData(26, "Z")]
+    [InlineData(27, "AA")]
+    [InlineData(28, "AB")]
+    public void AGroupNumberIsShownAsALetter(int group, string letter)
+    {
+        Assert.Equal(letter, OverlayView.GroupLetter(group));
     }
 }
