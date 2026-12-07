@@ -6,7 +6,8 @@ namespace Modbot.TestSupport;
 
 /// <summary>
 /// Twitch's token endpoint and API, answered from a script: the client credentials grant, Get Users
-/// and Get Streams. Records every request with its method, address, headers and form body, so a test
+/// and Get Streams, and the owner's sign-in (the code trade, a refresh that rotates the refresh
+/// token, and the validate address). Records every request with its method, address, headers and form body, so a test
 /// can check exactly what was sent, and what was not.
 /// </summary>
 /// <remarks>
@@ -23,6 +24,7 @@ public sealed class FakeTwitch : HttpMessageHandler
     public const string DisplayName = "OurGroup";
 
     private int _tokens;
+    private int _userTokens;
 
     public List<Recorded> Requests { get; } = [];
 
@@ -55,6 +57,39 @@ public sealed class FakeTwitch : HttpMessageHandler
     /// <summary>How many calls were answered 429.</summary>
     public int LimitedRequests { get; private set; }
 
+    /// <summary>What Get Users says the channel is: <c>affiliate</c>, <c>partner</c> or empty for neither.</summary>
+    public string ChannelKind { get; set; } = string.Empty;
+
+    /// <summary>The code the owner's browser comes back with. Any other is refused.</summary>
+    public const string Code = "owner-code";
+
+    /// <summary>The Twitch user the owner's tokens belong to. Starts as the channel's owner.</summary>
+    public string UserId { get; set; } = ChannelId;
+
+    /// <summary>That user's login.</summary>
+    public string UserLogin { get; set; } = Login;
+
+    /// <summary>What the owner's tokens may do.</summary>
+    public string[] UserScopes { get; set; } = ["channel:manage:schedule"];
+
+    /// <summary>How many seconds an owner's access token lasts.</summary>
+    public long UserTokenLasts { get; set; } = 14400;
+
+    /// <summary>The owner's access token Twitch accepts now. Null until a code was traded.</summary>
+    public string? CurrentUserToken { get; private set; }
+
+    /// <summary>The owner's refresh token Twitch accepts now. A refresh spends it.</summary>
+    public string? CurrentRefreshToken { get; private set; }
+
+    /// <summary>A refresh answers 401, as a changed password or a disconnected app does.</summary>
+    public bool RefuseRefresh { get; set; }
+
+    /// <summary>The validate address answers 401 to every owner token, as a revoked one does.</summary>
+    public bool UserTokenRevoked { get; set; }
+
+    /// <summary>How many owner token grants (code trades and refreshes) were made.</summary>
+    public int UserTokensMade => _userTokens;
+
     public sealed record FakeStream(
         string Id,
         DateTimeOffset StartedAt,
@@ -82,6 +117,9 @@ public sealed class FakeTwitch : HttpMessageHandler
             if (TokenStatus != HttpStatusCode.OK)
                 return Json(TokenStatus, TokenError);
 
+            if (form.GetValueOrDefault("grant_type") is "authorization_code" or "refresh_token")
+                return UserGrant(form);
+
             if (form.GetValueOrDefault("client_id") != ClientId
                 || form.GetValueOrDefault("client_secret") != ClientSecret
                 || form.GetValueOrDefault("grant_type") != "client_credentials")
@@ -91,6 +129,23 @@ public sealed class FakeTwitch : HttpMessageHandler
 
             _tokens++;
             return Json(HttpStatusCode.OK, $$"""{"access_token":"token-{{_tokens}}","expires_in":5011271,"token_type":"bearer"}""");
+        }
+
+        if (request.Method == HttpMethod.Get && uri.Host == "id.twitch.tv" && uri.AbsolutePath == "/oauth2/validate")
+        {
+            var carried = request.Headers.Authorization?.ToString();
+
+            if (UserTokenRevoked || CurrentUserToken is null || carried != "OAuth " + CurrentUserToken)
+                return Json(HttpStatusCode.Unauthorized, """{"status":401,"message":"invalid access token"}""");
+
+            return Json(HttpStatusCode.OK, JsonSerializer.Serialize(new
+            {
+                client_id = ClientId,
+                login = UserLogin,
+                scopes = UserScopes,
+                user_id = UserId,
+                expires_in = UserTokenLasts,
+            }));
         }
 
         if (request.Method == HttpMethod.Get && uri.Host == "api.twitch.tv" && uri.AbsolutePath.StartsWith("/helix/", StringComparison.Ordinal))
@@ -127,7 +182,7 @@ public sealed class FakeTwitch : HttpMessageHandler
             if (uri.AbsolutePath == "/helix/users")
             {
                 object[] data = ChannelExists && query.GetValueOrDefault("login") == Login
-                    ? [new { id = ChannelId, login = Login, display_name = DisplayName, broadcaster_type = string.Empty }]
+                    ? [new { id = ChannelId, login = Login, display_name = DisplayName, broadcaster_type = ChannelKind }]
                     : [];
 
                 return Json(HttpStatusCode.OK, JsonSerializer.Serialize(new { data }));
@@ -157,6 +212,44 @@ public sealed class FakeTwitch : HttpMessageHandler
         }
 
         return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+    }
+
+    /// <summary>
+    /// The owner's token grants. The code trade needs <see cref="Code"/> and a redirect address;
+    /// a refresh needs the current refresh token and rotates both tokens (<c>user-token-N</c>,
+    /// <c>refresh-N</c>). A spent refresh token answers 400, and <see cref="RefuseRefresh"/> 401.
+    /// </summary>
+    private HttpResponseMessage UserGrant(Dictionary<string, string> form)
+    {
+        if (form.GetValueOrDefault("client_id") != ClientId || form.GetValueOrDefault("client_secret") != ClientSecret)
+            return Json(HttpStatusCode.BadRequest, TokenError);
+
+        if (form["grant_type"] == "authorization_code")
+        {
+            if (form.GetValueOrDefault("code") != Code || string.IsNullOrEmpty(form.GetValueOrDefault("redirect_uri")))
+                return Json(HttpStatusCode.BadRequest, """{"status":400,"message":"Invalid authorization code"}""");
+        }
+        else
+        {
+            if (RefuseRefresh)
+                return Json(HttpStatusCode.Unauthorized, """{"status":401,"message":"Invalid refresh token"}""");
+
+            if (CurrentRefreshToken is null || form.GetValueOrDefault("refresh_token") != CurrentRefreshToken)
+                return Json(HttpStatusCode.BadRequest, """{"status":400,"message":"Invalid refresh token"}""");
+        }
+
+        _userTokens++;
+        CurrentUserToken = "user-token-" + _userTokens;
+        CurrentRefreshToken = "refresh-" + _userTokens;
+
+        return Json(HttpStatusCode.OK, JsonSerializer.Serialize(new
+        {
+            access_token = CurrentUserToken,
+            refresh_token = CurrentRefreshToken,
+            expires_in = UserTokenLasts,
+            scope = UserScopes,
+            token_type = "bearer",
+        }));
     }
 
     private static HttpResponseMessage Json(HttpStatusCode status, string json) =>
