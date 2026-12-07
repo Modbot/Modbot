@@ -22,6 +22,12 @@ public enum TwitchProblem
     /// <summary>No answer, or a 5xx: the outcome of the call is not known.</summary>
     Unavailable,
 
+    /// <summary>
+    /// The channel owner's own sign-in is missing, or Twitch refused to renew it (a changed password,
+    /// a disconnected app, a reset secret). Nothing renews it: the owner signs in again.
+    /// </summary>
+    SignInNeeded,
+
     /// <summary>Anything else Twitch refused (a login with characters Twitch will not take, say), held with Twitch's own words.</summary>
     Other,
 }
@@ -76,6 +82,7 @@ public static class TwitchErrors
     public const string Limiting = "Twitch is limiting Modbot.";
     public const string DidNotAnswer = "Twitch did not answer.";
     public const string ChannelNotFound = "Twitch has no channel with that name.";
+    public const string SignInAgain = "Sign in to Twitch again.";
 
     /// <summary>Classifies a Helix API answer that was not a success.</summary>
     public static TwitchFailure FromApi(HttpStatusCode status, string? body, HttpResponseHeaders? headers = null)
@@ -150,6 +157,7 @@ public static class TwitchErrors
             TwitchProblem.Unauthorized => TokenNotAccepted,
             TwitchProblem.Limited => Limiting,
             TwitchProblem.Unavailable => DidNotAnswer,
+            TwitchProblem.SignInNeeded => SignInAgain,
             _ => OwnWords(failure),
         };
     }

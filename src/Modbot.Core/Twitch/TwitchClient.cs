@@ -10,7 +10,8 @@ namespace Modbot.Core.Twitch;
 /// <param name="Id">Twitch's user id. Opaque text, never parsed.</param>
 /// <param name="Login">The channel's login name, lower case.</param>
 /// <param name="DisplayName">The name Twitch shows.</param>
-public sealed record TwitchChannel(string Id, string Login, string DisplayName);
+/// <param name="BroadcasterType">Get Users' <c>broadcaster_type</c>: <c>affiliate</c>, <c>partner</c>, or empty for neither. Null when Twitch did not say.</param>
+public sealed record TwitchChannel(string Id, string Login, string DisplayName, string? BroadcasterType = null);
 
 /// <summary>A stream that is live, as Get Streams gives it.</summary>
 /// <param name="Id">Twitch's stream id. Opaque text, never parsed.</param>
@@ -33,6 +34,24 @@ public sealed record TwitchAppToken(string Value, TimeSpan LastsFor)
     // The token is a secret; keep it out of any ToString.
     public override string ToString() => $"TwitchAppToken({LastsFor.TotalSeconds:0}s)";
 }
+
+/// <summary>A channel owner's sign-in tokens, as the token endpoint gives them.</summary>
+/// <param name="AccessToken">The user access token.</param>
+/// <param name="RefreshToken">The refresh token. A refresh gives a new one, which replaces this one.</param>
+/// <param name="LastsFor">How long Twitch says the access token lasts.</param>
+/// <param name="Scopes">What Twitch granted.</param>
+public sealed record TwitchUserToken(string AccessToken, string RefreshToken, TimeSpan LastsFor, IReadOnlyList<string> Scopes)
+{
+    // Both tokens are secrets; keep them out of any ToString.
+    public override string ToString() => $"TwitchUserToken({LastsFor.TotalSeconds:0}s)";
+}
+
+/// <summary>Who a user access token is for, as Twitch's validate address says.</summary>
+/// <param name="ClientId">The client id the token was made for.</param>
+/// <param name="UserId">The Twitch user id the token belongs to.</param>
+/// <param name="Login">That user's login name, lower case.</param>
+/// <param name="Scopes">What the token may do.</param>
+public sealed record TwitchValidated(string ClientId, string UserId, string Login, IReadOnlyList<string> Scopes);
 
 /// <summary>
 /// Twitch's API, called with plain <see cref="HttpClient"/> and <see cref="JsonDocument"/> (Twitch
@@ -62,6 +81,9 @@ public sealed class TwitchClient(IHttpClientFactory http)
 
     /// <summary>Where every token request goes.</summary>
     public const string TokenAddress = "https://id.twitch.tv/oauth2/token";
+
+    /// <summary>Where a user access token is checked.</summary>
+    public const string ValidateAddress = "https://id.twitch.tv/oauth2/validate";
 
     /// <summary>The largest login Twitch has.</summary>
     public const int MostLoginLength = 25;
@@ -104,6 +126,122 @@ public sealed class TwitchClient(IHttpClientFactory http)
     }
 
     /// <summary>
+    /// Trades the code Twitch sent the browser back with for the owner's tokens (the authorization
+    /// code grant). <paramref name="redirectUri"/> is the one the sign-in was started with.
+    /// </summary>
+    public Task<TwitchResult<TwitchUserToken>> ExchangeCodeAsync(
+        string clientId, string clientSecret, string code, string redirectUri, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        ArgumentException.ThrowIfNullOrWhiteSpace(redirectUri);
+
+        return UserTokenAsync(
+            [
+                new("client_id", clientId),
+                new("client_secret", clientSecret),
+                new("code", code),
+                new("grant_type", "authorization_code"),
+                new("redirect_uri", redirectUri),
+            ],
+            ct);
+    }
+
+    /// <summary>
+    /// Renews the owner's tokens. The refresh token is spent: the answer carries a new one, which the
+    /// caller must keep before it uses the new access token.
+    /// </summary>
+    public Task<TwitchResult<TwitchUserToken>> RefreshAsync(
+        string clientId, string clientSecret, string refreshToken, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(refreshToken);
+
+        return UserTokenAsync(
+            [
+                new("client_id", clientId),
+                new("client_secret", clientSecret),
+                new("grant_type", "refresh_token"),
+                new("refresh_token", refreshToken),
+            ],
+            ct);
+    }
+
+    /// <summary>Who a user access token is for and what it may do. A 401 means it is not accepted.</summary>
+    public async Task<TwitchResult<TwitchValidated>> ValidateAsync(string accessToken, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accessToken);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(ValidateAddress));
+        request.Headers.Authorization = new AuthenticationHeaderValue("OAuth", accessToken);
+
+        try
+        {
+            using var response = await http.CreateClient(HttpClientName).SendAsync(request, ct);
+            var text = await response.Content.ReadAsStringAsync(ct);
+
+            if (!response.IsSuccessStatusCode)
+                return TwitchResult<TwitchValidated>.Failed(TwitchErrors.FromApi(response.StatusCode, text, response.Headers));
+
+            using var document = JsonDocument.Parse(text);
+            var root = document.RootElement;
+
+            var userId = Text(root, "user_id");
+            var login = Text(root, "login");
+
+            // An app token has no user: it is not what a sign-in is for.
+            return string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(login)
+                ? TwitchResult<TwitchValidated>.Failed(new TwitchFailure(TwitchProblem.Other, (int)response.StatusCode))
+                : TwitchResult<TwitchValidated>.Ok(new TwitchValidated(Text(root, "client_id") ?? string.Empty, userId, login, Scopes(root, "scopes")));
+        }
+        catch (Exception ex) when (IsNoAnswer(ex, ct))
+        {
+            return TwitchResult<TwitchValidated>.Failed(TwitchErrors.NoAnswer());
+        }
+    }
+
+    private async Task<TwitchResult<TwitchUserToken>> UserTokenAsync(KeyValuePair<string, string>[] form, CancellationToken ct)
+    {
+        using var content = new FormUrlEncodedContent(form);
+
+        try
+        {
+            using var response = await http.CreateClient(HttpClientName).PostAsync(new Uri(TokenAddress), content, ct);
+            var text = await response.Content.ReadAsStringAsync(ct);
+
+            if (!response.IsSuccessStatusCode)
+                return TwitchResult<TwitchUserToken>.Failed(TwitchErrors.FromToken(response.StatusCode, text, response.Headers));
+
+            using var document = JsonDocument.Parse(text);
+            var root = document.RootElement;
+
+            var access = Text(root, "access_token");
+            var refresh = Text(root, "refresh_token");
+            var seconds = root.TryGetProperty("expires_in", out var expires) && expires.TryGetInt64(out var value) ? value : 0;
+
+            return string.IsNullOrEmpty(access) || string.IsNullOrEmpty(refresh) || seconds <= 0
+                ? TwitchResult<TwitchUserToken>.Failed(new TwitchFailure(TwitchProblem.Other, (int)response.StatusCode))
+                : TwitchResult<TwitchUserToken>.Ok(new TwitchUserToken(access, refresh, TimeSpan.FromSeconds(seconds), Scopes(root, "scope")));
+        }
+        catch (Exception ex) when (IsNoAnswer(ex, ct))
+        {
+            return TwitchResult<TwitchUserToken>.Failed(TwitchErrors.NoAnswer());
+        }
+    }
+
+    /// <summary>A list of scopes: Twitch gives an array, and in places one space-separated string.</summary>
+    private static IReadOnlyList<string> Scopes(JsonElement root, string name)
+    {
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(name, out var value))
+            return [];
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.Array => [.. value.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.String).Select(v => v.GetString()!)],
+            JsonValueKind.String => [.. value.GetString()!.Split(' ', StringSplitOptions.RemoveEmptyEntries)],
+            _ => [],
+        };
+    }
+
+    /// <summary>
     /// Get Users for a login: the channel, or a successful null when Twitch has none by that name.
     /// </summary>
     public async Task<TwitchResult<TwitchChannel?>> ChannelAsync(string accessToken, string clientId, string login, CancellationToken ct)
@@ -124,7 +262,7 @@ public sealed class TwitchClient(IHttpClientFactory http)
                 continue;
 
             return TwitchResult<TwitchChannel?>.Ok(new TwitchChannel(
-                id, Text(row, "login") ?? login, Text(row, "display_name") ?? Text(row, "login") ?? login));
+                id, Text(row, "login") ?? login, Text(row, "display_name") ?? Text(row, "login") ?? login, Text(row, "broadcaster_type")));
         }
 
         return TwitchResult<TwitchChannel?>.Ok(null);

@@ -417,6 +417,43 @@ public class Settings
     [Column(TypeName = "jsonb")]
     public string TwitchPostPlaces { get; set; } = "{}";
 
+    /// <summary>
+    /// What kind of channel Check found: <c>affiliate</c>, <c>partner</c> or <c>none</c> (Get Users'
+    /// <c>broadcaster_type</c>). Null when Check has not run, or Twitch did not say: unknown. Cleared
+    /// with what Check found.
+    /// </summary>
+    public string? TwitchChannelKind { get; set; }
+
+    /// <summary>
+    /// The channel owner's own sign-in, encrypted: the user access token. Made by Sign in to Twitch,
+    /// never returned by the API. Null when nobody is signed in.
+    /// </summary>
+    public string? TwitchUserTokenEncrypted { get; set; }
+
+    /// <summary>The owner's refresh token, encrypted. Each refresh gives a new one, stored before the new access token is used.</summary>
+    public string? TwitchRefreshTokenEncrypted { get; set; }
+
+    /// <summary>When the user access token ends, by Twitch's <c>expires_in</c>.</summary>
+    public DateTimeOffset? TwitchTokenExpiresAt { get; set; }
+
+    /// <summary>What Twitch granted the sign-in, space separated.</summary>
+    public string? TwitchTokenScope { get; set; }
+
+    /// <summary>The login of the Twitch user who signed in: always the channel's owner.</summary>
+    public string? TwitchSignedInLogin { get; set; }
+
+    /// <summary>
+    /// Why the sign-in cannot be used, as a sentence (<c>Sign in to Twitch again.</c>). Null when
+    /// nothing is wrong. Kept apart from <see cref="TwitchProblem"/>: a sign-in that is gone does not stop the poll.
+    /// </summary>
+    public string? TwitchSignInProblem { get; set; }
+
+    /// <summary>
+    /// A sign-in that was started and waits for Twitch to send the browser back, encrypted: the state,
+    /// the redirect address and who started it. Taken once by the callback.
+    /// </summary>
+    public string? TwitchSignInPendingEncrypted { get; set; }
+
     // --- Weekly spotlight (spotlight design, 2026-10-13) ---
 
     /// <summary>Whether Modbot makes a spotlight draft each week. Off to start.</summary>
