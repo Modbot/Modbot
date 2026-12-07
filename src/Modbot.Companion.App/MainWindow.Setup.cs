@@ -5,8 +5,8 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.App;
 
 /// <summary>
-/// The Check my setup page: one button, and under it each part with passed, failed or off and how to
-/// fix what failed.
+/// The Check my setup page: one button, and under it each part with passed, failed, off or not tested
+/// and how to fix what failed.
 /// </summary>
 /// <remarks>
 /// The rules are in <see cref="SetupCheck"/>. The press asks the application to run them, because
@@ -38,6 +38,7 @@ public sealed partial class MainWindow
         {
             SetupOutcome.Passed => Ui.Pill("Passed", Ui.T.Palette.Ok, Ui.T.Palette.OkDim),
             SetupOutcome.Off => Ui.Pill("Off", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
+            SetupOutcome.NotTested => Ui.Pill("Not tested", Ui.T.Palette.Info, Ui.T.Palette.InfoDim),
             _ => Ui.Pill("Failed", Ui.T.Palette.Danger, Ui.T.Palette.DangerDim),
         };
 

@@ -462,6 +462,7 @@ internal static class States
             new("passed", "All passed"),
             new("failed", "Some failed"),
             new("off", "Some off"),
+            new("not-tested", "Some not tested"),
         ]),
     ];
 

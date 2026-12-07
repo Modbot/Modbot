@@ -18,7 +18,10 @@ public sealed class SetupHeadsetTests
         public DateTimeOffset UtcNow { get; } = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
     }
 
-    /// <summary>A PC with a paired site that answers. The state has listening and clips off.</summary>
+    /// <summary>
+    /// A PC with a paired site that answers. The state has listening and clips off, and VRChat is not
+    /// running, so the log is not tested.
+    /// </summary>
     private sealed class Devices : ISetupDevices
     {
         public OverlayStatus Panel { get; set; } =
@@ -88,7 +91,7 @@ public sealed class SetupHeadsetTests
 
         await press.Check(press.PopUps);
 
-        Assert.Equal("1 of 5 failed", press.State.Setup?.Summary);
+        Assert.Equal("1 of 5 failed, 1 not tested", press.State.Setup?.Summary);
         Assert.Equal([SetupCheck.SummaryCardId, SetupCheck.CardId(SetupPart.Overlay)], press.Cards());
         Assert.Equal([true, false], press.Drawn);
     }
@@ -104,7 +107,7 @@ public sealed class SetupHeadsetTests
         press.Devices.Panel = attached;
         await press.Check(press.PopUps);
 
-        Assert.Equal("3 passed, 2 off", press.State.Setup?.Summary);
+        Assert.Equal("2 passed, 1 not tested, 2 off", press.State.Setup?.Summary);
         Assert.Equal([SetupCheck.SummaryCardId], press.Cards());
     }
 
@@ -156,7 +159,7 @@ public sealed class SetupHeadsetTests
 
         await press.Check(popUps: null);
 
-        Assert.Equal("3 passed, 2 off", press.State.Setup?.Summary);
+        Assert.Equal("2 passed, 1 not tested, 2 off", press.State.Setup?.Summary);
         Assert.False(press.State.SetupRunning);
     }
 }

@@ -74,7 +74,7 @@ public sealed class ClipTest
     private readonly Action<DateTimeOffset?>? _remember;
     private readonly Func<bool> _realClipBusy;
 
-    private Task? _running;
+    private Task<bool>? _running;
     private DateTimeOffset? _failedAt;
 
     /// <param name="folder">Where the copy and the cut are made.</param>
@@ -126,9 +126,10 @@ public sealed class ClipTest
 
     /// <summary>
     /// Runs a test now, or joins the one running. The press on Test clip. Never throws; a failure is
-    /// the <see cref="State"/>.
+    /// the <see cref="State"/>. False when none ran because a real clip was being taken, in which case
+    /// <see cref="State"/> may still be an earlier pass.
     /// </summary>
-    public Task RunAsync(CancellationToken ct)
+    public Task<bool> RunAsync(CancellationToken ct)
     {
         lock (_gate)
         {
@@ -140,7 +141,7 @@ public sealed class ClipTest
                 // A real clip wins. A pass already earned stays; otherwise the press says why nothing ran.
                 if (!Passed)
                     Set(ClipTestState.Failed, StoppedForRealClip);
-                return Task.CompletedTask;
+                return Task.FromResult(false);
             }
 
             return _running = RunOnceAsync(ct);
@@ -171,7 +172,7 @@ public sealed class ClipTest
 
     private bool HasEnoughRecorded() => _source.Spans().Any(s => s.Length >= NeedsRecorded);
 
-    private async Task RunOnceAsync(CancellationToken ct)
+    private async Task<bool> RunOnceAsync(CancellationToken ct)
     {
         // The caller stores this task under the gate; yielding first means it is stored before
         // this can finish and clear it.
@@ -189,6 +190,7 @@ public sealed class ClipTest
 
         Set(failure is null ? ClipTestState.Passed : ClipTestState.Failed, failure);
         _remember?.Invoke(failure is null ? _clock.UtcNow : null);
+        return true;
     }
 
     /// <summary>The steps. Returns why the test failed, or null when it passed.</summary>

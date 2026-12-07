@@ -29,7 +29,9 @@ internal sealed partial class CompanionHost
             if (host._clipTest is not { } test)
                 return new SetupClipAnswer(false, "Clips could not be set up");
 
-            await test.RunAsync(host._clipTestStop.Token);
+            // A real clip that started since the check looked: nothing ran, so an earlier pass is not the answer.
+            if (!await test.RunAsync(host._clipTestStop.Token))
+                return new SetupClipAnswer(false, ClipTest.StoppedForRealClip);
 
             return new SetupClipAnswer(test.Passed, test.Failure);
         }

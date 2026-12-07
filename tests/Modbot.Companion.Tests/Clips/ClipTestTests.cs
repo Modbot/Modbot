@@ -261,8 +261,9 @@ public sealed class ClipTestTests : IDisposable
     {
         var test = new ClipTest(_source, _cutter, _playback, _clock, _folder, passedAt: Noon, realClipBusy: () => true);
 
-        await test.RunAsync(Ct);
+        var ran = await test.RunAsync(Ct);
 
+        Assert.False(ran);
         Assert.True(test.Passed);
     }
 

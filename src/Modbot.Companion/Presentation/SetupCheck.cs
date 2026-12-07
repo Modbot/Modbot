@@ -28,7 +28,7 @@ public enum SetupPart
 /// <summary>How one part came out.</summary>
 public enum SetupOutcome
 {
-    /// <summary>It works, or there is nothing to find wrong yet.</summary>
+    /// <summary>It was tried and it works.</summary>
     Passed,
 
     /// <summary>It does not work.</summary>
@@ -36,6 +36,9 @@ public enum SetupOutcome
 
     /// <summary>The moderator switched it off, so it is not counted either way.</summary>
     Off,
+
+    /// <summary>Not tested: it could not be tried just now, so it is not counted either way.</summary>
+    NotTested,
 }
 
 /// <summary>One part's answer: how it came out, what was found, and how to fix it when it failed.</summary>
@@ -63,11 +66,28 @@ public sealed record SetupResult(IReadOnlyList<SetupRow> Rows)
     /// <summary>How many parts are switched off.</summary>
     public int OffCount => Rows.Count(r => r.Outcome is SetupOutcome.Off);
 
+    /// <summary>How many parts could not be tested.</summary>
+    public int NotTestedCount => Rows.Count(r => r.Outcome is SetupOutcome.NotTested);
+
     /// <summary>The result in a few words.</summary>
-    public string Summary =>
-        FailedCount > 0 ? $"{FailedCount} of {Rows.Count} failed"
-        : OffCount > 0 ? $"{PassedCount} passed, {OffCount} off"
-        : $"All {Rows.Count} passed";
+    public string Summary
+    {
+        get
+        {
+            if (FailedCount > 0)
+            {
+                var failed = $"{FailedCount} of {Rows.Count} failed";
+                return NotTestedCount > 0 ? $"{failed}, {NotTestedCount} not tested" : failed;
+            }
+
+            (int Count, string Word)[] kinds = [(PassedCount, "passed"), (NotTestedCount, "not tested"), (OffCount, "off")];
+            var found = kinds.Where(k => k.Count > 0).ToList();
+
+            return found is [var only]
+                ? $"All {only.Count} {only.Word}"
+                : string.Join(", ", found.Select(k => $"{k.Count} {k.Word}"));
+        }
+    }
 
     /// <summary>
     /// The headset cards for this result: one for each part that failed, with how to fix it, and
@@ -102,7 +122,8 @@ public sealed record SetupResult(IReadOnlyList<SetupRow> Rows)
 }
 
 /// <summary>
-/// The Check my setup page's rules: each part is tried as it is now, and passes, fails or is off.
+/// The Check my setup page's rules: each part is tried as it is now, and passes, fails, is off or
+/// could not be tested.
 /// </summary>
 /// <remarks>
 /// <para><strong>It tries the part rather than trusting what the client last saw.</strong> The
@@ -111,6 +132,7 @@ public sealed record SetupResult(IReadOnlyList<SetupRow> Rows)
 /// itself. Only the log is judged from the snapshot, because the reader is already reading it.</para>
 /// <para><strong>A part the moderator switched off is Off</strong>, not failed, and nothing is asked
 /// about it.</para>
+/// <para><strong>A part that could not be tried is Not tested</strong>, never passed.</para>
 /// <para><strong>The checks run side by side and each has a time limit</strong>, so one that hangs
 /// fails on its own and the page still answers.</para>
 /// <para>Called on the UI thread and kept there, because the panel and the recorder are looked at
@@ -204,6 +226,8 @@ public static class SetupCheck
 
     private static SetupRow SwitchedOff(SetupPart part, string detail) => new(part, SetupOutcome.Off, detail, null);
 
+    private static SetupRow Untested(SetupPart part, string detail) => new(part, SetupOutcome.NotTested, detail, null);
+
     private static SetupRow Log(CompanionAppSnapshot snapshot)
     {
         const string flagsFix = "Restart VRChat with verbose logging on, or update Modbot.";
@@ -237,7 +261,7 @@ public static class SetupCheck
         }
 
         return snapshot.LogStatus is LogHealthStatus.Idle
-            ? Pass(SetupPart.Log, "Ready. VRChat is not running, so there is nothing to read yet.")
+            ? Untested(SetupPart.Log, "VRChat is not running, so there is nothing to read yet.")
             : Pass(SetupPart.Log, $"Reading VRChat's log: {snapshot.RecognisedEvents:N0} events understood.");
     }
 
@@ -368,7 +392,7 @@ public static class SetupCheck
         {
             // Nothing is expected of a recorder that is waiting for VRChat or its window.
             if (clips.State is not (ClipRecordingState.Recording or ClipRecordingState.RecordingOlderWay))
-                return Pass(part, "Not tested: VRChat has not been recorded yet.");
+                return Untested(part, "VRChat has not been recorded yet.");
 
             while (!devices.ClipRecorded && !deadline.IsCancellationRequested)
                 await Task.Delay(RecordingPoll);
@@ -377,10 +401,10 @@ public static class SetupCheck
                 return Fail(part, "Nothing is being recorded.", "Switch Clips off and on again.");
         }
 
-        const string busy = "Not tested: a real clip is being taken.";
+        const string busy = "A clip is recording now.";
 
         if (devices.RealClipBusy)
-            return Pass(part, busy);
+            return Untested(part, busy);
 
         SetupClipAnswer answer;
 
@@ -398,7 +422,7 @@ public static class SetupCheck
             return Pass(part, "A test clip was recorded and played back.");
 
         return answer.Failure == ClipTest.StoppedForRealClip
-            ? Pass(part, busy)
+            ? Untested(part, busy)
             : Fail(part, $"The test clip failed: {answer.Failure ?? "no reason given"}.", LogFileFix);
     }
 

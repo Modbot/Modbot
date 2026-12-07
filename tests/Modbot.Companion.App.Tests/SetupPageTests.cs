@@ -9,7 +9,7 @@ namespace Modbot.Companion.App.Tests;
 
 /// <summary>
 /// The Check my setup page: one button, nothing under it until it is pressed, then one card for
-/// each part with Passed, Failed or Off and how to fix a failure.
+/// each part with Passed, Failed, Off or Not tested and how to fix a failure.
 /// </summary>
 public sealed class SetupPageTests
 {
@@ -147,7 +147,7 @@ public sealed class SetupPageTests
     }
 
     [Fact]
-    public void AResultShowsOneCardForEachPartWithPassedFailedOrOffAndHowToFixAFailure()
+    public void AResultShowsOneCardForEachPartWithItsOutcomeAndHowToFixAFailure()
     {
         AvaloniaTestHost.Run(() =>
         {
@@ -156,7 +156,7 @@ public sealed class SetupPageTests
 
             SetupOutcome[] outcomes =
             [
-                SetupOutcome.Passed, SetupOutcome.Failed, SetupOutcome.Off, SetupOutcome.Failed, SetupOutcome.Passed,
+                SetupOutcome.Passed, SetupOutcome.Failed, SetupOutcome.Off, SetupOutcome.Failed, SetupOutcome.NotTested,
             ];
 
             harness.Answer(Result(outcomes));
@@ -166,7 +166,7 @@ public sealed class SetupPageTests
             for (var i = 0; i < PartNames.Length; i++)
             {
                 var text = harness.TextIn(harness.Card(PartNames[i]));
-                Assert.Contains(outcomes[i].ToString(), text);
+                Assert.Contains(outcomes[i] is SetupOutcome.NotTested ? "Not tested" : outcomes[i].ToString(), text);
                 Assert.Equal(
                     outcomes[i] is SetupOutcome.Failed,
                     text.Any(t => t.StartsWith("How to fix:", StringComparison.Ordinal)));

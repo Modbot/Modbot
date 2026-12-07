@@ -699,7 +699,8 @@ internal static partial class Surfaces
             LogFolderConfigured = "D:\\Sample\\VRChat",
         });
 
-        // The Check my setup page: parts that failed carry a How to fix line, and parts switched off say Off.
+        // The Check my setup page: parts that failed carry a How to fix line, parts switched off say Off and parts
+        // that could not be tried say Not tested.
         OnPage("companion-setup/result/failed", SetupCheck.Title, s => s with
         {
             Setup = SetupFound(
@@ -713,6 +714,10 @@ internal static partial class Surfaces
             Setup = SetupFound(
                 new SetupRow(SetupPart.Microphone, SetupOutcome.Off, "Listening is switched off.", null),
                 new SetupRow(SetupPart.Overlay, SetupOutcome.Off, "The headset overlay is switched off.", null)),
+        });
+        OnPage("companion-setup/result/not-tested", SetupCheck.Title, s => s with
+        {
+            Setup = SetupFound(new SetupRow(SetupPart.Clips, SetupOutcome.NotTested, "A clip is recording now.", null)),
         });
 
         // The Credits page: a list that is empty draws no card, so none at all is a blank page. The pictures are made-up ones handed over

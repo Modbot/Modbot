@@ -8,8 +8,8 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.Tests.Presentation;
 
 /// <summary>
-/// The Check my setup page's rules: each of the five parts passes, fails or is off, a live check
-/// that hangs or throws fails its own part only, a failure always says how to fix it, and the headset
+/// The Check my setup page's rules: each of the five parts passes, fails, is off or is not tested,
+/// a live check that hangs or throws fails its own part only, a failure always says how to fix it, and the headset
 /// cards sum the result up.
 /// </summary>
 public class SetupCheckTests
@@ -141,6 +141,13 @@ public class SetupCheckTests
         Assert.NotEmpty(row.Detail);
     }
 
+    private static void AssertNotTested(SetupRow row)
+    {
+        Assert.True(row.Outcome is SetupOutcome.NotTested, row.Detail);
+        Assert.Null(row.Fix);
+        Assert.NotEmpty(row.Detail);
+    }
+
     [Fact]
     public async Task EveryPartIsListedOnceInTheOrderThePageShowsThem()
     {
@@ -201,9 +208,9 @@ public class SetupCheckTests
     }
 
     [Fact]
-    public async Task TheLogPassesWhileVRChatIsNotRunning()
+    public async Task TheLogIsNotTestedWhileVRChatIsNotRunning()
     {
-        AssertPasses(await Row(SetupPart.Log, Snapshot(log: LogHealthStatus.Idle)));
+        AssertNotTested(await Row(SetupPart.Log, Snapshot(log: LogHealthStatus.Idle)));
     }
 
     [Fact]
@@ -409,14 +416,13 @@ public class SetupCheckTests
     [Theory]
     [InlineData(ClipRecordingState.Waiting)]
     [InlineData(ClipRecordingState.NoWindow)]
-    public async Task ClipsPassUntestedWhileThereIsNothingToRecordYet(ClipRecordingState state)
+    public async Task ClipsAreNotTestedWhileThereIsNothingToRecordYet(ClipRecordingState state)
     {
         var devices = new Devices { Recorded = () => false };
 
         var row = await Row(SetupPart.Clips, Snapshot(clips: state), devices);
 
-        AssertPasses(row);
-        Assert.StartsWith("Not tested", row.Detail);
+        AssertNotTested(row);
         Assert.Equal(0, devices.ClipTests);
     }
 
@@ -464,7 +470,7 @@ public class SetupCheckTests
     }
 
     [Fact]
-    public async Task ARealClipStoppingTheTestIsNotAFailure()
+    public async Task ARealClipStoppingTheTestLeavesClipsNotTested()
     {
         var devices = new Devices
         {
@@ -473,8 +479,8 @@ public class SetupCheckTests
 
         var row = await Row(SetupPart.Clips, devices: devices);
 
-        AssertPasses(row);
-        Assert.StartsWith("Not tested", row.Detail);
+        AssertNotTested(row);
+        Assert.Equal("A clip is recording now.", row.Detail);
     }
 
     [Fact]
@@ -484,9 +490,37 @@ public class SetupCheckTests
 
         var row = await Row(SetupPart.Clips, devices: devices);
 
-        AssertPasses(row);
-        Assert.StartsWith("Not tested", row.Detail);
+        AssertNotTested(row);
+        Assert.Equal("A clip is recording now.", row.Detail);
         Assert.Equal(0, devices.ClipTests);
+    }
+
+    [Fact]
+    public async Task APartThatIsNotTestedIsCountedApartAndGetsNoCard()
+    {
+        var result = await Run(devices: new Devices { RealClipBusy = true });
+
+        Assert.Equal(4, result.PassedCount);
+        Assert.Equal(0, result.FailedCount);
+        Assert.Equal(1, result.NotTestedCount);
+        Assert.Equal("4 passed, 1 not tested", result.Summary);
+
+        var card = Assert.Single(result.Cards());
+        Assert.Equal(SetupCheck.SummaryCardId, card.Id);
+        Assert.Equal("4 passed, 1 not tested", card.Body);
+    }
+
+    [Theory]
+    [InlineData(new[] { SetupOutcome.Off, SetupOutcome.Off, SetupOutcome.Off }, "All 3 off")]
+    [InlineData(new[] { SetupOutcome.NotTested, SetupOutcome.NotTested }, "All 2 not tested")]
+    [InlineData(new[] { SetupOutcome.NotTested, SetupOutcome.Off, SetupOutcome.Off }, "1 not tested, 2 off")]
+    [InlineData(new[] { SetupOutcome.Passed, SetupOutcome.NotTested, SetupOutcome.Off }, "1 passed, 1 not tested, 1 off")]
+    [InlineData(new[] { SetupOutcome.Failed, SetupOutcome.NotTested, SetupOutcome.Passed }, "1 of 3 failed, 1 not tested")]
+    public void TheSummaryNamesOnlyTheKindsThereAre(SetupOutcome[] outcomes, string says)
+    {
+        var rows = outcomes.Select((outcome, i) => new SetupRow(SetupCheck.Parts[i], outcome, "Detail.", null)).ToList();
+
+        Assert.Equal(says, new SetupResult(rows).Summary);
     }
 
     [Fact]
