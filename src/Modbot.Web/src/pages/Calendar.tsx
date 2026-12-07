@@ -323,10 +323,10 @@ export function Calendar({ me }: { me: CurrentUser }) {
   const say = useCallback((next: Omit<Toast, 'id'>) => setToast({ ...next, id: ++toastCount.current }), [])
   const closeToast = useCallback(() => setToast(null), [])
 
-  /** Puts an event back as it was before a drag, through the same update. */
-  const undo = (before: CalendarEvent) => {
+  /** Puts an event back as it was before a drag, through the same update; `moved` is the version the drag made. */
+  const undo = (before: CalendarEvent, moved: number) => {
     calendarApi
-      .update(before.id, inputFrom(before))
+      .update(before.id, { ...inputFrom(before), version: moved })
       .then(() => load())
       .catch((e: unknown) => say({ tone: 'problem', text: e instanceof ApiError ? e.message : 'Could not undo the move.' }))
   }
@@ -349,9 +349,9 @@ export function Calendar({ me }: { me: CurrentUser }) {
     })
 
     try {
-      await calendarApi.update(before.id, { ...movedInput(inputFrom(before), entry, change), agreedToDrop })
+      const saved = await calendarApi.update(before.id, { ...movedInput(inputFrom(before), entry, change), agreedToDrop })
       await load()
-      say({ tone: 'done', text: change.kind === 'move' ? 'Event moved' : 'Event changed', undo: () => undo(before) })
+      say({ tone: 'done', text: change.kind === 'move' ? 'Event moved' : 'Event changed', undo: () => undo(before, saved.version) })
     } catch (e: unknown) {
       const lost = droppedFrom(e)
 
@@ -793,7 +793,20 @@ export function Calendar({ me }: { me: CurrentUser }) {
 
       {form && (
         <CalendarEventForm
+          // Loaded again after a refused save: a new form on the event as it is now.
+          key={form.event ? `${form.event.id}:${form.event.version}` : 'new'}
           event={form.event}
+          onReload={
+            form.event
+              ? () => {
+                  const id = form.event!.id
+                  calendarApi
+                    .event(id)
+                    .then((fresh) => setEditing({ event: fresh }))
+                    .catch((e: unknown) => say({ tone: 'problem', text: e instanceof ApiError ? e.message : 'Could not load the event.' }))
+                }
+              : undefined
+          }
           initial={'initial' in form ? form.initial : undefined}
           templateTitle={'templateTitle' in form ? form.templateTitle : undefined}
           emptyPlaces={!form.event && (!('initial' in form) || !form.initial || ('fresh' in form && !!form.fresh))}

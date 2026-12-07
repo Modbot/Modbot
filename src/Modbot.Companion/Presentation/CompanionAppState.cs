@@ -696,6 +696,11 @@ public sealed class CompanionAppState
         foreach (var connection in Connections.Where(c => c.DroppedAsMalformed > 0))
             yield return CompanionWords.EventsRefused(connection.ServerId, connection.DroppedAsMalformed);
 
+        // The clip is still recorded, silent, so this is a warning and not a fault. Worked out with
+        // the saved Clips switch, which is what a snapshot shows, not the host's older copy of it.
+        if ((Clips with { Settings = Settings.Clips }).WarnsNoSound)
+            yield return CompanionWords.ClipsHaveNoSound();
+
         // Informational, and it stays informational: an update is never installed under a
         // running client, so the moderator chooses the moment by quitting and reopening.
         if (UpdateReady is { } update)

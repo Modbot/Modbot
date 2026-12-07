@@ -781,6 +781,59 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         return SaveField(path, DesktopNotifyOverlayField, Without(desktopNotifyOverlay.ToJson(), "spot", "seconds"));
     }
 
+    /// <summary>The settings file's field for the time the last test clip passed.</summary>
+    public const string ClipTestPassedField = "clipTestPassed";
+
+    /// <summary>The settings file's field for the role takes a pop-up was already shown for.</summary>
+    public const string SeenTakesField = "seenTakes";
+
+    /// <summary>How many seen takes are kept; older ones are dropped.</summary>
+    public const int KeepSeenTakes = 200;
+
+    /// <summary>
+    /// The time the last test clip passed, or null when none did or the file cannot be read. Kept so
+    /// a restart with VRChat closed still reports the pass (issue #44, 2026-12-06).
+    /// </summary>
+    public static DateTimeOffset? LoadClipTestPassed(string path) =>
+        ReadField(path, ClipTestPassedField) is JsonValue value && value.TryGetValue<string>(out var text)
+            && DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var when)
+            ? when
+            : null;
+
+    /// <summary>Saves when the last test clip passed, or forgets it with null. Other fields are kept.</summary>
+    public static bool SaveClipTestPassed(string path, DateTimeOffset? passedAt) =>
+        SaveField(path, ClipTestPassedField, passedAt?.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>The ids of the role takes a pop-up was already shown for. Empty when none or unreadable.</summary>
+    public static IReadOnlyList<string> LoadSeenTakes(string path) =>
+        ReadField(path, SeenTakesField) is JsonArray array
+            ? array.Select(n => n is JsonValue v && v.TryGetValue<string>(out var id) ? id : null).OfType<string>().ToList()
+            : [];
+
+    /// <summary>Saves the role takes already shown, newest last, keeping the last <see cref="KeepSeenTakes"/>.</summary>
+    public static bool SaveSeenTakes(string path, IReadOnlyList<string> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        var array = new JsonArray();
+        foreach (var id in ids.Skip(Math.Max(0, ids.Count - KeepSeenTakes)))
+            array.Add(id);
+
+        return SaveField(path, SeenTakesField, array);
+    }
+
+    private static JsonNode? ReadField(string path, string field)
+    {
+        try
+        {
+            return File.Exists(path) && JsonNode.Parse(File.ReadAllText(path)) is JsonObject root ? root[field] : null;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private static ClipSettings FromShape(ClipsShape? clips) => clips is null
         ? ClipSettings.Default
         : new ClipSettings(
@@ -792,7 +845,9 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             clips.TellServer ?? false,
             clips.SendForActions ?? false,
             clips.SaveOnCrash ?? false,
-            clips.SaveOnHelp ?? false);
+            clips.SaveOnHelp ?? false,
+            ClipSettings.ClampVolume(clips.VRChatVolume ?? ClipSettings.DefaultVolume),
+            ClipSettings.ClampVolume(clips.DiscordVolume ?? ClipSettings.DefaultVolume));
 
     /// <summary>
     /// Writes the whole <c>clips</c> object, keeping every other field in the file. The same rules
@@ -824,6 +879,10 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             // And again for the two that save a clip without a press.
             ["saveOnCrash"] = clips.SaveOnCrash,
             ["saveOnHelp"] = clips.SaveOnHelp,
+
+            // Always written, 100 included, for the same reason as the boxes above.
+            ["vrchatVolume"] = ClipSettings.ClampVolume(clips.VRChatVolume),
+            ["discordVolume"] = ClipSettings.ClampVolume(clips.DiscordVolume),
         };
 
         if (!string.IsNullOrWhiteSpace(clips.Folder))
@@ -1217,7 +1276,9 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         [property: JsonPropertyName("tellServer")] bool? TellServer = null,
         [property: JsonPropertyName("sendForActions")] bool? SendForActions = null,
         [property: JsonPropertyName("saveOnCrash")] bool? SaveOnCrash = null,
-        [property: JsonPropertyName("saveOnHelp")] bool? SaveOnHelp = null);
+        [property: JsonPropertyName("saveOnHelp")] bool? SaveOnHelp = null,
+        [property: JsonPropertyName("vrchatVolume")] int? VRChatVolume = null,
+        [property: JsonPropertyName("discordVolume")] int? DiscordVolume = null);
 
     private sealed record ListeningShape(
         [property: JsonPropertyName("on")] bool? On,

@@ -127,6 +127,7 @@ public static class CompanionLiveEndpoints
         int? clipsMinutes,
         bool? clipsSendForActions,
         bool? clipsDiscordSound,
+        bool? clipsTestClip,
         HttpContext context,
         DeviceAuthenticator authenticator,
         DeviceLocations locations,
@@ -154,9 +155,9 @@ public static class CompanionLiveEndpoints
 
         // A companion that is polling, not holding the socket, tells us its Clips settings in the
         // query of every poll. The first four, or none: a half-told report is not kept. A companion
-        // older than the fifth value leaves it out, and that counts as off.
+        // older than the fifth value leaves it out, and that counts as off; a missing test clip is not held against it.
         if (clipsOn is { } on && clipsRecording is { } recording && clipsMinutes is { } minutes && clipsSendForActions is { } send)
-            clipSettings.Record(device.Id, new ClipSettingsReport(on, recording, minutes, send, clipsDiscordSound ?? false));
+            clipSettings.Record(device.Id, new ClipSettingsReport(on, recording, minutes, send, clipsDiscordSound ?? false, clipsTestClip));
 
         return await LiveStreams.PollAsync(
             context,

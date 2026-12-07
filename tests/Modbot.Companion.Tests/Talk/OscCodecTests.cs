@@ -73,6 +73,19 @@ public class OscCodecTests
     }
 
     [Fact]
+    public void AwayIsReadFromVRChatsAfkValue_AsABoolOrAsAZeroOrOne()
+    {
+        const string address = "/avatar/parameters/AFK";
+
+        var on = Assert.Single(OscCodec.Read(OscCodec.Write(address, true)));
+        Assert.Equal(address, on.Address);
+        Assert.True(on.FirstAsBool);
+        Assert.False(Assert.Single(OscCodec.Read(OscCodec.Write(address, false))).FirstAsBool);
+        Assert.True(Assert.Single(OscCodec.Read(OscCodec.Write(address, 1))).FirstAsBool);
+        Assert.False(Assert.Single(OscCodec.Read(OscCodec.Write(address, 0))).FirstAsBool);
+    }
+
+    [Fact]
     public void ANonYesNoOrNothingAtAllIsNotAnAnswer()
     {
         Assert.Null(Assert.Single(OscCodec.Read(OscCodec.Write("/x", "yes"))).FirstAsBool);

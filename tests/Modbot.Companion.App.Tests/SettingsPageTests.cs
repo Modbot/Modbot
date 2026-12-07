@@ -37,6 +37,7 @@ public sealed class SettingsPageTests
     private static readonly string[] SettingsCards =
     [
         "General",
+        "Where you stand",
         "Clips",
         "Listening",
         "Talk in Discord or VRChat",
@@ -1047,6 +1048,32 @@ public sealed class SettingsPageTests
 
             Assert.Equal(["clips"], harness.Writes);
             Assert.Equal(3, harness.Snapshot.ClipsOrNone.Settings.Minutes);
+            Assert.True(harness.Snapshot.ClipsOrNone.Settings.On);
+        });
+    }
+
+    [Fact]
+    public void TheClipsCardHasOneVolumeSliderForEachProgramAndTurningOneDownLeavesTheOther()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+
+            var card = harness.Card("Clips");
+            var vrchat = SliderLabelled(card, "VRChat volume");
+            var discord = SliderLabelled(card, "Discord volume");
+
+            Assert.Equal(100, vrchat.Value);
+            Assert.Equal(100, discord.Value);
+            Assert.Empty(harness.Writes);
+
+            discord.Value = 30;
+
+            Assert.Equal(["clips"], harness.Writes);
+            Assert.Equal(30, harness.Snapshot.ClipsOrNone.Settings.DiscordVolume);
+            Assert.Equal(100, harness.Snapshot.ClipsOrNone.Settings.VRChatVolume);
             Assert.True(harness.Snapshot.ClipsOrNone.Settings.On);
         });
     }

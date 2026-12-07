@@ -421,7 +421,7 @@ internal sealed class LiveSocketSession
             && m.ValueKind == JsonValueKind.Number
             && m.TryGetInt32(out var minutes))
         {
-            return new ClipSettingsReport(on, recording, minutes, send, Flag(root, "discordSound") ?? false);
+            return new ClipSettingsReport(on, recording, minutes, send, Flag(root, "discordSound") ?? false, Flag(root, "testClip"));
         }
 
         return null;

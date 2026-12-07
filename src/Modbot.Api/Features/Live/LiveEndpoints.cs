@@ -13,8 +13,11 @@ using Modbot.Core.Users;
 
 namespace Modbot.Api.Features.Live;
 
-/// <summary>A moderator whose client is in the instance right now.</summary>
-public sealed record LiveWatcherView(string UserId, string? DisplayName, DateTimeOffset Since);
+/// <summary>
+/// A moderator whose client is in the instance right now. <paramref name="Away"/>: VRChat has said they
+/// are away (headset off) for five minutes or more, so they do not count as watching.
+/// </summary>
+public sealed record LiveWatcherView(string UserId, string? DisplayName, DateTimeOffset Since, bool Away);
 
 /// <summary>
 /// Somebody in an instance. Exactly one of <paramref name="ArrivedAt"/> and <paramref name="HereBefore"/>
@@ -194,7 +197,7 @@ public static class LiveEndpoints
         if (instances.Count == 0)
             return 0;
 
-        var people = await new InstancePeopleReader(db).ForInstancesAsync(instances, ct);
+        var people = await new InstancePeopleReader(db).ForInstancesAsync(instances, now, ct);
 
         var here = people.Values
             .SelectMany(p => p.Here)
@@ -240,7 +243,7 @@ public static class LiveEndpoints
             .Select(w => new { w.WorldId, w.Name, w.ImageUrl, w.ThumbnailImageUrl, w.Capacity, w.Platforms })
             .ToDictionaryAsync(w => w.WorldId, StringComparer.Ordinal, ct);
 
-        var people = await new InstancePeopleReader(db).ForInstancesAsync(instances, ct);
+        var people = await new InstancePeopleReader(db).ForInstancesAsync(instances, now, ct);
 
         var everyone = people.Values
             .SelectMany(p => p.Here.Concat(p.LastSeen))
@@ -309,7 +312,7 @@ public static class LiveEndpoints
                 instance.OpenedAt,
                 HeadCounts.Shown(instance),
                 inInstance.Watching
-                    .Select(w => new LiveWatcherView(w.UserId, w.DisplayName ?? names.GetValueOrDefault(w.UserId), w.Since))
+                    .Select(w => new LiveWatcherView(w.UserId, w.DisplayName ?? names.GetValueOrDefault(w.UserId), w.Since, w.Away))
                     .ToList(),
                 inInstance.Here.Select(Person).ToList(),
                 inInstance.LastWatchedAt,

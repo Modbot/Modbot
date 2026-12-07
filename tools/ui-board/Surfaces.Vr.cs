@@ -52,6 +52,7 @@ internal static partial class Surfaces
         Overlay("overlay-find-none", Samples.FindNone());
         Overlay("overlay-two-instances", Samples.RosterTwoInstances());
         Overlay("overlay-four-instances", Samples.RosterFourInstances());
+        Overlay("overlay-standing", Samples.StandingTab());
 
         Func<OverlayLook, RenderTargetBitmap> ButtonDraw(ButtonScreen screen)
             => look => Drawing.Draw(ButtonView.Build(screen, look), OverlayButton.PanelPixels, OverlayButton.PanelPixels);

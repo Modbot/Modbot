@@ -87,6 +87,22 @@ public sealed class ClipSenderTests : IDisposable
     }
 
     [Fact]
+    public async Task ARequestBeingAnswered_IsBusy_AndNotBusyOnceAnswered()
+    {
+        _cutter.Results.Enqueue(CutOf(300));
+        bool? busyWhileWaiting = null;
+        _clock.UtcNow = Action + TimeSpan.FromSeconds(5);
+        _onDelay = () => busyWhileWaiting = Sender().IsBusy;
+
+        Assert.False(Sender().IsBusy);
+
+        await Sender().Ask(_pairing, Request());
+
+        Assert.True(busyWhileWaiting);
+        Assert.False(Sender().IsBusy);
+    }
+
+    [Fact]
     public async Task ItWaitsUntilThirtyTwoSecondsAfterTheActionBeforeLooking()
     {
         _clock.UtcNow = Action + TimeSpan.FromSeconds(5);

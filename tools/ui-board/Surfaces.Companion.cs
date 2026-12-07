@@ -188,6 +188,12 @@ internal static partial class Surfaces
         State("companion-servers/serverproblem/rejected", s => s with { Warnings = [CompanionWords.ServerStopped(StripServer)] });
         State("companion-servers/serverwarning/upgraded", s => s with { Warnings = [CompanionWords.ServerUpgradedPast(StripServer)] });
         State("companion-servers/serverwarning/refused", s => s with { Warnings = [CompanionWords.EventsRefused(StripServer, 3)] });
+        // Clips on, on a Windows too old to record a program's sound: the strip the host adds to the warnings.
+        State("companion-servers/clipsound/old", s => s with
+        {
+            Clips = s.ClipsOrNone with { SoundSupported = false },
+            Warnings = [CompanionWords.ClipsHaveNoSound()],
+        });
 
         // The sidebar's health line.
         State("companion-sidebar/health/idle", s => s with { LogStatus = LogHealthStatus.Idle });
@@ -311,6 +317,18 @@ internal static partial class Surfaces
         draws["companion-log"] = () => Photo("companion-log", MainWindowOn("VRChat log"));
         // The whole Settings page in one piece, so its section headings show.
         draws["companion-settings"] = () => WholePage("companion-settings", "Settings", SettingsPageHeight);
+
+        // The Where you stand section (MainWindow.Standing.cs) shows only when a paired server has said where the owner stands, so its
+        // tile is the Settings page with the first server's standing given (StandingFor). Its positions are the ways the test clip cross reads.
+        MainWindowActions Standing(Modbot.Shared.Standing.Standing standing)
+            => MainWindowActions.None with { StandingFor = id => id == "srv_sample_1" ? standing : null };
+
+        draws["companion-standing"] = () => WholePage(
+            "companion-standing", "Settings", SettingsPageHeight, actions: Standing(Samples.SampleStanding(false)));
+        states.Add("companion-standing/test/failed", () => WholePage(
+            "companion-standing", "Settings", SettingsPageHeight, actions: Standing(Samples.SampleStanding(true))));
+        states.Add("companion-standing/test/ready", () => WholePage(
+            "companion-standing", "Settings", SettingsPageHeight, actions: Standing(Samples.ReadyStanding())));
         // The Debug page is in the sidebar only while its switch is on.
         draws["companion-debug"] = () => WholePage("companion-debug", "Debug", DebugPageHeight, MadeUpSnapshot() with { DebugPage = true });
         draws["companion-credits"] = () => Photo("companion-credits", MainWindowOn("Credits"));
@@ -501,6 +519,9 @@ internal static partial class Surfaces
         });
 
         // The line beside Clip is the last clip, and only while Recording.
+        // The test clip's failure, in a few plain words, under the Test clip button.
+        ClipsAre("testclip/failed", c => c with { TestFailure = "Nothing was recorded" });
+
         SettingsAre("lastclip/none", s => s with { Clips = s.ClipsOrNone with { LastSaved = null } });
 
         // A folder typed in or picked is in the box; with none the box is empty and the usual folder is where clips go.
@@ -769,12 +790,13 @@ internal static partial class Surfaces
     /// A whole page in one picture, and where its cards are in it (<see cref="PageCards"/>). The page's hash without the sidebar is
     /// kept too (<see cref="PageWithoutSidebar"/>).
     /// </summary>
-    private static RenderTargetBitmap WholePage(string id, string page, double height, CompanionAppSnapshot? snapshot = null, Action<MainWindow>? act = null)
+    private static RenderTargetBitmap WholePage(
+        string id, string page, double height, CompanionAppSnapshot? snapshot = null, Action<MainWindow>? act = null, MainWindowActions? actions = null)
     {
         List<(string Name, Rect Area)> areas = [];
         Rect sidebar = default;
 
-        var shown = MainWindowOn(page, height, snapshot);
+        var shown = MainWindowOn(page, height, snapshot, actions);
 
         if (act is not null)
         {

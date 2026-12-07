@@ -165,7 +165,9 @@ public static class HeadsUpsHandler
         database.HeadsUps.Add(row);
         await database.SaveChangesAsync(ct);
 
-        TellOthers(locations, signal, device.Id, instanceId, world, now);
+        // An Ask for help is for somebody who can answer it: a moderator who has been away for five
+        // minutes is not told at once. They read it with the rest when they next read the roster.
+        TellOthers(locations, signal, device.Id, instanceId, world, now, skipAway: kind is HeadsUpKind.AskForHelp);
 
         return Results.Ok(ToDto(row, device.Id));
     }
@@ -273,15 +275,23 @@ public static class HeadsUpsHandler
         return (standing, ended);
     }
 
-    /// <summary>Tells every other device in the instance to read its heads-ups again.</summary>
+    /// <summary>
+    /// Tells every other device in the instance to read its heads-ups again; with
+    /// <paramref name="skipAway"/>, not the ones whose moderators there have all been away for
+    /// <see cref="Modbot.Core.Live.InstanceWatching.AwayAfter"/> or longer.
+    /// </summary>
     internal static void TellOthers(
         DeviceLocations locations,
         HeadsUpSignal signal,
         Guid deviceId,
         string instanceId,
         string? worldId,
-        DateTimeOffset now)
-        => signal.Tell(locations.DevicesIn(instanceId, now, worldId).Where(d => d != deviceId));
+        DateTimeOffset now,
+        bool skipAway = false)
+        => signal.Tell((skipAway
+                ? locations.DevicesAttending(instanceId, now, worldId)
+                : locations.DevicesIn(instanceId, now, worldId))
+            .Where(d => d != deviceId));
 
     /// <summary>
     /// The standing heads-ups at this address. A row placed without a world, or a question that

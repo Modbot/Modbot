@@ -8,6 +8,8 @@ import { Kbd } from '@/components/ui/kbd'
 import { api, type CurrentUser, type SearchResults } from '@/lib/api'
 import { NAV, goesByName, matchRank, offered, otherWords, type PageId } from '@/lib/nav'
 import { mayDo, splitVerb, verbLabel } from '@/lib/paletteActions'
+import { openSettingsEntry } from '@/lib/settingsAim'
+import { entryLabel, findSettings } from '@/lib/settingsTopics'
 import { useModal, useShortcutList } from '@/lib/shortcuts'
 import { openDiscordPerson, openPerson, openSubject, openWorld } from '@/lib/subject'
 import { cn } from '@/lib/utils'
@@ -47,8 +49,8 @@ type Item = {
 }
 
 /**
- * The command palette, on `Ctrl/Cmd+K`: pages, the keys that work on this screen, and a search
- * over people, Discord people and worlds.
+ * The command palette, on `Ctrl/Cmd+K`: pages, every Settings topic and card, the keys that work on
+ * this screen, and a search over people, Discord people and worlds.
  *
  * Typing narrows the pages and actions by name at once, and pages by the other words they answer
  * to (`words` in lib/nav.ts); two characters or more also asks the server. `↑`/`↓` move, `Enter`
@@ -235,7 +237,19 @@ function Palette({
       .map((r) => r.item)
     const rest = [...keys, ...extra].filter((item) => matchRank(query, item.label, [item.group]) !== null)
 
-    return [...ranked, ...acts, ...found, ...rest]
+    // Every Settings topic and card, which opens Settings at it and scrolls to the card.
+    const settingsItems: Item[] =
+      query.length >= 2
+        ? findSettings(me, query, 12).map((e) => ({
+            id: `settings:${e.id}`,
+            group: 'Settings',
+            label: entryLabel(e),
+            detail: e.card ? e.topicLabel : undefined,
+            run: () => openSettingsEntry(e),
+          }))
+        : []
+
+    return [...ranked, ...settingsItems, ...acts, ...found, ...rest]
   }, [me, goTo, shortcuts, actions, results, query, verb, onGoTo])
 
   // The cursor belongs to one list: when the items change under it, it starts again at the top.
@@ -297,8 +311,8 @@ function Palette({
                 if (item) run(item)
               }
             }}
-            placeholder="Search people, worlds, pages and actions"
-            aria-label="Search people, worlds, pages and actions"
+            placeholder="Search people, worlds, pages, settings and actions"
+            aria-label="Search people, worlds, pages, settings and actions"
             role="combobox"
             aria-expanded
             aria-controls="palette-list"

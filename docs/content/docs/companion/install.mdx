@@ -194,7 +194,7 @@ Press `?` in the window for the list. Letters only work when you are not typing 
 ### Filters on Audit Log
 
 **Filter** on the Audit Log page adds a chip: **Kind** (joined, already there, left, changed avatar,
-log stopped, seen, note), **State** (sent, waiting, not sent, failed), **Group**, or **Text**.
+log stopped, went away, came back, seen, note), **State** (sent, waiting, not sent, failed), **Group**, or **Text**.
 Values inside a chip are "any of"; chips combine. Each value shows how many rows it would leave.
 The chips are kept in `settings.json` under `eventsFilters`, so the page opens the way you left it.
 
@@ -209,6 +209,7 @@ Warnings show at the top of every page.
 | *The saved credential for "…" cannot be decrypted on this Windows account.* | The pairings file was copied from another Windows account or PC. Saved tokens only work for the account that saved them. | Pair that server again. |
 | *"…" rejected this device.* | That server refused the client's token, usually because an operator revoked it. | See [When a token is revoked](/companion/pairing#when-a-token-is-revoked). |
 | *"…" has been upgraded past what this client can speak to.* | The server is newer than this client supports. Events are still queued. | Update the client. |
+| *Clips will have no sound: this PC's Windows is older than version 2004.* | **Clips** is on and this Windows cannot hand over one program's sound. Clips are still recorded and saved, silent. Shown only while **Clips** is on. | Update Windows. See [When a clip cannot be made](/companion/clips#when-a-clip-cannot-be-made). |
 | *Modbot … has been downloaded and will be installed the next time Modbot starts.* | An update is ready. | Quit from the tray and open Modbot again whenever it suits you. |
 | *Update … failed, still on …*, *… did not start properly* or *Could not go back to …* | An update did not install, the new version did not stay up for a minute, or going back did not install. The sidebar shows the same line. | See [When an update does not work](#when-an-update-does-not-work). |
 | *Modbot … did not start properly twice in a row; opening only the window this time.* | The next start was a safe start: only the window opened. | Press **Go back** in the window, or run the latest `Modbot-win-Setup.exe` over your install. |
@@ -258,7 +259,8 @@ those it recognises a handful of shapes:
 - someone joining or leaving, with their display name and VRChat user id,
 - someone switching avatar (VRChat logs the avatar's name, never its id).
 
-Everything else is skipped. Lines that were already in a log when the client started are read
+Everything else is skipped. Apart from the log, the client also listens for one value VRChat sends
+over OSC on this PC's own loopback address: whether you are [away](/companion/away). Lines that were already in a log when the client started are read
 only to work out which instance you are in and who is in it with you. None of those comings and
 goings is reported — an evening of them is over. The people they leave standing in the instance
 with you are sent once, as **already there**, as soon as VRChat writes its next line, because
@@ -267,7 +269,7 @@ not running, nothing is sent at all.
 
 ### What it does not read
 
-The client reads VRChat's log folder and nothing else on this PC. It does not read chat, your friends
+The client reads VRChat's log folder and, over OSC, VRChat's away value, and nothing else on this PC. It does not read chat, your friends
 list, your screenshots folder, the clipboard, the keyboard or which other programs are running. (It
 writes to the clipboard once, when you press [**Copy crash details**](#crash-details), and never reads
 it.) It does not read Steam's settings.
@@ -305,7 +307,7 @@ so at the top of the window for as long as it is open.
 
 ### What it sends to your group's Modbot
 
-From what it recognises, and from what you do in it, the client builds seven kinds of event:
+From what it recognises, and from what you do in it, the client builds nine kinds of event:
 
 | Event | Meaning |
 |---|---|
@@ -315,6 +317,8 @@ From what it recognises, and from what you do in it, the client builds seven kin
 | Changed avatar | Someone switched avatar. Carries the avatar's name. |
 | Log stopped | VRChat's log stopped growing for about two minutes while you were in an instance. Names the account that VRChat was signed in as, and is sent once per stop. It is not sent while another VRChat of yours is still in that instance. If a VRChat was closed, or restarted on another account, with no leave or log stop reported for its account, this can be sent later, when this PC leaves the instance. It can then name another of your accounts. |
 | Also here | Sent only while you run two or more VRChats on this PC. Each one in a group instance says once per visit that it is there. Names the account that VRChat is signed in as. |
+| Went away | VRChat's [away value](/companion/away) turned on while you were in the instance (headset off, a SteamVR menu open, or the End key). Names the account that VRChat is signed in as. Sent once per change, and again after you move to another instance while still away. Never sent to Modbot Cloud. |
+| Came back | The away value turned off again. Same handling. |
 | Clip saved | You saved a [clip](/companion/clips) in the instance. Names you, and carries the file's SHA-256 and size — never the clip, its name or where it is on your PC. Only sent if you ticked **Tell the group's Modbot when I save a clip**, and never to Modbot Cloud. The server keeps it only if it names the VRChat account linked to your Modbot account. |
 
 Each event carries a random event id, its type, the time it happened (adjusted to the server's

@@ -234,7 +234,7 @@ public sealed class AlertFigureReader(ModbotContext db)
             .Where(w => worldIds.Contains(w.WorldId))
             .ToDictionaryAsync(w => w.WorldId, w => w.Name, StringComparer.Ordinal, ct);
 
-        var people = await new InstancePeopleReader(db).ForInstancesAsync(open, ct);
+        var people = await new InstancePeopleReader(db).ForInstancesAsync(open, end, ct);
 
         var instances = open
             .Select(r => new OpenInstance(

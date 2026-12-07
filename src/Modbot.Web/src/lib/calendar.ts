@@ -533,6 +533,8 @@ export type CalendarEventInput = {
   coverPictureId: string | null
   /** The pictures of Bluesky's post, first first, up to 4, each with its alt text; null for the cover alone. */
   blueskyPictures?: BlueskyPicture[] | null
+  /** The event's version when the form was opened; a save is refused if the event changed since. Left out for a new event. */
+  version?: number
   /** The video of Bluesky's post, instead of pictures; null for none. */
   blueskyVideo?: BlueskyVideo | null
   /** The GIF of Bluesky's post, instead of pictures or a video; null for none. */
@@ -945,6 +947,9 @@ export function newEventAt(title: string, start: Date, end: Date): CalendarEvent
   return { ...blankEvent(start), title, startsAt: localInputValue(start), endsAt: localInputValue(end) }
 }
 
+/** What the server says when a save is refused because the event changed after the form opened (the same words as `CalendarEndpoints.ChangedSinceOpened`). */
+export const CHANGED_SINCE_OPENED = 'This event was changed since you opened it.'
+
 /** The input that edits an existing event. */
 export function inputFrom(event: CalendarEvent): CalendarEventInput {
   return {
@@ -988,6 +993,7 @@ export function inputFrom(event: CalendarEvent): CalendarEventInput {
     postColour: event.postColour ?? null,
     coverPictureId: event.coverPictureId ?? null,
     blueskyPictures: event.blueskyPictures ?? null,
+    version: event.version,
     blueskyVideo: event.blueskyVideo ?? null,
     blueskyGif: event.blueskyGif ?? null,
     // Left out by an older server, and then left as the event has it.

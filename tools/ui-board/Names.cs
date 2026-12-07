@@ -124,6 +124,7 @@ internal static class Names
             Both("overlay-find-none", Overlay + ": Find box, no matches"),
             Both("overlay-two-instances", Overlay + ": two instances"),
             Both("overlay-four-instances", Overlay + ": four instances, two in one world"),
+            Both("overlay-standing", Overlay + ": Standing tab"),
 
             // The lock and the hand bar below the list is on the desktop only; the headset's bar shows when a controller points at the panel.
             Desktop("overlay-instance-edit", Overlay + ": Instance list, Edit mode on"),
@@ -166,6 +167,7 @@ internal static class Names
             One("companion-alerts", "Alerts: whole page", States.Alerts),
             One("companion-overlay", "Overlay: whole page", States.Overlay),
             One("companion-settings", "Settings: whole page", States.Settings),
+            One("companion-standing", "Settings: Where you stand", States.Standing),
             One("companion-log", "VRChat log", States.Log),
             One("companion-debug", "Debug: whole page", States.Debug),
             One("companion-credits", "Credits", States.Credits),

@@ -274,7 +274,9 @@ public sealed class ServerConnection : IIngestTarget
         or CompanionEventType.InstancePresenceObserved
         or CompanionEventType.InstanceLeft
         or CompanionEventType.LogStopped
-        or CompanionEventType.ClientHere;
+        or CompanionEventType.ClientHere
+        or CompanionEventType.Away
+        or CompanionEventType.Back;
 
     /// <summary>
     /// Whether there is something to send and the client is allowed to send it yet.

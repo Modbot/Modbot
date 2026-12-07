@@ -6,7 +6,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { useEffect, useRef } from 'react'
 import { PanelGrid } from '@/components/PanelGrid'
+import { claim, whenAimed } from '@/lib/settingsAim'
 import { cn } from '@/lib/utils'
 
 // One settings section is a titled group of cards on a 12-column grid, and one card is one
@@ -66,10 +68,21 @@ export function SettingsCard({
   className?: string
   children: React.ReactNode
 }) {
+  // Scrolls into view when a search result asked for this card (lib/settingsAim.ts).
+  const card = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const look = () => {
+      if (claim(title, window.location.hash.slice(1).split('/')[0])) card.current?.scrollIntoView({ block: 'start' })
+    }
+    look()
+    return whenAimed(look)
+  }, [title])
+
   return (
     <Card
+      ref={card}
       className={cn(
-        'col-span-12',
+        'scroll-mt-20 col-span-12',
         span === 12 ? '@3xl:col-span-12' : '@3xl:col-span-6',
         className,
       )}

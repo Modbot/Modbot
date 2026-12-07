@@ -588,6 +588,8 @@ and a disabled overlay notifies nobody.
 | `InstanceLeft` | `Client` | A genuine departure. Session duration derived from the pair. |
 | `AvatarChanged` | `Client` | Avatar **display name** only, from the log. Resolved to `avtr_…` server-side — see §7.2 |
 | `vrchat.instance.client_here` | `Client` | One of two or more VRChat clients on a PC saying it is in the instance too. Subject is that client's account. Sent once per visit; only §7.4 acts on it |
+| `vrchat.instance.away` | `Client` | The moderator took the headset off (VRChat's own away value, read over OSC). Subject is the moderator. Only the who-is-watching rule acts on it |
+| `vrchat.instance.back` | `Client` | The moderator put the headset back on. Ends an `away` |
 | `vrchat.instance.log-stopped` | `Client` | VRChat's log stopped while the moderator was in this instance. Subject is the moderator. Sent once per stop — see §7.4 |
 
 All carry `subject_platform = VRChat` (foundation §5.3), fall under the **Presence** retention class

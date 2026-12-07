@@ -18,6 +18,7 @@ import {
   blueskyVideoAddress,
   calendarApi,
   CALENDAR_COVER_MAX_BYTES,
+  CHANGED_SINCE_OPENED,
   CATEGORY_LABEL,
   coverAddress,
   DAYS,
@@ -137,6 +138,7 @@ export function CalendarEventForm({
   onClose,
   onSaved,
   onTemplateSaved,
+  onReload,
 }: {
   event: CalendarEvent | null
   /** What a new event starts with: a time drawn on the calendar, or a copy of another event. */
@@ -165,6 +167,8 @@ export function CalendarEventForm({
   onClose: () => void
   onSaved?: (saved: CalendarEvent) => void
   onTemplateSaved?: () => void
+  /** Offered when a save is refused because the event changed: opens the form again on the event as it is now. */
+  onReload?: () => void
 }) {
   const dated = date !== undefined
   const [input, setInput] = useState<CalendarEventInput>(() => {
@@ -240,6 +244,8 @@ export function CalendarEventForm({
   const uploading = vrchatPicture.uploading || discordCover.uploading || blueskyUploads > 0 || blueskyVideoUploads > 0
   // Everything a save was refused for, one line each, in the server's order.
   const [error, setError] = useState<string[] | null>(null)
+  // The save was refused because the event changed since the form opened: the form may load it again.
+  const [changed, setChanged] = useState(false)
   // What a save found worth a second look, one line each. The next save of the same form goes through.
   const [warnings, setWarnings] = useState<string[]>([])
   // The dates a refused save said it would lose, and the form as it was then: the same form saved again agrees.
@@ -439,6 +445,7 @@ export function CalendarEventForm({
 
     setBusy(true)
     setError(null)
+    setChanged(false)
 
     let saving = body(draft)
 
@@ -549,7 +556,11 @@ export function CalendarEventForm({
 
         // Nothing was saved; the dates are said, and the next Save goes ahead.
         if (lost.length > 0) setDropped({ key: JSON.stringify(input), lines: lost.map((d) => droppedLine(d, saving.timeZone)) })
-        else setError(e instanceof ApiError ? problemsOf(e) : ['Could not save the event.'])
+        else {
+          // Reload fits only the changed-since-opened refusal; the other 409s (cancelled, back to draft) say their own words.
+          setChanged(!!event && e instanceof ApiError && e.status === 409 && e.message === CHANGED_SINCE_OPENED)
+          setError(e instanceof ApiError ? problemsOf(e) : ['Could not save the event.'])
+        }
       })
       .finally(() => setBusy(false))
   }
@@ -962,6 +973,11 @@ export function CalendarEventForm({
                   <span key={line}>{line}</span>
                 ))}
               </span>
+            )}
+            {changed && onReload && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={onReload}>
+                Reload
+              </Button>
             )}
             <Button size="sm" variant="outline" disabled={busy} onClick={leave}>
               Cancel

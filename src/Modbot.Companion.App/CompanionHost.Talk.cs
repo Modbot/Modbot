@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using Modbot.Companion.Pipeline;
 using Modbot.Companion.Presentation;
 using Modbot.Companion.Talk;
 using Serilog;
@@ -10,10 +11,10 @@ namespace Modbot.Companion.App;
 /// exist only while the switch in Settings is on.
 /// </summary>
 /// <remarks>
-/// <para>Off means nothing is started: no port is opened, nothing is announced on the network and
-/// no key is ever pressed. Switching it on starts the OSC service (see <see cref="VRChatOsc"/> for
-/// what it listens for and what it announces); switching it off, or quitting, stops it and
-/// withdraws the announcement.</para>
+/// <para>Off means no key is ever pressed and the microphone is not read. The OSC service itself
+/// (see <see cref="VRChatOsc"/> for what it listens for and what it announces) runs whether or not
+/// Talk is on, because it also reads VRChat's away value; quitting stops it and withdraws the
+/// announcement.</para>
 /// <para>What leaves the machine: nothing over the internet. The packets stay on this PC's loopback
 /// address, and the announcement is the local-network notice <see cref="VRChatOsc"/> describes.</para>
 /// </remarks>
@@ -32,7 +33,13 @@ internal sealed partial class CompanionHost
 
     private readonly Dictionary<TalkKeySlot, DesktopOverlayShortcut> _talkHotkeys = [];
 
-    private VRChatOsc? _talkOsc;
+    /// <summary>The one OSC service: reads the away value always, the microphone and chat box for Talk.</summary>
+    private VRChatOsc? _osc;
+
+    /// <summary>The observer currently fed VRChat's away value, kept so its handler can be removed.</summary>
+    private PresenceObserver? _awayObserver;
+
+    private Action? _talkProblemCleared;
     private TalkController? _talk;
 
     /// <summary>
@@ -57,17 +64,13 @@ internal sealed partial class CompanionHost
             return;
         }
 
-        var osc = new VRChatOsc(ex => Log.Warning(ex, "Modbot could not start listening for VRChat; trying again every 30 seconds"));
-        osc.ProblemCleared += () =>
+        var osc = EnsureOsc();
+        _talkProblemCleared = () => Dispatcher.UIThread.Post(() =>
         {
-            Log.Information("Listening for VRChat started");
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (ReferenceEquals(_talkOsc, osc))
-                    ShowTalkProblem();
-            });
-        };
-        osc.Start();
+            if (_talk is not null)
+                ShowTalkProblem();
+        });
+        osc.ProblemCleared += _talkProblemCleared;
 
         var talk = new TalkController(
             osc,
@@ -76,7 +79,6 @@ internal sealed partial class CompanionHost
             TalkKeyGap);
         talk.Changed += () => Dispatcher.UIThread.Post(ShowTalkProblem);
 
-        _talkOsc = osc;
         _talk = talk;
 
         Log.Information("Talk in Discord or VRChat is on: listening for VRChat's microphone on the loopback address only");
@@ -84,12 +86,56 @@ internal sealed partial class CompanionHost
         ShowTalkProblem();
     }
 
-    /// <summary>Stops it, withdraws the announcement and gives the hotkeys back. Safe to call when it never started.</summary>
+    /// <summary>Starts the OSC service if it is not running yet, and returns it.</summary>
+    private VRChatOsc EnsureOsc()
+    {
+        if (_osc is { } running)
+            return running;
+
+        var osc = new VRChatOsc(ex => Log.Warning(ex, "Modbot could not start listening for VRChat; trying again every 30 seconds"));
+        osc.ProblemCleared += () => Log.Information("Listening for VRChat started");
+        osc.Start();
+        _osc = osc;
+        return osc;
+    }
+
+    /// <summary>Hands VRChat's away value to the observer, which reports it to the servers.</summary>
+    private void ReadAway(PresenceObserver observer)
+    {
+        var osc = EnsureOsc();
+
+        // The observer is rebuilt when the engine restarts while the OSC service keeps running,
+        // so the old observer's handler goes before the new one's arrives.
+        if (_awayObserver is not null)
+            osc.AwayChanged -= _awayObserver.SetAway;
+
+        _awayObserver = observer;
+        osc.AwayChanged += observer.SetAway;
+
+        if (osc.Away is { } away)
+            observer.SetAway(away);
+    }
+
+    /// <summary>Stops the OSC service and withdraws the announcement. Safe to call when it never started.</summary>
+    private void StopOsc()
+    {
+        if (_osc is not null && _awayObserver is not null)
+            _osc.AwayChanged -= _awayObserver.SetAway;
+
+        _awayObserver = null;
+        _osc?.Dispose();
+        _osc = null;
+    }
+
+    /// <summary>Gives the hotkeys back and lets go of the microphone. Safe to call when it never started.</summary>
     private void StopTalk()
     {
         _talk = null;
-        _talkOsc?.Dispose();
-        _talkOsc = null;
+
+        if (_osc is { } osc && _talkProblemCleared is not null)
+            osc.ProblemCleared -= _talkProblemCleared;
+
+        _talkProblemCleared = null;
 
         ApplyTalkHotkeys();
 

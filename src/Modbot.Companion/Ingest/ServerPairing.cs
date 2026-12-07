@@ -108,6 +108,10 @@ public sealed record ServerPairing
     public Uri ChatMessagesEndpoint()
         => new(BaseUri, $"/api/v{ApiVersion}/companion/chat/messages");
 
+    /// <summary>Where this device's owner stands on the paired server's automatic roles, and the roles it took from them lately.</summary>
+    public Uri StandingEndpoint()
+        => new(BaseUri, $"/api/v{ApiVersion}/companion/standing");
+
     /// <summary>Whether this device's owner may send feedback on the paired server, and whether AI tidies it.</summary>
     public Uri FeedbackEndpoint()
         => new(BaseUri, $"/api/v{ApiVersion}/companion/feedback");
@@ -221,7 +225,7 @@ public sealed record ServerPairing
     private static string ClipsQuery(ClipSettingsReport? clips)
         => clips is null
             ? ""
-            : $"&clipsOn={Bool(clips.On)}&clipsRecording={Bool(clips.Recording)}&clipsMinutes={clips.Minutes}&clipsSendForActions={Bool(clips.SendForActions)}&clipsDiscordSound={Bool(clips.DiscordSound)}";
+            : $"&clipsOn={Bool(clips.On)}&clipsRecording={Bool(clips.Recording)}&clipsMinutes={clips.Minutes}&clipsSendForActions={Bool(clips.SendForActions)}&clipsDiscordSound={Bool(clips.DiscordSound)}" + (clips.TestClip is { } test ? $"&clipsTestClip={Bool(test)}" : "");
 
     private static string Bool(bool value) => value ? "true" : "false";
 

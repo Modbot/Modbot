@@ -85,6 +85,11 @@ internal static class States
             new("upgraded", "Upgraded past this client"),
             new("refused", "Refused events"),
         ]),
+        new("clipsound", "Strip: clips have no sound", "Strips",
+        [
+            new("none", "None"),
+            new("old", "Windows older than version 2004"),
+        ]),
         new("update", "Strip: update", "Strips",
         [
             new("none", "None"),
@@ -358,6 +363,7 @@ internal static class States
             new("failed", "Stopped"),
         ],
         Card: "Clips"),
+        new("testclip", "Test clip", "Clips", [new("none", "Not run"), new("failed", "Failed, with why")], Card: "Clips"),
         new("lastclip", "Last clip line", "Clips", [new("shown", "A clip saved"), new("none", "None saved yet")], Card: "Clips"),
         new("folder", "Clips folder", "Clips", [new("usual", "The usual folder"), new("set", "A folder set")], Card: "Clips"),
         new("folderproblem", "Clips folder problem", "Clips",
@@ -486,7 +492,20 @@ internal static class States
             new("failed", "Update could not restart"),
             new("crash", "Possible crash"),
             new("headsup", "Heads-up placed"),
+            new("roletaken", "Role taken"),
         ]),
+    ];
+
+    /// <summary>The Where you stand row: the Settings page with the section showing, each way the test clip cross can read.</summary>
+    public static Switch[] Standing { get; } =
+    [
+        new("test", "Test clip cross", "Where you stand",
+        [
+            new("notpassed", "Test clip not passed"),
+            new("failed", "Test clip failed, with why"),
+            new("ready", "Every box ticked"),
+        ],
+        Card: "Where you stand"),
     ];
 
     public static Switch[] Dictate { get; } =

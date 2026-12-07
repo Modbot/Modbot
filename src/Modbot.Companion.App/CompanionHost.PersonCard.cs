@@ -23,11 +23,11 @@ internal sealed partial class CompanionHost
                 Log.Warning("Could not open a person's page in the browser");
         }));
 
-    /// <summary>Puts text in VRChat's chat box, unsent. Goes through Talk's listener when that is on; otherwise a sender with no listener.</summary>
+    /// <summary>Puts text in VRChat's chat box, unsent. Goes through the OSC service when that is running; otherwise a sender with no listener.</summary>
     private void PutInChat(string text)
         => _ = CrashGuard.RunAsync("putting a rule in the chat box", async () =>
         {
-            if (_talkOsc is { } osc)
+            if (_osc is { } osc)
             {
                 if (!await osc.PutAsync(text, CancellationToken.None))
                     Log.Warning("Could not reach VRChat to put text in its chat box");

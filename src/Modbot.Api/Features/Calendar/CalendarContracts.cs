@@ -110,6 +110,10 @@ namespace Modbot.Api.Features.Calendar;
 /// </param>
 /// <param name="BlueskyQuotesOff">Quote posts of Bluesky's post are not allowed. Null keeps what the event has; a new event allows them.</param>
 /// <param name="BlueskyLanguages">The languages Bluesky's post is written in, up to 3 codes such as <c>en</c>. Null keeps what the event has; an empty list says none.</param>
+/// <param name="Version">
+/// Changing an event: the version the event had when the form was opened. A different one refuses the save
+/// (409), because the event changed since. Null saves without the check. Ignored for a new event.
+/// </param>
 public sealed record CalendarEventRequest(
     string Title,
     string? Description,
@@ -170,7 +174,8 @@ public sealed record CalendarEventRequest(
     CalendarBlueskyGifChoice? BlueskyGif = null,
     string? GoogleColour = null,
     string? GoogleShowAs = null,
-    bool AgreedToDrop = false);
+    bool AgreedToDrop = false,
+    int? Version = null);
 
 /// <summary>
 /// Why a calendar event was not changed (409). Only the refusal for dates that would be lost also has

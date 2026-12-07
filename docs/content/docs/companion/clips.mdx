@@ -121,6 +121,13 @@ the last one held, and a clip of it can still be a usable recording of what was 
 **Discord's sound can go in as well, and that is a separate box, off until you tick it.** Settings →
 Clips → **Discord's sound too**.
 
+**Each program has its own volume in a clip.** Settings → Clips → **VRChat volume** and **Discord
+volume**, each from 0% to 100%, and 100% is the usual: the program goes in at the volume it was
+playing at. The sliders only turn a program down. If Discord drowns out VRChat, turn **Discord
+volume** down, or the other way round; 0% leaves that program out of the clip's sound. They change
+the clip, not what you hear, and a slider moved while recording takes effect at once without
+losing the minutes already kept.
+
 **Nothing else this PC is playing is ever in a clip.** Not music, not a video in a browser, not
 another chat program, not Windows' own notification sounds — and there is no setting that would turn
 any of that on.
@@ -214,10 +221,17 @@ stopped — says so too, on the card and on the overlay, rather than leaving you
 find out about later.
 
 **Sound is the one thing that can be missing without stopping anything.** If VRChat is not playing
-anything, if Discord is not running, if your Windows is older than version 2004, or if Windows
-refuses to hand a program's sound over at all, the clip is recorded exactly as it would have been
-and that part of it is silent. Nothing fails, nothing is said on the card, and the companion's own
-log file at `%APPDATA%\Modbot\logs` says which programs' sound went in.
+anything, if Discord is not running, or if Windows refuses to hand a program's sound over at all,
+the clip is recorded exactly as it would have been and that part of it is silent. Nothing fails,
+nothing is said on the card, and the companion's own log file at `%APPDATA%\Modbot\logs` says which
+programs' sound went in.
+
+**Windows older than version 2004 is told.** That is where Windows learned to hand over one
+program's sound rather than everything the speakers are playing, so on an older Windows there is
+nothing safe to record. With **Clips** on, the companion shows a
+[warning at the top of every page](/companion/install#warnings-in-the-window) that clips will have
+no sound. The clip is still recorded and saved, silent, rather than recording your music. Updating
+Windows is the fix.
 
 ## Saving a clip from inside VR
 

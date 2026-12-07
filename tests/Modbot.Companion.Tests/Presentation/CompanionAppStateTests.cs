@@ -1,3 +1,4 @@
+using Modbot.Companion.Clips;
 using Modbot.Companion.Ingest;
 using Modbot.Companion.Instances;
 using Modbot.Companion.Journal;
@@ -389,6 +390,42 @@ public class CompanionAppStateTests : IDisposable
 
         // The variable's own answer, which greys the switch and never follows it.
         Assert.Equal(variable, snapshot.DebugMode);
+    }
+
+    [Fact]
+    public void ClipsOnAnOlderWindowsWarnThatThereIsNoSound()
+    {
+        // The Windows version is faked: the host says whether this Windows can record a program's
+        // sound, and a Windows older than version 2004 cannot.
+        var state = State();
+        state.Settings = state.Settings with { Clips = new ClipSettings(On: true) };
+        state.Clips = ClipsStatus.None with { SoundSupported = false };
+
+        var warning = Assert.Single(state.Snapshot().Warnings);
+
+        Assert.Equal(WarningSeverity.Warning, warning.Severity);
+        Assert.Contains("no sound", warning.Message);
+        Assert.Contains("older than version 2004", warning.Message);
+        Assert.Contains("Update Windows", warning.Message);
+    }
+
+    [Fact]
+    public void NoSoundWarningIsLeftOutWhenClipsAreOffOrSoundWorks()
+    {
+        var state = State();
+
+        // Clips off: nothing is recorded, so there is nothing to warn about.
+        state.Clips = ClipsStatus.None with { SoundSupported = false };
+        Assert.Empty(state.Snapshot().Warnings);
+
+        // Clips on and this Windows can record a program's sound.
+        state.Settings = state.Settings with { Clips = new ClipSettings(On: true) };
+        state.Clips = ClipsStatus.None with { SoundSupported = true };
+        Assert.Empty(state.Snapshot().Warnings);
+
+        // A PC that cannot record at all has its own line on the card, not this one.
+        state.Clips = ClipsStatus.None with { Supported = false, SoundSupported = false };
+        Assert.Empty(state.Snapshot().Warnings);
     }
 
     [Fact]

@@ -19,7 +19,8 @@ Every open group instance gets a card, whether or not anybody from your team is 
   Beside it: who can join (**Group members**, **Members and friends** or **Anyone**) and the region.
 - **The head count**, on the right. A dash means Modbot has no number for it yet.
 - **Watching.** The moderators whose companion is in the instance right now, or
-  **Nobody watching**.
+  **Nobody watching**. A moderator who has been [away](/companion/away) for five minutes shows
+  **Away** beside their name.
 - **Here now.** Only while somebody is watching: everyone in the instance, with a count. Each name
   opens the [person popup](/moderation/popups#person-popup).
 - **Last seen**, with a time. Only when nobody is watching now but somebody was earlier: who was
@@ -167,6 +168,14 @@ This needs a companion and a server that are both up to date; an older companion
 VRChat, in the instance it reported last.
 
 If you have two PCs, or two VRChats, in the same instance, you appear once.
+
+### Away
+
+When you take your headset off, VRChat says you are [away](/companion/away) and your companion
+tells Modbot. Five minutes after that you stop counting as watching and show **Away** beside your
+name, as long as somebody else is watching. An instance whose only moderators are away reads
+**Nobody watching**. Coming back, before or after the five minutes, counts you again from that
+moment. Away is counted from the moment VRChat said it, not from when Modbot heard.
 
 When two moderators overlap, the instance counts as watched without a break. If Alice arrives at
 eight, Bob at half past and Alice leaves at nine, the list is built from everything reported since

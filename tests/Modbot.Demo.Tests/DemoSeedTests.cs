@@ -498,7 +498,7 @@ public class DemoSeedTests
             open.Count >= DemoPlan.InstancesOpenNow,
             $"Only {open.Count} instances are open; Live is the page the demo is judged on.");
 
-        var people = await new InstancePeopleReader(host.Db).ForInstancesAsync(open, ct);
+        var people = await new InstancePeopleReader(host.Db).ForInstancesAsync(open, null, ct);
 
         Assert.True(
             open.Count(r => people.TryGetValue(r.Id, out var p) && p.Here.Count > 0) >= DemoPlan.InstancesOpenNow,
