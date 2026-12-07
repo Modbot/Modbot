@@ -10627,6 +10627,10 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("twitch_channel_id");
 
+                    b.Property<string>("TwitchChannelKind")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_channel_kind");
+
                     b.Property<string>("TwitchChannelLogin")
                         .HasColumnType("text")
                         .HasColumnName("twitch_channel_login");
@@ -10690,9 +10694,37 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("twitch_problem");
 
+                    b.Property<string>("TwitchRefreshTokenEncrypted")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_refresh_token_encrypted");
+
+                    b.Property<string>("TwitchSignInPendingEncrypted")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_sign_in_pending_encrypted");
+
+                    b.Property<string>("TwitchSignInProblem")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_sign_in_problem");
+
+                    b.Property<string>("TwitchSignedInLogin")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_signed_in_login");
+
                     b.Property<DateTimeOffset?>("TwitchStoppedUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("twitch_stopped_until");
+
+                    b.Property<DateTimeOffset?>("TwitchTokenExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("twitch_token_expires_at");
+
+                    b.Property<string>("TwitchTokenScope")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_token_scope");
+
+                    b.Property<string>("TwitchUserTokenEncrypted")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_user_token_encrypted");
 
                     b.Property<string>("UpdateCheckProblem")
                         .HasColumnType("text")
