@@ -8,9 +8,10 @@ live. While it is, the **Live** and **Now** pages show a **Live on Twitch** card
 linked to the [calendar event](/moderation/calendar) that was on at the time, and Modbot can post
 **We're live on Twitch** to Discord, your VRChat group and Bluesky.
 
-It is free and **nobody signs in to Twitch**: you make a small Twitch app of your own and give its
-client id and secret to Modbot. Modbot uses them only to read the channel's public live status.
-Your Modbot does not need a public address for this.
+It is free: you make a small Twitch app of your own and give its client id and secret to Modbot.
+Modbot uses them to read the channel's public live status, and your Modbot does not need a public
+address for that. The channel's owner can also [sign in to Twitch](#sign-in-to-twitch), which needs
+one.
 
 Everything here is in **Settings**, **Twitch**, and needs
 [**Change settings**](/accounts/roles-and-permissions#change-settings).
@@ -26,11 +27,14 @@ be the channel's account.
    Application**.
 3. Give it a **Name**. It must be different from every other Twitch app's, so use something of your
    group's, such as `OurGroup Modbot`.
-4. For **OAuth Redirect URLs** enter `http://localhost`. Twitch asks for one, but Modbot never signs
-   anyone in, so it is never used.
-5. Pick a **Category**, tick the box that says you are not a robot, and click **Create**.
-6. Click **Manage** on your new app. Copy the **Client ID**.
-7. Click **New Secret** and copy it. Twitch shows the secret once. Treat it like a password.
+4. For **OAuth Redirect URLs** enter the **Callback address** that **Settings**, **Twitch** shows in
+   Modbot. It is your public address followed by `/api/twitch/callback`. If **Settings**, **Twitch**
+   shows no callback address, your Modbot has no public address yet: see [Sign in to
+   Twitch](#sign-in-to-twitch).
+5. For **Client Type** pick **Confidential**. A secret is only made for a confidential app.
+6. Pick a **Category**, tick the box that says you are not a robot, and click **Create**.
+7. Click **Manage** on your new app. Copy the **Client ID**.
+8. Click **New Secret** and copy it. Twitch shows the secret once. Treat it like a password.
 
 ## Set it up in Modbot
 
@@ -46,11 +50,14 @@ In Modbot, go to **Settings**, **Twitch**:
 ### What Check shows
 
 Check asks Twitch for an app token with the client id and secret, finds the channel by its name, and
-asks whether the token may read the channel's stream. **It never changes anything on Twitch.**
+asks whether the token may read the channel's stream. It also learns whether the channel is an
+affiliate, a partner or neither. When the owner is signed in, it proves that sign-in still works.
+**It never changes anything on Twitch.**
 
 | Line | What it means |
 |---|---|
 | **Channel** | The channel's name as Twitch shows it. |
+| **Signed in as** | The Twitch login that signed in, once the owner has. |
 
 When something is wrong, Check says what:
 
@@ -64,6 +71,45 @@ When something is wrong, Check says what:
 
 What Check found stays on the page until you change the client id, the secret or the channel. Change
 any of them and Check again; the live checks wait until it passes.
+
+## Sign in to Twitch
+
+Some things on Twitch can only be done by the channel's owner, so Modbot lets the owner sign in once.
+Signing in does nothing on its own: it only lets Modbot ask Twitch for things later. It asks for one
+permission, **channel:manage:schedule**, which is making and changing the channel's schedule, and
+nothing else.
+
+Before you start:
+
+- Your Modbot needs a **Public address** (**Settings**, **Server**). It must start with `https://`, or be
+  `http://localhost` on this computer, and have nothing after the host name. Without one,
+  the button says **Needs a public address.**
+- The Twitch app's **Client Type** must be **Confidential**. In the developer console, click **Manage**
+  on the app and set it there if it is not.
+- Add the **Callback address** from **Settings**, **Twitch** to the app's **OAuth Redirect URLs**.
+- **Check** must have passed. Until it has, the button says **Check Twitch first.**
+
+Then sign in as the channel's owner:
+
+1. Go to **Settings**, **Twitch** and click **Sign in to Twitch**.
+2. Twitch shows its own page and what Modbot asks for. Click **Authorize**.
+3. Twitch sends you back to Modbot, and the page says **Signed in.**
+
+Only the channel Check found can sign in. If Twitch signs in somebody else, Modbot says so and keeps
+nothing. Only the person who clicked **Sign in to Twitch** can finish it, and it must be finished
+within ten minutes.
+
+**Sign out** forgets the sign-in. The client id, the secret and the channel stay. Changing the client
+id, the secret or the channel signs out too, and so does **Forget**. To end it at Twitch's end as
+well, disconnect the app under **Connections** in your Twitch settings.
+
+| What it says | What to do |
+|---|---|
+| Sign in to Twitch again. | Twitch no longer accepts the sign-in: the owner changed their password or disconnected the app. Click **Sign in to Twitch**. |
+| The Twitch sign-in took too long. Try again. | Click **Sign in to Twitch** again. |
+| Twitch signed in someone who is not the channel owner. | Sign in to Twitch as the channel's owner. |
+| Twitch did not finish the sign-in. | Check the **Callback address** is in the app's **OAuth Redirect URLs**, then try again. |
+| Twitch sign-in was cancelled. | You said no on Twitch's page. Click **Sign in to Twitch** to try again. |
 
 ## Live on Twitch
 
@@ -144,8 +190,8 @@ when the stream ends: it stays as the record.
 
 ## Forget
 
-**Forget** asks first, then removes the client id, the secret, the channel and what Check found, and
-turns **Live** off. The live post's words, times and ticked sites stay. Streams Modbot already
+**Forget** asks first, then removes the client id, the secret, the channel, the owner's sign-in and
+what Check found, and turns **Live** off. The live post's words, times and ticked sites stay. Streams Modbot already
 recorded stay too. To stop the app working at Twitch's end as well, delete it in the developer
 console or make a new secret.
 
@@ -155,6 +201,9 @@ console or make a new secret.
 |---|---|---|
 | The client id and secret | `id.twitch.tv`, to get an app token | **Check**, and about once every two months |
 | The app token, the client id and the channel's name or id | `api.twitch.tv` | **Check**, and once a minute while **Live** is on |
+| The client id, the secret and the code Twitch gave back | `id.twitch.tv`, to get the owner's user token | When the owner signs in |
+| The client id, the secret and the owner's refresh token | `id.twitch.tv`, to renew the user token | When the user token is about to run out, which is every four hours or so |
+| The owner's user token | `id.twitch.tv`, to ask whether it still works | **Check**, while the owner is signed in |
 | A post's title and text, with the stream's title, category and the channel's link filled in | The sites you ticked, and from there to their readers | Only when the live post is made |
 
 Twitch sees that your server asks about the channel, which is public. **Nothing about your members**
