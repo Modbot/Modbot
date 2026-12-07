@@ -646,9 +646,16 @@ internal static class States
             new("account", "Account made, Discord, 18+"),
             new("older-names", "Older names"),
             new("open-report", "Open report"),
+            new("came-in-with", "Came in with"),
+            new("often-here-with", "Often here with"),
             new("all-lines", "Every line"),
             new("invited", "Invited"),
             new("asked", "Asked to join"),
+        ]),
+        new("together", "Came in together", "List",
+        [
+            new("none", "None"),
+            new("groups", "Two groups"),
         ]),
         new("headsup", "Heads-up", "Heads-up",
         [

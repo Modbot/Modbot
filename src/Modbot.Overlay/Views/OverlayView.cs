@@ -1472,7 +1472,34 @@ public sealed partial class OverlayView
             .. new[] { made, accounts, names, report, seen, standing, action }
                 .Select(parts => string.Join(" · ", parts.Where(p => p is not null)))
                 .Where(line => line.Length > 0),
+            .. TogetherLine("Came in with: ", person.CameInWith, withVisits: false),
+            .. TogetherLine("Often here with: ", person.OftenWith, withVisits: true),
         ];
+    }
+
+    /// <summary>
+    /// "Came in with: Rin (Nuisance rank), Sam" or "Often here with: Rin (4 times · Nuisance rank)": each name, then in
+    /// brackets how many visits they shared (the second line only) and their own flag when they have one. No line when
+    /// there is nobody. Nothing is said about what it means.
+    /// </summary>
+    private static IEnumerable<string> TogetherLine(string heading, IReadOnlyList<TogetherPerson>? people, bool withVisits)
+    {
+        if (people is not { Count: > 0 })
+            yield break;
+
+        yield return heading + string.Join(", ", people.Select(person =>
+        {
+            var name = person.DisplayName is { Length: > 0 } shown ? shown : person.SubjectId;
+
+            List<string> inBrackets = [];
+            if (withVisits && person.Visits is { } visits)
+                inBrackets.Add(visits == 1 ? "1 time" : $"{visits} times");
+
+            if (person.Flag is { Length: > 0 } flag)
+                inBrackets.Add(flag);
+
+            return inBrackets.Count == 0 ? name : $"{name} ({string.Join(" · ", inBrackets)})";
+        }));
     }
 
     /// <summary>
@@ -1765,6 +1792,29 @@ public sealed partial class OverlayView
             marks.Add(TagChip("New", T.Palette.Info, T.InfoBrush));
 
         return marks;
+    }
+
+    /// <summary>
+    /// The small letter on the row of somebody who arrived with others: the same letter for everybody who
+    /// came in together. A fact about when they arrived and nothing more, so it is the neutral colour.
+    /// </summary>
+    private Control CameInGroupMark(int group)
+    {
+        var mark = TagChip(GroupLetter(group), T.Palette.TextDim, T.TextDimBrush);
+        AutomationProperties.SetName(mark, "Came in together, group " + GroupLetter(group));
+
+        return mark;
+    }
+
+    /// <summary>The letter a group number is shown as: 1 is A, 26 is Z, 27 is AA.</summary>
+    internal static string GroupLetter(int group)
+    {
+        var letters = "";
+
+        for (var n = Math.Max(group, 1); n > 0; n = (n - 1) / 26)
+            letters = (char)('A' + (n - 1) % 26) + letters;
+
+        return letters;
     }
 
     /// <summary>What a row and a card say of somebody who is not in the group.</summary>

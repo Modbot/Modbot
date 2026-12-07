@@ -248,7 +248,12 @@ public sealed partial class OverlayView
 
         // Somebody who just left is on the way out, so neither "New" nor the group mark is the news about them.
         if (secondsLeft is null)
+        {
             more.AddRange(ArrivalMarks(member, isNew));
+
+            if (member.CameInGroup is { } group)
+                more.Add(CameInGroupMark(group));
+        }
 
         if (member.Flags.Count > 0)
             more.Add(FlagChip(string.Join(" · ", member.Flags)));
