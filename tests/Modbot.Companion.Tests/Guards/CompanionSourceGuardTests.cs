@@ -717,7 +717,7 @@ public class CompanionSourceGuardTests
 
         // Open the whole time the companion runs, so the server sees it as open and paired; what a
         // clip request on it does is decided by the switch, in ClipSender.
-        Assert.Contains("_clipLinks?.Want(_state.Connections", program, StringComparison.Ordinal);
+        Assert.Contains("_clipLinks?.Want(_livePairings", program, StringComparison.Ordinal);
         Assert.DoesNotContain("_clipLinks?.Want(settings.SendForActions", program, StringComparison.Ordinal);
         Assert.Contains("sendIsOn: () => _state?.Settings.Clips.SendForActions == true", program, StringComparison.Ordinal);
     }
