@@ -366,6 +366,8 @@ public sealed record OverlayScreen(
             && Person?.EighteenPlusCheckedAt == other.Person?.EighteenPlusCheckedAt
             && (Person?.OlderNames ?? []).SequenceEqual(other.Person?.OlderNames ?? [])
             && Person?.OpenReport == other.Person?.OpenReport
+            && (Person?.CameInWith ?? []).SequenceEqual(other.Person?.CameInWith ?? [])
+            && (Person?.OftenWith ?? []).SequenceEqual(other.Person?.OftenWith ?? [])
             && AvatarProblem == other.AvatarProblem
             && RulesProblem == other.RulesProblem
             && OpenRule == other.OpenRule
@@ -510,6 +512,7 @@ public sealed record OverlayScreen(
                 || left.IsMember != right.IsMember
                 || left.Invitation != right.Invitation
                 || left.CompanionRunning != right.CompanionRunning
+                || left.CameInGroup != right.CameInGroup
                 || !left.Flags.SequenceEqual(right.Flags, StringComparer.Ordinal))
             {
                 return false;

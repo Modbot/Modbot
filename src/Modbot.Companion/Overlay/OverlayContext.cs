@@ -64,6 +64,10 @@ public enum Invitation
 /// Whether their own companion is running now. Null from a server too old to say; the row draws its mark
 /// only for true.
 /// </param>
+/// <param name="CameInGroup">
+/// The number of the group of people who arrived within 10 seconds of each other, from 1 in order of arrival.
+/// Null for somebody who came in alone, and from a server too old to say.
+/// </param>
 public sealed record RosterMember(
     [property: JsonPropertyName("subjectId")] string SubjectId,
     [property: JsonPropertyName("displayName")] string? DisplayName,
@@ -75,7 +79,8 @@ public sealed record RosterMember(
     [property: JsonPropertyName("pictureUrl")] string? PictureUrl = null,
     [property: JsonPropertyName("isMember")] bool? IsMember = null,
     [property: JsonPropertyName("invitation")] Invitation? Invitation = null,
-    [property: JsonPropertyName("companionRunning")] bool? CompanionRunning = null);
+    [property: JsonPropertyName("companionRunning")] bool? CompanionRunning = null,
+    [property: JsonPropertyName("cameInGroup")] int? CameInGroup = null);
 
 /// <summary>
 /// What one server knows about the instance the moderator is standing in.
@@ -123,6 +128,8 @@ public sealed record InstanceContext(
 /// <param name="EighteenPlusCheckedAt">When they were first seen as 18+, or marked so by a moderator. Null when they are not marked, or the server is too old to say.</param>
 /// <param name="OlderNames">Names they had before <see cref="DisplayName"/>, newest first. Null when none are on record or this moderator may not see profiles.</param>
 /// <param name="OpenReport">True when a member report about them is open. Never who made it. Null when none is, or this moderator may not see reports.</param>
+/// <param name="CameInWith">The people who joined within 10 seconds of their latest join. Null when nobody did, or the server is too old to say.</param>
+/// <param name="OftenWith">The people who joined within 10 seconds of them in at least three separate visits in the last 90 days. Null when nobody did, when this moderator may not read the audit log, or the server is too old to say.</param>
 public sealed record UserSummary(
     [property: JsonPropertyName("subjectId")] string SubjectId,
     [property: JsonPropertyName("displayName")] string? DisplayName,
@@ -146,7 +153,18 @@ public sealed record UserSummary(
     [property: JsonPropertyName("discordLinked")] bool? DiscordLinked = null,
     [property: JsonPropertyName("eighteenPlusCheckedAt")] DateTimeOffset? EighteenPlusCheckedAt = null,
     [property: JsonPropertyName("olderNames")] IReadOnlyList<string>? OlderNames = null,
-    [property: JsonPropertyName("openReport")] bool? OpenReport = null);
+    [property: JsonPropertyName("openReport")] bool? OpenReport = null,
+    [property: JsonPropertyName("cameInWith")] IReadOnlyList<TogetherPerson>? CameInWith = null,
+    [property: JsonPropertyName("oftenWith")] IReadOnlyList<TogetherPerson>? OftenWith = null);
+
+/// <summary>Somebody named on a card as having come in with, or often being here with, the person.</summary>
+/// <param name="Flag">Their own flag reasons in plain words. Null when they have none.</param>
+/// <param name="Visits">For the often-here-with list: how many separate visits they shared. Null in the other list.</param>
+public sealed record TogetherPerson(
+    [property: JsonPropertyName("subjectId")] string SubjectId,
+    [property: JsonPropertyName("displayName")] string? DisplayName,
+    [property: JsonPropertyName("flag")] string? Flag = null,
+    [property: JsonPropertyName("visits")] int? Visits = null);
 
 /// <summary>
 /// The one thing that genuinely needs push: a flagged user just joined this instance.
