@@ -1171,7 +1171,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                             Log.Warning(ex, "Clips: {Line}", line);
                     });
 
-                if (_recorder.Start(settings.Length, settings.DiscordSound))
+                if (_recorder.Start(settings.Length, settings.DiscordSound, settings.VRChatVolume, settings.DiscordVolume))
                 {
                     // Recording again, so whatever the last one had to say on its way out — that
                     // VRChat had closed, or that it would not stop — is no longer the state of
@@ -1340,6 +1340,10 @@ internal sealed partial class CompanionHost : IOverlayListener
             _recorder.Dispose();
             _recorder = null;
         }
+
+        // The two volumes are the exception: a running recorder takes them from the next picture on,
+        // so moving a slider never throws away the minutes already kept.
+        _recorder?.SetVolumes(clamped.VRChatVolume, clamped.DiscordVolume);
 
         // A new switch-on gets a fresh go at a machine that failed last time, and a clean card.
         if (!before.On && clamped.On)

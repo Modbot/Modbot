@@ -38,6 +38,11 @@ public sealed partial class MainWindow
 
     private readonly SliderRow _clipsMinutes = new(
         ClipSettings.MinMinutes, ClipSettings.MaxMinutes, 1, v => $"{(int)v}", buttonStep: 1);
+    // One for each program: how loud it is in a clip, turned down from what it was playing at.
+    private readonly SliderRow _clipsVRChatVolume = new(
+        ClipSettings.MinVolume, ClipSettings.MaxVolume, 1, v => $"{Math.Round(v):0}%", buttonStep: 5);
+    private readonly SliderRow _clipsDiscordVolume = new(
+        ClipSettings.MinVolume, ClipSettings.MaxVolume, 1, v => $"{Math.Round(v):0}%", buttonStep: 5);
     // Made in SetUpClips: it needs the window, which a field cannot name yet.
     private FolderField _clipsFolder = null!;
     private readonly Button _clipsSave = ClipsSaveButton();
@@ -111,6 +116,8 @@ public sealed partial class MainWindow
         _clipsSaveOnHelp.IsCheckedChanged += (_, _) => ClipsChanged();
 
         _clipsMinutes.Slider.ValueChanged += (_, _) => ClipsChanged();
+        _clipsVRChatVolume.Slider.ValueChanged += (_, _) => ClipsChanged();
+        _clipsDiscordVolume.Slider.ValueChanged += (_, _) => ClipsChanged();
 
         _clipsFolder = new FolderField(
             () => Quiet,
@@ -139,6 +146,8 @@ public sealed partial class MainWindow
             SendForActions = _clipsSendForActions.IsChecked == true,
             SaveOnCrash = _clipsSaveOnCrash.IsChecked == true,
             SaveOnHelp = _clipsSaveOnHelp.IsChecked == true,
+            VRChatVolume = (int)_clipsVRChatVolume.Slider.Value,
+            DiscordVolume = (int)_clipsDiscordVolume.Slider.Value,
         });
     }
 
@@ -153,6 +162,8 @@ public sealed partial class MainWindow
         _clipsSaveOnHelp.IsChecked = clips.Settings.SaveOnHelp;
 
         _clipsMinutes.Follow(ClipSettings.ClampMinutes(clips.Settings.Minutes));
+        _clipsVRChatVolume.Follow(ClipSettings.ClampVolume(clips.Settings.VRChatVolume));
+        _clipsDiscordVolume.Follow(ClipSettings.ClampVolume(clips.Settings.DiscordVolume));
 
         // Only refilled while nobody is typing in it: the window redraws on a timer.
         _clipsFolder.Show(clips.Settings.Folder, clips.Folder.Path);
@@ -172,6 +183,8 @@ public sealed partial class MainWindow
         _clipsSaveOnCrash.IsEnabled = clips.Supported;
         _clipsSaveOnHelp.IsEnabled = clips.Supported;
         _clipsMinutes.Slider.IsEnabled = clips.Supported;
+        _clipsVRChatVolume.Slider.IsEnabled = clips.Supported;
+        _clipsDiscordVolume.Slider.IsEnabled = clips.Supported;
         _clipsFolder.IsEnabled = clips.Supported;
 
         // A label names a control and an error says what failed; this card's sentences are the
@@ -218,6 +231,8 @@ public sealed partial class MainWindow
                 _clipsSaveOnCrash,
                 _clipsSaveOnHelp,
                 _clipsMinutes.Build("Minutes"),
+                _clipsVRChatVolume.Build("VRChat volume"),
+                _clipsDiscordVolume.Build("Discord volume"),
                 new StackPanel
                 {
                     Spacing = 8,

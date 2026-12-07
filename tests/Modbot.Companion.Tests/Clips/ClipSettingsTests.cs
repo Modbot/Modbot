@@ -213,6 +213,76 @@ public class ClipSettingsTests
     }
 
     [Fact]
+    public void EachProgramGoesInAtFullVolumeUntilSomebodyTurnsItDown()
+    {
+        // A client updated into a version with the sliders must not change how any clip sounds.
+        Assert.Equal(100, ClipSettings.Default.VRChatVolume);
+        Assert.Equal(100, ClipSettings.Default.DiscordVolume);
+        Assert.Equal(100, new ClipSettings(On: true).VRChatVolume);
+    }
+
+    [Fact]
+    public void AFileWithNoVolumeFieldsLeavesBothAtFullVolume()
+    {
+        var path = TempFile("""{ "clips": { "on": true, "minutes": 4 } }""");
+
+        var clips = CompanionSettings.Load(path, _ => null).Clips;
+
+        Assert.Equal(100, clips.VRChatVolume);
+        Assert.Equal(100, clips.DiscordVolume);
+    }
+
+    [Fact]
+    public void TurningOneProgramDownSurvivesARoundTripAndLeavesTheOtherAlone()
+    {
+        var path = TempFile("{}");
+
+        Assert.True(CompanionSettings.SaveClips(path, ClipSettings.Default with { On = true, DiscordVolume = 35 }));
+
+        var clips = CompanionSettings.Load(path, _ => null).Clips;
+
+        Assert.Equal(35, clips.DiscordVolume);
+        Assert.Equal(100, clips.VRChatVolume);
+
+        Assert.True(CompanionSettings.SaveClips(path, clips with { VRChatVolume = 60 }));
+
+        clips = CompanionSettings.Load(path, _ => null).Clips;
+
+        Assert.Equal(60, clips.VRChatVolume);
+        Assert.Equal(35, clips.DiscordVolume);
+    }
+
+    [Fact]
+    public void BothVolumesAreWrittenIntoTheFileEvenAtFullVolume()
+    {
+        var path = TempFile("{}");
+
+        Assert.True(CompanionSettings.SaveClips(path, ClipSettings.Default));
+
+        var text = File.ReadAllText(path);
+        Assert.Contains("\"vrchatVolume\": 100", text, StringComparison.Ordinal);
+        Assert.Contains("\"discordVolume\": 100", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(-5, 0)]
+    [InlineData(0, 0)]
+    [InlineData(40, 40)]
+    [InlineData(100, 100)]
+    [InlineData(250, 100)]
+    public void AVolumeInTheFileIsBroughtInsideZeroToAHundred(int written, int expected)
+    {
+        var path = TempFile($$"""{ "clips": { "vrchatVolume": {{written}}, "discordVolume": {{written}} } }""");
+
+        var clips = CompanionSettings.Load(path, _ => null).Clips;
+
+        Assert.Equal(expected, clips.VRChatVolume);
+        Assert.Equal(expected, clips.DiscordVolume);
+        Assert.Equal(expected, (new ClipSettings(VRChatVolume: written)).Clamped().VRChatVolume);
+        Assert.Equal(expected, (new ClipSettings(DiscordVolume: written)).Clamped().DiscordVolume);
+    }
+
+    [Fact]
     public void ClampingBringsEveryNumberInside()
     {
         var clamped = new ClipSettings(true, 99, "   ", 9999).Clamped();
