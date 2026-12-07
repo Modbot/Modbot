@@ -246,6 +246,84 @@ public class OverlayReadTests
     }
 
     /// <summary>
+    /// The row says who is on a first visit: nothing puts them in another instance. Somebody who left and came
+    /// back to this same instance is still on it; somebody seen in another instance earlier is not.
+    /// </summary>
+    [Fact]
+    public async Task ARosterSaysWhoIsOnAFirstVisit()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, token) = await ReadyAsync(ct);
+        await using var _ = host;
+
+        var moderator = await host.PairModeratorAsync(ct);
+
+        await WriteAsync(host,
+            Fact(FactType.InstanceJoined, moderator.VRChatUserId, Noon.AddMinutes(-40), device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_first", Noon.AddMinutes(-30), "First", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_back", Noon.AddMinutes(-30), "Back", device: moderator.DeviceId),
+            Fact(FactType.InstanceLeft, "usr_back", Noon.AddMinutes(-20), "Back", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_back", Noon.AddMinutes(-10), "Back", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_regular", Noon.AddHours(-3), "Regular", instance: "11111", device: moderator.DeviceId),
+            Fact(FactType.InstanceLeft, "usr_regular", Noon.AddHours(-2), "Regular", instance: "11111", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_regular", Noon.AddMinutes(-30), "Regular", device: moderator.DeviceId));
+
+        var roster = await GetAsync<InstanceContextDto>(
+            host, token, $"/api/v1/companion/context?instanceId={Instance}", ct);
+
+        bool? FirstVisitOf(string subjectId) => Assert.Single(roster.Members, m => m.SubjectId == subjectId).FirstVisit;
+
+        Assert.True(FirstVisitOf("usr_first"));
+        Assert.True(FirstVisitOf("usr_back"));
+        Assert.False(FirstVisitOf("usr_regular"));
+    }
+
+    /// <summary>
+    /// VRChat reuses a number, so a fact in this number from before the newest instance opened belongs to an
+    /// earlier instance and counts as another visit.
+    /// </summary>
+    [Fact]
+    public async Task AFactFromAnEarlierInstanceWithTheSameNumber_IsNotThisVisit()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, token) = await ReadyAsync(ct);
+        await using var _ = host;
+
+        var moderator = await host.PairModeratorAsync(ct);
+
+        await using (var database = host.Database)
+        {
+            database.VRChatInstances.Add(new VRChatInstance
+            {
+                Id = Guid.NewGuid(),
+                Location = $"wrld_4b34:{Instance}",
+                WorldId = "wrld_4b34",
+                VRChatInstanceId = Instance,
+                GroupId = Group,
+                Type = "group",
+                OpenedAt = Noon.AddHours(-1),
+                LastSeenAt = Noon,
+            });
+            await database.SaveChangesAsync(ct);
+        }
+
+        await WriteAsync(host,
+            Fact(FactType.InstanceJoined, moderator.VRChatUserId, Noon.AddMinutes(-40), device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_first", Noon.AddMinutes(-30), "First", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_earlier", Noon.AddHours(-5), "Earlier", device: moderator.DeviceId),
+            Fact(FactType.InstanceLeft, "usr_earlier", Noon.AddHours(-4), "Earlier", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_earlier", Noon.AddMinutes(-30), "Earlier", device: moderator.DeviceId));
+
+        var roster = await GetAsync<InstanceContextDto>(
+            host, token, $"/api/v1/companion/context?instanceId={Instance}", ct);
+
+        bool? FirstVisitOf(string subjectId) => Assert.Single(roster.Members, m => m.SubjectId == subjectId).FirstVisit;
+
+        Assert.True(FirstVisitOf("usr_first"));
+        Assert.False(FirstVisitOf("usr_earlier"));
+    }
+
+    /// <summary>
     /// The ghost-roster bug. When the last moderator walks out nobody is told that anybody else
     /// left, so "last fact per person wins" kept everyone they saw present for twelve hours, long
     /// after the instance had closed.

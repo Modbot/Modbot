@@ -162,6 +162,23 @@ public class RosterMarkersTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void OnlyThoseTheServerSaysAreOnAFirstVisitCarryTheMark(bool inVRChatLook)
+    {
+        var texts = Texts(
+            Instance(
+            [
+                Person("Jo", RosterStanding.Ordinary, true) with { FirstVisit = true },
+                Person("Ash", RosterStanding.Ordinary, true) with { FirstVisit = false },
+                Person("Kai", RosterStanding.Ordinary, true),
+            ]),
+            inVRChatLook);
+
+        Assert.Equal(1, Count(texts, OverlayView.FirstVisitWords));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void NewIsNotTheSameColourAsTheEighteenPlusMark(bool inVRChatLook)
     {
         var person = new RosterMember("usr_Jo", "Jo", RosterStanding.Member, 0, [], IsMember: true, EighteenPlus: true);
