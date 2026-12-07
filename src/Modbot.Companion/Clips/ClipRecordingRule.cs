@@ -198,6 +198,10 @@ public static class ClipRecordingRule
 /// machine that cannot record did not, so the card has to tell them apart.
 /// </param>
 /// <param name="TestFailure">Why the last test clip did not pass, in a few plain words, or null.</param>
+/// <param name="SoundSupported">
+/// Whether this machine's Windows can hand over one program's sound. False before Windows 10
+/// version 2004: the clip is recorded as usual and has no sound.
+/// </param>
 public sealed record ClipsStatus(
     ClipSettings Settings,
     ClipRecordingState State,
@@ -207,7 +211,8 @@ public sealed record ClipsStatus(
     string? LastSaved = null,
     string? LastProblem = null,
     bool Supported = true,
-    string? TestFailure = null)
+    string? TestFailure = null,
+    bool SoundSupported = true)
 {
     /// <summary>Before the host has said anything: off, with the default settings.</summary>
     public static ClipsStatus None { get; } = new(
@@ -224,4 +229,11 @@ public sealed record ClipsStatus(
     public string? Unsupported => Supported
         ? null
         : "Keeping the last few minutes only works on Windows.";
+
+    /// <summary>
+    /// Whether the window warns that clips will have no sound: Clips is on and this Windows is too
+    /// old to record a program's sound. Not while Clips is off, and not on a machine that cannot
+    /// record at all, which <see cref="Unsupported"/> already covers.
+    /// </summary>
+    public bool WarnsNoSound => Settings.On && Supported && !SoundSupported;
 }

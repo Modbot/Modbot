@@ -188,6 +188,12 @@ internal static partial class Surfaces
         State("companion-servers/serverproblem/rejected", s => s with { Warnings = [CompanionWords.ServerStopped(StripServer)] });
         State("companion-servers/serverwarning/upgraded", s => s with { Warnings = [CompanionWords.ServerUpgradedPast(StripServer)] });
         State("companion-servers/serverwarning/refused", s => s with { Warnings = [CompanionWords.EventsRefused(StripServer, 3)] });
+        // Clips on, on a Windows too old to record a program's sound: the strip the host adds to the warnings.
+        State("companion-servers/clipsound/old", s => s with
+        {
+            Clips = s.ClipsOrNone with { SoundSupported = false },
+            Warnings = [CompanionWords.ClipsHaveNoSound()],
+        });
 
         // The sidebar's health line.
         State("companion-sidebar/health/idle", s => s with { LogStatus = LogHealthStatus.Idle });

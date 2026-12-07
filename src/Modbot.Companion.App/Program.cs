@@ -1226,7 +1226,8 @@ internal sealed partial class CompanionHost : IOverlayListener
             _recorder?.LastSaved ?? _clipsLastSaved,
             _recorder?.LastProblem ?? _clipsProblem,
             ScreenRecording.Supported,
-            _clipTest is { State: ClipTestState.Failed } failed ? failed.Failure : null);
+            _clipTest is { State: ClipTestState.Failed } failed ? failed.Failure : null,
+            ClipSound.Supported);
 
         var keeping = ClipRecordingRule.IsKeeping(wanted);
         if (_clipTest is not null)
