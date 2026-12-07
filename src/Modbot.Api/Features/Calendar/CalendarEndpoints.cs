@@ -99,6 +99,33 @@ public static class CalendarEndpoints
     /// <summary>The widest range the page may ask occurrences for at once.</summary>
     public static readonly TimeSpan MaxRange = TimeSpan.FromDays(62);
 
+    /// <summary>What a save is refused with when the event was changed after the form was opened.</summary>
+    public const string ChangedSinceOpened = "This event was changed since you opened it.";
+
+    /// <summary>
+    /// The events that can have a date, or a draft, in <paramref name="start"/> to <paramref name="end"/>:
+    /// one-off events that overlap it, repeats that begin before it ends and have not stopped before it
+    /// starts, drafts, and events with a date of their own moved or cancelled into it. Never leaves out
+    /// an event that has one; may keep one that has none (a repeat that stopped by count).
+    /// </summary>
+    internal static IQueryable<CalendarEvent> InRange(IQueryable<CalendarEvent> events, DateTimeOffset start, DateTimeOffset end)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+
+        // The longest an occurrence lasts; and two days more for a repeat's end date, which is the date in its own time zone.
+        var earliest = start - MaxLength;
+        var stoppedBefore = DateOnly.FromDateTime(start.UtcDateTime.AddDays(-9));
+
+        return events.Where(e =>
+            e.State == CalendarEventStates.Draft
+            || (e.Repeat == CalendarRepeats.None
+                ? e.StartsAt < end && e.EndsAt > start
+                : e.StartsAt < end && (e.RepeatUntil == null || e.RepeatUntil >= stoppedBefore))
+            || e.DateChanges.Any(c =>
+                (c.PlannedStartsAt < end && c.PlannedStartsAt > earliest)
+                || (c.StartsAt != null && c.StartsAt < end && c.StartsAt > earliest)));
+    }
+
     private static readonly string[] AccessTypes = ["members", "plus", "public"];
     private static readonly string[] Regions = ["us", "use", "eu", "jp"];
     private static readonly string[] Visibilities = ["group", "public"];
@@ -130,12 +157,15 @@ public static class CalendarEndpoints
                 if (end <= start || end - start > MaxRange)
                     return Results.BadRequest(new { error = "Ask for at most 62 days at a time." });
 
-                var events = await db.CalendarEvents.AsNoTracking()
-                    .Where(e => e.DeletedAt == null)
+                var events = await InRange(db.CalendarEvents.AsNoTracking().Where(e => e.DeletedAt == null), start, end)
                     .OrderBy(e => e.StartsAt)
                     .ToListAsync(ct);
 
-                var views = await ViewsAsync(db, events, start, end, ct);
+                // The database only rules out what cannot reach the range; a repeat that ended by count, or
+                // a date moved out of it, is only known once the dates are worked out.
+                var views = (await ViewsAsync(db, events, start, end, ct))
+                    .Where(v => v.State == CalendarEventStates.Draft || v.Occurrences.Count > 0 || v.CancelledDates is { Count: > 0 })
+                    .ToList();
                 var held = ModbotAuth.PermissionsOf(http.User);
                 var settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct);
 
@@ -154,9 +184,10 @@ public static class CalendarEndpoints
             .WithName("GetCalendar")
             .WithSummary("Get calendar")
             .WithDescription(
-                "Every event, with its occurrences in the range, where it is published and how that "
-                + "went, and which places are set up: VRChat needs a managed group and a VRChat "
-                + "account, Discord a server id and a connected bot.")
+                "The events with a date in the range, and every draft, with their occurrences in the "
+                + "range, where each is published and how that went, and which places are set up: "
+                + "VRChat needs a managed group and a VRChat account, Discord a server id and a "
+                + "connected bot.")
             .Produces<CalendarView>()
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden);
@@ -314,6 +345,11 @@ public static class CalendarEndpoints
                 if (body.Draft && calendarEvent.State != CalendarEventStates.Draft)
                     return Results.Conflict(new { error = "A published event cannot go back to being a draft." });
 
+                // The form was opened on an older copy: someone else changed the event since, and saving
+                // this one would silently put their change back.
+                if (body.Version is { } opened && opened != calendarEvent.Version)
+                    return Results.Conflict(new { error = ChangedSinceOpened });
+
                 var before = Describe(calendarEvent);
                 var now = clock.UtcNow;
                 var zoneBefore = CalendarRepeat.ZoneOf(calendarEvent);
@@ -399,7 +435,9 @@ public static class CalendarEndpoints
                 + "Try again. A refusal (400) lists everything wrong at once, as for a new event. "
                 + "When the new times leave dates that were changed on their own with nowhere to go, "
                 + "the save is refused (409) with droppedDates, and nothing is saved until the same "
-                + "request is sent again with agreedToDrop true.")
+                + "request is sent again with agreedToDrop true. "
+                + "With version set to the version the event had when it was read, a save is refused "
+                + "(409) when the event has changed since; left out, the save goes through.")
             .Produces<CalendarEventView>()
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden)
