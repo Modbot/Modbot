@@ -307,7 +307,7 @@ public sealed class SettingsPageTests
     [Theory]
     [InlineData("Alerts", "Overlay", new[] { "Tell me about", "Pop-ups", "Sound", "Voice" })]
     [InlineData("Overlay", "Settings", new[] { "Shared", "Headset", "Desktop" })]
-    [InlineData("Settings", "VRChat log", new[] { "General", "Clips", "Microphone" })]
+    [InlineData("Settings", "Check my setup", new[] { "General", "Clips", "Microphone" })]
     public void TheOpenPagesSectionsAreListedUnderItsSidebarRow(string page, string next, string[] sections)
     {
         AvaloniaTestHost.Run(() =>
@@ -328,7 +328,7 @@ public sealed class SettingsPageTests
 
     [Theory]
     [InlineData("Alerts", "Overlay", "Voice", "Voice")]
-    [InlineData("Settings", "VRChat log", "Microphone", "Listening")]
+    [InlineData("Settings", "Check my setup", "Microphone", "Listening")]
     public void PressingASectionRowScrollsToItAndHighlightsItsCard(string page, string next, string section, string title)
     {
         AvaloniaTestHost.Run(() =>
