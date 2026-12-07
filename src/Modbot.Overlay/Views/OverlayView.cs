@@ -1778,8 +1778,8 @@ public sealed partial class OverlayView
     /// <summary>
     /// The marks a roster row carries for who the person is to the group and how long they have been here:
     /// "Invited", "Asked to join" or "Not invited" when the server says they are not a member ("Not in group" from
-    /// a server too old to say which; nothing from one too old to say at all), and "New" when they joined in the last
-    /// two minutes.
+    /// a server too old to say which; nothing from one too old to say at all), "New" when they joined in the last
+    /// two minutes, and "First visit" when the server says this is their first time in any of the group's instances.
     /// </summary>
     private List<Control> ArrivalMarks(RosterMember member, bool isNew)
     {
@@ -1790,6 +1790,9 @@ public sealed partial class OverlayView
 
         if (isNew)
             marks.Add(TagChip("New", T.Palette.Info, T.InfoBrush));
+
+        if (member.FirstVisit == true)
+            marks.Add(TagChip(FirstVisitWords, T.Palette.Ok, T.OkBrush));
 
         return marks;
     }
@@ -1816,6 +1819,9 @@ public sealed partial class OverlayView
 
         return letters;
     }
+
+    /// <summary>What a roster row says of somebody on their first visit to the group's instances.</summary>
+    public const string FirstVisitWords = "First visit";
 
     /// <summary>What a row and a card say of somebody who is not in the group.</summary>
     internal static string InvitationWords(Invitation invitation) => invitation switch

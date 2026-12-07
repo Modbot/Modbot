@@ -588,6 +588,11 @@ internal static class States
             new("nobody", "Nobody here"),
             new("nomatch", "Nobody matches the filter"),
         ]),
+        new("firstvisit", "First visit", "List",
+        [
+            new("none", "Nobody on a first visit"),
+            new("marked", "Two people on a first visit"),
+        ]),
         new("sync", "Group", "List",
         [
             new("synced", "In a group instance"),

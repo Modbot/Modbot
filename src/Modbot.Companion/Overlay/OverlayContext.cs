@@ -68,6 +68,10 @@ public enum Invitation
 /// The number of the group of people who arrived within 10 seconds of each other, from 1 in order of arrival.
 /// Null for somebody who came in alone, and from a server too old to say.
 /// </param>
+/// <param name="FirstVisit">
+/// Whether this is their first recorded time in any of the group's instances. Null from a server too old to
+/// say; the row draws its mark only for true.
+/// </param>
 public sealed record RosterMember(
     [property: JsonPropertyName("subjectId")] string SubjectId,
     [property: JsonPropertyName("displayName")] string? DisplayName,
@@ -80,7 +84,8 @@ public sealed record RosterMember(
     [property: JsonPropertyName("isMember")] bool? IsMember = null,
     [property: JsonPropertyName("invitation")] Invitation? Invitation = null,
     [property: JsonPropertyName("companionRunning")] bool? CompanionRunning = null,
-    [property: JsonPropertyName("cameInGroup")] int? CameInGroup = null);
+    [property: JsonPropertyName("cameInGroup")] int? CameInGroup = null,
+    [property: JsonPropertyName("firstVisit")] bool? FirstVisit = null);
 
 /// <summary>
 /// What one server knows about the instance the moderator is standing in.

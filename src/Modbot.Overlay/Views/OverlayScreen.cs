@@ -513,6 +513,7 @@ public sealed record OverlayScreen(
                 || left.Invitation != right.Invitation
                 || left.CompanionRunning != right.CompanionRunning
                 || left.CameInGroup != right.CameInGroup
+                || left.FirstVisit != right.FirstVisit
                 || !left.Flags.SequenceEqual(right.Flags, StringComparer.Ordinal))
             {
                 return false;
