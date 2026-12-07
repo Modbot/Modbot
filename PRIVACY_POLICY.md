@@ -667,7 +667,9 @@ open a microphone: if the person using that PC switches **Listening** on in its 
 "Modbot, clip that" out loud saves a clip, which is there for the times they are wearing a headset
 and cannot reach a keyboard. That is off unless they switch it on, it only opens the microphone
 while VRChat's log shows it running (and for up to ten minutes after), and it shares the microphone
-the way a voice chat program does rather than taking it. **Nothing it hears is recorded, kept or
+the way a voice chat program does rather than taking it. The one other time it opens for Listening is
+a press of **Check my setup** with Listening on, which opens it for five seconds at most to see that
+sound arrives; that sound is not listened to or kept. **Nothing it hears is recorded, kept or
 sent**: the sound goes through a speech model that is asked only whether one of a few short phrases
 was said — the name "Modbot", and after it "clip that", "clip this", "show overlay" or "hide
 overlay" — and is thrown away as it arrives. The client reads which phrase matched and never asks the

@@ -1,35 +1,42 @@
 ---
 title: Check my setup
-description: The companion's Check my setup page - one button that checks log reading, the microphone, clips, the overlay and the link to the site.
+description: The companion's Check my setup page - one button that tries log reading, the microphone, clips, the overlay and the link to the site.
 ---
 
 The **Check my setup** page of the client's window has one button, **Check my setup**. It is in the
-sidebar under **Settings**. Press it and each part below gets a card that says **Passed** or
-**Failed**. A part that failed also says how to fix it, on a line that starts **How to fix:**.
+sidebar under **Settings**. Press it and each part below is tried there and then, and gets a card that
+says **Passed**, **Failed** or **Off**. A part that failed also says how to fix it, on a line that
+starts **How to fix:**. The button reads **Checking...** until every part has answered.
 
-| Part | Passes when | Fails when |
+| Part | What is tried | Fails when |
 |---|---|---|
-| **Log reading** | The client reads VRChat's log, or VRChat is not running yet. | It could not read the log, or VRChat is writing lines and none of them were understood. |
-| **Microphone** | The microphone is open, or [Listening](/companion/listening) is waiting for VRChat to start. | Listening is off, still fetching its phrase model, has no microphone, or the microphone you picked is unplugged. |
-| **Clips** | The last few minutes of VRChat are being kept, or [Clips](/companion/clips) is waiting for VRChat to start. | Clips are off, there is no usable folder, there is no video encoder, or no picture of VRChat has been captured yet. |
-| **Overlay** | The panel is up in SteamVR. | The [headset overlay](/companion/overlay) is off, SteamVR is not installed or not running, or SteamVR refused the panel. |
-| **Link to the site** | Every paired server is connected. | Nothing is paired, or a server is paused, cannot be reached, or has stopped the link. |
+| **Log reading** | What the client is reading from VRChat's log. VRChat not running yet passes. | It could not read the log, or VRChat is writing lines and none of them were understood. |
+| **Microphone** | The microphone [Listening](/companion/listening) uses is opened for a moment, to see that sound arrives. | It cannot be opened, sends nothing, or the one you picked is unplugged. Also while the phrase model is not there yet. |
+| **Clips** | A short [test clip](/companion/clips) is recorded, cut and played back. | The test clip does not come out or play, there is no usable folder, there is no video encoder, or nothing is being recorded. |
+| **Overlay** | Whether the panel is up in SteamVR now. | SteamVR is not installed or not running, or it refused the panel. |
+| **Link to the site** | Each paired server is called now. | Nothing is paired, there is no answer, the server signed this device out, or it answered with an error. |
 
-A part that is switched off counts as failed, and the fix is the switch.
+**Off** means you switched that part off yourself: Listening, Clips, the
+[headset overlay](/companion/overlay), or reporting to every paired server. It does not count as a
+failure.
+
+Until a few seconds of VRChat have been recorded there is nothing to make a test clip from, so Clips
+passes and says **Not tested**. It says the same while a real clip is being taken.
 
 ## In the headset
 
 The result also shows in the headset as [pop-ups](/companion/settings#pop-ups-card), but only when
 the headset overlay is on and up: one card for
-each part that failed, with how to fix it, and a last card that says how many passed or failed and
-names every part that failed. When everything passed there is only that last card. The pop-ups keep
-three cards at a time, so with more than two failures the oldest failed part's card is dropped. The
-last card always names all of them, and the page has the full list.
+each part that failed, with how to fix it, and a last card that says how many passed, failed or are
+off and names every part that failed. When nothing failed there is only that last card. The pop-ups
+keep three cards at a time, so with more than two failures the oldest failed part's card is dropped.
+The last card always names all of them, and the page has the full list.
 
 To open the page from the keyboard, press `G` then `M`, or search for it with `Ctrl` `K`.
 
-## What it looks at
+## What is opened and sent
 
-The check looks only at what the client already knows and shows in its window. It does not open the
-microphone, record anything or contact a server, so it does not send anything anywhere. A part's card
-is as current as the last time the window was drawn, so after a fix, press the button again.
+Nothing is tried until you press the button. The microphone is only opened while Listening is on, and
+its sound is not listened to or kept. The test clip stays on your PC and is deleted afterwards. Each
+paired server gets one read of the group's rules with this device's own sign-in, and nothing about
+you or your PC goes with it. A check that gets no answer fails after a few seconds.
