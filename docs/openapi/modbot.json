@@ -9208,7 +9208,7 @@
           "Settings"
         ],
         "summary": "Forget Twitch settings",
-        "description": "Remove the client id, the secret, the channel and what Check found, and turn the poll off. The post's template, timings and sites are kept.\n\nNeeds the `ManageSettings` permission.",
+        "description": "Remove the client id, the secret, the channel, what Check found and the owner's sign-in to Twitch, and turn the poll off. The post's template, timings and sites are kept.\n\nNeeds the `ManageSettings` permission.",
         "operationId": "ForgetTwitchSettings",
         "responses": {
           "200": {
@@ -9258,7 +9258,7 @@
           "Settings"
         ],
         "summary": "Check the Twitch connection",
-        "description": "Ask Twitch for an app token with the stored client id and secret, find the channel by its login, and ask whether the token may read its stream. Writes nothing to Twitch. Answers 200 with what it found, a refusal included. While Twitch is limiting Modbot nothing is sent and the stored result is returned.\n\nNeeds the `ManageSettings` permission.",
+        "description": "Ask Twitch for an app token with the stored client id and secret, find the channel by its login, and ask whether the token may read its stream. It also learns whether the channel is an affiliate, a partner or neither, and, when the owner is signed in to Twitch, proves that sign-in still works. Writes nothing to Twitch. Answers 200 with what it found, a refusal included. While Twitch is limiting Modbot nothing is sent and the stored result is returned.\n\nNeeds the `ManageSettings` permission.",
         "operationId": "CheckTwitch",
         "responses": {
           "200": {
@@ -9277,6 +9277,114 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/twitch/sign-in": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Start signing in to Twitch",
+        "description": "Only after a Check that passed, and only with a public address Twitch can send the browser back to. Answers the address of Twitch's sign-in page, which asks for the schedule scope only. Twitch sends the browser back to /api/twitch/callback, which only the person who started may finish, and only for the channel's owner. Nothing is saved but the waiting sign-in, good for ten minutes.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "StartTwitchSignIn",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwitchSignInAddress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Sign out of Twitch",
+        "description": "Forget the owner's sign-in to Twitch: the tokens, the login and any waiting sign-in. The client id, the secret and the channel are kept.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "SignOutOfTwitch",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwitchSettingsView"
                 }
               }
             }
@@ -74545,7 +74653,12 @@
           "postTitle",
           "postText",
           "places",
-          "vrChatRoles"
+          "vrChatRoles",
+          "channelKind",
+          "signedIn",
+          "signedInLogin",
+          "signInProblem",
+          "callbackAddress"
         ],
         "type": "object",
         "properties": {
@@ -74622,6 +74735,44 @@
             "items": {
               "$ref": "#/components/schemas/PostRoleChoice"
             }
+          },
+          "channelKind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "signedIn": {
+            "type": "boolean"
+          },
+          "signedInLogin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "signInProblem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "callbackAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TwitchSignInAddress": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
           }
         }
       },
