@@ -172,9 +172,9 @@ export function Sidebar({
       })}
 
       {/*
-        Modbot's own parts, one row each (spec 4.2.3, 4.3.3). Only for somebody who may read the
-        operational log, which is the same line the Health page itself draws -- every row leads
-        there, and rows that open a page this person cannot have would be a dead end.
+        Modbot's own parts, in one row (spec 4.2.3, 4.3.3). Only for somebody who may read the
+        operational log, which is the same line the Health page itself draws -- the row leads
+        there, and a row that opens a page this person cannot have would be a dead end.
       */}
       {can(me, 'ViewOperationalLog') && <StatusRows onOpen={onOpenHealth} />}
 
@@ -562,7 +562,7 @@ function PageGrid({
       bodyClassName="px-2 py-2 short:py-1"
       foot={
         <div className="flex shrink-0 items-center gap-1 border-t border-t-(length:--hairline) px-2 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]">
-          {/* The same line as the sidebar's status rows, for the same people. */}
+          {/* The same line as the sidebar's status row, for the same people, with every part named. */}
           {can(me, 'ViewOperationalLog') ? (
             <HealthButton
               onOpen={(section) => {

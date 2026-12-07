@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { statusLine, statusRows, type StatusRow } from '../src/lib/status.ts'
+import { statusLine, statusLineShort, statusRows, type StatusRow } from '../src/lib/status.ts'
 import type { SyncHealth } from '../src/lib/api.ts'
 
 /** Only the fields the rows read. The rest of the answer is not their business. */
@@ -186,4 +186,43 @@ test('a part that has not answered is never read as working', () => {
 
   assert.equal(line.tone, 'muted')
   assert.notEqual(line.text, 'All working')
+})
+
+test('the sidebar row says all working when every part that is set up says so', () => {
+  const line = statusLineShort(statusRows({ gate: 'Working', health: health(), databaseReachable: true }))
+
+  assert.deepEqual(line, { text: 'All working', tone: 'ok', section: null })
+})
+
+test('the sidebar row names the one part that is not working and opens Health there', () => {
+  const line = statusLineShort(statusRows({ gate: 'NeedsOperator', health: health(), databaseReachable: true }))
+
+  assert.equal(line.text, 'VRChat needs you')
+  assert.equal(line.tone, 'bad')
+  assert.equal(line.section, 'vrchat')
+})
+
+test('the sidebar row counts when several parts are not working and opens the first', () => {
+  const line = statusLineShort([
+    rowOf('discord', 'Discord', 'reconnecting', 'warn'),
+    rowOf('vrchat', 'VRChat', 'needs you', 'bad'),
+    rowOf('database', 'Database', 'unreachable', 'bad'),
+  ])
+
+  assert.equal(line.text, '3 parts need attention')
+  assert.equal(line.tone, 'bad')
+  assert.equal(line.section, 'vrchat')
+})
+
+test('the sidebar row reads unknown, never all working, before anything has answered', () => {
+  const line = statusLineShort(statusRows({ gate: null, health: null, databaseReachable: null }))
+
+  assert.equal(line.text, '4 parts unknown')
+  assert.equal(line.tone, 'muted')
+  assert.equal(line.section, 'vrchat')
+
+  const one = statusLineShort(statusRows({ gate: 'Working', health: health(), databaseReachable: null }))
+
+  assert.equal(one.text, 'Database unknown')
+  assert.equal(one.section, 'database')
 })
