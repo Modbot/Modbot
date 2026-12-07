@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { EmptyRow } from '@/components/PanelGrid'
+import { Input } from '@/components/ui/input'
 import { DataSection } from '@/components/settings/DataSection'
 import { AutomaticRolesSection } from '@/components/settings/automaticRoles/AutomaticRolesSection'
 import { EvidenceSection } from '@/components/settings/EvidenceSection'
@@ -25,50 +27,13 @@ import { PairedCompanionsSection } from '@/components/settings/PairedCompanionsS
 import { PostsSection } from '@/components/settings/PostsSection'
 import { api, ApiError, type CurrentUser, type OnboardingStatus } from '@/lib/api'
 import { canAny } from '@/lib/permissions'
+import { openSettingsEntry } from '@/lib/settingsAim'
+import { entryLabel, findSettings, TOPICS } from '@/lib/settingsTopics'
 import { cn } from '@/lib/utils'
 
-/**
- * The topics, in order, under the heading each is listed beneath. The id is what
- * `/settings#evidence` names, so a pasted link opens that topic. Adding a topic means one entry
- * here and one line in `Panel` below.
- *
- * The order is the owner's, not the build order: what the group runs on first, the install itself
- * near the end, and the developer tools last. Fourteen tabs in one row did not fit a desk and
- * showed three on a phone (settings review 2026-09-27 §1.1).
- *
- * `needs` is the permission a topic asks for. Most are a setting of the deployment and ask for
- * Manage settings; People and roles is Modbot's own accounts and roles, which are managed by their
- * own two permissions (accounts and access design §3, §4); Purge a person asks for Administrator,
- * the permission evidence storage design §14 already gives it. Paired companions opens for
- * somebody who may pair one (their own) or who manages users (everybody's).
- */
-const TABS = [
-  { value: 'moderation', label: 'Moderation', group: 'Your group', needs: ['ManageSettings'] },
-  { value: 'automod', label: 'AutoMod', group: 'Your group', needs: ['ManageSettings'] },
-  { value: 'auto-invites', label: 'Auto-invites', group: 'Your group', needs: ['ManageAutoInvites'] },
-  { value: 'automatic-roles', label: 'Automatic roles', group: 'Your group', needs: ['ManageSettings'] },
-  { value: 'evidence', label: 'Evidence', group: 'Your group', needs: ['ManageSettings'] },
-  { value: 'iam', label: 'People and roles', group: 'People', needs: ['ManageUsers', 'ManageRoles'] },
-  { value: 'companions', label: 'Paired companions', group: 'People', needs: ['PairCompanion', 'ManageUsers'] },
-  { value: 'profiles', label: 'Member profiles', group: 'People', needs: ['ManageSettings'] },
-  { value: 'spotlight', label: 'Spotlight', group: 'People', needs: ['ManageSettings'] },
-  { value: 'purge', label: 'Purge a person', group: 'People', needs: ['Administrator'] },
-  { value: 'vrchat', label: "Modbot's VRChat login", group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'discord', label: 'Discord', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'google', label: 'Google Calendar', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'bluesky', label: 'Bluesky', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'twitch', label: 'Twitch', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'kofi', label: 'Ko-fi', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'patreon', label: 'Patreon', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'posts', label: 'Posts', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'integrations', label: 'Email and alerts', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'ai', label: 'AI', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'data', label: 'Server', group: 'This install', needs: ['ManageSettings'] },
-  { value: 'api', label: 'API', group: 'For developers', needs: ['ManageSettings'] },
-  { value: 'proxy', label: 'VRChat proxy', group: 'For developers', needs: ['ManageSettings'] },
-] as const
-
-type Tab = (typeof TABS)[number]
+// The topics are listed in lib/settingsTopics.ts, with the cards in each, so Ctrl K and the search box
+// below read the same list. Adding a topic means one entry there and one line in `Panel` below.
+type Tab = (typeof TOPICS)[number]
 type TabId = Tab['value']
 
 /**
@@ -109,7 +74,7 @@ function tabFromHash(open: readonly TabId[]): TabId | null {
  */
 export function Settings({ me }: { me: CurrentUser }) {
   const open = useMemo(
-    () => TABS.filter((t) => canAny(me, t.needs)).map((t) => t.value),
+    () => TOPICS.filter((t) => canAny(me, t.needs)).map((t) => t.value),
     [me],
   )
 
@@ -156,7 +121,7 @@ export function Settings({ me }: { me: CurrentUser }) {
   if (open.length === 0) return null
 
   const shown = tab ?? open[0]
-  const listed = TABS.filter((t) => open.includes(t.value))
+  const listed = TOPICS.filter((t) => open.includes(t.value))
 
   const choose = (next: TabId) => {
     // From the list, pushed, so a phone's Back returns to the list. Between topics, replaced:
@@ -174,6 +139,7 @@ export function Settings({ me }: { me: CurrentUser }) {
   return (
     <div className="grid w-full max-w-[112rem] items-start gap-5 lg:grid-cols-[minmax(12rem,max-content)_minmax(0,1fr)]">
       <TopicList
+        me={me}
         tabs={listed}
         current={shown}
         onChoose={choose}
@@ -204,53 +170,97 @@ export function Settings({ me }: { me: CurrentUser }) {
  * "Modbot's VRChat login" short in Headset, where the words are bigger.
  */
 function TopicList({
+  me,
   tabs,
   current,
   onChoose,
   className,
 }: {
+  me: CurrentUser
   tabs: readonly Tab[]
   current: TabId
   onChoose: (next: TabId) => void
   className?: string
 }) {
+  const [typed, setTyped] = useState('')
+  const found = findSettings(me, typed)
+
   return (
-    <nav aria-label="Settings" className={cn('flex flex-col', className)}>
-      {tabs.map((t, i) => {
-        const lit = current === t.value
-        return (
-          <div key={t.value}>
-            {(i === 0 || tabs[i - 1].group !== t.group) && (
-              <div
-                className={cn(
-                  'flex items-center gap-2 pr-1 pb-1 font-label text-muted-foreground',
-                  i > 0 && 'pt-4',
+    <div className={cn('flex flex-col gap-3', className)}>
+      <Input
+        type="search"
+        value={typed}
+        onChange={(e) => setTyped(e.target.value)}
+        placeholder="Search settings"
+        aria-label="Search settings"
+      />
+
+      {typed.trim() === '' ? (
+        <nav aria-label="Settings" className="flex flex-col">
+          {tabs.map((t, i) => {
+            const lit = current === t.value
+            return (
+              <div key={t.value}>
+                {(i === 0 || tabs[i - 1].group !== t.group) && (
+                  <div
+                    className={cn(
+                      'flex items-center gap-2 pr-1 pb-1 font-label text-muted-foreground',
+                      i > 0 && 'pt-4',
+                    )}
+                    style={{ fontSize: 'var(--text-small)' }}
+                  >
+                    {t.group}
+                    <span aria-hidden className="h-(--hairline) flex-1 bg-border" />
+                  </div>
                 )}
-                style={{ fontSize: 'var(--text-small)' }}
-              >
-                {t.group}
-                <span aria-hidden className="h-(--hairline) flex-1 bg-border" />
+                <button
+                  type="button"
+                  onClick={() => onChoose(t.value)}
+                  aria-current={lit ? 'page' : undefined}
+                  className={cn(
+                    'relative flex h-(--control-h) w-full items-center gap-2 pr-2 pl-3 text-left transition-colors',
+                    lit
+                      ? 'text-foreground lg:bg-card lg:font-medium'
+                      : 'text-foreground hover:bg-card/60 lg:text-muted-foreground lg:hover:text-foreground',
+                  )}
+                >
+                  {lit && <span aria-hidden className="absolute inset-y-0 left-0 hidden w-0.5 bg-primary lg:block" />}
+                  <span className="min-w-0 flex-1 truncate">{t.label}</span>
+                  <ChevronRight className="size-3.5 shrink-0 text-muted-foreground lg:hidden" aria-hidden />
+                </button>
               </div>
-            )}
-            <button
-              type="button"
-              onClick={() => onChoose(t.value)}
-              aria-current={lit ? 'page' : undefined}
-              className={cn(
-                'relative flex h-(--control-h) w-full items-center gap-2 pr-2 pl-3 text-left transition-colors',
-                lit
-                  ? 'text-foreground lg:bg-card lg:font-medium'
-                  : 'text-foreground hover:bg-card/60 lg:text-muted-foreground lg:hover:text-foreground',
-              )}
-            >
-              {lit && <span aria-hidden className="absolute inset-y-0 left-0 hidden w-0.5 bg-primary lg:block" />}
-              <span className="min-w-0 flex-1 truncate">{t.label}</span>
-              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground lg:hidden" aria-hidden />
-            </button>
-          </div>
-        )
-      })}
-    </nav>
+            )
+          })}
+        </nav>
+      ) : found.length === 0 ? (
+        <EmptyRow>Nothing matches</EmptyRow>
+      ) : (
+        <ul className="flex flex-col">
+          {found.map((entry) => (
+            <li key={entry.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  openSettingsEntry(entry)
+                  setTyped('')
+                }}
+                className="flex h-(--control-h) w-full items-center gap-2 pr-2 pl-3 text-left text-foreground transition-colors hover:bg-card/60"
+              >
+                <span className="min-w-0 flex-1 truncate">{entryLabel(entry)}</span>
+                {entry.card !== null && (
+                  <span
+                    className="max-w-[50%] shrink-0 truncate text-muted-foreground"
+                    style={{ fontSize: 'var(--text-small)' }}
+                  >
+                    {entry.topicLabel}
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 
