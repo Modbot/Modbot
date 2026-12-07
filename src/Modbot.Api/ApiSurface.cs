@@ -585,6 +585,7 @@ public static class ApiSurface
         app.MapBlueskyProfile();
         app.MapBlueskyOAuth();
         app.MapTwitchSettings();
+        app.MapTwitchOAuth();
         app.MapSpotlightSettings();
         app.MapLivePostSettings();
         app.MapTwitch();

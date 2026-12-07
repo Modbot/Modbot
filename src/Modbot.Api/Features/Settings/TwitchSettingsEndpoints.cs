@@ -31,6 +31,11 @@ namespace Modbot.Api.Features.Settings;
 /// <param name="PostText">The "live" post's text, with the same placeholders.</param>
 /// <param name="Places">Where a "live" post goes: the sites ticked, with their own choices. Nothing is ticked to start.</param>
 /// <param name="VRChatRoles">The VRChat group's roles as the last group read found them, for choosing who a VRChat post is for.</param>
+/// <param name="ChannelKind">What kind of channel the last Check found: <c>affiliate</c>, <c>partner</c> or <c>none</c>. Null when unknown.</param>
+/// <param name="SignedIn">The channel's owner is signed in to Twitch (Sign in to Twitch).</param>
+/// <param name="SignedInLogin">The login that signed in. Null when nobody is.</param>
+/// <param name="SignInProblem">Why the sign-in cannot be used, in a sentence. Null when nothing is wrong.</param>
+/// <param name="CallbackAddress">The address to add to the Twitch app's OAuth Redirect URLs. Null when the public address cannot be one.</param>
 public sealed record TwitchSettingsView(
     string? ClientId,
     bool SecretStored,
@@ -46,7 +51,16 @@ public sealed record TwitchSettingsView(
     string PostTitle,
     string PostText,
     TwitchPostPlaces Places,
-    IReadOnlyList<PostRoleChoice> VRChatRoles);
+    IReadOnlyList<PostRoleChoice> VRChatRoles,
+    string? ChannelKind,
+    bool SignedIn,
+    string? SignedInLogin,
+    string? SignInProblem,
+    string? CallbackAddress);
+
+/// <summary>Where the browser goes to sign in to Twitch.</summary>
+/// <param name="Url">Twitch's sign-in page for this request. It sends the browser back to Modbot.</param>
+public sealed record TwitchSignInAddress(string Url);
 
 /// <summary>What the last Check found.</summary>
 /// <param name="ChannelName">The channel's display name on Twitch.</param>
@@ -209,9 +223,14 @@ public static class TwitchSettingsEndpoints
                 var titleAfter = body.PostTitle is null ? settings.TwitchPostTitle : (title is { Length: > 0 } ? title : null);
                 var textAfter = body.PostText is null ? settings.TwitchPostText : (text is { Length: > 0 } ? text : null);
 
+                // The owner's sign-in was made for this app and this channel: a change ends it.
+                var signInEnds = (idChanged || secretChanged || channelChanged)
+                    && (TwitchUserSignIn.SignedIn(settings) || settings.TwitchSignInPendingEncrypted is not null);
+
                 var change = new SettingsChange("twitch")
                     .Field("twitchClientId", idBefore, idAfter)
                     .Secret("twitchClientSecret", secretChanged)
+                    .Secret("twitchSignIn", signInEnds)
                     .Field("twitchChannel", channelBefore, channelAfter)
                     .Field("twitchLive", liveBefore, liveAfter)
                     .Field("postAfterMinutes", settings.TwitchPostAfterMinutes, afterMinutes)
@@ -233,7 +252,10 @@ public static class TwitchSettingsEndpoints
 
                 // What Check found was about the app and channel it was found with.
                 if (idChanged || secretChanged || channelChanged)
+                {
                     ClearCheck(settings);
+                    TwitchUserSignIn.Clear(settings);
+                }
 
                 settings.TwitchLiveOn = liveAfter;
                 settings.TwitchPostAfterMinutes = afterMinutes;
@@ -276,6 +298,7 @@ public static class TwitchSettingsEndpoints
                 var change = new SettingsChange("twitch")
                     .Field("twitchClientId", settings.TwitchClientId, null)
                     .Secret("twitchClientSecret", settings.TwitchClientSecretEncrypted is not null)
+                    .Secret("twitchSignIn", TwitchUserSignIn.SignedIn(settings))
                     .Field("twitchChannel", settings.TwitchChannelLogin, null)
                     .Field("twitchLive", settings.TwitchLiveOn, false);
 
@@ -285,6 +308,7 @@ public static class TwitchSettingsEndpoints
                 settings.TwitchClientSecretEncrypted = null;
                 settings.TwitchChannelLogin = null;
                 ClearCheck(settings);
+                TwitchUserSignIn.Clear(settings);
 
                 // A secret put back later starts with the poll off, as a first one does.
                 settings.TwitchLiveOn = false;
@@ -304,8 +328,8 @@ public static class TwitchSettingsEndpoints
             .WithName("ForgetTwitchSettings")
             .WithSummary("Forget Twitch settings")
             .WithDescription(
-                "Remove the client id, the secret, the channel and what Check found, and turn the poll "
-                + "off. The post's template, timings and sites are kept.")
+                "Remove the client id, the secret, the channel, what Check found and the owner's sign-in "
+                + "to Twitch, and turn the poll off. The post's template, timings and sites are kept.")
             .Produces<TwitchSettingsView>()
             .Produces(StatusCodes.Status403Forbidden);
 
@@ -315,6 +339,7 @@ public static class TwitchSettingsEndpoints
                 [FromServices] ISecretProtector protector,
                 [FromServices] IModbotClock clock,
                 [FromServices] TwitchSignIn signIn,
+                [FromServices] TwitchUserSignIn userSignIn,
                 [FromServices] TwitchClient twitch,
                 CancellationToken ct) =>
             {
@@ -332,11 +357,15 @@ public static class TwitchSettingsEndpoints
                 if (TwitchRules.Stopped(settings, now))
                     return Results.Ok(View(settings, now));
 
-                var found = await CheckAsync(settings, login, protector, signIn, twitch, ct);
+                var found = await CheckAsync(db, settings, login, protector, signIn, userSignIn, twitch, ct);
+
+                // Checking the owner's sign-in may have renewed or ended it in the database.
+                await db.Entry(settings).ReloadAsync(ct);
 
                 var change = new SettingsChange("twitch")
                     .Field("checkedChannelName", settings.TwitchChannelName, found.Name)
-                    .Field("checkedProblem", settings.TwitchProblem, found.Problem);
+                    .Field("checkedProblem", settings.TwitchProblem, found.Problem)
+                    .Field("channelKind", settings.TwitchChannelKind, found.Kind);
 
                 await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
@@ -344,6 +373,11 @@ public static class TwitchSettingsEndpoints
                 settings.TwitchChannelId = found.ChannelId;
                 settings.TwitchChannelName = found.Name;
                 settings.TwitchProblem = found.Problem;
+                settings.TwitchChannelKind = found.Kind;
+
+                // Kept apart from the problem above: a sign-in that is gone does not stop the poll.
+                if (found.SignIn is { Known: true } signInFound)
+                    settings.TwitchSignInProblem = signInFound.Problem;
 
                 if (found.Failure is { IsALimit: true } stop)
                     settings.TwitchStoppedUntil = TwitchErrors.StopUntil(stop, now);
@@ -358,11 +392,78 @@ public static class TwitchSettingsEndpoints
             .WithSummary("Check the Twitch connection")
             .WithDescription(
                 "Ask Twitch for an app token with the stored client id and secret, find the channel by "
-                + "its login, and ask whether the token may read its stream. Writes nothing to Twitch. "
+                + "its login, and ask whether the token may read its stream. It also learns whether the "
+                + "channel is an affiliate, a partner or neither, and, when the owner is signed in to "
+                + "Twitch, proves that sign-in still works. Writes nothing to Twitch. "
                 + "Answers 200 with what it found, a refusal included. While Twitch is limiting Modbot "
                 + "nothing is sent and the stored result is returned.")
             .Produces<TwitchSettingsView>()
             .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden);
+
+        group.MapPost("/sign-in", async (
+                HttpContext http,
+                [FromServices] ModbotContext db,
+                [FromServices] IModbotClock clock,
+                [FromServices] TwitchUserSignIn userSignIn,
+                CancellationToken ct) =>
+            {
+                var settings = await db.GetSettingsAsync(ct);
+
+                // The browser that comes back must be this person's: the callback checks it.
+                if (ModbotAuth.UserIdOf(http.User) is not { } person)
+                    return Results.BadRequest(new { error = "Sign in to Modbot first." });
+
+                // Cold stop: nothing goes to Twitch while Twitch limits Modbot, and the sign-in ends with a call to it.
+                if (TwitchRules.Stopped(settings, clock.UtcNow))
+                    return Results.BadRequest(new { error = TwitchErrors.Limiting });
+
+                var started = await userSignIn.StartAsync(db, settings, settings.PublicAddress, person, ct);
+
+                return started.Address is { } url
+                    ? Results.Ok(new TwitchSignInAddress(url.ToString()))
+                    : Results.BadRequest(new { error = started.Problem });
+            })
+            .WithName("StartTwitchSignIn")
+            .WithSummary("Start signing in to Twitch")
+            .WithDescription(
+                "Only after a Check that passed, and only with a public address Twitch can send the "
+                + "browser back to. Answers the address of Twitch's sign-in page, which asks for the "
+                + "schedule scope only. Twitch sends the browser back to /api/twitch/callback, which "
+                + "only the person who started may finish, and only for the channel's owner. Nothing is "
+                + "saved but the waiting sign-in, good for ten minutes.")
+            .Produces<TwitchSignInAddress>()
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden);
+
+        group.MapDelete("/sign-in", async (
+                HttpContext http,
+                [FromServices] ModbotContext db,
+                [FromServices] IModbotClock clock,
+                CancellationToken ct) =>
+            {
+                var settings = await db.GetSettingsAsync(ct);
+
+                var change = new SettingsChange("twitch")
+                    .Secret("twitchSignIn", TwitchUserSignIn.SignedIn(settings))
+                    .Field("twitchSignedInLogin", settings.TwitchSignedInLogin, null);
+
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+                TwitchUserSignIn.Clear(settings);
+
+                await db.SaveChangesAsync(ct);
+                await change.RecordAsync(http, ct);
+                await transaction.CommitAsync(ct);
+
+                return Results.Ok(View(settings, clock.UtcNow));
+            })
+            .WithName("SignOutOfTwitch")
+            .WithSummary("Sign out of Twitch")
+            .WithDescription(
+                "Forget the owner's sign-in to Twitch: the tokens, the login and any waiting sign-in. "
+                + "The client id, the secret and the channel are kept.")
+            .Produces<TwitchSettingsView>()
             .Produces(StatusCodes.Status403Forbidden);
 
         return app;
@@ -373,13 +474,29 @@ public static class TwitchSettingsEndpoints
         string? ChannelId = null,
         string? Name = null,
         string? Problem = null,
-        TwitchFailure? Failure = null);
+        TwitchFailure? Failure = null,
+        string? Kind = null,
+        SignInFound? SignIn = null);
+
+    /// <summary>What Check found about the owner's sign-in. <paramref name="Known"/> is false when Twitch gave no answer: what is stored stays.</summary>
+    private sealed record SignInFound(bool Known, string? Problem);
+
+    /// <summary>The channel kind Get Users' <c>broadcaster_type</c> says: affiliate, partner, or none for the empty text. Null when it said nothing.</summary>
+    private static string? KindOf(string? broadcasterType) => broadcasterType switch
+    {
+        null => null,
+        "affiliate" => "affiliate",
+        "partner" => "partner",
+        _ => "none",
+    };
 
     private static async Task<Found> CheckAsync(
+        ModbotContext db,
         Core.Data.Entities.Settings settings,
         string login,
         ISecretProtector protector,
         TwitchSignIn signIn,
+        TwitchUserSignIn userSignIn,
         TwitchClient twitch,
         CancellationToken ct)
     {
@@ -409,6 +526,8 @@ public static class TwitchSettingsEndpoints
         if (channel.Value is not { } found)
             return new Found(Problem: TwitchErrors.ChannelNotFound);
 
+        var kind = KindOf(found.BroadcasterType);
+
         // Asked for the same reason the poll asks: it proves the app token may read the stream.
         var stream = await twitch.StreamAsync(accessToken, clientId, found.Id, ct);
 
@@ -417,10 +536,75 @@ public static class TwitchSettingsEndpoints
             if (streamFailure.Problem == TwitchProblem.Unauthorized)
                 signIn.Refused(accessToken);
 
-            return Refused(streamFailure) with { ChannelId = found.Id, Name = found.DisplayName };
+            return Refused(streamFailure) with { ChannelId = found.Id, Name = found.DisplayName, Kind = kind };
         }
 
-        return new Found(found.Id, found.DisplayName);
+        var signInFound = await CheckSignInAsync(db, settings, found.Id, userSignIn, twitch, ct);
+
+        return new Found(found.Id, found.DisplayName, Kind: kind, SignIn: signInFound.Found)
+        {
+            // A limit on the owner's calls stops Modbot like any other; it is not a problem with the app.
+            Failure = signInFound.Limit,
+        };
+    }
+
+    /// <summary>
+    /// Proves the owner's sign-in still works, when one is stored: a token that Twitch's validate
+    /// address accepts (renewed once when it is not), for the channel's owner, with the scope.
+    /// It is not Get Schedule: that answers 404 for a channel with no schedule yet, which says
+    /// nothing about the token.
+    /// </summary>
+    private static async Task<(SignInFound? Found, TwitchFailure? Limit)> CheckSignInAsync(
+        ModbotContext db,
+        Core.Data.Entities.Settings settings,
+        string channelId,
+        TwitchUserSignIn userSignIn,
+        TwitchClient twitch,
+        CancellationToken ct)
+    {
+        if (!TwitchUserSignIn.SignedIn(settings))
+            return (null, null);
+
+        var unknown = new SignInFound(false, null);
+        var again = new SignInFound(true, TwitchErrors.SignInAgain);
+
+        var access = await userSignIn.AccessTokenAsync(db, null, ct);
+
+        if (access.Failure is { } first)
+            return Settled(first);
+
+        var validated = await twitch.ValidateAsync(access.Value!, ct);
+
+        // Twitch does not accept the token: renew it once, and ask again.
+        if (validated.Failure is { Problem: TwitchProblem.Unauthorized })
+        {
+            access = await userSignIn.AccessTokenAsync(db, access.Value, ct);
+
+            if (access.Failure is { } second)
+                return Settled(second);
+
+            validated = await twitch.ValidateAsync(access.Value!, ct);
+
+            if (validated.Failure is { Problem: TwitchProblem.Unauthorized })
+                return (again, null);
+        }
+
+        if (validated.Failure is { } failure)
+            return failure.IsALimit ? (unknown, failure) : (unknown, null);
+
+        var who = validated.Value!;
+
+        return string.Equals(who.UserId, channelId, StringComparison.Ordinal)
+            && who.Scopes.Contains(TwitchUserSignIn.Scope, StringComparer.Ordinal)
+                ? (new SignInFound(true, null), null)
+                : (again, null);
+
+        (SignInFound?, TwitchFailure?) Settled(TwitchFailure failure) => failure.Problem switch
+        {
+            TwitchProblem.SignInNeeded => (again, null),
+            TwitchProblem.Limited => (unknown, failure),
+            _ => (unknown, null),
+        };
     }
 
     private static Found Refused(TwitchFailure failure) => new(Problem: TwitchErrors.Sentence(failure), Failure: failure);
@@ -431,6 +615,7 @@ public static class TwitchSettingsEndpoints
         settings.TwitchChannelId = null;
         settings.TwitchChannelName = null;
         settings.TwitchProblem = null;
+        settings.TwitchChannelKind = null;
     }
 
     internal static TwitchSettingsView View(Core.Data.Entities.Settings settings, DateTimeOffset now)
@@ -454,6 +639,11 @@ public static class TwitchSettingsEndpoints
             settings.TwitchPostTitle ?? TwitchRules.DefaultTitle,
             settings.TwitchPostText ?? TwitchRules.DefaultText,
             TwitchPostPlaces.Parse(settings.TwitchPostPlaces),
-            PostRequests.VRChatRoles(settings));
+            PostRequests.VRChatRoles(settings),
+            settings.TwitchChannelKind,
+            TwitchUserSignIn.SignedIn(settings),
+            settings.TwitchSignedInLogin,
+            settings.TwitchSignInProblem,
+            TwitchUserSignIn.RedirectFor(settings.PublicAddress));
     }
 }
