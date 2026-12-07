@@ -277,11 +277,17 @@ public static class ContextHandler
         var flagged = await FlagRules.ReadAsync(database, subjects, ranks, clock.UtcNow, ct);
         var pictures = await PictureAddressesAsync(database, apiVersion, subjects, cache, ct);
         var running = await CompanionsRunningAsync(database, subjects, clock.UtcNow, ct);
-        var firstVisits = await FirstVisitsAsync(database, subjects, instanceId, world, thisLifeFrom, ct);
+
+        // The first-visit mark is read from the same join and presence entries, so it is left out, and the
+        // query skipped, for somebody who may not read those.
+        var canReadJoins = AuditVisibility.CanSeeType(authentication.OwnerPermissions, FactType.InstanceJoined);
+        var firstVisits = canReadJoins
+            ? await FirstVisitsAsync(database, subjects, instanceId, world, thisLifeFrom, ct)
+            : null;
 
         // Only people seen arriving have an arrival time; the ones already here when a moderator came have none.
         // The marks come from join entries, so they are left out for somebody who may not read those.
-        var together = AuditVisibility.CanSeeType(authentication.OwnerPermissions, FactType.InstanceJoined)
+        var together = canReadJoins
             ? CameInTogether.Marks(people.Here.Where(p => p.SeenArriving).Select(p => (p.UserId, p.Since)))
             : new Dictionary<string, int>();
 
@@ -296,7 +302,7 @@ public static class ContextHandler
                 pictures.GetValueOrDefault(person.UserId),
                 running.Contains(person.UserId),
                 together.TryGetValue(person.UserId, out var group) ? group : null,
-                firstVisits.Contains(person.UserId)))
+                firstVisits?.Contains(person.UserId)))
             .ToList();
 
         return Results.Ok(new InstanceContextDto(instanceId, roster, headsUps));
