@@ -947,6 +947,9 @@ export function newEventAt(title: string, start: Date, end: Date): CalendarEvent
   return { ...blankEvent(start), title, startsAt: localInputValue(start), endsAt: localInputValue(end) }
 }
 
+/** What the server says when a save is refused because the event changed after the form opened (the same words as `CalendarEndpoints.ChangedSinceOpened`). */
+export const CHANGED_SINCE_OPENED = 'This event was changed since you opened it.'
+
 /** The input that edits an existing event. */
 export function inputFrom(event: CalendarEvent): CalendarEventInput {
   return {

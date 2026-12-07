@@ -18,6 +18,7 @@ import {
   blueskyVideoAddress,
   calendarApi,
   CALENDAR_COVER_MAX_BYTES,
+  CHANGED_SINCE_OPENED,
   CATEGORY_LABEL,
   coverAddress,
   DAYS,
@@ -556,7 +557,8 @@ export function CalendarEventForm({
         // Nothing was saved; the dates are said, and the next Save goes ahead.
         if (lost.length > 0) setDropped({ key: JSON.stringify(input), lines: lost.map((d) => droppedLine(d, saving.timeZone)) })
         else {
-          setChanged(!!event && e instanceof ApiError && e.status === 409)
+          // Reload fits only the changed-since-opened refusal; the other 409s (cancelled, back to draft) say their own words.
+          setChanged(!!event && e instanceof ApiError && e.status === 409 && e.message === CHANGED_SINCE_OPENED)
           setError(e instanceof ApiError ? problemsOf(e) : ['Could not save the event.'])
         }
       })
