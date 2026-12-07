@@ -278,16 +278,13 @@ public static class ContextHandler
         var pictures = await PictureAddressesAsync(database, apiVersion, subjects, cache, ct);
         var running = await CompanionsRunningAsync(database, subjects, clock.UtcNow, ct);
 
-        // The first-visit mark is read from the same join and presence entries, so it is left out, and the
-        // query skipped, for somebody who may not read those.
-        var canReadJoins = AuditVisibility.CanSeeType(authentication.OwnerPermissions, FactType.InstanceJoined);
-        var firstVisits = canReadJoins
-            ? await FirstVisitsAsync(database, subjects, instanceId, world, thisLifeFrom, ct)
-            : null;
+        // The first-visit mark is for anybody who may read this roster, so that hosts can greet a newcomer:
+        // it needs no audit-log permission, unlike the came-together marks below.
+        var firstVisits = await FirstVisitsAsync(database, subjects, instanceId, world, thisLifeFrom, ct);
 
         // Only people seen arriving have an arrival time; the ones already here when a moderator came have none.
         // The marks come from join entries, so they are left out for somebody who may not read those.
-        var together = canReadJoins
+        var together = AuditVisibility.CanSeeType(authentication.OwnerPermissions, FactType.InstanceJoined)
             ? CameInTogether.Marks(people.Here.Where(p => p.SeenArriving).Select(p => (p.UserId, p.Since)))
             : new Dictionary<string, int>();
 
@@ -302,7 +299,7 @@ public static class ContextHandler
                 pictures.GetValueOrDefault(person.UserId),
                 running.Contains(person.UserId),
                 together.TryGetValue(person.UserId, out var group) ? group : null,
-                firstVisits?.Contains(person.UserId)))
+                firstVisits.Contains(person.UserId)))
             .ToList();
 
         return Results.Ok(new InstanceContextDto(instanceId, roster, headsUps));

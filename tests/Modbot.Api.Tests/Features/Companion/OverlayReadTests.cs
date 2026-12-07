@@ -253,9 +253,9 @@ public class OverlayReadTests
     public async Task ARosterSaysWhoIsOnAFirstVisit()
     {
         var ct = TestContext.Current.CancellationToken;
-        var (host, _) = await ReadyAsync(ct);
+        // This token's owner may pair a companion and nothing else: no audit-log permission is needed.
+        var (host, token) = await ReadyAsync(ct);
         await using var _ = host;
-        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion | ModbotPermissions.ViewAuditLog, ct);
 
         var moderator = await host.PairModeratorAsync(ct);
 
@@ -287,9 +287,8 @@ public class OverlayReadTests
     public async Task AFactFromAnEarlierInstanceWithTheSameNumber_IsNotThisVisit()
     {
         var ct = TestContext.Current.CancellationToken;
-        var (host, _) = await ReadyAsync(ct);
+        var (host, token) = await ReadyAsync(ct);
         await using var _ = host;
-        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion | ModbotPermissions.ViewAuditLog, ct);
 
         var moderator = await host.PairModeratorAsync(ct);
 
@@ -996,25 +995,17 @@ public class OverlayReadTests
     }
 
     [Fact]
-    public async Task TheRosterLeavesOutFirstVisits_ForSomebodyWhoMayNotReadTheAuditLog()
+    public async Task SomebodyWhoMayNotPairACompanion_GetsNoRosterAndSoNoFirstVisits()
     {
         var ct = TestContext.Current.CancellationToken;
         var (host, _) = await ReadyAsync(ct);
         await using var _ = host;
-        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion, ct);
+        var token = await PairOwnedAsync(host, ModbotPermissions.ViewAuditLog, ct);
 
-        var moderator = await host.PairModeratorAsync(ct);
-        var now = host.Clock.UtcNow;
+        var response = await host.Client.SendAsync(
+            host.WithToken(HttpMethod.Get, $"/api/v1/companion/context?instanceId={Instance}", token), ct);
 
-        await WriteAsync(host,
-            Fact(FactType.InstanceJoined, moderator.VRChatUserId, now.AddMinutes(-40), device: moderator.DeviceId),
-            Fact(FactType.InstanceJoined, "usr_new", now.AddMinutes(-30), "New", device: moderator.DeviceId));
-
-        var roster = await GetAsync<InstanceContextDto>(
-            host, token, $"/api/v1/companion/context?instanceId={Instance}", ct);
-
-        Assert.NotEmpty(roster.Members);
-        Assert.All(roster.Members, m => Assert.Null(m.FirstVisit));
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
