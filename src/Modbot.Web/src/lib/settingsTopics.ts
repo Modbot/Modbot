@@ -118,6 +118,7 @@ export const TOPICS = [
       'Join gate',
       'Permission watch',
       'Report replies',
+      'Message log',
       'Gallery pictures',
       'Birthdays',
       'Event recaps',
