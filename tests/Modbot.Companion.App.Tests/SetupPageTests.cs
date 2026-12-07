@@ -9,7 +9,7 @@ namespace Modbot.Companion.App.Tests;
 
 /// <summary>
 /// The Check my setup page: one button, nothing under it until it is pressed, then one card for
-/// each part with Passed or Failed and how to fix it.
+/// each part with Passed, Failed or Off and how to fix a failure.
 /// </summary>
 public sealed class SetupPageTests
 {
@@ -61,9 +61,11 @@ public sealed class SetupPageTests
         }
 
         /// <summary>The client's answer to a press: the result goes into the snapshot and the window is drawn again.</summary>
-        public void Answer(SetupResult result)
+        public void Answer(SetupResult result) => Draw(Snapshot with { Setup = result });
+
+        public void Draw(CompanionAppSnapshot snapshot)
         {
-            Snapshot = Snapshot with { Setup = result };
+            Snapshot = snapshot;
             Window.Render(Snapshot, Actions);
             Dispatcher.UIThread.RunJobs();
         }
@@ -83,12 +85,12 @@ public sealed class SetupPageTests
             => [.. control.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "")];
     }
 
-    private static SetupResult Result(params bool[] passed)
+    private static SetupResult Result(params SetupOutcome[] outcomes)
     {
         var rows = SetupCheck.Parts
-            .Select((part, i) => passed[i]
-                ? new SetupRow(part, true, "Working.", null)
-                : new SetupRow(part, false, "Not working.", "Do this."))
+            .Select((part, i) => outcomes[i] is SetupOutcome.Failed
+                ? new SetupRow(part, outcomes[i], "Not working.", "Do this.")
+                : new SetupRow(part, outcomes[i], "As it should be.", null))
             .ToList();
 
         return new SetupResult(rows);
@@ -123,26 +125,51 @@ public sealed class SetupPageTests
     }
 
     [Fact]
-    public void AResultShowsOneCardForEachPartWithPassedOrFailedAndHowToFixIt()
+    public void WhileTheChecksRunTheButtonSaysSoAndCannotBePressed()
     {
         AvaloniaTestHost.Run(() =>
         {
             var harness = new Harness();
             harness.OpenPage();
 
-            harness.Answer(Result(true, false, true, false, true));
+            harness.Draw(harness.Snapshot with { SetupRunning = true });
+
+            var button = harness.CheckButton();
+            Assert.Equal(SetupCheck.Checking, Assert.Single(harness.TextIn(button)));
+            Assert.False(button.IsEnabled);
+
+            harness.Draw(harness.Snapshot with { SetupRunning = false });
+
+            button = harness.CheckButton();
+            Assert.Equal(SetupCheck.Title, Assert.Single(harness.TextIn(button)));
+            Assert.True(button.IsEnabled);
+        });
+    }
+
+    [Fact]
+    public void AResultShowsOneCardForEachPartWithPassedFailedOrOffAndHowToFixAFailure()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.OpenPage();
+
+            SetupOutcome[] outcomes =
+            [
+                SetupOutcome.Passed, SetupOutcome.Failed, SetupOutcome.Off, SetupOutcome.Failed, SetupOutcome.Passed,
+            ];
+
+            harness.Answer(Result(outcomes));
 
             Assert.Equal([SetupCheck.Title, .. PartNames], harness.CardTitles());
 
-            bool[] passes = [true, false, true, false, true];
-
             for (var i = 0; i < PartNames.Length; i++)
             {
-                var name = PartNames[i];
-                var passed = passes[i];
-                var text = harness.TextIn(harness.Card(name));
-                Assert.Contains(passed ? "Passed" : "Failed", text);
-                Assert.Equal(!passed, text.Any(t => t.StartsWith("How to fix:", StringComparison.Ordinal)));
+                var text = harness.TextIn(harness.Card(PartNames[i]));
+                Assert.Contains(outcomes[i].ToString(), text);
+                Assert.Equal(
+                    outcomes[i] is SetupOutcome.Failed,
+                    text.Any(t => t.StartsWith("How to fix:", StringComparison.Ordinal)));
             }
         });
     }
@@ -154,7 +181,7 @@ public sealed class SetupPageTests
         {
             var harness = new Harness();
             harness.OpenPage();
-            harness.Answer(Result(true, true, true, true, true));
+            harness.Answer(Result([.. Enumerable.Repeat(SetupOutcome.Passed, PartNames.Length)]));
 
             Assert.Empty(harness.Writes);
         });

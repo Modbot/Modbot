@@ -8,69 +8,138 @@ using Modbot.Companion.Presentation;
 namespace Modbot.Companion.Tests.Presentation;
 
 /// <summary>
-/// The Check my setup page's rules: each of the five parts passes and fails, a failure always says
-/// how to fix it, and the headset cards sum the result up.
+/// The Check my setup page's rules: each of the five parts passes, fails or is off, a live check
+/// that hangs or throws fails its own part only, a failure always says how to fix it, and the headset
+/// cards sum the result up.
 /// </summary>
 public class SetupCheckTests
 {
+    /// <summary>For the checks that are meant to hang. Short, so the tests are not.</summary>
+    private static readonly SetupTimeouts Short = new(TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100));
+
+    /// <summary>The PC as the test wants it: everything works until a test says otherwise.</summary>
+    private sealed class Devices : ISetupDevices
+    {
+        public IReadOnlyList<Microphone> PluggedIn { get; set; } = [new("headset", "Headset microphone")];
+
+        public Func<Task<bool>> Hears { get; set; } = () => Task.FromResult(true);
+
+        public OverlayStatus Panel { get; set; } = Attached();
+
+        public bool ClipRecorded { get; set; } = true;
+
+        public bool RealClipBusy { get; set; }
+
+        public Func<Task<SetupClipAnswer>> Clip { get; set; } = () => Task.FromResult(new SetupClipAnswer(true, null));
+
+        public IReadOnlyList<SetupServer> Paired { get; set; } = [Server()];
+
+        public Func<ServerPairing, Task<SetupSiteAnswer>> Site { get; set; } =
+            _ => Task.FromResult(SetupSiteAnswer.Reached);
+
+        public int MicrophoneLists { get; private set; }
+
+        public List<string?> Opened { get; } = [];
+
+        public int ClipTests { get; private set; }
+
+        public List<string> Called { get; } = [];
+
+        public IReadOnlyList<Microphone> Microphones()
+        {
+            MicrophoneLists++;
+            return PluggedIn;
+        }
+
+        public Task<bool> MicrophoneHearsAsync(string? microphoneId, CancellationToken ct)
+        {
+            Opened.Add(microphoneId);
+            return Hears();
+        }
+
+        public OverlayStatus Overlay() => Panel;
+
+        public Task<SetupClipAnswer> TestClipAsync()
+        {
+            ClipTests++;
+            return Clip();
+        }
+
+        public IReadOnlyList<SetupServer> Servers() => Paired;
+
+        public Task<SetupSiteAnswer> AskSiteAsync(ServerPairing pairing, CancellationToken ct)
+        {
+            Called.Add(pairing.ServerId);
+            return Site(pairing);
+        }
+    }
+
     private static CompanionAppSnapshot Snapshot(
         LogHealthStatus log = LogHealthStatus.Healthy,
         string? readingFault = null,
         LogSetupResult logSetup = LogSetupResult.Fine,
         ListeningState listening = ListeningState.Listening,
         ClipRecordingState clips = ClipRecordingState.Recording,
-        OverlayStatus? overlay = null,
-        IReadOnlyList<ServerRow>? servers = null) =>
+        string? microphoneId = null) =>
         CompanionAppSnapshot.Empty with
         {
             LogStatus = log,
             ReadingFault = readingFault,
             LogSetup = logSetup,
-            Listening = ListeningStatus.None with { State = listening },
+            Listening = ListeningStatus.None with
+            {
+                State = listening,
+                Settings = ListeningSettings.Default with { MicrophoneId = microphoneId },
+            },
             Clips = ClipsStatus.None with { State = clips },
-            Overlay = overlay ?? Attached(),
-            Servers = servers ?? [Server()],
         };
 
     private static OverlayStatus Attached() => OverlayStatus.None with { On = true, Attached = true, State = "attached" };
 
     private static OverlayStatus Waiting(string state) => OverlayStatus.None with { On = true, Attached = false, State = state };
 
-    private static ServerRow Server(ConnectionState state = ConnectionState.Healthy, string live = "Live", string name = "Cats") => new(
-        "cats",
-        "https://modbot.example/",
-        "grp_cats",
+    private static SetupServer Server(string name = "Cats", bool paused = false) => new(
+        new ServerPairing(name, new Uri("https://modbot.example/"), "token", "grp_cats"),
         name,
-        null,
-        state,
-        state is ConnectionState.Paused,
-        0,
-        12,
-        3,
-        "Up to date.",
-        live);
+        paused);
 
-    private static SetupRow Row(CompanionAppSnapshot snapshot, SetupPart part) =>
-        SetupCheck.Run(snapshot).Rows.Single(r => r.Part == part);
+    private static Task<SetupResult> Run(CompanionAppSnapshot? snapshot = null, Devices? devices = null, SetupTimeouts? timeouts = null)
+        => SetupCheck.RunAsync(snapshot ?? Snapshot(), devices ?? new Devices(), timeouts);
+
+    private static async Task<SetupRow> Row(
+        SetupPart part,
+        CompanionAppSnapshot? snapshot = null,
+        Devices? devices = null,
+        SetupTimeouts? timeouts = null)
+        => (await Run(snapshot, devices, timeouts)).Rows.Single(r => r.Part == part);
+
+    private static Task<T> Never<T>() => new TaskCompletionSource<T>().Task;
 
     private static void AssertPasses(SetupRow row)
     {
-        Assert.True(row.Passed, row.Detail);
+        Assert.True(row.Outcome is SetupOutcome.Passed, row.Detail);
         Assert.Null(row.Fix);
         Assert.NotEmpty(row.Detail);
     }
 
     private static void AssertFails(SetupRow row)
     {
-        Assert.False(row.Passed, row.Detail);
+        Assert.True(row.Outcome is SetupOutcome.Failed, row.Detail);
         Assert.False(string.IsNullOrWhiteSpace(row.Fix));
         Assert.NotEmpty(row.Detail);
     }
 
-    [Fact]
-    public void EveryPartIsListedOnceInTheOrderThePageShowsThem()
+    private static void AssertOff(SetupRow row)
     {
-        var result = SetupCheck.Run(Snapshot());
+        Assert.True(row.Outcome is SetupOutcome.Off, row.Detail);
+        Assert.Null(row.Fix);
+        Assert.NotEmpty(row.Detail);
+    }
+
+    [Fact]
+    public async Task EveryPartIsListedOnceInTheOrderThePageShowsThem()
+    {
+        var result = await Run();
 
         Assert.Equal(
             [SetupPart.Log, SetupPart.Microphone, SetupPart.Clips, SetupPart.Overlay, SetupPart.Site],
@@ -78,49 +147,88 @@ public class SetupCheckTests
     }
 
     [Fact]
-    public void AWorkingSetupPassesEveryPart()
+    public async Task AWorkingSetupPassesEveryPart()
     {
-        var result = SetupCheck.Run(Snapshot());
+        var result = await Run();
 
-        Assert.True(result.AllPassed);
         Assert.Equal(5, result.PassedCount);
+        Assert.Equal("All 5 passed", result.Summary);
         Assert.All(result.Rows, AssertPasses);
     }
 
     [Fact]
-    public void TheLogPassesWhileVRChatIsNotRunning()
+    public async Task TheLiveChecksAreAllStartedBeforeAnyOfThemAnswers()
     {
-        AssertPasses(Row(Snapshot(log: LogHealthStatus.Idle), SetupPart.Log));
+        var hears = new TaskCompletionSource<bool>();
+        var clip = new TaskCompletionSource<SetupClipAnswer>();
+        var site = new TaskCompletionSource<SetupSiteAnswer>();
+
+        var devices = new Devices { Hears = () => hears.Task, Clip = () => clip.Task, Site = _ => site.Task };
+
+        var running = Run(devices: devices);
+
+        Assert.Single(devices.Opened);
+        Assert.Equal(1, devices.ClipTests);
+        Assert.Single(devices.Called);
+        Assert.False(running.IsCompleted);
+
+        hears.SetResult(true);
+        clip.SetResult(new SetupClipAnswer(true, null));
+        site.SetResult(SetupSiteAnswer.Reached);
+
+        Assert.Equal(5, (await running).PassedCount);
     }
 
     [Fact]
-    public void TheLogFailsWhenNoneOfItsLinesAreUnderstood()
+    public async Task EveryLiveCheckHangingStillAnswers()
     {
-        AssertFails(Row(Snapshot(log: LogHealthStatus.NotUnderstood), SetupPart.Log));
+        var devices = new Devices
+        {
+            Hears = Never<bool>,
+            Clip = Never<SetupClipAnswer>,
+            Site = _ => Never<SetupSiteAnswer>(),
+        };
+
+        var result = await Run(devices: devices, timeouts: Short);
+
+        Assert.Equal(3, result.FailedCount);
+        Assert.Equal(2, result.PassedCount);
+    }
+
+    [Fact]
+    public async Task TheLogPassesWhileVRChatIsNotRunning()
+    {
+        AssertPasses(await Row(SetupPart.Log, Snapshot(log: LogHealthStatus.Idle)));
+    }
+
+    [Fact]
+    public async Task TheLogFailsWhenNoneOfItsLinesAreUnderstood()
+    {
+        AssertFails(await Row(SetupPart.Log, Snapshot(log: LogHealthStatus.NotUnderstood)));
     }
 
     [Theory]
     [InlineData(LogSetupResult.LinesNotUnderstood)]
     [InlineData(LogSetupResult.SettingsOff)]
-    public void TheLogFailsAtOnceWhenVRChatStartedWithoutTheLoggingFlags(LogSetupResult logSetup)
+    public async Task TheLogFailsAtOnceWhenVRChatStartedWithoutVerboseLogging(LogSetupResult logSetup)
     {
         // The window's banner warns for this before any status has settled, so the page must too.
-        var row = Row(Snapshot(log: LogHealthStatus.Quiet, logSetup: logSetup), SetupPart.Log);
+        var row = await Row(SetupPart.Log, Snapshot(log: LogHealthStatus.Quiet, logSetup: logSetup));
 
         AssertFails(row);
-        Assert.Contains("verbose logging flags", row.Fix);
+        Assert.Contains("verbose logging on", row.Fix);
     }
 
     [Fact]
-    public void TheLogPassesOnceALineIsUnderstoodAfterABadFirstLook()
+    public async Task TheLogPassesOnceALineIsUnderstoodAfterABadFirstLook()
     {
-        AssertPasses(Row(Snapshot(log: LogHealthStatus.Healthy, logSetup: LogSetupResult.SettingsOff), SetupPart.Log));
+        AssertPasses(await Row(SetupPart.Log, Snapshot(log: LogHealthStatus.Healthy, logSetup: LogSetupResult.SettingsOff)));
     }
 
     [Fact]
-    public void TheLogFailsWhenReadingItFailed()
+    public async Task TheLogFailsWhenReadingItFailed()
     {
-        var row = Row(Snapshot(readingFault: "IOException: the folder is gone"), SetupPart.Log);
+        var row = await Row(SetupPart.Log, Snapshot(readingFault: "IOException: the folder is gone"));
 
         AssertFails(row);
         Assert.Contains("the folder is gone", row.Detail);
@@ -129,67 +237,202 @@ public class SetupCheckTests
     [Theory]
     [InlineData(ListeningState.Listening)]
     [InlineData(ListeningState.Waiting)]
-    public void TheMicrophonePassesWhenItIsOpenOrWaitingForVRChat(ListeningState state)
+    [InlineData(ListeningState.NoMicrophone)]
+    public async Task TheMicrophonePassesWhenTryingItGetsSound(ListeningState state)
     {
-        AssertPasses(Row(Snapshot(listening: state), SetupPart.Microphone));
+        var devices = new Devices();
+
+        AssertPasses(await Row(SetupPart.Microphone, Snapshot(listening: state), devices));
+        Assert.Null(Assert.Single(devices.Opened));
+    }
+
+    [Fact]
+    public async Task ThePickedMicrophoneIsTheOneTried()
+    {
+        var devices = new Devices();
+
+        var row = await Row(SetupPart.Microphone, Snapshot(microphoneId: "headset"), devices);
+
+        AssertPasses(row);
+        Assert.Contains("Headset microphone", row.Detail);
+        Assert.Equal("headset", Assert.Single(devices.Opened));
+    }
+
+    [Fact]
+    public async Task TheMicrophoneIsOffWhenListeningIsOffAndWindowsIsAskedNothing()
+    {
+        var devices = new Devices();
+
+        AssertOff(await Row(SetupPart.Microphone, Snapshot(listening: ListeningState.Off), devices));
+        Assert.Equal(0, devices.MicrophoneLists);
+        Assert.Empty(devices.Opened);
     }
 
     [Theory]
-    [InlineData(ListeningState.Off)]
     [InlineData(ListeningState.NotOnThisMachine)]
     [InlineData(ListeningState.Getting)]
     [InlineData(ListeningState.NoModel)]
-    [InlineData(ListeningState.NoMicrophone)]
-    public void TheMicrophoneFailsWhenListeningCannotRun(ListeningState state)
+    public async Task TheMicrophoneFailsWhenListeningCannotRun(ListeningState state)
     {
-        AssertFails(Row(Snapshot(listening: state), SetupPart.Microphone));
+        var devices = new Devices();
+
+        AssertFails(await Row(SetupPart.Microphone, Snapshot(listening: state), devices));
+        Assert.Empty(devices.Opened);
     }
 
     [Fact]
-    public void TheMicrophoneFailsWhenThePickedOneIsUnplugged()
+    public async Task TheMicrophoneFailsWhenThePickedOneIsUnplugged()
     {
-        var snapshot = Snapshot() with
+        var devices = new Devices { PluggedIn = [] };
+
+        AssertFails(await Row(SetupPart.Microphone, Snapshot(microphoneId: "headset"), devices));
+        Assert.Empty(devices.Opened);
+    }
+
+    [Fact]
+    public async Task TheMicrophoneFailsWhenItSendsNoSound()
+    {
+        var row = await Row(SetupPart.Microphone, devices: new Devices { Hears = () => Task.FromResult(false) });
+
+        AssertFails(row);
+        Assert.Contains("sent no sound", row.Detail);
+    }
+
+    [Fact]
+    public async Task TheMicrophoneFailsWhenItCannotBeOpenedAndTheOthersStillAnswer()
+    {
+        var devices = new Devices
         {
-            Listening = ListeningStatus.None with { State = ListeningState.Listening, MicrophoneMissing = true },
+            Hears = () => Task.FromException<bool>(new InvalidOperationException("in use")),
         };
 
-        AssertFails(Row(snapshot, SetupPart.Microphone));
-    }
+        var result = await Run(devices: devices);
 
-    [Theory]
-    [InlineData(ClipRecordingState.Recording)]
-    [InlineData(ClipRecordingState.Waiting)]
-    public void ClipsPassWhenTheLastMinutesAreKeptOrWaitingForVRChat(ClipRecordingState state)
-    {
-        AssertPasses(Row(Snapshot(clips: state), SetupPart.Clips));
-    }
-
-    [Theory]
-    [InlineData(ClipRecordingState.Off)]
-    [InlineData(ClipRecordingState.NotOnThisMachine)]
-    [InlineData(ClipRecordingState.FolderUnusable)]
-    [InlineData(ClipRecordingState.NoWindow)]
-    [InlineData(ClipRecordingState.NothingRecordedYet)]
-    public void ClipsFailWhenNothingIsBeingKept(ClipRecordingState state)
-    {
-        AssertFails(Row(Snapshot(clips: state), SetupPart.Clips));
+        var row = result.Rows.Single(r => r.Part == SetupPart.Microphone);
+        AssertFails(row);
+        Assert.Contains("could not be opened", row.Detail);
+        Assert.Equal(4, result.PassedCount);
     }
 
     [Fact]
-    public void ClipsFailOnAPCThatCannotKeepThem()
+    public async Task TheMicrophoneFailsWhenTryingItHangs()
+    {
+        var row = await Row(SetupPart.Microphone, devices: new Devices { Hears = Never<bool> }, timeouts: Short);
+
+        AssertFails(row);
+        Assert.Contains("sent no sound", row.Detail);
+    }
+
+    [Fact]
+    public async Task ClipsAreOffWhenSwitchedOffAndNoTestClipIsMade()
+    {
+        var devices = new Devices();
+
+        AssertOff(await Row(SetupPart.Clips, Snapshot(clips: ClipRecordingState.Off), devices));
+        Assert.Equal(0, devices.ClipTests);
+    }
+
+    [Theory]
+    [InlineData(ClipRecordingState.NotOnThisMachine)]
+    [InlineData(ClipRecordingState.FolderUnusable)]
+    [InlineData(ClipRecordingState.Failed)]
+    public async Task ClipsFailWhenTheRecorderCannotRun(ClipRecordingState state)
+    {
+        var devices = new Devices();
+
+        AssertFails(await Row(SetupPart.Clips, Snapshot(clips: state), devices));
+        Assert.Equal(0, devices.ClipTests);
+    }
+
+    [Fact]
+    public async Task ClipsFailOnAPCThatCannotKeepThem()
     {
         var snapshot = Snapshot() with
         {
             Clips = ClipsStatus.None with { State = ClipRecordingState.Recording, Supported = false },
         };
 
-        AssertFails(Row(snapshot, SetupPart.Clips));
+        AssertFails(await Row(SetupPart.Clips, snapshot));
+    }
+
+    [Theory]
+    [InlineData(ClipRecordingState.Recording)]
+    [InlineData(ClipRecordingState.RecordingOlderWay)]
+    public async Task ClipsFailWhenNothingIsRecordedWhileRecording(ClipRecordingState state)
+    {
+        var devices = new Devices { ClipRecorded = false };
+
+        var row = await Row(SetupPart.Clips, Snapshot(clips: state), devices, Short);
+
+        AssertFails(row);
+        Assert.Contains("Nothing is being recorded", row.Detail);
+        Assert.Equal(0, devices.ClipTests);
+    }
+
+    [Theory]
+    [InlineData(ClipRecordingState.Waiting)]
+    [InlineData(ClipRecordingState.NoWindow)]
+    public async Task ClipsPassUntestedWhileThereIsNothingToRecordYet(ClipRecordingState state)
+    {
+        var devices = new Devices { ClipRecorded = false };
+
+        var row = await Row(SetupPart.Clips, Snapshot(clips: state), devices);
+
+        AssertPasses(row);
+        Assert.StartsWith("Not tested", row.Detail);
+        Assert.Equal(0, devices.ClipTests);
     }
 
     [Fact]
-    public void TheOverlayPassesWhenThePanelIsUpInSteamVR()
+    public async Task ClipsFailWhenTheTestClipFailsAndSayWhy()
     {
-        AssertPasses(Row(Snapshot(overlay: Attached()), SetupPart.Overlay));
+        var devices = new Devices { Clip = () => Task.FromResult(new SetupClipAnswer(false, "no picture")) };
+
+        var row = await Row(SetupPart.Clips, devices: devices);
+
+        AssertFails(row);
+        Assert.Contains("no picture", row.Detail);
+    }
+
+    [Fact]
+    public async Task ClipsFailWhenTheTestClipHangs()
+    {
+        var row = await Row(SetupPart.Clips, devices: new Devices { Clip = Never<SetupClipAnswer> }, timeouts: Short);
+
+        AssertFails(row);
+        Assert.Contains("too long", row.Detail);
+    }
+
+    [Fact]
+    public async Task ARealClipStoppingTheTestIsNotAFailure()
+    {
+        var devices = new Devices
+        {
+            Clip = () => Task.FromResult(new SetupClipAnswer(false, ClipTest.StoppedForRealClip)),
+        };
+
+        var row = await Row(SetupPart.Clips, devices: devices);
+
+        AssertPasses(row);
+        Assert.StartsWith("Not tested", row.Detail);
+    }
+
+    [Fact]
+    public async Task NoTestClipIsMadeWhileARealOneIsBeingTaken()
+    {
+        var devices = new Devices { RealClipBusy = true };
+
+        var row = await Row(SetupPart.Clips, devices: devices);
+
+        AssertPasses(row);
+        Assert.StartsWith("Not tested", row.Detail);
+        Assert.Equal(0, devices.ClipTests);
+    }
+
+    [Fact]
+    public async Task TheOverlayPassesWhenThePanelIsUpInSteamVR()
+    {
+        AssertPasses(await Row(SetupPart.Overlay));
     }
 
     [Theory]
@@ -197,65 +440,96 @@ public class SetupCheckTests
     [InlineData("refused")]
     [InlineData("not set up")]
     [InlineData("waiting for SteamVR")]
-    public void TheOverlayFailsWhenThePanelIsNotUp(string state)
+    public async Task TheOverlayFailsWhenThePanelIsNotUp(string state)
     {
-        AssertFails(Row(Snapshot(overlay: Waiting(state)), SetupPart.Overlay));
+        AssertFails(await Row(SetupPart.Overlay, devices: new Devices { Panel = Waiting(state) }));
     }
 
     [Fact]
-    public void TheOverlayFailsWhenItIsSwitchedOffAndSaysWhereTheSwitchIs()
+    public async Task TheOverlayIsOffWhenItIsSwitchedOff()
     {
-        var row = Row(Snapshot(overlay: Attached() with { On = false }), SetupPart.Overlay);
-
-        AssertFails(row);
-        Assert.Contains("Overlay page", row.Fix);
+        AssertOff(await Row(SetupPart.Overlay, devices: new Devices { Panel = Attached() with { On = false } }));
     }
 
     [Fact]
-    public void TheOverlayFailsWhenItCouldNotStartAndSaysWhy()
+    public async Task TheOverlayFailsWhenItCouldNotStartAndSaysWhy()
     {
-        var row = Row(Snapshot(overlay: OverlayStatus.CouldNotStart("No graphics device.")), SetupPart.Overlay);
+        var devices = new Devices { Panel = OverlayStatus.CouldNotStart("No graphics device.") };
+
+        var row = await Row(SetupPart.Overlay, devices: devices);
 
         AssertFails(row);
         Assert.Contains("No graphics device.", row.Detail);
     }
 
     [Fact]
-    public void TheLinkPassesWhenEveryServerIsHealthy()
+    public async Task TheLinkPassesWhenEveryServerAnswers()
     {
-        AssertPasses(Row(Snapshot(servers: [Server(), Server(name: "Dogs")]), SetupPart.Site));
+        var devices = new Devices { Paired = [Server(), Server("Dogs")] };
+
+        AssertPasses(await Row(SetupPart.Site, devices: devices));
+        Assert.Equal(["Cats", "Dogs"], devices.Called);
     }
 
     [Fact]
-    public void TheLinkFailsWhenNothingIsPaired()
+    public async Task TheLinkFailsWhenNothingIsPaired()
     {
-        AssertFails(Row(Snapshot(servers: []), SetupPart.Site));
+        AssertFails(await Row(SetupPart.Site, devices: new Devices { Paired = [] }));
     }
 
     [Theory]
-    [InlineData(ConnectionState.Waiting)]
-    [InlineData(ConnectionState.Paused)]
-    [InlineData(ConnectionState.Stopped)]
-    [InlineData(ConnectionState.NeedsRenegotiation)]
-    public void TheLinkFailsWhenAServerIsNotHealthyAndNamesIt(ConnectionState state)
+    [InlineData(SetupSiteAnswer.NoNetwork, "No answer from Dogs")]
+    [InlineData(SetupSiteAnswer.SignedOut, "Dogs signed this device out")]
+    [InlineData(SetupSiteAnswer.TooOld, "Dogs needs a newer Modbot")]
+    [InlineData(SetupSiteAnswer.SiteError, "Dogs answered with an error")]
+    public async Task TheLinkFailsWhenAServerDoesNotTakeTheCallAndNamesIt(SetupSiteAnswer answer, string says)
     {
-        var row = Row(Snapshot(servers: [Server(), Server(state, name: "Dogs")]), SetupPart.Site);
+        var devices = new Devices
+        {
+            Paired = [Server(), Server("Dogs")],
+            Site = pairing => Task.FromResult(pairing.ServerId == "Dogs" ? answer : SetupSiteAnswer.Reached),
+        };
+
+        var row = await Row(SetupPart.Site, devices: devices);
 
         AssertFails(row);
-        Assert.Contains("Dogs", row.Detail);
+        Assert.Contains(says, row.Detail);
         Assert.DoesNotContain("Cats", row.Detail);
     }
 
     [Fact]
-    public void TheLinkFailsWhenTheLiveLinkHasStopped()
+    public async Task TheLinkFailsWhenTheCallHangs()
     {
-        AssertFails(Row(Snapshot(servers: [Server(live: "Stopped")]), SetupPart.Site));
+        var devices = new Devices { Site = _ => Never<SetupSiteAnswer>() };
+
+        var row = await Row(SetupPart.Site, devices: devices, timeouts: Short);
+
+        AssertFails(row);
+        Assert.Contains("No answer from Cats", row.Detail);
     }
 
     [Fact]
-    public void WhenEverythingPassesTheHeadsetGetsOnlyTheSummary()
+    public async Task APausedServerIsNotCalled()
     {
-        var cards = SetupCheck.Run(Snapshot()).Cards();
+        var devices = new Devices { Paired = [Server(), Server("Dogs", paused: true)] };
+
+        AssertPasses(await Row(SetupPart.Site, devices: devices));
+        Assert.Equal(["Cats"], devices.Called);
+    }
+
+    [Fact]
+    public async Task TheLinkIsOffWhenEveryServerIsPaused()
+    {
+        var devices = new Devices { Paired = [Server(paused: true), Server("Dogs", paused: true)] };
+
+        AssertOff(await Row(SetupPart.Site, devices: devices));
+        Assert.Empty(devices.Called);
+    }
+
+    [Fact]
+    public async Task WhenEverythingPassesTheHeadsetGetsOnlyTheSummary()
+    {
+        var cards = (await Run()).Cards();
 
         var card = Assert.Single(cards);
         Assert.Equal(SetupCheck.SummaryCardId, card.Id);
@@ -263,11 +537,20 @@ public class SetupCheckTests
     }
 
     [Fact]
-    public void WhenPartsFailTheHeadsetGetsACardForEachAndASummaryNamingThem()
+    public async Task PartsThatAreOffAreCountedApartAndGetNoCard()
     {
-        var snapshot = Snapshot(listening: ListeningState.Off, overlay: Waiting("refused"));
+        var result = await Run(Snapshot(listening: ListeningState.Off, clips: ClipRecordingState.Off));
 
-        var cards = SetupCheck.Run(snapshot).Cards();
+        Assert.Equal("3 passed, 2 off", result.Summary);
+        Assert.Equal(SetupCheck.SummaryCardId, Assert.Single(result.Cards()).Id);
+    }
+
+    [Fact]
+    public async Task WhenPartsFailTheHeadsetGetsACardForEachAndASummaryNamingThem()
+    {
+        var devices = new Devices { Hears = () => Task.FromResult(false), Panel = Waiting("refused") };
+
+        var cards = (await Run(devices: devices)).Cards();
 
         Assert.Equal(3, cards.Count);
         Assert.Contains(cards, c => c.Id == SetupCheck.CardId(SetupPart.Microphone));
@@ -281,19 +564,17 @@ public class SetupCheckTests
     }
 
     [Fact]
-    public void EveryCardIdIsUniqueAndTheCardsOnlyUseKnownIds()
+    public async Task EveryCardIdIsUniqueAndTheCardsOnlyUseKnownIds()
     {
         var ids = SetupCheck.CardIds().ToList();
         Assert.Equal(ids.Count, ids.Distinct().Count());
 
-        var everythingFails = Snapshot(
+        var snapshot = Snapshot(
             log: LogHealthStatus.NotUnderstood,
-            listening: ListeningState.Off,
-            clips: ClipRecordingState.Off,
-            overlay: Waiting("refused"),
-            servers: []);
+            listening: ListeningState.NoModel,
+            clips: ClipRecordingState.FolderUnusable);
 
-        var cards = SetupCheck.Run(everythingFails).Cards();
+        var cards = (await Run(snapshot, new Devices { Panel = Waiting("refused"), Paired = [] })).Cards();
 
         Assert.Equal(6, cards.Count);
         Assert.All(cards, c => Assert.Contains(c.Id, ids));
