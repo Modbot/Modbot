@@ -339,6 +339,15 @@ internal static class Samples
         yield return ("freshness/nobody", roster with { Roster = new Cached<InstanceContext>(new InstanceContext(Instance, []), Freshness.Fresh, TimeSpan.Zero), Left = null });
         yield return ("freshness/nomatch", roster with { RosterFilters = filter });
 
+        // Two people the server says are on their first visit.
+        yield return ("firstvisit/marked", roster with
+        {
+            Roster = new Cached<InstanceContext>(
+                new InstanceContext(Instance, [.. roster.Roster.Value!.Members.Select(m => m.SubjectId == Cosima.SubjectId || m.SubjectId == Fennick.SubjectId ? m with { FirstVisit = true } : m)]),
+                Freshness.Fresh,
+                TimeSpan.Zero),
+        });
+
         // Not in a group instance this server manages: the list comes from this PC's own copy of VRChat's log.
         yield return ("sync/other", NotSynced(roster, true));
         yield return ("sync/none", NotSynced(roster, false));
