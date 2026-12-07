@@ -25,50 +25,12 @@ import { PairedCompanionsSection } from '@/components/settings/PairedCompanionsS
 import { PostsSection } from '@/components/settings/PostsSection'
 import { api, ApiError, type CurrentUser, type OnboardingStatus } from '@/lib/api'
 import { canAny } from '@/lib/permissions'
+import { TOPICS } from '@/lib/settingsTopics'
 import { cn } from '@/lib/utils'
 
-/**
- * The topics, in order, under the heading each is listed beneath. The id is what
- * `/settings#evidence` names, so a pasted link opens that topic. Adding a topic means one entry
- * here and one line in `Panel` below.
- *
- * The order is the owner's, not the build order: what the group runs on first, the install itself
- * near the end, and the developer tools last. Fourteen tabs in one row did not fit a desk and
- * showed three on a phone (settings review 2026-09-27 §1.1).
- *
- * `needs` is the permission a topic asks for. Most are a setting of the deployment and ask for
- * Manage settings; People and roles is Modbot's own accounts and roles, which are managed by their
- * own two permissions (accounts and access design §3, §4); Purge a person asks for Administrator,
- * the permission evidence storage design §14 already gives it. Paired companions opens for
- * somebody who may pair one (their own) or who manages users (everybody's).
- */
-const TABS = [
-  { value: 'moderation', label: 'Moderation', group: 'Your group', needs: ['ManageSettings'] },
-  { value: 'automod', label: 'AutoMod', group: 'Your group', needs: ['ManageSettings'] },
-  { value: 'auto-invites', label: 'Auto-invites', group: 'Your group', needs: ['ManageAutoInvites'] },
-  { value: 'automatic-roles', label: 'Automatic roles', group: 'Your group', needs: ['ManageSettings'] },
-  { value: 'evidence', label: 'Evidence', group: 'Your group', needs: ['ManageSettings'] },
-  { value: 'iam', label: 'People and roles', group: 'People', needs: ['ManageUsers', 'ManageRoles'] },
-  { value: 'companions', label: 'Paired companions', group: 'People', needs: ['PairCompanion', 'ManageUsers'] },
-  { value: 'profiles', label: 'Member profiles', group: 'People', needs: ['ManageSettings'] },
-  { value: 'spotlight', label: 'Spotlight', group: 'People', needs: ['ManageSettings'] },
-  { value: 'purge', label: 'Purge a person', group: 'People', needs: ['Administrator'] },
-  { value: 'vrchat', label: "Modbot's VRChat login", group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'discord', label: 'Discord', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'google', label: 'Google Calendar', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'bluesky', label: 'Bluesky', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'twitch', label: 'Twitch', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'kofi', label: 'Ko-fi', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'patreon', label: 'Patreon', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'posts', label: 'Posts', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'integrations', label: 'Email and alerts', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'ai', label: 'AI', group: 'Connections', needs: ['ManageSettings'] },
-  { value: 'data', label: 'Server', group: 'This install', needs: ['ManageSettings'] },
-  { value: 'api', label: 'API', group: 'For developers', needs: ['ManageSettings'] },
-  { value: 'proxy', label: 'VRChat proxy', group: 'For developers', needs: ['ManageSettings'] },
-] as const
-
-type Tab = (typeof TABS)[number]
+// The topics are listed in lib/settingsTopics.ts, with the cards in each, so Ctrl K and the search box
+// below read the same list. Adding a topic means one entry there and one line in `Panel` below.
+type Tab = (typeof TOPICS)[number]
 type TabId = Tab['value']
 
 /**
@@ -109,7 +71,7 @@ function tabFromHash(open: readonly TabId[]): TabId | null {
  */
 export function Settings({ me }: { me: CurrentUser }) {
   const open = useMemo(
-    () => TABS.filter((t) => canAny(me, t.needs)).map((t) => t.value),
+    () => TOPICS.filter((t) => canAny(me, t.needs)).map((t) => t.value),
     [me],
   )
 
@@ -156,7 +118,7 @@ export function Settings({ me }: { me: CurrentUser }) {
   if (open.length === 0) return null
 
   const shown = tab ?? open[0]
-  const listed = TABS.filter((t) => open.includes(t.value))
+  const listed = TOPICS.filter((t) => open.includes(t.value))
 
   const choose = (next: TabId) => {
     // From the list, pushed, so a phone's Back returns to the list. Between topics, replaced:
