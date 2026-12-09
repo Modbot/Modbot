@@ -26,6 +26,7 @@ import { PersonAvatar } from '@/components/subject/PersonAvatar'
 import { PersonFlags } from '@/components/subject/PersonFlags'
 import { PersonNotes } from '@/components/subject/PersonNotes'
 import { PersonMilestones } from '@/components/subject/PersonMilestones'
+import { PersonPoints } from '@/components/subject/PersonPoints'
 import { PersonVisits } from '@/components/subject/PersonVisits'
 import { PersonWatch } from '@/components/subject/PersonWatch'
 import { ProfileVersions } from '@/components/subject/ProfileVersions'
@@ -508,6 +509,7 @@ function Overview({
       )}
 
       {readsVisits && vrchatId && <PersonMilestones userId={vrchatId} />}
+      {seesProfile && vrchatId && <PersonPoints userId={vrchatId} />}
 
       {canManageSettings && vrchatId && <PersonAvatar vrchatId={vrchatId} />}
 

@@ -63,6 +63,7 @@ function MilestonesForm({
   const [postRegular, setPostRegular] = useState(settings.postRegular)
   const [postBack, setPostBack] = useState(settings.postBack)
   const [roleId, setRoleId] = useState(settings.regularRoleId ?? '')
+  const [pointsPerEvent, setPointsPerEvent] = useState(String(settings.pointsPerEvent))
 
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -83,6 +84,7 @@ function MilestonesForm({
         postRegular,
         postBack,
         regularRoleId: roleId,
+        pointsPerEvent: Number(pointsPerEvent),
       })
       .then((next) => {
         onSaved(next)
@@ -110,6 +112,7 @@ function MilestonesForm({
           <NumberField label="First event number" min={1} max={1000} value={firstAt} onChange={setFirstAt} />
           <NumberField label="Regular at event number" min={1} max={1000} value={regularAt} onChange={setRegularAt} />
           <NumberField label="Welcome back after days" min={1} max={3650} value={backDays} onChange={setBackDays} />
+          <NumberField label="Points per event" min={1} max={1000} value={pointsPerEvent} onChange={setPointsPerEvent} />
         </div>
 
         <ChannelPicker label="Post channel" value={channelId} onChange={setChannelId} needs={POST_NEEDS} />

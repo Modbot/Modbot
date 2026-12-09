@@ -524,6 +524,7 @@ export type DiscordMilestoneSettings = {
   postRegular: boolean
   postBack: boolean
   regularRoleId: string | null
+  pointsPerEvent: number
   /** What stopped the last post or role, or why the role cannot be given now. */
   problem: string | null
 }
@@ -1373,6 +1374,33 @@ export type PersonMilestones = {
   regularSince: string | null
   backAt: string | null
   backAfterDays: number | null
+}
+
+/** One award on the points ledger. */
+export type PointAward = {
+  occurrenceStartsAt: string
+  points: number
+  reason: string
+}
+
+/** One person's points, for staff. */
+export type PersonPoints = {
+  total: number
+  awards: number
+  latest: PointAward[]
+}
+
+export type PointsRow = {
+  userId: string
+  name: string | null
+  total: number
+  awards: number
+  lastAt: string
+}
+
+export type PointsList = {
+  people: PointsRow[]
+  count: number
 }
 
 export type AuditCoverage = {
@@ -5801,6 +5829,7 @@ export const api = {
     postRegular: boolean
     postBack: boolean
     regularRoleId: string
+    pointsPerEvent: number
   }) => put<DiscordMilestoneSettings>('/api/settings/discord-milestones', body),
 
   discordGateSettings: () => request<DiscordGateSettings>('/api/settings/discord-gate'),
@@ -6455,6 +6484,13 @@ export const api = {
   /** How many events one VRChat user came to, and the dates that made them a Regular or brought them back. */
   personMilestones: (userId: string) =>
     request<PersonMilestones>(`/api/audit/milestones?${new URLSearchParams({ person: userId }).toString()}`),
+
+  /** Everybody's points, most first. */
+  points: () => request<PointsList>('/api/points'),
+
+  /** One VRChat user's points total and latest awards. */
+  personPoints: (userId: string) =>
+    request<PersonPoints>(`/api/points/person?${new URLSearchParams({ person: userId }).toString()}`),
 
   /** One VRChat user's visits, newest first. `before` is the `next` of the page before. */
   personVisits: (userId: string, before: AuditCursor | null = null, limit = 10) => {

@@ -98,6 +98,7 @@ import { ResetPassword } from '@/pages/ResetPassword'
 import { Flags } from '@/pages/Flags'
 import { Reviews } from '@/pages/Reviews'
 import { Appeals } from '@/pages/Appeals'
+import { Points } from '@/pages/Points'
 import { Supporters } from '@/pages/Supporters'
 import { Votes } from '@/pages/Votes'
 import { Reports } from '@/pages/Reports'
@@ -129,6 +130,7 @@ const TITLES: Record<PageId, string> = {
   'marketing-failed': 'Marketing',
   votes: 'Votes',
   supporters: 'Supporters',
+  points: 'Points',
   giveaways: 'Giveaways',
   lists: 'Lists',
   availability: 'Availability',
@@ -196,6 +198,7 @@ const PATHS: Record<PageId, string> = {
   'marketing-failed': '/marketing/failed',
   votes: '/votes',
   supporters: '/supporters',
+  points: '/points',
   giveaways: '/giveaways',
   lists: '/lists',
   availability: '/availability',
@@ -755,6 +758,7 @@ function Shell({
           )}
           {page === 'votes' && <Votes />}
           {page === 'supporters' && <Supporters />}
+          {page === 'points' && <Points />}
           {page === 'giveaways' && <Giveaways />}
           {page === 'lists' && <Lists />}
           {page === 'availability' && <Availability me={me} />}
