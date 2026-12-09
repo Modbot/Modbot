@@ -35,6 +35,8 @@ public class AuditShowTests
                 FactType.InstanceClipSaved,
                 FactType.InstanceLogStopped,
                 FactType.InstanceClientHere,
+                FactType.InstanceAway,
+                FactType.InstanceBack,
                 FactType.InstancePresenceObserved,
             }.Order(),
             presence);

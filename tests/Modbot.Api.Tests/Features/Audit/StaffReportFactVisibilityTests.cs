@@ -206,8 +206,11 @@ public class StaffReportFactVisibilityTests
         var db = scope.ServiceProvider.GetRequiredService<ModbotContext>();
         var reader = new LiveReader(db);
 
+        // The log was emptied, not restarted, so the first id is not 1; start just before it or the feed waits on the gap.
+        var before = (await db.Events.MinAsync(e => (long?)e.Id, Ct) ?? 1) - 1;
+
         async Task<IReadOnlyList<LiveEvent>> ReadAsync(ModbotPermissions held)
-            => (await reader.ReadAsync(0, 100, LiveScope.ForPerson(held), host.Clock.UtcNow, 100, 3, Ct)).Events;
+            => (await reader.ReadAsync(before, 100, LiveScope.ForPerson(held), host.Clock.UtcNow, 100, 3, Ct)).Events;
 
         var plain = await ReadAsync(OperationalLogOnly);
         Assert.DoesNotContain(plain, e => ReportTypes.Contains(e.Type) && e.Subject.Id == Staff);
