@@ -4636,6 +4636,8 @@ export type TwitchHealth = {
   pollProblem: string | null
   polledAt: string | null
   limitedUntil: string | null
+  scheduleProblem: string | null
+  failedEntries: number
 }
 
 /** Settings → Spotlight as stored. */
