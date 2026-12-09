@@ -492,7 +492,85 @@ public static class TwitchSettingsEndpoints
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden);
 
+        // Choosing the schedule's category: Twitch's own search, so a person picks a name and Modbot keeps its id.
+        group.MapGet("/categories", async (
+                [FromQuery] string? query,
+                [FromServices] ModbotContext db,
+                [FromServices] ISecretProtector protector,
+                [FromServices] IModbotClock clock,
+                [FromServices] TwitchSignIn signIn,
+                [FromServices] TwitchClient twitch,
+                CancellationToken ct) =>
+            {
+                var text = query?.Trim();
+                if (string.IsNullOrEmpty(text))
+                    return Results.Ok(Array.Empty<TwitchCategoryView>());
+
+                if (text.Length > MaxCategoryNameLength)
+                    return Results.BadRequest(new { error = "This is too long to search for." });
+
+                var settings = await db.GetSettingsAsync(ct);
+
+                if (string.IsNullOrWhiteSpace(settings.TwitchClientId) || settings.TwitchClientSecretEncrypted is null)
+                    return Results.BadRequest(new { error = "Enter the client id and secret first." });
+
+                var secret = protector.Unprotect(settings.TwitchClientSecretEncrypted);
+                if (secret is null)
+                    return Results.BadRequest(new { error = TwitchErrors.CredentialsNotAccepted });
+
+                var now = clock.UtcNow;
+
+                // Cold stop: nothing goes to Twitch while Twitch limits Modbot.
+                if (TwitchRules.Stopped(settings, now))
+                    return Results.BadRequest(new { error = "Twitch is limiting Modbot for now. Try again later." });
+
+                var clientId = settings.TwitchClientId;
+                var token = await signIn.TokenAsync(clientId, secret, fresh: false, ct);
+
+                if (token.Failure is { } refused)
+                    return await FailedAsync(db, settings, refused, now, ct);
+
+                var found = await twitch.SearchCategoriesAsync(token.Value!, clientId, text, TwitchClient.MostCategories, ownerToken: false, ct);
+
+                if (found.Failure is { } failure)
+                {
+                    if (failure.Problem == TwitchProblem.Unauthorized)
+                        signIn.Refused(token.Value!);
+
+                    return await FailedAsync(db, settings, failure, now, ct);
+                }
+
+                return Results.Ok(found.Value!.Select(c => new TwitchCategoryView(c.Id, c.Name)).ToList());
+            })
+            .WithName("SearchTwitchCategories")
+            .WithSummary("Search Twitch categories")
+            .WithDescription(
+                "Twitch's categories whose names match `query`, up to 100, for choosing the schedule's category. "
+                + "An empty query answers an empty list. A refusal from Twitch answers 400 with its reason; "
+                + "a rate limit also stops every call to Twitch until it has passed.")
+            .Produces<IReadOnlyList<TwitchCategoryView>>()
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden);
+
         return app;
+    }
+
+    /// <summary>A category Twitch knows, as the schedule's category picker lists it.</summary>
+    /// <param name="Id">Twitch's id of the category.</param>
+    /// <param name="Name">The category's name.</param>
+    public sealed record TwitchCategoryView(string Id, string Name);
+
+    /// <summary>Twitch's refusal as the answer; a rate limit also stops every call until it has passed (never retried).</summary>
+    private static async Task<IResult> FailedAsync(
+        ModbotContext db, Core.Data.Entities.Settings settings, TwitchFailure failure, DateTimeOffset now, CancellationToken ct)
+    {
+        if (failure.IsALimit)
+        {
+            settings.TwitchStoppedUntil = TwitchErrors.StopUntil(failure, now);
+            await db.SaveChangesAsync(ct);
+        }
+
+        return Results.BadRequest(new { error = TwitchErrors.Sentence(failure, now) });
     }
 
     /// <summary>What one Check found, before it is written to the settings row.</summary>

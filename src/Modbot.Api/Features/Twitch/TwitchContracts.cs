@@ -37,10 +37,14 @@ public sealed record TwitchStreamEventRequest(Guid? EventId);
 /// <param name="PollProblem">What went wrong at the last poll, or null.</param>
 /// <param name="PolledAt">When the poll last got an answer.</param>
 /// <param name="LimitedUntil">Twitch is limiting Modbot: nothing is sent to Twitch before this.</param>
+/// <param name="ScheduleProblem">What is wrong with the owner's sign-in for the schedule, or null.</param>
+/// <param name="FailedEntries">How many schedule entries Twitch refused and Modbot is holding until their event changes.</param>
 public sealed record TwitchHealth(
     bool On,
     bool Silent,
     string? CheckProblem,
     string? PollProblem,
     DateTimeOffset? PolledAt,
-    DateTimeOffset? LimitedUntil);
+    DateTimeOffset? LimitedUntil,
+    string? ScheduleProblem = null,
+    int FailedEntries = 0);
