@@ -92,6 +92,10 @@ public static class ApiSurface
 
     public static IServiceCollection AddModbotApi(this IServiceCollection services)
     {
+        // The Health page's companion read asks for this on every host that maps the Health routes, not only
+        // the ones that also serve the companion; the companion's own registration finds it already there.
+        services.TryAddSingleton<Features.Companion.HealthReports.CompanionHealthMemory>();
+
         // Chat's loop and tools (AI chat design). Here rather than in the host because the tools are
         // this project's own read code, and they resolve everything scoped from the request.
         services.AddModbotChat();

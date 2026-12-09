@@ -863,8 +863,8 @@ public sealed class CalendarTwitchPublisher
         {
             if (_settings.TwitchStoppedUntil is not null)
             {
+                // The probe is the whole of this pass: the full number of calls comes back with the next one.
                 _settings.TwitchStoppedUntil = null;
-                _budget = TwitchScheduleLimit.MostCallsAPass;
             }
         }
 

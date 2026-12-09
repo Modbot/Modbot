@@ -88,7 +88,7 @@ public static class CompanionApi
 
         // The newest health report per companion, and the pace a companion may report at: shared
         // by the report route, the Health page's read and the quiet checker.
-        services.AddSingleton<HealthReports.CompanionHealthMemory>();
+        services.TryAddSingleton<HealthReports.CompanionHealthMemory>();
 
         // A clip with every action: the requests, and the watcher that makes them.
         services.AddSingleton<ClipRequestSignal>();
