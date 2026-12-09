@@ -289,6 +289,14 @@ function Item({
           onFailed={onFailed}
         />
       </div>
+      {item.clip?.text && (
+        <pre
+          className="max-h-60 overflow-auto whitespace-pre-wrap break-words bg-strip p-2 font-sans"
+          style={{ fontSize: 'var(--text-small)' }}
+        >
+          {item.clip.text}
+        </pre>
+      )}
       <div className="truncate font-mono text-muted-foreground" style={{ fontSize: 'var(--text-tiny)' }} title={item.hash}>
         sha256 {item.hash}
       </div>
