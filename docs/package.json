@@ -8,7 +8,8 @@
     "start": "node scripts/serve.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint",
-    "check-links": "node scripts/check-links.mjs"
+    "check-links": "node scripts/check-links.mjs",
+    "check-pages": "node scripts/check-pages.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",

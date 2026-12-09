@@ -378,6 +378,7 @@ jobs:
       - run: npm run build
       - run: npm run lint
       - run: npm run check-links
+      - run: npm run check-pages
 
   # modbot.co's landing page. `npm run build` type-checks, bundles and prerenders the page into
   # src/Modbot.Landing/wwwroot; `npm test` runs the sample-evening and popup-stack tests.
