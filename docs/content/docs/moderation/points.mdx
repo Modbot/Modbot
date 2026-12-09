@@ -1,0 +1,65 @@
+---
+title: Points
+description: A running tally of points each person earns for coming to events, on their profile and on a Points page, so regulars are easy to spot and thank. Staff only.
+---
+
+**Points** is a staff-only tally of how often each person came to your events. Modbot gives a person
+points for each event date they came to, so the people who come most are at the top of the list.
+
+Nobody hands points out by hand. Members never see them: there is no member page, no Discord command
+and no public read for them.
+
+## Who can use it
+
+| To do this | You need |
+|---|---|
+| See the **Points** page and the **Points** panel on a profile | [**See profiles**](/accounts/roles-and-permissions#see-profiles) |
+| Change how many points one event is worth | [**Change settings**](/accounts/roles-and-permissions) |
+
+**See profiles** is in the built-in **Moderator** and **Viewer** roles.
+
+**Points** is in the sidebar, under **Community**, just after **Supporters**. It has no `g` shortcut.
+
+## How points are earned
+
+A person earns points once for each date of a [calendar](/moderation/calendar) event they came to.
+It uses the same count as [Member milestones](/discord/member-milestones): a date counts once its
+instance has closed, a person counts once for each date however often they joined, and only people in
+instances where a moderator's Modbot app was present are counted.
+
+Each award is one row: the person, the date of the event, the points and the reason, for example
+**Came to Friday games night**. Modbot keeps the rows, not just a number, so a total can always be
+explained, and a date that is counted again after a restart gives no second award.
+
+Points are given to everybody Modbot has counted, including events from before you set this up.
+Changing **Points per event** applies to the dates counted from then on. Awards already made keep
+the points they had.
+
+## The Points panel
+
+On a person's profile, the **Points** panel shows their total, then their latest ten awards, newest
+first, each with the date of the event, the points and the reason. It is hidden for a person with no
+points.
+
+## The Points page
+
+One row for each person with points, most points first. Where two people have the same total, the one
+who came to an event more recently comes first. Each row shows the name, the date of the latest event
+they earned points for and the total. The page lists up to 500 people. Press a name to open the person.
+
+## Settings
+
+You need the **Change settings** permission. Open **Settings → Discord** and find the **Member
+milestones** card.
+
+| Setting | What it does |
+|---|---|
+| **Points per event** | How many points one event is worth. From 1 to 1000. Starts at 1. |
+
+Press **Save member milestones**.
+
+## Privacy
+
+The awards are kept in Modbot's own database and shown only to accounts that hold **See profiles**.
+Nothing about points is sent to Modbot Cloud or to Discord. A [purge](/moderation/purge) of a person
+removes their awards.
