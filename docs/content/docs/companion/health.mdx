@@ -60,8 +60,8 @@ wording 120, kind 64) and drops any line that is not a warning or an error.
 | Situation | What happens |
 |---|---|
 | **Pause reporting** pressed for that server | One last report says it is paused, then nothing is sent to that server until you press **Resume reporting**. |
-| **Send health to the server** turned off | One last report says health was turned off, then no health report goes to any server. |
-| The companion is quit normally | One last report says it is closing, so the site shows **Closed** instead of a companion that vanished. A PC that loses power or a crash sends no such report. |
+| **Send health to the server** turned off | One last report says health was turned off, to each server that is not paused, then no health report goes to any server. |
+| The companion is quit normally | While health is on, one last report to each server that is not paused says it is closing, so the site shows **Closed** instead of a companion that vanished. A PC that loses power or a crash sends no such report. |
 | A test copy of the companion | Sends nothing. |
 | The server is too old to take health | The companion stops trying for that session and shows nothing about it. |
 | The server refuses the companion's token | The same stop as for every other request. See [When a token is revoked](/companion/pairing#when-a-token-is-revoked). |
