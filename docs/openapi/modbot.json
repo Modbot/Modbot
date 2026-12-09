@@ -17294,7 +17294,7 @@
           "Settings"
         ],
         "summary": "Update member milestone settings",
-        "description": "Change the event numbers for the first moment (`firstAt`) and for a Regular (`regularAt`), the days away for a welcome back (`backDays`), the channel (empty for none), which moments get a post, and the Regular role (empty for none). A role that holds a dangerous permission is refused. Turning a post or the role on never acts for a moment reached before. A refusal (400) lists everything wrong at once, in `problems`.\n\nNeeds the `ManageSettings` permission.",
+        "description": "Change the event numbers for the first moment (`firstAt`) and for a Regular (`regularAt`), the days away for a welcome back (`backDays`), the points for coming to one date of an event (`pointsPerEvent`, only for awards not yet made), the channel (empty for none), which moments get a post, and the Regular role (empty for none). A role that holds a dangerous permission is refused. Turning a post or the role on never acts for a moment reached before. A refusal (400) lists everything wrong at once, in `problems`.\n\nNeeds the `ManageSettings` permission.",
         "operationId": "SetDiscordMilestoneSettings",
         "requestBody": {
           "content": {
@@ -31041,6 +31041,125 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/points": {
+      "get": {
+        "tags": [
+          "Points"
+        ],
+        "summary": "List everybody's points",
+        "description": "Each VRChat user's total points for coming to calendar events, most first, with how many awards that is and the date of the latest. Carries at most 500 people; `count` is how many have points. Staff only: needs See profiles.\n\nNeeds the `ViewProfile` permission.",
+        "operationId": "ListMemberPoints",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsList"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/points/person": {
+      "get": {
+        "tags": [
+          "Points"
+        ],
+        "summary": "Get a person's points",
+        "description": "One VRChat user's total points for coming to calendar events, how many awards that is, and the latest ten with the date of the event and the reason. Staff only: needs See profiles.\n\nNeeds the `ViewProfile` permission.",
+        "operationId": "GetPersonPoints",
+        "parameters": [
+          {
+            "name": "person",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonPointsResponse"
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad Request",
@@ -54830,6 +54949,7 @@
           "firstAt",
           "regularAt",
           "backDays",
+          "pointsPerEvent",
           "channelId",
           "postFirst",
           "postRegular",
@@ -54848,6 +54968,10 @@
             "format": "int32"
           },
           "backDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pointsPerEvent": {
             "type": "integer",
             "format": "int32"
           },
@@ -54898,6 +55022,13 @@
             "format": "int32"
           },
           "backDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "pointsPerEvent": {
             "type": [
               "null",
               "integer"
@@ -66930,6 +67061,30 @@
           }
         }
       },
+      "PersonPointsResponse": {
+        "required": [
+          "total",
+          "awards",
+          "latest"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "awards": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "latest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PointAward"
+            }
+          }
+        }
+      },
       "PersonRow": {
         "required": [
           "userId",
@@ -67392,6 +67547,79 @@
           },
           "groupOwner": {
             "type": "boolean"
+          }
+        }
+      },
+      "PointAward": {
+        "required": [
+          "occurrenceStartsAt",
+          "points",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "occurrenceStartsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "PointsList": {
+        "required": [
+          "people",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PointsRow"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PointsRow": {
+        "required": [
+          "userId",
+          "name",
+          "total",
+          "awards",
+          "lastAt"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "awards": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -77433,6 +77661,10 @@
     {
       "name": "Partners",
       "x-displayName": "Partners"
+    },
+    {
+      "name": "Points",
+      "x-displayName": "Points"
     },
     {
       "name": "Posts",

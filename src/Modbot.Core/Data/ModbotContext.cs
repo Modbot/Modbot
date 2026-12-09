@@ -420,6 +420,7 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
 
     /// <summary>The last visit, the latest return and the once-only marks of each person, for the member milestones.</summary>
     public DbSet<MemberMilestone> MemberMilestones => Set<MemberMilestone>();
+    public DbSet<MemberPoint> MemberPoints => Set<MemberPoint>();
 
     /// <summary>Pictures members posted in Discord for the group gallery, waiting for staff or decided.</summary>
     public DbSet<GallerySubmission> GallerySubmissions => Set<GallerySubmission>();
@@ -2145,6 +2146,7 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             entity.Property(e => e.MilestoneFirstAt).HasDefaultValue(1);
             entity.Property(e => e.MilestoneRegularAt).HasDefaultValue(5);
             entity.Property(e => e.MilestoneBackDays).HasDefaultValue(60);
+            entity.Property(e => e.PointsPerEvent).HasDefaultValue(1);
             entity.Property(e => e.MilestoneChannelId).HasMaxLength(32);
             entity.Property(e => e.MilestoneRegularRoleId).HasMaxLength(32);
             entity.Property(e => e.MilestoneProblem).HasMaxLength(300);
@@ -3088,6 +3090,15 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             entity.ToTable("member_milestone");
             entity.HasKey(e => e.UserId);
             entity.Property(e => e.UserId).HasColumnType("text");
+        });
+
+        // Points for coming to events: one row for each award, one award for each person and date.
+        builder.Entity<MemberPoint>(entity =>
+        {
+            entity.ToTable("member_point");
+            entity.HasKey(e => new { e.UserId, e.EventId, e.OccurrenceStartsAt });
+            entity.Property(e => e.UserId).HasColumnType("text");
+            entity.Property(e => e.Reason).HasMaxLength(MemberPoint.MaxReasonLength);
         });
 
         // Posts (posts design §2.2). A picture deleted under a post leaves it with none, as an

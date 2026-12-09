@@ -27,6 +27,10 @@ namespace Modbot.Analytics.Calendar;
 /// copy of Modbot, counts the same date again to the same result.
 /// </para>
 /// <para>
+/// <strong>Points.</strong> Each counted attendance earns the settings' points once, written to
+/// <c>member_point</c> after the dates are counted (<see cref="AwardPointsAsync"/>).
+/// </para>
+/// <para>
 /// <strong>Returns.</strong> A visit is one of the two arrival facts, in any instance, as the
 /// Regulars page counts one. The scan reads the fact log in slices of <see cref="Slice"/> from where it
 /// stopped, a day further back each time so a late report is still read, and keeps the last visit
@@ -40,6 +44,9 @@ public sealed class MemberMilestoneCounter
 {
     /// <summary>How many dates one pass counts.</summary>
     public const int DatesPerPass = 50;
+
+    /// <summary>How many awards one statement makes. A first pass on a long history takes several.</summary>
+    public const int PointsPerPass = 5000;
 
     /// <summary>How much of the fact log one read covers. A first pass on a long history takes several.</summary>
     public static readonly TimeSpan Slice = TimeSpan.FromDays(30);
@@ -69,11 +76,58 @@ public sealed class MemberMilestoneCounter
         _attendance = new EventAttendance(db);
     }
 
-    /// <summary>Counts the closed dates, then reads the fact log for returning visitors.</summary>
+    /// <summary>Counts the closed dates, gives points for them, then reads the fact log for returning visitors.</summary>
     public async Task RunOnceAsync(CancellationToken ct = default)
     {
         await CountDatesAsync(ct).ConfigureAwait(false);
+        await AwardPointsAsync(ct).ConfigureAwait(false);
         await ReadVisitsAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Gives the points for every counted attendance that has no award yet, at the number of points the
+    /// settings give now. The key of <c>member_point</c> is the person and the date, so a restart, or a
+    /// second copy of Modbot, gives the same award once; an award already made is never changed.
+    /// </summary>
+    /// <returns>How many awards were made.</returns>
+    public async Task<int> AwardPointsAsync(CancellationToken ct = default)
+    {
+        var settings = await _db.GetSettingsAsync(ct).ConfigureAwait(false);
+        var now = _clock.UtcNow;
+        var awarded = 0;
+
+        int made;
+
+        do
+        {
+            made = await _db.Database.ExecuteSqlRawAsync(
+                """
+                INSERT INTO member_point (user_id, event_id, occurrence_starts_at, points, reason, awarded_at)
+                SELECT a.user_id, a.event_id, a.occurrence_starts_at, @points,
+                    'Came to ' || COALESCE(left(e.title, 140), 'an event'), @now
+                FROM event_attendee a
+                LEFT JOIN calendar_event e ON e.id = a.event_id
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM member_point p
+                    WHERE p.user_id = a.user_id
+                        AND p.event_id = a.event_id
+                        AND p.occurrence_starts_at = a.occurrence_starts_at)
+                ORDER BY a.counted_at, a.user_id, a.event_id, a.occurrence_starts_at
+                LIMIT @limit
+                ON CONFLICT DO NOTHING
+                """,
+                [
+                    new NpgsqlParameter("points", NpgsqlDbType.Integer) { Value = settings.PointsPerEvent },
+                    Time("now", now),
+                    new NpgsqlParameter("limit", NpgsqlDbType.Integer) { Value = PointsPerPass },
+                ],
+                ct).ConfigureAwait(false);
+
+            awarded += made;
+        }
+        while (made == PointsPerPass);
+
+        return awarded;
     }
 
     /// <returns>How many dates were counted.</returns>

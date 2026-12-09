@@ -1150,6 +1150,9 @@ public class Settings
     /// <summary>How many days away make a return a welcome back. 60 to start.</summary>
     public int MilestoneBackDays { get; set; } = 60;
 
+    /// <summary>How many points one date of an event is worth to somebody who came. 1 to start.</summary>
+    public int PointsPerEvent { get; set; } = 1;
+
     /// <summary>The Discord channel the milestone posts go in. Null means none.</summary>
     public string? MilestoneChannelId { get; set; }
 
