@@ -570,7 +570,18 @@ and uses it only to limit how fast one address can register. The instance is sen
 parts.
 
 What it sends a Modbot server it is paired with is the same kind of event, only for instances that
-belong to a group, with the same version and clock fields. One more event goes only to that server
+belong to a group, with the same version and clock fields. **It also tells that server how it is
+doing, and this is on by default.** About once a minute, and when something changes, it sends whether
+VRChat's log is being read and understood, the state of Clips, Listening, the overlay and the live
+connection, whether the saved microphone is missing, how many events are waiting, and its recent
+warnings and errors reduced on the PC to the time, the level, the area, the fixed wording with the
+values taken out, and the kind of error. Never tokens, log lines, names or ids of people, worlds or
+instances, microphone or folder names, paths, the computer's or Windows account's name, or the message
+or stack of an error. Staff with the **See the operational log** permission read it on the Health
+page; the latest report is replaced by the next, and error lines are kept at most 30 days and 50 for
+each companion. The moderator can switch it off with **Send health to the server** on the companion's
+Settings page (one last note says so, then nothing), and **Pause reporting** sends one last note and
+then nothing. It never goes to Modbot Cloud. One more event goes only to that server
 and never to Modbot Cloud, and only if the moderator ticked **Tell the group's Modbot when I save a
 clip**: that they saved a clip in the group's instance, when, and the file's SHA-256 and size. It
 lets the server recognise the clip if they later attach it to a case in a browser. Two more events
