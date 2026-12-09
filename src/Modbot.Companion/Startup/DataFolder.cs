@@ -107,6 +107,12 @@ public sealed record DataFolder(string Path, bool IsTestCopy)
     /// </summary>
     public bool MayDownload => !IsTestCopy;
 
+    /// <summary>
+    /// Whether this copy may send its health report to a server. Never in a test copy, so a copy
+    /// being tried out never puts its own faults on a real server's Health page.
+    /// </summary>
+    public bool MayReportHealth => !IsTestCopy;
+
     /// <summary>What a test copy says where a download would have started.</summary>
     public const string NoDownloadInATestCopy = "A test copy downloads nothing.";
 
