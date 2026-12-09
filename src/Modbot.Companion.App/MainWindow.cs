@@ -1457,8 +1457,7 @@ public sealed partial class MainWindow : Window
 
         _body.Children.Add(SectionHeading("General"));
         _body.Children.Add(Ui.Card(
-            new StackPanel { Spacing = 6, Children = { _startupBox, _closeToTrayBox, _sendHealthBox, _debugPageBox } },
-            new StackPanel { Spacing = 6, Children = { _startupBox, _closeToTrayBox, _rejoinBox, _debugPageBox } },
+            new StackPanel { Spacing = 6, Children = { _startupBox, _closeToTrayBox, _rejoinBox, _sendHealthBox, _debugPageBox } },
             "General",
             showTitle: false));
 
