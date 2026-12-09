@@ -1,0 +1,160 @@
+---
+title: Twitch schedule
+description: Putting calendar events on your group's Twitch channel's Schedule tab, what goes there, how repeating events and cancelled dates are handled, and what a failure says.
+---
+
+Modbot can put your [calendar events](/moderation/calendar) on your group's Twitch channel's
+**Schedule** tab, and keep them in line when you change, cancel or delete the event. Viewers see them
+on the channel the way they see any other scheduled stream.
+
+Setting it up is in [Twitch](/integrations/twitch#sign-in-to-twitch): the channel's own Twitch account
+signs in once, and then you turn **Keep Twitch schedule updated** on in **Settings**, **Twitch**. This
+page is about what Modbot does after that.
+
+## What you need
+
+| Needs | Where |
+|---|---|
+| A Twitch app, its client id and secret, and a channel that passed **Check** | **Settings**, **Twitch** |
+| The channel's own Twitch account signed in | **Sign in to Twitch**, which needs a **Public address** under **Settings**, **Server** |
+| **Keep Twitch schedule updated** on | **Settings**, **Twitch** |
+
+Until all three are true, an event ticked for Twitch says **Not set up** where its Twitch place would
+be, and on [Health](/self-hosting/health). Nothing is sent. When they are true, Modbot catches up by
+itself.
+
+## Choosing events
+
+The event form has a **Twitch schedule** switch next to **Google Calendar** and **Bluesky**. **A new
+event starts ticked** whenever Twitch is set up, unless the event is for members only. Untick it for an
+event the channel should not show. A copy of an event, and an event made from a template, keep what
+they had.
+
+**Members-only events never go.** The Schedule is public, so an event only your members may see
+(**Visible to** is **Group**, or VRChat shows it to some roles only) is never sent. One that was on
+the Schedule is taken off it. It goes again once everyone may see it.
+
+Like the other places, the switch belongs to the whole event. A single date of a repeating event cannot
+be kept off Twitch on its own: cancel the date instead.
+
+## What goes
+
+| Sent | How |
+|---|---|
+| **Title** | The event's title. Cut to 140 characters, ending in **…** when it was cut. Twitch's own AutoMod may refuse a title. |
+| **Start** | The date's start, in the event's own time zone. |
+| **Length** | The event's length in minutes, **at least 30** and **at most 1380** (23 hours). A shorter event is sent as 30 minutes, a longer one is cut to 23 hours. |
+| **Category** | The one chosen in **Settings**, **Twitch**, **Category**. The same for every entry. |
+
+Nothing else goes. A Twitch entry has no description, so the event's description, picture, world,
+links and the people on it are not sent. A date's own words (see
+[changing one date of a repeating event](/moderation/calendar#changing-one-date-of-a-repeating-event)) are not sent for a weekly entry either.
+
+**Everything on the Schedule is public**, and a wrong title is public at once. Twitch may also refuse
+a title, and then the event says so.
+
+## Two kinds of entry
+
+Twitch has two kinds of Schedule entry, and Modbot chooses one for each event:
+
+| Kind | Used for | How it works |
+|---|---|---|
+| **Weekly entry** | An event that repeats **every week** (**Every** 1 week), on any days | Twitch repeats it by itself. Modbot makes one weekly entry for each day of the week the event is on. |
+| **Single entry** | Everything else: an event that does not repeat, or repeats daily, monthly or every second week or more | One entry for each date, for dates in the **next 28 days** only. Each pass adds the next ones and takes off the ones no longer wanted. |
+
+An event that repeats weekly and stops (**Ends**, **Last date** or **Times**) keeps its weekly entries
+until its last date has ended, and then they are deleted: Twitch has no end date for an entry.
+
+A date that has already started is never sent, because Twitch refuses a start in the past. A date that
+is on Twitch and has started is left as it is.
+
+### Who can use which
+
+| Channel | Weekly entries | Single entries |
+|---|---|---|
+| Not an Affiliate or Partner | Yes | No: Twitch refuses them |
+| Affiliate or Partner | Yes | Yes, **not tried yet** |
+
+Twitch only lets Affiliates and Partners add single entries. A channel that is neither can still have
+weekly entries. **Single entries have not been tried on a real channel**: they were built from Twitch's
+own documents and wait until a channel can try them. If one fails, the event says so, and Modbot does
+not send it again until the event changes.
+
+## When something changes
+
+Modbot waits until an event has gone twenty seconds without an edit, so several quick fixes are one
+change on Twitch.
+
+| You | What Twitch gets |
+|---|---|
+| Change the title, length or time zone | The entry is changed. On a weekly entry, that changes every week. |
+| Change the start time or the days of a weekly event | The weekly entry is deleted and a new one made, because Twitch cannot move one. |
+| Change the **Category** in Settings | Every entry is changed. |
+| Cancel one date of a single-entry event | That date's entry is marked cancelled, and deleted a day after the date ends. |
+| Cancel the whole event, single entries | The entries are marked cancelled, and deleted a day after. |
+| Cancel the whole event, weekly entries | The weekly entries are deleted at once: Twitch cannot mark a whole series cancelled. |
+| Untick **Twitch schedule**, make the event members only, or make it a draft | Its entries are deleted. |
+| Delete the event | Its entries are deleted. |
+| Let a single-entry event finish | Its entries stay as they are. A finished weekly event's entries are deleted, because Twitch would repeat them for ever. |
+
+### One date of a weekly event
+
+A weekly entry is one slot that Twitch repeats, so Twitch cannot change one week of it. Modbot works
+within that:
+
+| What happened to one date | What Modbot does |
+|---|---|
+| The date is **cancelled** | Twitch can only cancel **the next** date of a weekly entry, never a later one. Until the date is the next one, it shows **Waiting for Twitch**, which is not a failure. The moment it is the next one, Modbot cancels it. If the date passes first, nothing was needed. |
+| The date is **moved**, or its length changed | On a channel that may make single entries, Modbot makes a single entry for the new time and cancels the week's weekly date by the rule above. On any other channel the date says **Twitch can't change one date of a weekly entry.** and Twitch keeps the weekly time. |
+| The date only has its **own words** | Nothing. Twitch shows only the title, and a weekly entry has the event's title. |
+
+## What a failure says
+
+A failed event shows the reason on its **Twitch schedule** place, in the event's details and on Health.
+A reason Twitch will give again is held: Modbot does not try again until you change the event.
+
+| What it says | What to do |
+|---|---|
+| Twitch only takes single entries from Affiliates and Partners. | The channel cannot have single entries yet. Make the event repeat every week, or leave it off Twitch. |
+| Twitch refused the title. | Twitch's AutoMod did not like the title. Change it. |
+| This overlaps another entry on your schedule. | Twitch will not have two entries at the same time. Move one. |
+| Your schedule is full (365 entries). | Delete some entries on Twitch. |
+| Sign in to Twitch again. | Press **Sign in to Twitch** in **Settings**, **Twitch**. |
+| Twitch is limiting Modbot; trying again at … | Twitch asked Modbot to slow down. Nothing is sent to Twitch until then, and Modbot sends nothing a second time. |
+| Twitch can't change one date of a weekly entry. | The date is moved on a channel with no single entries. See above. |
+| That entry is no longer on Twitch. | Somebody deleted it on Twitch. |
+| Waiting for Twitch | Not a failure: a cancelled date waiting to be the next one. |
+
+## Care Modbot takes
+
+- **It only touches entries it made.** Twitch lets Modbot leave no mark on an entry, so Modbot
+  writes down the id Twitch gave when it made one, and deals only with those. An entry you made on
+  Twitch yourself is never changed or deleted, even when it looks the same.
+- **Weekly entries repeat by themselves.** Twitch repeats an entry without Modbot, so Modbot only
+  writes to it when something about it changed.
+- **A slow pace.** Modbot looks every 20 seconds, makes at most 10 calls to Twitch each time, and waits
+  at least 2 seconds between changes. These numbers are not measured against Twitch: Twitch does not
+  publish a limit for the Schedule, so they are cautious guesses.
+- **A limit is never retried.** When Twitch says to slow down, Modbot stops every call to Twitch until
+  the time Twitch names.
+- **It reads back.** If Twitch does not answer a new entry, Modbot looks at the Schedule a minute later
+  and adopts an entry only when its start, title and length match exactly. With no match it makes it
+  again. It never deletes or changes an entry it has no id for.
+- **Nothing is checked against real Twitch yet.** Everything here was built from Twitch's documents and
+  tried against a made-up Twitch. How a weekly entry follows daylight saving, and what Twitch counts as
+  an overlap, are not confirmed.
+
+## Taking everything off
+
+**Delete Modbot's entries from Twitch** in **Settings**, **Twitch** turns **Keep Twitch schedule
+updated** off and deletes every entry Modbot made, a few at a time. The events stay ticked. **Forget**
+and **Sign out** do not delete entries, because Modbot can no longer sign in to do it.
+
+## On Health
+
+The Calendar card on [Health](/self-hosting/health) shows **Twitch schedule · Not set up** while events
+are ticked for it and Twitch is not set up, or **Keep Twitch schedule updated** is off, and one line
+for each event that failed, with the reason above. It also says when Twitch is limiting Modbot.
+
+See also [Twitch](/integrations/twitch) for setting up, and the [calendar](/moderation/calendar) for the
+event form.
