@@ -7,6 +7,7 @@ using Modbot.Core.Data.Entities;
 using Modbot.Core.Security;
 using Modbot.Core.Twitch;
 using Modbot.TestSupport;
+using Modbot.VRChat.Calendar;
 
 namespace Modbot.Api.Tests.Features.Calendar;
 
