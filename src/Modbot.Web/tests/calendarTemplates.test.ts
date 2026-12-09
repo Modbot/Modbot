@@ -61,6 +61,7 @@ const input: CalendarEventInput = {
   googleColour: '',
   googleShowAs: 'free' as const,
   publishToGoogle: null,
+  publishToTwitch: null,
   publishToBluesky: true,
   blueskyPostBeforeMinutes: 4320,
   blueskyWhoCanReply: ['anyone'],

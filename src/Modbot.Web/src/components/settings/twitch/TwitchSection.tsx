@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { api, ApiError, type TwitchPostPlaces, type TwitchSettings } from '@/lib/api'
+import { api, ApiError, type TwitchCategory, type TwitchPostPlaces, type TwitchSettings } from '@/lib/api'
 import { timeOfDay } from '@/lib/format'
 import { placesEqual, TWITCH_WORDS } from '@/lib/twitch'
 import { useStillAhead } from '@/lib/useStillAhead'
@@ -50,6 +50,7 @@ export function TwitchSection() {
         <>
           <AppCard settings={data} onSaved={setData} />
           {(data.canGoLive || data.live) && <LiveCard settings={data} onSaved={setData} />}
+          {(data.canSchedule || data.scheduleOn || data.scheduleRemoving) && <ScheduleCard settings={data} onSaved={setData} />}
           <PostCard settings={data} onSaved={setData} />
         </>
       )}
@@ -243,6 +244,96 @@ function LiveCard({ settings, onSaved }: { settings: TwitchSettings; onSaved: (n
       </Switch>
       {settings.live && settings.polledAt && <Fact label="Last answer" value={timeOfDay(settings.polledAt)} />}
       <Outcome tone="problem">{settings.live ? settings.pollProblem : null}</Outcome>
+    </SettingsCard>
+  )
+}
+
+/**
+ * The Twitch schedule: Keep Twitch schedule updated, the category every entry gets (found by name),
+ * and Delete Modbot's entries from Twitch. The sending is the calendar's; this is only its switches.
+ */
+function ScheduleCard({ settings, onSaved }: { settings: TwitchSettings; onSaved: (next: TwitchSettings) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [found, setFound] = useState<TwitchCategory[] | null>(null)
+
+  const run = (call: () => Promise<TwitchSettings>, then?: () => void) => {
+    setBusy(true)
+    setProblem(null)
+
+    call()
+      .then((next) => {
+        onSaved(next)
+        then?.()
+      })
+      .catch((e: unknown) => setProblem(e instanceof ApiError ? e.message : 'Could not save.'))
+      .finally(() => setBusy(false))
+  }
+
+  const search = () => {
+    setBusy(true)
+    setProblem(null)
+
+    api
+      .searchTwitchCategories(query.trim())
+      .then(setFound)
+      .catch((e: unknown) => setProblem(e instanceof ApiError ? e.message : 'Could not search.'))
+      .finally(() => setBusy(false))
+  }
+
+  const choose = (category: TwitchCategory | null) =>
+    run(
+      () => api.setTwitchSettings({ scheduleCategoryId: category?.id ?? '', scheduleCategoryName: category?.name ?? '' }),
+      () => {
+        setFound(null)
+        setQuery('')
+      },
+    )
+
+  return (
+    <SettingsCard title="Schedule" footer={<Outcome tone="problem">{problem}</Outcome>}>
+      <Switch
+        checked={settings.scheduleOn}
+        disabled={busy || settings.scheduleRemoving || (!settings.scheduleOn && !settings.canSchedule)}
+        onChange={(scheduleOn) => run(() => api.setTwitchSettings({ scheduleOn }))}
+      >
+        Keep Twitch schedule updated
+      </Switch>
+
+      <Fact label="Category" value={settings.scheduleCategoryName ?? 'None'} />
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Field label="Search categories" value={query} maxLength={100} onChange={setQuery} />
+        </div>
+        <Button type="button" size="xs" variant="outline" disabled={busy || query.trim() === ''} onClick={search}>
+          Search
+        </Button>
+      </div>
+      {found && (
+        <div role="group" aria-label="Categories found" className="flex flex-wrap gap-2">
+          {found.length === 0 && <span className="text-muted-foreground">No categories</span>}
+          {found.map((c) => (
+            <Button key={c.id} type="button" size="xs" variant="outline" disabled={busy} onClick={() => choose(c)}>
+              {c.name}
+            </Button>
+          ))}
+        </div>
+      )}
+      {settings.scheduleCategoryId && (
+        <Button type="button" size="xs" variant="outline" disabled={busy} onClick={() => choose(null)}>
+          No category
+        </Button>
+      )}
+
+      {settings.scheduleRemoving && <Fact label="Entries" value="Deleting…" />}
+      <ConfirmButton
+        variant="outline"
+        disabled={busy || settings.scheduleRemoving || !settings.canSchedule}
+        onConfirm={() => run(() => api.removeTwitchEntries())}
+      >
+        Delete Modbot's entries from Twitch
+      </ConfirmButton>
     </SettingsCard>
   )
 }

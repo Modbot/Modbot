@@ -8,17 +8,18 @@ import type { CalendarEvent, CalendarEventInput, CalendarPlace, CalendarPlaceNam
  * key, a calendar, a good Check and Keep Google updated on (missing from an older server: taken as
  * set up).
  * Bluesky: an account that passed Check and Posting on (the same).
+ * Twitch schedule: a channel that passed Check, the owner signed in and Keep Twitch schedule updated on.
  */
-export type CalendarReady = { vrChat: boolean; discord: boolean; google?: boolean; bluesky?: boolean }
+export type CalendarReady = { vrChat: boolean; discord: boolean; google?: boolean; bluesky?: boolean; twitch?: boolean }
 
 /** Every place an event can go, as the form's chips name them, in their order. The feed is always on. */
-export type CalendarDestination = 'vrchat' | 'discordEvent' | 'channelPost' | 'feed' | 'googleCalendar' | 'bluesky' | 'instance'
+export type CalendarDestination = 'vrchat' | 'discordEvent' | 'channelPost' | 'feed' | 'googleCalendar' | 'bluesky' | 'twitchSchedule' | 'instance'
 
 /**
  * A place switched by a plain tick on the event: every one but the feed, which is always on, and
- * Google Calendar, whose chip has rules of its own (`googleChip`).
+ * Google Calendar and the Twitch schedule, whose chips have rules of their own (`googleChip`, `twitchChip`).
  */
-export type CalendarSwitchable = Exclude<CalendarDestination, 'feed' | 'googleCalendar'>
+export type CalendarSwitchable = Exclude<CalendarDestination, 'feed' | 'googleCalendar' | 'twitchSchedule'>
 
 export const DESTINATIONS: readonly CalendarDestination[] = [
   'vrchat',
@@ -27,6 +28,7 @@ export const DESTINATIONS: readonly CalendarDestination[] = [
   'feed',
   'googleCalendar',
   'bluesky',
+  'twitchSchedule',
   'instance',
 ]
 
@@ -37,14 +39,18 @@ export const DESTINATION_LABEL: Record<CalendarDestination, string> = {
   feed: 'Calendar feed',
   googleCalendar: 'Google Calendar',
   bluesky: 'Bluesky',
+  twitchSchedule: 'Twitch schedule',
   instance: 'Open the instance',
 }
 
 /** The places that have a tab of their own in the event form: every one with text to show. The feed has none. */
 export type CalendarServiceTab = 'vrchat' | 'discordEvent' | 'channelPost' | 'googleCalendar' | 'bluesky'
 
-/** The event form's tabs: the event's own, then one for each service. */
-export type CalendarTab = 'event' | CalendarServiceTab
+/**
+ * The event form's tabs: the event's own, then one for each service, then the Twitch schedule's, which
+ * has no words of its own to type (Twitch shows the title only) and so is not a service tab.
+ */
+export type CalendarTab = 'event' | CalendarServiceTab | 'twitchSchedule'
 
 /** The services' tabs in the order they show. */
 export const SERVICE_TABS: readonly CalendarServiceTab[] = ['vrchat', 'discordEvent', 'channelPost', 'googleCalendar', 'bluesky']
@@ -56,11 +62,12 @@ export const TAB_LABEL: Record<CalendarTab, string> = {
   channelPost: 'Discord post',
   googleCalendar: 'Google Calendar',
   bluesky: 'Bluesky',
+  twitchSchedule: 'Twitch schedule',
 }
 
-/** The tabs to show: Event, and a service's tab only while its chip is on. */
-export function tabsFor(on: (place: CalendarServiceTab) => boolean): CalendarTab[] {
-  return ['event', ...SERVICE_TABS.filter(on)]
+/** The tabs to show: Event, and a service's tab only while its chip is on; the Twitch schedule's comes last. */
+export function tabsFor(on: (place: CalendarServiceTab | 'twitchSchedule') => boolean): CalendarTab[] {
+  return ['event', ...SERVICE_TABS.filter(on), ...(on('twitchSchedule') ? (['twitchSchedule'] as const) : [])]
 }
 
 /** The switch on the event behind each chip. */
@@ -76,7 +83,7 @@ export const DESTINATION_SWITCH: Record<
 }
 
 /** A place that can say "Not set up": every chip but the feed. */
-export type CalendarSetUpPlace = CalendarSwitchable | 'googleCalendar'
+export type CalendarSetUpPlace = CalendarSwitchable | 'googleCalendar' | 'twitchSchedule'
 
 /** Where to set each place up: Modbot's VRChat login for VRChat, the Discord tab for Discord. */
 export const SET_UP_LINK: Record<CalendarSetUpPlace, string> = {
@@ -86,6 +93,7 @@ export const SET_UP_LINK: Record<CalendarSetUpPlace, string> = {
   channelPost: '/settings#discord',
   googleCalendar: '/settings#google',
   bluesky: '/settings#bluesky',
+  twitchSchedule: '/settings#twitch',
 }
 
 /**
@@ -104,6 +112,15 @@ export function wantsGoogle(e: {
   vrChatRoleIds?: readonly string[] | null
 }): boolean {
   return !!e.publishToGoogle && !membersOnly(e)
+}
+
+/** Whether an event is ticked for the Twitch schedule and may go there (members-only events never do). */
+export function wantsTwitch(e: {
+  publishToTwitch?: boolean | null
+  visibility: string
+  vrChatRoleIds?: readonly string[] | null
+}): boolean {
+  return !!e.publishToTwitch && !membersOnly(e)
 }
 
 /** How long before a date starts its Bluesky post goes: the server's four choices, and the one a new event starts on. */
@@ -164,6 +181,45 @@ export function googleChip(
   }
 }
 
+/** How the form's Twitch schedule chip stands: the same three answers as Google Calendar's. */
+export type TwitchChip = GoogleChip
+
+/**
+ * Whether the form's input is ticked for the Twitch schedule. A new event that nobody has clicked the chip on
+ * starts ticked while the Twitch schedule is ready and the event is not for members only (owner's answer,
+ * Twitch schedule plan Q3 A), like Google Calendar's. An event that has been saved keeps its own tick.
+ */
+export function twitchTicked(
+  input: { publishToTwitch?: boolean | null; visibility: string },
+  vrChatRoleIds: readonly string[] | null | undefined,
+  ready: CalendarReady | null | undefined,
+  isNew: boolean,
+): boolean {
+  if (input.publishToTwitch !== undefined && input.publishToTwitch !== null) return input.publishToTwitch
+  return isNew && ready?.twitch === true && !membersOnly({ visibility: input.visibility, vrChatRoleIds })
+}
+
+/**
+ * The form's Twitch schedule chip. "Not set up" while the channel is not set up or Keep Twitch schedule
+ * updated is off, ticked or not; otherwise "Members only" for an event only members see, which cannot be
+ * ticked. An older server that says nothing about Twitch marks nothing.
+ */
+export function twitchChip(
+  input: { publishToTwitch?: boolean | null; visibility: string },
+  vrChatRoleIds: readonly string[] | null | undefined,
+  ready: CalendarReady | null | undefined,
+  isNew: boolean,
+): TwitchChip {
+  const members = membersOnly({ visibility: input.visibility, vrChatRoleIds })
+  const setUp = !ready || ready.twitch !== false
+
+  return {
+    on: twitchTicked(input, vrChatRoleIds, ready, isNew) && !members,
+    disabled: members,
+    note: !setUp ? 'notSetUp' : members ? 'membersOnly' : null,
+  }
+}
+
 /** The places an event, or the form's input, is ticked for, in the chips' order. */
 export function wantedPlaces(
   e: Pick<CalendarEventInput, 'publishToVRChat' | 'publishToDiscord' | 'postToChannel' | 'autoOpen' | 'publishToBluesky'>,
@@ -188,6 +244,7 @@ export function isSetUp(place: CalendarSwitchable, ready: CalendarReady | null |
 export function notSetUp(
   e: Pick<CalendarEventInput, 'publishToVRChat' | 'publishToDiscord' | 'postToChannel' | 'autoOpen' | 'publishToBluesky'> & {
     publishToGoogle?: boolean | null
+    publishToTwitch?: boolean | null
     visibility?: string
     vrChatRoleIds?: readonly string[] | null
   },
@@ -200,6 +257,12 @@ export function notSetUp(
     wantsGoogle({ publishToGoogle: e.publishToGoogle, visibility: e.visibility ?? 'group', vrChatRoleIds: e.vrChatRoleIds })
   )
     missing.push('googleCalendar')
+  if (
+    ready &&
+    ready.twitch === false &&
+    wantsTwitch({ publishToTwitch: e.publishToTwitch, visibility: e.visibility ?? 'group', vrChatRoleIds: e.vrChatRoleIds })
+  )
+    missing.push('twitchSchedule')
   return missing
 }
 
@@ -212,7 +275,7 @@ export type PlaceLine = {
 }
 
 /** The order places are listed in under an event: the chips' order, then the cancel post. */
-const LINE_ORDER: readonly CalendarPlaceName[] = ['vrchat', 'discordEvent', 'channelPost', 'googleCalendar', 'cancelPost']
+const LINE_ORDER: readonly CalendarPlaceName[] = ['vrchat', 'discordEvent', 'channelPost', 'googleCalendar', 'twitchSchedule', 'cancelPost']
 
 /**
  * The places to list under an event (calendar design §17.3). Every place the server has a row for,
@@ -222,7 +285,7 @@ const LINE_ORDER: readonly CalendarPlaceName[] = ['vrchat', 'discordEvent', 'cha
  */
 export function placeLines(
   event: Pick<CalendarEvent, 'state' | 'places' | 'publishToVRChat' | 'publishToDiscord' | 'postToChannel' | 'channelId' | 'autoOpen'> &
-    Partial<Pick<CalendarEvent, 'publishToGoogle' | 'visibility' | 'vrChatRoleIds'>>,
+    Partial<Pick<CalendarEvent, 'publishToGoogle' | 'publishToTwitch' | 'visibility' | 'vrChatRoleIds'>>,
   ready: CalendarReady | null | undefined,
 ): PlaceLine[] {
   const live = event.state === 'scheduled' || event.state === 'open'
@@ -239,6 +302,12 @@ export function placeLines(
     wantsGoogle({ publishToGoogle: event.publishToGoogle, visibility: event.visibility ?? 'group', vrChatRoleIds: event.vrChatRoleIds })
   )
     wanted.add('googleCalendar')
+  if (
+    live &&
+    ready?.twitch &&
+    wantsTwitch({ publishToTwitch: event.publishToTwitch, visibility: event.visibility ?? 'group', vrChatRoleIds: event.vrChatRoleIds })
+  )
+    wanted.add('twitchSchedule')
 
   const lines: PlaceLine[] = []
 
@@ -255,7 +324,8 @@ export function placeLines(
 
 /** Whether anything under the event is still being sent, so the page should look again soon. */
 export function anySending(lines: readonly PlaceLine[]): boolean {
-  return lines.some((l) => l.state === 'waiting')
+  // A Twitch schedule row that waits, waits for Twitch (a cancelled date that is not the next one), not for Modbot: no hurry to look again.
+  return lines.some((l) => l.state === 'waiting' && !(l.place === 'twitchSchedule' && l.row))
 }
 
 /** The form's own missing piece: a channel post with no channel picked. */

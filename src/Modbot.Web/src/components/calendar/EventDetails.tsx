@@ -13,7 +13,7 @@ import {
   calendarApi,
   canOpenNow,
   PLACE_LABEL,
-  PLACE_STATE_LABEL,
+  placeStateLabel,
   repeatEveryText,
   STATE_LABEL,
   titleOf,
@@ -69,7 +69,7 @@ export function PlaceBadge({
   return (
     <Badge variant={state === 'failed' ? 'destructive' : state === 'published' ? 'secondary' : 'outline'}>
       {state === 'waiting' && <Loader2 aria-hidden className="size-3 shrink-0 animate-spin motion-reduce:animate-none" />}
-      {PLACE_LABEL[place] ?? place}: {PLACE_STATE_LABEL[state] ?? state}
+      {PLACE_LABEL[place] ?? place}: {placeStateLabel(place, state)}
     </Badge>
   )
 }
