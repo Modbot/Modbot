@@ -133,6 +133,11 @@ public sealed partial class RetentionPruner
                 // is already gone.
                 await Facts.FactLinker.PruneAsync(_db, partition.UpperBound, ct);
 
+                // The rows saying which feature and rule caused them, for the same reason.
+                await _db.FactCauses
+                    .Where(c => c.OccurredAt < partition.UpperBound)
+                    .ExecuteDeleteAsync(ct);
+
                 // And the rows saying which other clients reported those facts, for the same
                 // reason: they name fact ids nobody can look up any more.
                 await _db.EventReports

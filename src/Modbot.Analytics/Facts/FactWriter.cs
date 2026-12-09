@@ -400,10 +400,46 @@ public sealed class FactWriter : IFactWriter
                 entry.State = EntityState.Detached;
         }
 
+        // Which automatic feature and rule caused it, for a writer that says so. Same trade as the
+        // link: the fact is already written, so a failure here loses only the cause rows.
+        if (fact.CausedBy is { Count: > 0 })
+        {
+            try
+            {
+                await WriteCausesAsync(entity, fact.CausedBy, ct);
+            }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                foreach (var entry in _db.ChangeTracker.Entries<FactCause>().ToList())
+                    entry.State = EntityState.Detached;
+            }
+        }
+
         _db.Entry(entity).State = EntityState.Detached;
         _signal?.Pulse();
 
         return entity.Id;
+    }
+
+    /// <summary>One row per distinct feature and rule; asking for the same one twice writes it once.</summary>
+    private async Task WriteCausesAsync(ModbotEvent entity, IReadOnlyList<CauseRef> causes, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+
+        foreach (var cause in causes.DistinctBy(c => (c.Feature, c.RuleId)))
+        {
+            _db.FactCauses.Add(new FactCause
+            {
+                FactId = entity.Id,
+                OccurredAt = entity.OccurredAt,
+                Feature = cause.Feature,
+                RuleId = cause.RuleId ?? string.Empty,
+                RuleName = cause.RuleName ?? string.Empty,
+                FoundAt = now,
+            });
+        }
+
+        await _db.SaveChangesAsync(ct);
     }
 
     /// <summary>

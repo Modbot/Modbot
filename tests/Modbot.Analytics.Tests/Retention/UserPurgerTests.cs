@@ -48,6 +48,34 @@ public class UserPurgerTests : AnalyticsTestBase
     }
 
     /// <summary>
+    /// The rows saying which feature and rule caused a fact name its id, so they go with the
+    /// person's facts, across months, and leave everybody else's.
+    /// </summary>
+    [Fact]
+    public async Task TheCauseRowsOfTheirFacts_GoToo()
+    {
+        var cause = new[] { new CauseRef(CauseFeatures.RoleSync, "pair-a", "Moderator and Moderator") };
+
+        await WriteAsync(
+            Fact(FactType.MemberBanned, Start.AddMonths(-2), subjectId: Subject) with { CausedBy = cause },
+            Fact(FactType.MemberBanned, Start, subjectId: Subject) with { CausedBy = cause },
+            Fact(FactType.MemberBanned, Start, subjectId: Bystander) with { CausedBy = cause });
+
+        await using (var before = Database.NewContext())
+            Assert.Equal(3, await before.FactCauses.AsNoTracking().CountAsync(Ct));
+
+        await using var context = Database.NewContext();
+        await NewPurger(context).PurgeAsync(FactPlatform.VRChat, Subject, ct: Ct);
+
+        await using var read = Database.NewContext();
+        var left = await read.FactCauses.AsNoTracking().ToListAsync(Ct);
+        var only = Assert.Single(left);
+
+        var bystanderFact = await read.Events.AsNoTracking().SingleAsync(e => e.SubjectId == Bystander, Ct);
+        Assert.Equal(bystanderFact.Id, only.FactId);
+    }
+
+    /// <summary>
     /// Imported facts are ordinary facts about the person and go with the rest, and so do the
     /// rows that say "this record was imported" (import design §7) -- otherwise a later upload of
     /// the same file would silently skip exactly the records that were erased.

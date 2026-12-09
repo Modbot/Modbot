@@ -59,6 +59,7 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
     /// <see cref="Events"/> and rebuildable from them.
     /// </summary>
     public DbSet<LinkedFact> LinkedFacts => Set<LinkedFact>();
+    public DbSet<FactCause> FactCauses => Set<FactCause>();
 
     /// <summary>
     /// The other clients that reported a fact already recorded. Nothing counts from here; it only
@@ -1527,6 +1528,31 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
 
             entity.HasIndex(e => e.OccurredAt)
                 .HasDatabaseName("ix_modbot_linked_fact_occurred");
+        });
+
+        builder.Entity<FactCause>(entity =>
+        {
+            entity.ToTable("modbot_fact_cause");
+
+            // One row per fact, feature and rule: an action two rules asked for has two rows.
+            entity.HasKey(e => new { e.FactId, e.OccurredAt, e.Feature, e.RuleId })
+                .HasName("pk_modbot_fact_cause");
+
+            // The fact's own id, never one this table hands out.
+            entity.Property(e => e.FactId).ValueGeneratedNever();
+
+            // Which entries one rule caused, newest first.
+            entity.HasIndex(e => new { e.Feature, e.RuleId, e.OccurredAt })
+                .HasDatabaseName("ix_modbot_fact_cause_rule")
+                .IsDescending(false, false, true);
+
+            // Which causes one fact has, naming the partition.
+            entity.HasIndex(e => new { e.FactId, e.OccurredAt })
+                .HasDatabaseName("ix_modbot_fact_cause_fact");
+
+            // Deliberately no foreign key to modbot_event, for the reason LinkedFact gives: the
+            // fact log is partitioned and retention drops whole partitions, which a constraint
+            // would turn into a per-row cascade. Pruned with the facts, by occurred_at.
         });
 
         builder.Entity<EventReport>(entity =>

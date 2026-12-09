@@ -315,6 +315,33 @@ public class RetentionPrunerTests : AnalyticsTestBase
         Assert.Equal([Start.AddDays(-89), Start.AddDays(-1)], await ReadingTimesAsync());
     }
 
+    /// <summary>
+    /// The rows saying which feature and rule caused a fact name fact ids nobody can look up once
+    /// the partition is gone, so they go with it -- and only with it.
+    /// </summary>
+    [Fact]
+    public async Task DroppingAPartitionRemovesItsCauseRows_AndOnlyThose()
+    {
+        await SetRetentionAsync(moderationDays: 120, presenceDays: 90);
+
+        var recent = Start.AddDays(-30);
+        var cause = new[] { new CauseRef(CauseFeatures.AutomaticRoles, "rule-a", "Moderators") };
+
+        await WriteAsync(
+            Fact(FactType.MemberBanned, Old) with { CausedBy = cause },
+            Fact(FactType.MemberBanned, Old.AddHours(1)) with { CausedBy = cause },
+            Fact(FactType.MemberBanned, recent) with { CausedBy = cause });
+
+        await using var context = Database.NewContext();
+        var result = await NewPruner(context).PruneAsync(Ct);
+
+        Assert.Contains(OldPartition, result.Dropped);
+
+        await using var read = Database.NewContext();
+        var left = await read.FactCauses.AsNoTracking().ToListAsync(Ct);
+        Assert.Equal(recent, Assert.Single(left).OccurredAt);
+    }
+
     [Fact]
     public async Task MemberCountReadingsAreKeptForeverWithoutAPresenceWindow()
     {

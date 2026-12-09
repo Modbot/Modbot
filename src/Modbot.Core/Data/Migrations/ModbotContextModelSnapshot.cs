@@ -4945,6 +4945,46 @@ namespace Modbot.Core.Data.Migrations
                     b.ToTable("modbot_evidence_blob", (string)null);
                 });
 
+            modelBuilder.Entity("Modbot.Core.Data.Entities.FactCause", b =>
+                {
+                    b.Property<long>("FactId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("fact_id");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("Feature")
+                        .HasColumnType("text")
+                        .HasColumnName("feature");
+
+                    b.Property<string>("RuleId")
+                        .HasColumnType("text")
+                        .HasColumnName("rule_id");
+
+                    b.Property<DateTimeOffset>("FoundAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("found_at");
+
+                    b.Property<string>("RuleName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("rule_name");
+
+                    b.HasKey("FactId", "OccurredAt", "Feature", "RuleId")
+                        .HasName("pk_modbot_fact_cause");
+
+                    b.HasIndex("FactId", "OccurredAt")
+                        .HasDatabaseName("ix_modbot_fact_cause_fact");
+
+                    b.HasIndex("Feature", "RuleId", "OccurredAt")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("ix_modbot_fact_cause_rule");
+
+                    b.ToTable("modbot_fact_cause", (string)null);
+                });
+
             modelBuilder.Entity("Modbot.Core.Data.Entities.FeedbackItem", b =>
                 {
                     b.Property<Guid>("Id")
