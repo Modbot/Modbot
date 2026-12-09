@@ -203,6 +203,10 @@ public sealed class ApiTestHost : IAsyncDisposable
         builder.Services.AddScoped<Modbot.Analytics.Giveaways.GiveawayDrawer>();
         builder.Services.AddScoped<Modbot.Analytics.Lists.ListRolePlanner>();
 
+        // Linking an account offers a group invite; the endpoint needs the offer and the invite sender.
+        builder.Services.AddScoped<Modbot.VRChat.Invites.GroupInvites>();
+        builder.Services.AddScoped<Modbot.VRChat.Invites.GroupAutoInvites>();
+
         // The one writer of vrchat_user rows, without the hosted sync that would drain its queue:
         // linking a VRChat account records the fetched profile as a sighting, and the test host
         // has to be able to resolve the recorder for that endpoint to map.
