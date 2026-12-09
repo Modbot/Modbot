@@ -116,6 +116,12 @@ public sealed class CompanionEngine
     public InstanceLocation? CurrentInstance => _observer.CurrentInstance;
 
     /// <summary>
+    /// Whether VRChat has written to its log lately. VRChat never logs a clean exit, so this going
+    /// from true to false is as close as the companion gets to seeing it close.
+    /// </summary>
+    public bool LogIsLive => _observer.LogIsLive;
+
+    /// <summary>
     /// The readable name of the world the moderator is in, or null while it is not known. Nothing
     /// is transmitted to obtain it and nothing is decided by it — it names a saved clip so the
     /// right one can be found afterwards. See <see cref="PresenceObserver.CurrentWorldName"/>.
