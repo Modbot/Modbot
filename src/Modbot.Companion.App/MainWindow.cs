@@ -142,6 +142,9 @@ public sealed partial class MainWindow : Window
     // The General card's Debug page switch.
     private readonly CheckBox _debugPageBox;
 
+    // The General card's Send health to the server switch.
+    private readonly CheckBox _sendHealthBox;
+
     private readonly CheckBox _overlayOnBox;
 
     /// <summary>How fast the thumbstick pushes and pulls a carried panel, 1 to 10. Kept, like the sliders under it.</summary>
@@ -220,6 +223,13 @@ public sealed partial class MainWindow : Window
         {
             if (!Quiet)
                 _actions.SetDebugPage(_debugPageBox.IsChecked == true);
+        };
+
+        _sendHealthBox = new CheckBox { Content = Ui.Text("Send health to the server", Ui.T.Density.TextSmall, Ui.T.TextBrush) };
+        _sendHealthBox.IsCheckedChanged += (_, _) =>
+        {
+            if (!Quiet)
+                _actions.SetSendHealth(_sendHealthBox.IsChecked == true);
         };
 
         _overlayOnBox = Ui.CardSwitch(new CheckBox(), "Headset overlay");
@@ -1433,10 +1443,11 @@ public sealed partial class MainWindow : Window
         DetachFromParent(_startupBox);
         DetachFromParent(_closeToTrayBox);
         DetachFromParent(_debugPageBox);
+        DetachFromParent(_sendHealthBox);
 
         _body.Children.Add(SectionHeading("General"));
         _body.Children.Add(Ui.Card(
-            new StackPanel { Spacing = 6, Children = { _startupBox, _closeToTrayBox, _debugPageBox } },
+            new StackPanel { Spacing = 6, Children = { _startupBox, _closeToTrayBox, _sendHealthBox, _debugPageBox } },
             "General",
             showTitle: false));
 
@@ -1466,6 +1477,7 @@ public sealed partial class MainWindow : Window
         _startupBox.IsEnabled = startup is { TurnedOffInWindows: false };
 
         _closeToTrayBox.IsChecked = _snapshot.CloseToTray;
+        _sendHealthBox.IsChecked = _snapshot.SendHealth;
 
         // On and greyed while MODBOT_DEBUG_MODE keeps the page there.
         _debugPageBox.IsChecked = _snapshot.DebugPage;
@@ -1965,6 +1977,9 @@ public sealed record MainWindowActions(
 
     /// <summary>The General card's Debug page switch.</summary>
     public Action<bool> SetDebugPage { get; init; } = _ => { };
+
+    /// <summary>The General card's Send health to the server switch.</summary>
+    public Action<bool> SetSendHealth { get; init; } = _ => { };
 
     /// <summary>Quits: stops everything, then exits. The same as the tray menu's Quit.</summary>
     public Action Quit { get; init; } = () => { };

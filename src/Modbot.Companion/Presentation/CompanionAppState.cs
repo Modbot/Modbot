@@ -264,6 +264,9 @@ public sealed record CompanionAppSnapshot(
     /// </summary>
     public bool DebugPage { get; init; }
 
+    /// <summary>Whether health goes to the paired servers, for the General card's Send health to the server switch.</summary>
+    public bool SendHealth { get; init; } = true;
+
     /// <summary>Whether the lock and the hand show on the panels, for the Shared card's Edit mode switch.</summary>
     public bool OverlayEditMode { get; init; }
 
@@ -634,6 +637,7 @@ public sealed class CompanionAppState
             SafeStart = SafeStart,
             CloseToTray = Settings.CloseToTray,
             DebugPage = DebugPageOn,
+            SendHealth = Settings.SendHealth,
             OverlayEditMode = Settings.OverlayEditMode,
             OverlayPushSpeed = Settings.OverlayPushSpeed,
             OverlayGripSensitivity = Settings.OverlayGripSensitivity,

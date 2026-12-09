@@ -2188,6 +2188,24 @@ internal sealed partial class CompanionHost : IOverlayListener
         Render();
     }
 
+    /// <summary>
+    /// The General card's Send health to the server switch. It applies at once to every paired
+    /// server; the health sender sees the change on its next turn and sends the one last "turned
+    /// off" note.
+    /// </summary>
+    private void SetSendHealth(bool on)
+    {
+        if (_state is null || _state.Settings.SendHealth == on)
+            return;
+
+        _state.Settings = _state.Settings with { SendHealth = on };
+
+        if (!CompanionSettings.SaveSwitch(_settingsPath, CompanionSettings.SendHealthField, on))
+            Log.Warning("Could not save the send-health switch to {Path}", _settingsPath);
+
+        Render();
+    }
+
     private void SetStartWithWindows(bool on)
     {
         if (_state is null || _state.Settings.StartWithWindows == on && _state.Startup.On == on)
@@ -4910,6 +4928,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 ClosedToTray = ClosedToTray,
                 SetCloseToTray = SetCloseToTray,
                 SetDebugPage = SetDebugPage,
+                SetSendHealth = SetSendHealth,
                 Quit = QuitNow,
                 RestartAsync = RestartAsync,
                 CheckForUpdatesAsync = () => _updates?.CheckNowAsync() ?? Task.FromResult(UpdateCheckOutcome.CannotCheck),
