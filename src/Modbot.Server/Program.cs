@@ -430,6 +430,10 @@ try
     // and Sending is on.
     builder.Services.AddGoogleCalendarSending();
 
+    // Puts the calendar's events on the Twitch schedule. Reads the settings row every twenty seconds
+    // and does nothing more until Twitch is set up and Keep Twitch schedule updated is on.
+    builder.Services.AddTwitchScheduleSending();
+
     // Sends Marketing posts to Bluesky (posts design §4.2c). Reads the settings row and the waiting
     // posts every thirty seconds, and asks Bluesky nothing until an account passed Check and Posting
     // is on.

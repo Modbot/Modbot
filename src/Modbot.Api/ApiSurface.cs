@@ -133,6 +133,16 @@ public static class ApiSurface
             sp.GetRequiredService<Core.Google.GoogleCalendarClient>(),
             sp.GetRequiredService<Modbot.VRChat.Calendar.CalendarFacts>()));
 
+        // The pass that puts events on the Twitch schedule. Its timer is the host's, with
+        // AddTwitchScheduleSending, so a test host runs the pass itself.
+        services.TryAddScoped(sp => new Features.Calendar.CalendarTwitchPublisher(
+            sp.GetRequiredService<Core.Data.ModbotContext>(),
+            sp.GetRequiredService<Core.Time.IModbotClock>(),
+            sp.GetRequiredService<Core.Security.ISecretProtector>(),
+            sp.GetRequiredService<Core.Twitch.TwitchClient>(),
+            sp.GetRequiredService<Core.Twitch.TwitchUserSignIn>(),
+            sp.GetRequiredService<Modbot.VRChat.Calendar.CalendarFacts>()));
+
         // Bluesky (posts design §4.2c): the client, the account lookup and the one session owner, on
         // the guarded HTTP client, because the account's owner chooses the addresses it calls. The
         // sending pass is scoped; its timer is the host's, with AddBlueskyPosting, so a test host runs
@@ -335,6 +345,17 @@ public static class ApiSurface
     public static IServiceCollection AddGoogleCalendarSending(this IServiceCollection services)
     {
         services.AddHostedService(sp => new Features.Calendar.CalendarGoogleService(
+            sp.GetRequiredService<IServiceScopeFactory>()));
+        return services;
+    }
+
+    /// <summary>
+    /// Puts the calendar's events on the Twitch schedule every twenty seconds. Needs the VRChat
+    /// calendar's facts writer, which the VRChat services register.
+    /// </summary>
+    public static IServiceCollection AddTwitchScheduleSending(this IServiceCollection services)
+    {
+        services.AddHostedService(sp => new Features.Calendar.CalendarTwitchService(
             sp.GetRequiredService<IServiceScopeFactory>()));
         return services;
     }
