@@ -5208,6 +5208,37 @@ namespace Modbot.Core.Data.Migrations
                     b.ToTable("modbot_evidence_blob", (string)null);
                 });
 
+            modelBuilder.Entity("Modbot.Core.Data.Entities.EvidenceClipText", b =>
+                {
+                    b.Property<string>("Hash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("hash");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<Guid>("SavedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("saved_by_user_id");
+
+                    b.Property<DateTimeOffset>("StoredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stored_at");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(60000)
+                        .HasColumnType("character varying(60000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Hash")
+                        .HasName("pk_modbot_evidence_clip_text");
+
+                    b.ToTable("modbot_evidence_clip_text", (string)null);
+                });
+
             modelBuilder.Entity("Modbot.Core.Data.Entities.FeedbackItem", b =>
                 {
                     b.Property<Guid>("Id")
