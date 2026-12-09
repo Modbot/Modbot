@@ -1,16 +1,19 @@
 ---
 title: Twitch
-description: Letting Modbot see when your group's Twitch channel is live, show it to your team, link each stream to the event it was for, and post "We're live on Twitch".
+description: Letting Modbot see when your group's Twitch channel is live, show it to your team, link each stream to the event it was for, post "We're live on Twitch", and put your calendar events on the channel's Schedule.
 ---
 
 Modbot can watch your group's Twitch channel. Once a minute it asks Twitch whether the channel is
 live. While it is, the **Live** and **Now** pages show a **Live on Twitch** card, each stream is
 linked to the [calendar event](/moderation/calendar) that was on at the time, and Modbot can post
-**We're live on Twitch** to Discord, your VRChat group and Bluesky.
+**We're live on Twitch** to Discord, your VRChat group and Bluesky. Modbot can also put your calendar
+events on the channel's **Schedule** tab on Twitch.
 
-It is free and **nobody signs in to Twitch**: you make a small Twitch app of your own and give its
-client id and secret to Modbot. Modbot uses them only to read the channel's public live status.
-Your Modbot does not need a public address for this.
+It is free. You make a small Twitch app of your own and give its client id and secret to Modbot.
+Seeing when the channel is live, and the live post, need nobody to sign in to Twitch and no public
+address. **Putting events on the Schedule is the one thing that needs a sign-in**: the channel's own
+account signs in to Twitch once, from **Settings**, and that needs a public address. See
+[Sign in to Twitch](#sign-in-to-twitch).
 
 Everything here is in **Settings**, **Twitch**, and needs
 [**Change settings**](/accounts/roles-and-permissions#change-settings).
@@ -26,9 +29,13 @@ be the channel's account.
    Application**.
 3. Give it a **Name**. It must be different from every other Twitch app's, so use something of your
    group's, such as `OurGroup Modbot`.
-4. For **OAuth Redirect URLs** enter `http://localhost`. Twitch asks for one, but Modbot never signs
-   anyone in, so it is never used.
-5. Pick a **Category**, tick the box that says you are not a robot, and click **Create**.
+4. For **OAuth Redirect URLs** enter the **Redirect address** that Modbot shows in **Settings**,
+   **Twitch**: your Modbot's public address followed by `/api/twitch/callback`. Without a public
+   address Modbot has nothing to show yet; Twitch still wants one address to create the app, so enter
+   `http://localhost` and change it once you have a public address (see
+   [Sign in to Twitch](#sign-in-to-twitch)). Only the Schedule uses it.
+5. Set **Client Type** to **Confidential**, pick a **Category**, tick the box that says you are not a
+   robot, and click **Create**.
 6. Click **Manage** on your new app. Copy the **Client ID**.
 7. Click **New Secret** and copy it. Twitch shows the secret once. Treat it like a password.
 
@@ -46,11 +53,14 @@ In Modbot, go to **Settings**, **Twitch**:
 ### What Check shows
 
 Check asks Twitch for an app token with the client id and secret, finds the channel by its name, and
-asks whether the token may read the channel's stream. **It never changes anything on Twitch.**
+asks whether the token may read the channel's stream. When somebody has signed in to Twitch, it also
+reads the channel's Schedule once to prove the sign-in still works. **It never changes anything on
+Twitch.**
 
 | Line | What it means |
 |---|---|
 | **Channel** | The channel's name as Twitch shows it. |
+| **Signed in as** | The Twitch account that signed in for the Schedule. Only shown once somebody has. |
 
 When something is wrong, Check says what:
 
@@ -58,7 +68,7 @@ When something is wrong, Check says what:
 |---|---|
 | Twitch did not accept the client id and secret. | Copy them again from the developer console. If you made a new secret, the old one stops working. |
 | Twitch has no channel with that name. | Check the spelling of the channel. |
-| Twitch did not accept the sign-in. | Press **Check** again. |
+| Twitch did not accept the sign-in. | Press **Check** again. If it keeps saying so, press **Sign in to Twitch** again. |
 | Twitch did not answer. | Twitch, or the connection to it, failed. Try again later. |
 | Twitch is limiting Modbot. Try again after … | Twitch asked Modbot to slow down. Nothing is sent to Twitch until then, **Check** included. |
 
@@ -142,12 +152,75 @@ posting** is on, and **a "live" post more than 15 minutes late is not sent**: it
 with **Not sent on time.**, because a live post an hour late is wrong. It is not edited or removed
 when the stream ends: it stays as the record.
 
+## Sign in to Twitch
+
+Twitch only lets a person change a channel's Schedule, never an app on its own. So putting events on
+the Schedule needs the **channel's own Twitch account** to sign in to Modbot's app once. A moderator's
+account does not work: Modbot refuses any account that is not the channel set up above.
+
+It needs a **Public address** under **Settings**, **Server**, because Twitch sends the browser back to
+Modbot there. Without one, the button says **Needs a public address**. Modbot asks for one permission
+only, to manage the channel's Schedule. It cannot see the account's chat, followers, email or anything
+else.
+
+1. In the [Twitch developer console](https://dev.twitch.tv/console), click **Manage** on your app and
+   make sure **OAuth Redirect URLs** has the **Redirect address** shown in Modbot under **Settings**,
+   **Twitch**. The old `http://localhost` can stay, but Twitch will not use it for a sign-in. Make
+   sure **Client Type** is **Confidential**: a public app's sign-in ends after 30 days.
+2. In Modbot, press **Check**. It must pass first, and **Save** must have nothing left to save.
+3. Press **Sign in to Twitch**. Twitch's own page opens, signed in as whoever is signed in to Twitch in
+   this browser. Sign in as the channel's account and allow it.
+4. You come back to Modbot, and **Signed in as** shows the account.
+
+**A channel you linked before this existed** does only steps 1 to 4, once. You do not enter the client id
+and secret again.
+
+When the account is not the channel, you said no on Twitch's page, or the page waited over ten
+minutes, Modbot says so and nothing is saved. **Changing the client id, the secret or the channel** also
+ends the sign-in, because it was for the old ones.
+
+Modbot renews the sign-in by itself and keeps it encrypted. If Twitch refuses the renewal (the account's
+password changed, or the app was disconnected on Twitch), **Settings** says **Sign in to Twitch
+again.**, events say **Not set up** and nothing is sent until you press **Sign in to Twitch** again.
+
+**Sign out** asks first, then forgets only the sign-in. The client id, secret and channel stay, and the
+live checks go on. While nobody is signed in, events say **Not set up** for Twitch and nothing is sent.
+Entries already on the Schedule stay until you delete them.
+
+## Keep Twitch schedule updated
+
+Once Check has passed and somebody has signed in, **Keep Twitch schedule updated** appears. Turn it on
+and Modbot puts every [calendar event](/moderation/calendar) that is ticked for **Twitch schedule** on the
+channel's Schedule, and keeps it in line. What goes, what does not, and how a repeating event is
+handled is all on the [Twitch schedule](/moderation/twitch-schedule) page.
+
+**Category.** Type a game or category name and pick it from the list Twitch gives. Every entry Modbot
+makes carries it. Leave it empty to send entries with no category. Changing it changes the entries
+already there.
+
+**Delete Modbot's entries from Twitch** asks first, turns **Keep Twitch schedule updated** off, and
+deletes every entry Modbot made, a few at a time. Entries you made on Twitch yourself are never
+touched. The events stay ticked in Modbot, so turning **Keep Twitch schedule updated** on again puts
+them back.
+
+What Twitch allows decides what can work:
+
+| Channel | Weekly entries | Single entries |
+|---|---|---|
+| Not an Affiliate or Partner | Yes | **No**: Twitch refuses them. The event says **Twitch only takes single entries from Affiliates and Partners.** |
+| Affiliate or Partner | Yes | Yes, **but not tried yet**. They were built from Twitch's own documents and nobody has tried one on a real channel. |
+
+Check reads which of these the channel is from Twitch, and the event says so rather than sending
+something Twitch will refuse.
+
 ## Forget
 
-**Forget** asks first, then removes the client id, the secret, the channel and what Check found, and
-turns **Live** off. The live post's words, times and ticked sites stay. Streams Modbot already
-recorded stay too. To stop the app working at Twitch's end as well, delete it in the developer
-console or make a new secret.
+**Forget** asks first, then removes the client id, the secret, the channel, what Check found and the
+Twitch sign-in, and turns **Live** and **Keep Twitch schedule updated** off. The live post's words,
+times and ticked sites stay. Streams Modbot already recorded stay too. **Entries already on the
+Schedule stay there**: use **Delete Modbot's entries from Twitch** first if you want them gone. To
+stop the app working at Twitch's end as well, delete it in the developer console or make a new
+secret.
 
 ## What leaves your server
 
@@ -156,9 +229,16 @@ console or make a new secret.
 | The client id and secret | `id.twitch.tv`, to get an app token | **Check**, and about once every two months |
 | The app token, the client id and the channel's name or id | `api.twitch.tv` | **Check**, and once a minute while **Live** is on |
 | A post's title and text, with the stream's title, category and the channel's link filled in | The sites you ticked, and from there to their readers | Only when the live post is made |
+| The client id and secret, and the code Twitch gave when somebody signed in | `id.twitch.tv`, to finish **Sign in to Twitch** | Once, when somebody signs in |
+| The saved sign-in's renewal key, with the client id and secret | `id.twitch.tv`, to renew the sign-in | When the sign-in has under five minutes left, and only while it is used |
+| Each entry's title, start, length, time zone and the category you chose, with the sign-in and the channel's id | `api.twitch.tv`, to add, change, cancel and delete Schedule entries, and to read the Schedule back | While **Keep Twitch schedule updated** is on, and only when a ticked event changes |
+| The words you type in **Category** | `api.twitch.tv`, to search for the category | When you search |
+| The sign-in, and the channel's id | `api.twitch.tv`, to read the Schedule | **Check**, when somebody has signed in |
 
-Twitch sees that your server asks about the channel, which is public. **Nothing about your members**
-goes to Twitch or into the post. Nothing is sent to Modbot Cloud. See
+Twitch sees that your server asks about the channel, which is public. **Everything on the Schedule is
+public**: anybody can read an entry's title, start, length, time zone and category on the channel's
+Schedule tab. **Nothing about your members** goes to Twitch or into the post or an entry. Nothing is
+sent to Modbot Cloud. See
 [Privacy](/privacy#what-leaves-your-server) and [Security](/security#secrets-stored-in-the-database).
 
 When Twitch rate limits Modbot, Modbot stops every request to Twitch until the time Twitch says, and
@@ -166,5 +246,5 @@ never sends the request again before then.
 
 ## Not built yet
 
-Putting your events on the channel's Twitch schedule, and hearing about a stream the moment it
-starts rather than within a minute, are not built. See [Not built yet](/not-built-yet#twitch).
+Hearing about a stream the moment it starts rather than within a minute is not built. See
+[Not built yet](/not-built-yet#twitch).

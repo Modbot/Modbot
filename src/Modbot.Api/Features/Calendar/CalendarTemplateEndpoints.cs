@@ -389,7 +389,8 @@ public static class CalendarTemplateEndpoints
                 ? new CalendarBlueskyGifChoice(blueskyGif.Url, blueskyGif.Alt)
                 : null,
             GoogleColour: target.GoogleColour,
-            GoogleShowAs: target.GoogleShowAs));
+            GoogleShowAs: target.GoogleShowAs,
+            PublishToTwitch: fields.PublishToTwitch));
     }
 
     /// <summary>
@@ -459,6 +460,7 @@ public static class CalendarTemplateEndpoints
             BlueskyVideo: f.BlueskyVideo,
             BlueskyGif: f.BlueskyGif,
             GoogleColour: f.GoogleColour,
-            GoogleShowAs: f.GoogleShowAs);
+            GoogleShowAs: f.GoogleShowAs,
+            PublishToTwitch: f.PublishToTwitch);
     }
 }

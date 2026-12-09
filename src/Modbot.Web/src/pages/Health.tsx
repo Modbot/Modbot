@@ -714,11 +714,12 @@ const CALENDAR_PLACE: Record<string, string> = {
   cancelPost: 'Cancelled post',
   googleCalendar: 'Google Calendar',
   bluesky: 'Bluesky',
+  twitchSchedule: 'Twitch schedule',
   instance: 'Instance',
 }
 
 const isSwitchable = (place: string): place is CalendarSetUpPlace =>
-  place === 'vrchat' || place === 'instance' || place === 'discordEvent' || place === 'channelPost' || place === 'googleCalendar' || place === 'bluesky'
+  place === 'vrchat' || place === 'instance' || place === 'discordEvent' || place === 'channelPost' || place === 'googleCalendar' || place === 'bluesky' || place === 'twitchSchedule'
 
 /**
  * Moderation rules that stopped themselves (AI moderation design §13.2).

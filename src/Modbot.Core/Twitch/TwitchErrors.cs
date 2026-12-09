@@ -22,8 +22,49 @@ public enum TwitchProblem
     /// <summary>No answer, or a 5xx: the outcome of the call is not known.</summary>
     Unavailable,
 
+    /// <summary>
+    /// The channel owner's sign-in is gone or unusable: nobody is signed in, the refresh token was
+    /// refused (a password change or a disconnect), or the token lacks the schedule scope. Only a new
+    /// Sign in to Twitch mends it.
+    /// </summary>
+    SignInAgain,
+
     /// <summary>Anything else Twitch refused (a login with characters Twitch will not take, say), held with Twitch's own words.</summary>
     Other,
+
+    /// <summary>A single (non-repeating) schedule entry was refused: only Affiliates and Partners may add them (403).</summary>
+    AffiliatesOnly,
+
+    /// <summary>Twitch refused the entry's title, most likely at AutoMod (400).</summary>
+    TitleRefused,
+
+    /// <summary>The entry overlaps another on the schedule (400).</summary>
+    Overlap,
+
+    /// <summary>The schedule holds the most entries Twitch allows, 365 (400).</summary>
+    ScheduleFull,
+
+    /// <summary>Twitch cannot change one date of a weekly entry, only the whole series (400).</summary>
+    WeeklyDate,
+
+    /// <summary>Twitch has no entry by that id (404): it was removed on Twitch.</summary>
+    NotFound,
+}
+
+/// <summary>Which schedule call failed; Twitch's refusals mean different things for each.</summary>
+public enum TwitchScheduleCall
+{
+    /// <summary>Get Schedule or Search Categories.</summary>
+    Read,
+
+    /// <summary>Create Schedule Segment.</summary>
+    Create,
+
+    /// <summary>Update Schedule Segment, a cancel included.</summary>
+    Change,
+
+    /// <summary>Delete Schedule Segment.</summary>
+    Remove,
 }
 
 /// <summary>One refusal from Twitch.</summary>
@@ -76,6 +117,13 @@ public static class TwitchErrors
     public const string Limiting = "Twitch is limiting Modbot.";
     public const string DidNotAnswer = "Twitch did not answer.";
     public const string ChannelNotFound = "Twitch has no channel with that name.";
+    public const string SignInAgain = "Sign in to Twitch again.";
+    public const string AffiliatesOnly = "Twitch only takes single entries from Affiliates and Partners.";
+    public const string TitleRefused = "Twitch refused the title.";
+    public const string Overlaps = "This overlaps another entry on your schedule.";
+    public const string ScheduleFull = "Your schedule is full (365 entries).";
+    public const string WeeklyDate = "Twitch can't change one date of a weekly entry.";
+    public const string NotOnTwitch = "That entry is no longer on Twitch.";
 
     /// <summary>Classifies a Helix API answer that was not a success.</summary>
     public static TwitchFailure FromApi(HttpStatusCode status, string? body, HttpResponseHeaders? headers = null)
@@ -115,6 +163,80 @@ public static class TwitchErrors
         return new TwitchFailure(TwitchProblem.Other, code, message, reset);
     }
 
+    /// <summary>
+    /// Classifies a refresh that was not a success. Twitch answers 401, or 400 "Invalid refresh token",
+    /// when the owner changed their password or disconnected the app: that is
+    /// <see cref="TwitchProblem.SignInAgain"/>, not a wrong client secret.
+    /// </summary>
+    public static TwitchFailure FromRefresh(HttpStatusCode status, string? body, HttpResponseHeaders? headers = null)
+    {
+        var code = (int)status;
+        var message = ReadMessage(body);
+
+        if (code == 401
+            || (code == 400 && message?.Contains("refresh token", StringComparison.OrdinalIgnoreCase) == true))
+        {
+            return new TwitchFailure(TwitchProblem.SignInAgain, code, message);
+        }
+
+        return FromToken(status, body, headers);
+    }
+
+    /// <summary>
+    /// Classifies a schedule call that was not a success. A 401 on the owner's token is
+    /// <see cref="TwitchProblem.SignInAgain"/> (the token is renewed before it ends, so a 401 means the owner
+    /// disconnected the app or changed the password); on an app token it is
+    /// <see cref="TwitchProblem.Unauthorized"/>. A 429 and a 5xx sort as in <see cref="FromApi"/>.
+    /// </summary>
+    /// <remarks>
+    /// The 400 sorting reads Twitch's <c>message</c> for a word (overlap, AutoMod or title, full or 365,
+    /// recurring). Those words come from the schedule reference's list of refusals, not from a real channel's
+    /// answers: NOT CONFIRMED on a real channel (plan §3). A 400 with none of them stays
+    /// <see cref="TwitchProblem.Other"/> with Twitch's own words.
+    /// </remarks>
+    public static TwitchFailure FromSchedule(
+        HttpStatusCode status, string? body, HttpResponseHeaders? headers, TwitchScheduleCall call, bool ownerToken)
+    {
+        var code = (int)status;
+        var message = ReadMessage(body);
+        var reset = ResetOf(headers);
+
+        var problem = code switch
+        {
+            401 => ownerToken ? TwitchProblem.SignInAgain : TwitchProblem.Unauthorized,
+            429 => TwitchProblem.Limited,
+            >= 500 => TwitchProblem.Unavailable,
+            403 when call == TwitchScheduleCall.Create => TwitchProblem.AffiliatesOnly,
+            404 when call is TwitchScheduleCall.Change or TwitchScheduleCall.Remove => TwitchProblem.NotFound,
+            400 => SortBadRequest(message, call),
+            _ => TwitchProblem.Other,
+        };
+
+        return new TwitchFailure(problem, code, message, reset);
+    }
+
+    private static TwitchProblem SortBadRequest(string? message, TwitchScheduleCall call)
+    {
+        if (string.IsNullOrEmpty(message))
+            return TwitchProblem.Other;
+
+        bool Has(string word) => message.Contains(word, StringComparison.OrdinalIgnoreCase);
+
+        if (call == TwitchScheduleCall.Change && Has("recurring"))
+            return TwitchProblem.WeeklyDate;
+
+        if (Has("overlap"))
+            return TwitchProblem.Overlap;
+
+        if (Has("automod") || Has("title"))
+            return TwitchProblem.TitleRefused;
+
+        if (Has("365") || Has("full"))
+            return TwitchProblem.ScheduleFull;
+
+        return TwitchProblem.Other;
+    }
+
     /// <summary>A call that got no answer at all: a timeout or a dropped connection.</summary>
     public static TwitchFailure NoAnswer() => new(TwitchProblem.Unavailable, 0);
 
@@ -150,9 +272,32 @@ public static class TwitchErrors
             TwitchProblem.Unauthorized => TokenNotAccepted,
             TwitchProblem.Limited => Limiting,
             TwitchProblem.Unavailable => DidNotAnswer,
+            TwitchProblem.SignInAgain => SignInAgain,
+            TwitchProblem.AffiliatesOnly => AffiliatesOnly,
+            TwitchProblem.TitleRefused => TitleRefused,
+            TwitchProblem.Overlap => Overlaps,
+            TwitchProblem.ScheduleFull => ScheduleFull,
+            TwitchProblem.WeeklyDate => WeeklyDate,
+            TwitchProblem.NotFound => NotOnTwitch,
             _ => OwnWords(failure),
         };
     }
+
+    /// <summary>
+    /// The sentence for a failure with the time a rate limit lifts in it: "Twitch is limiting Modbot; trying
+    /// again at 14:05 UTC." Anything else reads as <see cref="Sentence(TwitchFailure)"/>. The caller passes
+    /// <paramref name="now"/> from <c>IModbotClock</c>; nothing here reads the clock.
+    /// </summary>
+    public static string Sentence(TwitchFailure failure, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+
+        return failure.IsALimit ? LimitingUntil(StopUntil(failure, now)) : Sentence(failure);
+    }
+
+    /// <summary>"Twitch is limiting Modbot; trying again at 14:05 UTC."</summary>
+    public static string LimitingUntil(DateTimeOffset until) =>
+        $"Twitch is limiting Modbot; trying again at {until.ToUniversalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)} UTC.";
 
     /// <summary>Twitch's own sentence, or the status it answered with when it gave none.</summary>
     public static string OwnWords(TwitchFailure failure)

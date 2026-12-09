@@ -4603,6 +4603,14 @@ export type TwitchSettings = {
   channel: string | null
   /** Null when Check has not run since the client id, the secret or the channel changed. */
   check: TwitchCheck | null
+  /** The login Sign in to Twitch is signed in as. Null when nobody is. */
+  signedInAs: string | null
+  /** What is wrong with the sign-in, or null. */
+  signInProblem: string | null
+  /** What Twitch calls the channel: `affiliate`, `partner`, or empty for a normal one. Null until read. */
+  channelKind: string | null
+  /** The redirect address to enter on the Twitch app. Null when there is no usable public address. */
+  callbackAddress: string | null
   /** Nothing goes to Twitch before this, Check included. In the past once it has passed. */
   limitedUntil: string | null
   /** Modbot asks Twitch once a minute if the channel is live. */
@@ -4618,7 +4626,19 @@ export type TwitchSettings = {
   places: TwitchPostPlaces
   /** The VRChat group's roles, for choosing who a VRChat post is for. */
   vrChatRoles: { id: string; name: string }[]
+  /** Keep Twitch schedule updated: ticked events go to the channel's schedule. */
+  scheduleOn: boolean
+  /** Every entry Modbot put on the schedule is being deleted. */
+  scheduleRemoving: boolean
+  /** The channel is checked and its owner is signed in with the schedule scope: Keep Twitch schedule updated may be turned on. */
+  canSchedule: boolean
+  /** The category every schedule entry gets; null for none. */
+  scheduleCategoryId: string | null
+  scheduleCategoryName: string | null
 }
+
+/** A Twitch category, as Search Categories finds it. */
+export type TwitchCategory = { id: string; name: string }
 
 /** What a save of Settings → Twitch may carry. A field left out keeps what is stored. */
 export type TwitchSettingsInput = {
@@ -4631,6 +4651,11 @@ export type TwitchSettingsInput = {
   postTitle?: string
   postText?: string
   places?: TwitchPostPlaces
+  /** Keep Twitch schedule updated. On needs a Check that passed and the owner signed in. */
+  scheduleOn?: boolean
+  /** The schedule's category; an empty id removes it. */
+  scheduleCategoryId?: string
+  scheduleCategoryName?: string
 }
 
 /** One time the channel was live on Twitch. */
@@ -4665,6 +4690,8 @@ export type TwitchHealth = {
   pollProblem: string | null
   polledAt: string | null
   limitedUntil: string | null
+  scheduleProblem: string | null
+  failedEntries: number
 }
 
 /** Settings → Spotlight as stored. */
@@ -6072,6 +6099,22 @@ export const api = {
 
   /** Asks for a token and reads the channel. A 200 either way; `check.problem` says what went wrong. */
   checkTwitch: () => post<TwitchSettings>('/api/settings/twitch/check'),
+
+  /**
+   * Starts signing in to Twitch as the channel's owner. Answers the address of Twitch's own sign-in page;
+   * Twitch sends the browser back to Settings → Twitch with `?twitch=` saying how it went.
+   */
+  startTwitchSignIn: () => post<{ url: string }>('/api/settings/twitch/sign-in'),
+
+  /** Forgets the owner's sign-in. The client id, secret and channel are kept. */
+  twitchSignOut: () => del<TwitchSettings>('/api/settings/twitch/sign-in'),
+
+  /** Keep Twitch schedule updated goes off and every entry Modbot put on the schedule is deleted, a few each pass. */
+  removeTwitchEntries: () => post<TwitchSettings>('/api/settings/twitch/remove-entries'),
+
+  /** The categories whose names match; for the schedule's category. */
+  searchTwitchCategories: (query: string) =>
+    request<TwitchCategory[]>(`/api/settings/twitch/categories?query=${encodeURIComponent(query)}`),
 
   twitchLive: () => request<TwitchLive>('/api/twitch/live'),
 

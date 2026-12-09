@@ -118,8 +118,12 @@ Modbot stores several secrets for you so it can do its job:
 - your [Bluesky](/moderation/bluesky) app password, or the sign-in with Bluesky that replaces it,
   with the access and refresh tokens Modbot keeps for that account, and Modbot's own Bluesky signing
   keys (see [Sign in with Bluesky](#sign-in-with-bluesky-modbots-signing-key-and-the-tokens)).
-- your [Twitch](/integrations/twitch) app's client secret. It only asks Twitch for an app token, with no
-  sign-in and no account behind it, and the secret is never shown again once saved.
+- your [Twitch](/integrations/twitch) app's client secret, which is never shown again once saved, and,
+  when the channel's own account has pressed **Sign in to Twitch** for the
+  [Twitch schedule](/moderation/twitch-schedule), the sign-in Twitch gave and its renewal key. That
+  sign-in may only manage the channel's Schedule: it cannot read chat, followers or the account's
+  email. Modbot renews it before it ends, and **Sign out** or **Forget** deletes it. Without a sign-in
+  Modbot only asks Twitch for an app token, with no account behind it.
 
 These are encrypted with **AES-256-GCM** before they are written to the database.
 

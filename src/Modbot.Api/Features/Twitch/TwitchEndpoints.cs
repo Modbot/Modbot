@@ -152,7 +152,9 @@ public static class TwitchEndpoints
                 CancellationToken ct) =>
             {
                 var settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct);
-                return Results.Ok(HealthOf(settings, clock.UtcNow));
+                var failed = await db.CalendarTwitchEntries.AsNoTracking()
+                    .CountAsync(r => r.State == CalendarPlaceStates.Failed && r.RemovedAt == null, ct);
+                return Results.Ok(HealthOf(settings, clock.UtcNow, failed));
             })
             .RequiresFlag(ModbotPermissions.ViewOperationalLog)
             .WithName("GetTwitchHealth")
@@ -166,7 +168,7 @@ public static class TwitchEndpoints
         return app;
     }
 
-    public static TwitchHealth HealthOf(Core.Data.Entities.Settings? settings, DateTimeOffset now)
+    public static TwitchHealth HealthOf(Core.Data.Entities.Settings? settings, DateTimeOffset now, int failedEntries = 0)
     {
         if (settings is null)
             return new TwitchHealth(false, false, null, null, null, null);
@@ -186,7 +188,9 @@ public static class TwitchEndpoints
             settings.TwitchProblem,
             settings.TwitchLiveOn ? settings.TwitchPollProblem : null,
             settings.TwitchPolledAt,
-            limited);
+            limited,
+            settings.TwitchScheduleProblem,
+            failedEntries);
     }
 
     /// <summary>The streams as the pages draw them, with the titles of the events they are linked to.</summary>

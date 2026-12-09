@@ -11,7 +11,7 @@ export type CalendarEventState = 'draft' | 'scheduled' | 'open' | 'finished' | '
  * `cancelPost` is the message a cancel posts in the channel when it was ticked. `googleCalendar` is the
  * event on the Google calendar in Settings (Google Calendar design, step 2).
  */
-export type CalendarPlaceName = 'vrchat' | 'discordEvent' | 'channelPost' | 'cancelPost' | 'googleCalendar'
+export type CalendarPlaceName = 'vrchat' | 'discordEvent' | 'channelPost' | 'cancelPost' | 'googleCalendar' | 'twitchSchedule'
 
 export type CalendarPlaceState = 'waiting' | 'published' | 'failed' | 'removed'
 
@@ -215,6 +215,8 @@ export type CalendarEvent = {
   blueskyGif?: BlueskyGif | null
   /** Ticked for the Google calendar in Settings. Missing from an older server. */
   publishToGoogle?: boolean
+  /** Ticked for the Twitch schedule of the channel in Settings. Missing from an older server. */
+  publishToTwitch?: boolean
   /** Google's id of the event's colour on Google Calendar; null for the calendar's own. Missing from an older server. */
   googleColour?: string | null
   /** Whether the event shows as busy or free on Google Calendar. Missing from an older server. */
@@ -544,6 +546,11 @@ export type CalendarEventInput = {
    * server ticks it when Google Calendar is set up and everyone may see the event.
    */
   publishToGoogle?: boolean | null
+  /**
+   * Put the event on the Twitch schedule of the channel in Settings. Left out keeps what the event has; for a new
+   * event the server ticks it when Twitch is set up and everyone may see the event.
+   */
+  publishToTwitch?: boolean | null
   /** The event's colour on Google Calendar as Google's id; blank says the calendar's own. Left out keeps what the event has. */
   googleColour?: string
   /** Busy or free on Google Calendar. Left out keeps what the event has; a new event starts free. */
@@ -820,6 +827,7 @@ export const PLACE_LABEL: Record<CalendarPlaceName, string> = {
   channelPost: 'Channel post',
   cancelPost: 'Cancelled post',
   googleCalendar: 'Google Calendar',
+  twitchSchedule: 'Twitch schedule',
 }
 
 export const PLACE_STATE_LABEL: Record<CalendarPlaceState, string> = {
@@ -827,6 +835,11 @@ export const PLACE_STATE_LABEL: Record<CalendarPlaceState, string> = {
   published: 'Published',
   failed: 'Failed',
   removed: 'Removed',
+}
+
+/** A place's state in words: a Twitch schedule that waits is waiting for Twitch, not being sent. */
+export function placeStateLabel(place: CalendarPlaceName, state: CalendarPlaceState): string {
+  return place === 'twitchSchedule' && state === 'waiting' ? 'Waiting for Twitch' : (PLACE_STATE_LABEL[state] ?? state)
 }
 
 export const CATEGORY_LABEL: Record<string, string> = {
@@ -998,6 +1011,7 @@ export function inputFrom(event: CalendarEvent): CalendarEventInput {
     blueskyGif: event.blueskyGif ?? null,
     // Left out by an older server, and then left as the event has it.
     publishToGoogle: event.publishToGoogle ?? null,
+    publishToTwitch: event.publishToTwitch ?? null,
     vrChatTitle: event.vrChatTitle ?? '',
     vrChatDescription: event.vrChatDescription ?? '',
     discordTitle: event.discordTitle ?? '',

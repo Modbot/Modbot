@@ -285,13 +285,13 @@ test('Bluesky’s own text is counted in graphemes, as Bluesky counts', () => {
 
 test('the form has a Shared info tab and one for each service that is on, in a fixed order', () => {
   assert.deepEqual(tabsFor(() => false), ['event'])
-  assert.deepEqual(tabsFor(() => true), ['event', 'vrchat', 'discordEvent', 'channelPost', 'googleCalendar', 'bluesky'])
+  assert.deepEqual(tabsFor(() => true), ['event', 'vrchat', 'discordEvent', 'channelPost', 'googleCalendar', 'bluesky', 'twitchSchedule'])
   assert.deepEqual(tabsFor((place) => place === 'bluesky' || place === 'vrchat'), ['event', 'vrchat', 'bluesky'])
 })
 
-test('the tabs are named Shared info, VRChat, Discord event, Discord post, Google Calendar and Bluesky', () => {
+test('the tabs are named Shared info, VRChat, Discord event, Discord post, Google Calendar, Bluesky and Twitch schedule', () => {
   assert.deepEqual(
     tabsFor(() => true).map((tab) => TAB_LABEL[tab]),
-    ['Shared info', 'VRChat', 'Discord event', 'Discord post', 'Google Calendar', 'Bluesky'],
+    ['Shared info', 'VRChat', 'Discord event', 'Discord post', 'Google Calendar', 'Bluesky', 'Twitch schedule'],
   )
 })

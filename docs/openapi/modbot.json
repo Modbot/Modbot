@@ -9140,7 +9140,7 @@
           "Settings"
         ],
         "summary": "Update Twitch settings",
-        "description": "Save the Twitch app's client id and secret, the channel, whether the poll is on, or the \"We're live on Twitch\" post's template, timings and sites, or any of them. The secret is kept encrypted. Saving the app or the channel clears what the last Check found. The poll on needs a Check that passed. A refusal (400) lists everything wrong at once, in `problems`.\n\nNeeds the `ManageSettings` permission.",
+        "description": "Save the Twitch app's client id and secret, the channel, whether the poll is on, or the \"We're live on Twitch\" post's template, timings and sites, or any of them. The secret is kept encrypted. Saving the app or the channel clears what the last Check found. The poll on needs a Check that passed. Keep Twitch schedule updated on needs a Check that passed and the owner signed in; the schedule's category is saved with it. A refusal (400) lists everything wrong at once, in `problems`.\n\nNeeds the `ManageSettings` permission.",
         "operationId": "SetTwitchSettings",
         "requestBody": {
           "content": {
@@ -9208,7 +9208,7 @@
           "Settings"
         ],
         "summary": "Forget Twitch settings",
-        "description": "Remove the client id, the secret, the channel and what Check found, and turn the poll off. The post's template, timings and sites are kept.\n\nNeeds the `ManageSettings` permission.",
+        "description": "Remove the client id, the secret, the channel and what Check found, and turn the poll and Keep Twitch schedule updated off. The post's template, timings and sites are kept.\n\nNeeds the `ManageSettings` permission.",
         "operationId": "ForgetTwitchSettings",
         "responses": {
           "200": {
@@ -9217,6 +9217,66 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TwitchSettingsView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/twitch/remove-entries": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Delete Modbot's entries from Twitch",
+        "description": "Turn Keep Twitch schedule updated off and delete every entry Modbot put on the channel's schedule, through the sending loop, a few each pass. Entries the channel's owner made are left alone. The events stay ticked in Modbot. Needs a Check that passed and the owner signed in.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "RemoveModbotEntriesFromTwitch",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwitchSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -9277,6 +9337,186 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/twitch/categories": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Search Twitch categories",
+        "description": "Twitch's categories whose names match `query`, up to 100, for choosing the schedule's category. An empty query answers an empty list. A refusal from Twitch answers 400 with its reason; a rate limit also stops every call to Twitch until it has passed.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "SearchTwitchCategories",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TwitchCategoryView"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/twitch/sign-in": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Start signing in to Twitch",
+        "description": "Only with a public address, a saved client id and secret and a Check that passed. Answers the address of Twitch's sign-in page, asking for the schedule permission only. Twitch sends the browser back to /api/twitch/callback, which only the person who started may finish, and only for the checked channel. Nothing is saved but the waiting sign-in, good for ten minutes.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "StartTwitchSignIn",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwitchSignInStart"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Sign out of Twitch",
+        "description": "Forgets the owner's sign-in: both tokens and who signed in. The client id, secret and channel are kept.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "SignOutOfTwitch",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwitchSettingsView"
                 }
               }
             }
@@ -48672,6 +48912,12 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "publishToTwitch": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -49187,6 +49433,10 @@
           "googleShowAs": {
             "type": "string",
             "default": "free"
+          },
+          "publishToTwitch": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -49903,6 +50153,10 @@
           "bluesky": {
             "type": "boolean",
             "default": false
+          },
+          "twitch": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -50533,6 +50787,12 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "publishToTwitch": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }
@@ -74314,6 +74574,21 @@
           }
         }
       },
+      "TwitchCategoryView": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "TwitchCheckView": {
         "required": [
           "at",
@@ -74403,6 +74678,17 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "scheduleProblem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "failedEntries": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -74526,6 +74812,24 @@
                 "$ref": "#/components/schemas/TwitchPostPlaces"
               }
             ]
+          },
+          "scheduleOn": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "scheduleCategoryId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scheduleCategoryName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -74535,6 +74839,10 @@
           "secretStored",
           "channel",
           "check",
+          "signedInAs",
+          "signInProblem",
+          "channelKind",
+          "callbackAddress",
           "limitedUntil",
           "live",
           "canGoLive",
@@ -74572,6 +74880,30 @@
               {
                 "$ref": "#/components/schemas/TwitchCheckView"
               }
+            ]
+          },
+          "signedInAs": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "signInProblem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "channelKind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "callbackAddress": {
+            "type": [
+              "null",
+              "string"
             ]
           },
           "limitedUntil": {
@@ -74622,6 +74954,41 @@
             "items": {
               "$ref": "#/components/schemas/PostRoleChoice"
             }
+          },
+          "scheduleOn": {
+            "type": "boolean",
+            "default": false
+          },
+          "scheduleRemoving": {
+            "type": "boolean",
+            "default": false
+          },
+          "canSchedule": {
+            "type": "boolean",
+            "default": false
+          },
+          "scheduleCategoryId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scheduleCategoryName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TwitchSignInStart": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
           }
         }
       },

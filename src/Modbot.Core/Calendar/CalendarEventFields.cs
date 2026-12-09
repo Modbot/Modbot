@@ -71,6 +71,7 @@ public static class CalendarEventFields
             ["publishToGoogle"] = e.PublishToGoogle,
             ["googleColour"] = e.GoogleColour,
             ["googleShowAs"] = e.GoogleShowAs,
+            ["publishToTwitch"] = e.PublishToTwitch,
             ["publishToBluesky"] = e.PublishToBluesky,
             ["blueskyPostBeforeMinutes"] = e.BlueskyPostBeforeMinutes,
             ["postToChannel"] = e.PostToChannel,

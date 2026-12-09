@@ -1585,6 +1585,10 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("publish_to_google");
 
+                    b.Property<bool>("PublishToTwitch")
+                        .HasColumnType("boolean")
+                        .HasColumnName("publish_to_twitch");
+
                     b.Property<bool>("PublishToVRChat")
                         .HasColumnType("boolean")
                         .HasColumnName("publish_to_vrchat");
@@ -2190,6 +2194,74 @@ namespace Modbot.Core.Data.Migrations
                         .HasDatabaseName("ix_calendar_template_world_list_id");
 
                     b.ToTable("calendar_template", (string)null);
+                });
+
+            modelBuilder.Entity("Modbot.Core.Data.Entities.CalendarTwitchEntryRow", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<string>("Slot")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("slot");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("error");
+
+                    b.Property<DateTimeOffset?>("ErrorAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("error_at");
+
+                    b.Property<string>("FailedMarker")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("failed_marker");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset?>("PlannedStartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("planned_starts_at");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<string>("SentMarker")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sent_marker");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("state");
+
+                    b.Property<string>("TwitchId")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("EventId", "Slot")
+                        .HasName("pk_calendar_twitch_entry");
+
+                    b.HasIndex("UpdatedAt")
+                        .HasDatabaseName("ix_calendar_twitch_entry_up")
+                        .HasFilter("removed_at IS NULL");
+
+                    b.ToTable("calendar_twitch_entry", (string)null);
                 });
 
             modelBuilder.Entity("Modbot.Core.Data.Entities.CaseFile", b =>
@@ -10758,6 +10830,10 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("twitch_channel_id");
 
+                    b.Property<string>("TwitchChannelKind")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_channel_kind");
+
                     b.Property<string>("TwitchChannelLogin")
                         .HasColumnType("text")
                         .HasColumnName("twitch_channel_login");
@@ -10821,9 +10897,49 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("twitch_problem");
 
+                    b.Property<string>("TwitchRefreshTokenEncrypted")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_refresh_token_encrypted");
+
+                    b.Property<string>("TwitchScheduleCategoryId")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_schedule_category_id");
+
+                    b.Property<string>("TwitchScheduleCategoryName")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_schedule_category_name");
+
+                    b.Property<bool>("TwitchScheduleOn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("twitch_schedule_on");
+
+                    b.Property<string>("TwitchScheduleProblem")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_schedule_problem");
+
+                    b.Property<bool>("TwitchScheduleRemoving")
+                        .HasColumnType("boolean")
+                        .HasColumnName("twitch_schedule_removing");
+
+                    b.Property<string>("TwitchSignInPendingEncrypted")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_sign_in_pending_encrypted");
+
+                    b.Property<string>("TwitchSignedInLogin")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_signed_in_login");
+
                     b.Property<DateTimeOffset?>("TwitchStoppedUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("twitch_stopped_until");
+
+                    b.Property<DateTimeOffset?>("TwitchTokenExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("twitch_token_expires_at");
+
+                    b.Property<string>("TwitchUserTokenEncrypted")
+                        .HasColumnType("text")
+                        .HasColumnName("twitch_user_token_encrypted");
 
                     b.Property<string>("UpdateCheckProblem")
                         .HasColumnType("text")
@@ -12721,6 +12837,16 @@ namespace Modbot.Core.Data.Migrations
                         .HasForeignKey("WorldListId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_calendar_template_world_lists_world_list_id");
+                });
+
+            modelBuilder.Entity("Modbot.Core.Data.Entities.CalendarTwitchEntryRow", b =>
+                {
+                    b.HasOne("Modbot.Core.Data.Entities.CalendarEvent", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_calendar_twitch_entry_calendar_event_event_id");
                 });
 
             modelBuilder.Entity("Modbot.Core.Data.Entities.CompanionErrorRecord", b =>

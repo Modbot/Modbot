@@ -44,6 +44,8 @@ import {
   SET_UP_LINK,
   TAB_LABEL,
   tabsFor,
+  twitchChip,
+  twitchTicked,
   type CalendarDestination,
   type CalendarReady,
   type CalendarServiceTab,
@@ -350,6 +352,7 @@ export function CalendarEventForm({
   // members-only for Google Calendar.
   const roleIds = event?.vrChatRoleIds ?? null
   const google = googleChip(input, roleIds, ready, isNew)
+  const twitch = twitchChip(input, roleIds, ready, isNew)
 
   const body = (draft: boolean): CalendarEventInput => ({
     ...input,
@@ -357,6 +360,7 @@ export function CalendarEventForm({
     ...sharedNow(),
     // What the chip shows is what is saved, a new event's starting tick included.
     publishToGoogle: isNew ? googleTicked(input, roleIds, ready, true) : input.publishToGoogle,
+    publishToTwitch: isNew ? twitchTicked(input, roleIds, ready, true) : input.publishToTwitch,
     repeatUntil: repeatEnd === 'date' ? input.repeatUntil : null,
     // An emptied Times is sent as 0, so it is refused rather than saved as never ending.
     repeatTimes: repeatEnd === 'times' ? (input.repeatTimes ?? 0) : null,
@@ -700,7 +704,8 @@ export function CalendarEventForm({
     <img src={vrchatAddress} alt="" className="aspect-video w-full rounded-sm object-cover" />
   ) : null
   const on = (place: CalendarDestination) =>
-    place === 'feed' || (place === 'googleCalendar' ? google.on : !!input[DESTINATION_SWITCH[place]])
+    place === 'feed' ||
+    (place === 'googleCalendar' ? google.on : place === 'twitchSchedule' ? twitch.on : !!input[DESTINATION_SWITCH[place]])
 
   const sharedNow = () => sharedWords(input, SERVICE_TABS.filter((place) => on(place)))
 
@@ -716,10 +721,10 @@ export function CalendarEventForm({
 
   // Whether a place was turned on by changing its tab, so Schedule asks once.
   const turnedOn = useRef(false)
-  const turnOn = (place: CalendarServiceTab | 'instance') => {
+  const turnOn = (place: CalendarServiceTab | 'twitchSchedule' | 'instance') => {
     // A date goes where its series goes: only opening the instance is the date's to switch.
     if (dated && place !== 'instance') return
-    const key = place === 'googleCalendar' ? 'publishToGoogle' : DESTINATION_SWITCH[place]
+    const key = place === 'googleCalendar' ? 'publishToGoogle' : place === 'twitchSchedule' ? 'publishToTwitch' : DESTINATION_SWITCH[place]
     turnedOn.current = true
     setInput((current) => (current[key] ? current : { ...current, [key]: true }))
   }
@@ -883,7 +888,7 @@ export function CalendarEventForm({
   // The field last clicked into may have gone (another tab is open): then the open tab's own title,
   // which on a service's tab is that service's.
   const putIn = (name: string) => {
-    const keys = active === 'event' ? { title: 'title' as const, description: 'description' as const } : OWN_TEXT[active]
+    const keys = active === 'event' || active === 'twitchSchedule' ? { title: 'title' as const, description: 'description' as const } : OWN_TEXT[active]
 
     const append = (key: 'title' | 'description' | OwnKey) => {
       if (key !== 'title' && key !== 'description') setEdited((current) => new Set(current).add(key))
@@ -1368,9 +1373,9 @@ export function CalendarEventForm({
                   )
                 )
               ) : (
-                !isDiscord && on(active) && !isSetUp(active, ready) && <NotSetUp place={active} newTab />
+                !isDiscord && active !== 'twitchSchedule' && on(active) && !isSetUp(active, ready) && <NotSetUp place={active} newTab />
               )}
-              {!isDiscord && active !== 'bluesky' && active !== 'googleCalendar' && card(active)}
+              {!isDiscord && active !== 'bluesky' && active !== 'googleCalendar' && active !== 'twitchSchedule' && card(active)}
               {active === 'googleCalendar' && answer.error && <Outcome tone="problem">{answer.error}</Outcome>}
               {active === 'googleCalendar' &&
                 (() => {
@@ -1679,6 +1684,27 @@ export function CalendarEventForm({
                   </Checkbox>
                 </Section>
               )}
+              {active === 'twitchSchedule' && (
+                <Section>
+                  <Checkbox
+                    checked={twitch.on}
+                    // A date goes where its series goes, and an event for members only never goes.
+                    disabled={twitch.disabled || dated}
+                    onChange={(v) => set('publishToTwitch', v)}
+                  >
+                    {DESTINATION_LABEL.twitchSchedule}
+                  </Checkbox>
+                  {twitch.note === 'notSetUp' ? (
+                    <NotSetUp place="twitchSchedule" newTab />
+                  ) : (
+                    twitch.note === 'membersOnly' && (
+                      <span className="text-muted-foreground" style={{ fontSize: 'var(--text-small)' }}>
+                        Members only
+                      </span>
+                    )
+                  )}
+                </Section>
+              )}
               {active === 'googleCalendar' && (
                 <Section>
                   <GoogleChoices
@@ -1837,17 +1863,19 @@ const NO_PLACES = {
   autoOpen: false,
   publishToBluesky: false,
   publishToGoogle: false,
+  publishToTwitch: false,
 } satisfies Partial<CalendarEventInput>
 
 /** The input's on and off switches for places, which a change on a tab sets rather than counts as. */
 const PLACE_SWITCHES: ReadonlySet<keyof CalendarEventInput> = new Set(Object.keys(NO_PLACES) as (keyof CalendarEventInput)[])
 
 /** Whether a place's tab is shown for an event not using it: the place is set up. An older server says nothing, and every tab shows. */
-function placeReady(place: CalendarServiceTab, ready: CalendarReady | null | undefined): boolean {
+function placeReady(place: CalendarServiceTab | 'twitchSchedule', ready: CalendarReady | null | undefined): boolean {
   if (!ready) return true
   if (place === 'vrchat') return ready.vrChat
   if (place === 'googleCalendar') return ready.google !== false
   if (place === 'bluesky') return ready.bluesky !== false
+  if (place === 'twitchSchedule') return ready.twitch !== false
   return ready.discord
 }
 
@@ -1857,6 +1885,7 @@ const ADDABLE: { label: string; link: string; missing: (ready: CalendarReady) =>
   { label: 'Discord', link: SET_UP_LINK.discordEvent, missing: (r) => !r.discord },
   { label: 'Google Calendar', link: SET_UP_LINK.googleCalendar, missing: (r) => r.google === false },
   { label: 'Bluesky', link: SET_UP_LINK.bluesky, missing: (r) => r.bluesky === false },
+  { label: 'Twitch schedule', link: SET_UP_LINK.twitchSchedule, missing: (r) => r.twitch === false },
 ]
 
 /** The + after the tabs: the integrations not set up, opened in a new tab so the form stays as typed. */

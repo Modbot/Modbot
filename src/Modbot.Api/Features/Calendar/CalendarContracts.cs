@@ -114,6 +114,11 @@ namespace Modbot.Api.Features.Calendar;
 /// Changing an event: the version the event had when the form was opened. A different one refuses the save
 /// (409), because the event changed since. Null saves without the check. Ignored for a new event.
 /// </param>
+/// <param name="PublishToTwitch">
+/// Put the event on the Twitch schedule of the channel in Settings. Null keeps what the event has; for a new
+/// event, null ticks it when Twitch is set up and the event is visible to everyone. An event only the group's
+/// members see never goes, ticked or not.
+/// </param>
 public sealed record CalendarEventRequest(
     string Title,
     string? Description,
@@ -175,7 +180,8 @@ public sealed record CalendarEventRequest(
     string? GoogleColour = null,
     string? GoogleShowAs = null,
     bool AgreedToDrop = false,
-    int? Version = null);
+    int? Version = null,
+    bool? PublishToTwitch = null);
 
 /// <summary>
 /// Why a calendar event was not changed (409). Only the refusal for dates that would be lost also has
@@ -425,6 +431,7 @@ public sealed record CalendarPictureLinkRequest(string? Url);
 /// <param name="PublishToGoogle">Whether the event is ticked for the Google calendar in Settings.</param>
 /// <param name="GoogleColour">The event's colour on Google Calendar as Google's id; null for the calendar's own.</param>
 /// <param name="GoogleShowAs"><c>busy</c> or <c>free</c> on Google Calendar.</param>
+/// <param name="PublishToTwitch">Whether the event is ticked for the Twitch schedule of the channel in Settings.</param>
 /// <param name="PublishToBluesky">Whether each date of the event gets its own post on Bluesky.</param>
 /// <param name="BlueskyPostBeforeMinutes">How long before a date starts its Bluesky post goes.</param>
 /// <param name="PostColour">The channel post's colour while a date is scheduled, <c>0xRRGGBB</c>; null for Modbot's violet.</param>
@@ -522,7 +529,8 @@ public sealed record CalendarEventView(
     CalendarBlueskyVideoChoice? BlueskyVideo = null,
     CalendarBlueskyGifChoice? BlueskyGif = null,
     string? GoogleColour = null,
-    string GoogleShowAs = "free");
+    string GoogleShowAs = "free",
+    bool PublishToTwitch = false);
 
 /// <summary>A time the channel streamed on Twitch while this event was on (Twitch design, step 3).</summary>
 /// <param name="Id">Twitch's stream id. Opaque.</param>
@@ -564,7 +572,7 @@ public sealed record CalendarView(
 /// Google Calendar: a key and a calendar are saved, the last Check passed and found Modbot may change
 /// events, and Sending is on (Google Calendar design §3.8).
 /// </param>
-public sealed record CalendarReadyView(bool VRChat, bool Discord, bool Google = false, bool Bluesky = false);
+public sealed record CalendarReadyView(bool VRChat, bool Discord, bool Google = false, bool Bluesky = false, bool Twitch = false);
 
 /// <param name="PostInChannel">
 /// Post a short message in the event's channel that it is cancelled. Needs a channel on the event.

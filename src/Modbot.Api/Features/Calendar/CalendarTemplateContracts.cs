@@ -73,7 +73,8 @@ public sealed record CalendarTemplateFields(
     CalendarBlueskyVideoChoice? BlueskyVideo = null,
     CalendarBlueskyGifChoice? BlueskyGif = null,
     string? GoogleColour = null,
-    string? GoogleShowAs = null);
+    string? GoogleShowAs = null,
+    bool? PublishToTwitch = null);
 
 /// <summary>A template as a person fills it in.</summary>
 /// <param name="Name">What the list calls it, 1 to 100 characters.</param>

@@ -141,7 +141,7 @@ function LinkingForm({
 }
 
 /** A value to paste somewhere else, with a Copy button. Absent values are not shown. */
-function CopyValue({ label, value, open = false }: { label: string; value: string | null; open?: boolean }) {
+export function CopyValue({ label, value, open = false }: { label: string; value: string | null; open?: boolean }) {
   const [copied, setCopied] = useState(false)
 
   if (!value) return null

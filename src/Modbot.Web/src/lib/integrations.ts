@@ -73,7 +73,7 @@ export type IntegrationReading = {
    * when that read was not made or has not answered. Optional, so a reading made before Twitch
    * came is still one.
    */
-  twitch?: Pick<TwitchSettings, 'clientId' | 'secretStored' | 'channel' | 'check' | 'live'> | undefined
+  twitch?: Pick<TwitchSettings, 'clientId' | 'secretStored' | 'channel' | 'check' | 'live' | 'scheduleOn'> | undefined
 }
 
 /**
@@ -133,13 +133,13 @@ export function integrations(reading: IntegrationReading): Integration[] {
 /**
  * Needs setup until a client id, a secret and a channel are saved and Check has run on them; then
  * Failed when Check found a problem (a refused secret, a channel Twitch does not have), Set up while
- * the live poll is off, and Live while Modbot is asking Twitch if the channel is live.
+ * the live poll and Keep Twitch schedule updated are off, and Live while either is on.
  */
 function twitchStatus(twitch: IntegrationReading['twitch']): State {
   if (twitch === undefined) return UNKNOWN
   if (!twitch.clientId || !twitch.secretStored || !twitch.channel || !twitch.check) return NEEDS_SETUP
   if (twitch.check.problem) return { label: 'Failed', tone: 'bad' }
-  if (!twitch.live) return { label: 'Set up', tone: 'muted' }
+  if (!twitch.live && !twitch.scheduleOn) return { label: 'Set up', tone: 'muted' }
   return { label: 'Live', tone: 'ok' }
 }
 

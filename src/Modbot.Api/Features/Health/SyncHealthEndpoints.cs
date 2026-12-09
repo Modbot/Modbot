@@ -401,6 +401,7 @@ public static class SyncHealthEndpoints
                 e.OccurrenceStartsAt,
                 e.PublishToGoogle,
                 e.PublishToBluesky,
+                e.PublishToTwitch,
                 e.Visibility,
                 e.VRChatRoleIds,
             })
@@ -463,7 +464,9 @@ public static class SyncHealthEndpoints
             // A members-only event never goes to Google, so it never wants Google set up: the
             // same rule the sending loop follows.
             wantsGoogle: live.Any(e => e.PublishToGoogle && !Modbot.Core.Calendar.CalendarGoogle.MembersOnly(e.Visibility, e.VRChatRoleIds)),
-            wantsBluesky: live.Any(e => e.PublishToBluesky));
+            wantsBluesky: live.Any(e => e.PublishToBluesky),
+            // The Twitch schedule is public, so a members-only event never wants it either.
+            wantsTwitch: live.Any(e => e.PublishToTwitch && !Modbot.Core.Calendar.CalendarGoogle.MembersOnly(e.Visibility, e.VRChatRoleIds)));
 
         return problems.Count == 0 && !missingManageEvents && !missingCreateEvents && notSetUp.Count == 0 && duplicates.Count == 0 && googleLimitedUntil is null
             ? null
