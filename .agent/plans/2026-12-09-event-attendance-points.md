@@ -37,7 +37,7 @@ One new setting column, `settings.points_per_event` (int, default 1).
 
 Inside `MemberMilestoneCounter.RunOnceAsync`, after the dates are counted: one step, `AwardPointsAsync`,
 gives a row to every `event_attendee` row that has no ledger row yet (`INSERT ... SELECT ... ON CONFLICT DO
-NOTHING`, up to `RowsPerPass` rows a pass, oldest first). So:
+NOTHING`, up to `PointsPerPass` rows at a time, repeated until it has caught up, oldest first). So:
 
 - A date earns points as soon as it is counted, on the same five-minute pass.
 - History already counted earns points at the next pass, at the rate set then. Nothing is given by hand.
@@ -57,7 +57,7 @@ Members never get an endpoint: both reads are behind the staff permission.
 
 - `GET /api/points/person?person=<vrchat id>`: the total, how many awards, and the latest awards with their
   date and reason. Shown as a **Points** panel on the person's profile (hidden while they have none).
-- `GET /api/points`: a plain list of totals, most points first, then by name: name, total, events, last
+- `GET /api/points`: a plain list of totals, most points first, then the most recent event, then user id: name, last
   date. Shown on a new **Points** page under Community (after Supporters, needs See profiles, no `g` letter).
   A name opens the person's profile.
 
