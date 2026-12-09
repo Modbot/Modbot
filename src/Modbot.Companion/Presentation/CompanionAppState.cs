@@ -264,6 +264,12 @@ public sealed record CompanionAppSnapshot(
     /// </summary>
     public bool DebugPage { get; init; }
 
+    /// <summary>Whether VRChat is started again by itself after it closes in a group instance, for the General card's Rejoin VRChat automatically box.</summary>
+    public bool RejoinAutomatically { get; init; }
+
+    /// <summary>True while VRChat has closed in a group instance and can be started back into it, for the Rejoin instance button.</summary>
+    public bool CanRejoin { get; init; }
+
     /// <summary>Whether the lock and the hand show on the panels, for the Shared card's Edit mode switch.</summary>
     public bool OverlayEditMode { get; init; }
 
@@ -532,6 +538,9 @@ public sealed class CompanionAppState
     /// </summary>
     public bool DebugPageOn => DebugMode || Settings.DebugPage;
 
+    /// <summary>VRChat closed in a group instance and has not been started back into it yet.</summary>
+    public bool CanRejoin { get; set; }
+
     public List<ServerConnection> Connections { get; }
 
     /// <summary>The last pairing attempt's outcome, or null when there has not been one this run.</summary>
@@ -634,6 +643,8 @@ public sealed class CompanionAppState
             SafeStart = SafeStart,
             CloseToTray = Settings.CloseToTray,
             DebugPage = DebugPageOn,
+            RejoinAutomatically = Settings.RejoinAutomatically,
+            CanRejoin = CanRejoin,
             OverlayEditMode = Settings.OverlayEditMode,
             OverlayPushSpeed = Settings.OverlayPushSpeed,
             OverlayGripSensitivity = Settings.OverlayGripSensitivity,

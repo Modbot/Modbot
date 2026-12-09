@@ -155,6 +155,7 @@ public sealed partial class MainWindow
         var foot = UpdateFoot.From(_snapshot);
 
         _updateRestart.IsVisible = foot.ShowRestart;
+        _crashRejoin.IsVisible = _snapshot.CanRejoin;
         _tryAgain.Button.IsVisible = foot.ShowTryAgain;
 
         // Offered only by a copy that updates itself, and not while a newer version is already

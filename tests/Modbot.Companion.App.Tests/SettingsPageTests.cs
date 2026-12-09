@@ -99,6 +99,12 @@ public sealed class SettingsPageTests
                 SetOverlayButtonOn = on => Wrote("Modbot button", n => n with { OverlayButtonOn = on }),
                 SetVRChatColours = on => Wrote("colours", n => n with { VRChatColours = on }),
                 SetDebugPage = on => Wrote("debug page", n => n with { DebugPage = on }),
+                SetRejoinAutomatically = on => Wrote("rejoin", n => n with { RejoinAutomatically = on }),
+                RejoinAsync = () =>
+                {
+                    Writes.Add("rejoin now");
+                    return Task.FromResult(true);
+                },
                 SetDictateRecording = DictateRecording.Add,
             };
         }
@@ -1455,6 +1461,46 @@ public sealed class SettingsPageTests
     }
 
     [Fact]
+    public void TheRejoinSwitchIsOffUntilItIsTurnedOnAndThenSaysSo()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+
+            Assert.False(RejoinBox(harness).IsChecked);
+            Assert.Empty(harness.Writes);
+
+            RejoinBox(harness).IsChecked = true;
+
+            Assert.Equal(["rejoin"], harness.Writes);
+            Assert.True(RejoinBox(harness).IsChecked);
+        });
+    }
+
+    [Fact]
+    public void TheRejoinButtonIsThereOnlyWhileVRChatCanBeStartedBackIntoAnInstance()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+
+            Assert.False(RejoinButton(harness).IsVisible);
+
+            harness.ChangeElsewhere(n => n with { CanRejoin = true });
+            Assert.True(RejoinButton(harness).IsVisible);
+
+            RejoinButton(harness).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(["rejoin now"], harness.Writes);
+
+            harness.ChangeElsewhere(n => n with { CanRejoin = false });
+            Assert.False(RejoinButton(harness).IsVisible);
+        });
+    }
+
+    [Fact]
     public void TurningTheDebugPageOffWhileItIsOpenLeavesIt()
     {
         AvaloniaTestHost.Run(() =>
@@ -1757,6 +1803,16 @@ public sealed class SettingsPageTests
         .GetLogicalDescendants()
         .OfType<CheckBox>()
         .Single(box => box.Content is TextBlock { Text: "Debug page" });
+
+    private static CheckBox RejoinBox(Harness harness) => harness.Card("General")
+        .GetLogicalDescendants()
+        .OfType<CheckBox>()
+        .Single(box => box.Content is TextBlock { Text: "Rejoin VRChat automatically" });
+
+    private static Button RejoinButton(Harness harness) => harness.Window
+        .GetLogicalDescendants()
+        .OfType<Button>()
+        .Single(button => button.Content is TextBlock { Text: "Rejoin instance" });
 
     private static bool Chosen(Control card, string caption)
         => card.GetLogicalDescendants()

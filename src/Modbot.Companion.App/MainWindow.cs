@@ -142,6 +142,9 @@ public sealed partial class MainWindow : Window
     // The General card's Debug page switch.
     private readonly CheckBox _debugPageBox;
 
+    // The General card's Rejoin VRChat automatically switch.
+    private readonly CheckBox _rejoinBox;
+
     private readonly CheckBox _overlayOnBox;
 
     /// <summary>How fast the thumbstick pushes and pulls a carried panel, 1 to 10. Kept, like the sliders under it.</summary>
@@ -213,6 +216,13 @@ public sealed partial class MainWindow : Window
         {
             if (!Quiet)
                 _actions.SetCloseToTray(_closeToTrayBox.IsChecked == true);
+        };
+
+        _rejoinBox = new CheckBox { Content = Ui.Text("Rejoin VRChat automatically", Ui.T.Density.TextSmall, Ui.T.TextBrush) };
+        _rejoinBox.IsCheckedChanged += (_, _) =>
+        {
+            if (!Quiet)
+                _actions.SetRejoinAutomatically(_rejoinBox.IsChecked == true);
         };
 
         _debugPageBox = new CheckBox { Content = Ui.Text("Debug page", Ui.T.Density.TextSmall, Ui.T.TextBrush) };
@@ -1432,11 +1442,12 @@ public sealed partial class MainWindow : Window
     {
         DetachFromParent(_startupBox);
         DetachFromParent(_closeToTrayBox);
+        DetachFromParent(_rejoinBox);
         DetachFromParent(_debugPageBox);
 
         _body.Children.Add(SectionHeading("General"));
         _body.Children.Add(Ui.Card(
-            new StackPanel { Spacing = 6, Children = { _startupBox, _closeToTrayBox, _debugPageBox } },
+            new StackPanel { Spacing = 6, Children = { _startupBox, _closeToTrayBox, _rejoinBox, _debugPageBox } },
             "General",
             showTitle: false));
 
@@ -1466,6 +1477,7 @@ public sealed partial class MainWindow : Window
         _startupBox.IsEnabled = startup is { TurnedOffInWindows: false };
 
         _closeToTrayBox.IsChecked = _snapshot.CloseToTray;
+        _rejoinBox.IsChecked = _snapshot.RejoinAutomatically;
 
         // On and greyed while MODBOT_DEBUG_MODE keeps the page there.
         _debugPageBox.IsChecked = _snapshot.DebugPage;
@@ -1965,6 +1977,15 @@ public sealed record MainWindowActions(
 
     /// <summary>The General card's Debug page switch.</summary>
     public Action<bool> SetDebugPage { get; init; } = _ => { };
+
+    /// <summary>The General card's Rejoin VRChat automatically switch.</summary>
+    public Action<bool> SetRejoinAutomatically { get; init; } = _ => { };
+
+    /// <summary>
+    /// The Rejoin instance button: starts VRChat straight back into the group instance it closed
+    /// in. True once Windows has been asked to start it.
+    /// </summary>
+    public Func<Task<bool>> RejoinAsync { get; init; } = () => Task.FromResult(false);
 
     /// <summary>Quits: stops everything, then exits. The same as the tray menu's Quit.</summary>
     public Action Quit { get; init; } = () => { };

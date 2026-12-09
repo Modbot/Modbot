@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Modbot.Companion.CloudBackup;
 using Modbot.Companion.Clips;
+using Modbot.Companion.Crash;
 using Modbot.Companion.Credits;
 using Modbot.Companion.Listening;
 using Modbot.Companion.App.Listening;
@@ -556,6 +557,12 @@ internal sealed partial class CompanionHost : IOverlayListener
 
     /// <summary>The one rule that stops one spoken sentence becoming three clips.</summary>
     private PhraseHeard? _phraseRule;
+
+    /// <summary>Notices VRChat closing in a group instance, once a second from <see cref="Render"/>.</summary>
+    private RejoinWatch? _rejoinWatch;
+
+    /// <summary>True while Windows is being asked to start VRChat, so one closing is answered once.</summary>
+    private bool _rejoining;
 
     /// <summary>
     /// The few seconds after the client's own name in which it will take an instruction. Nothing
@@ -1779,6 +1786,12 @@ internal sealed partial class CompanionHost : IOverlayListener
 
         var said = $"{PhraseModel.Default.Called}, {command.Said}";
 
+        if (command.Does is WhatToDo.Rejoin)
+        {
+            _ = CrashGuard.RunAsync("rejoining VRChat", () => RejoinInstanceAsync($"Heard “{said}”", byVoice: true, automatic: false));
+            return;
+        }
+
         if (command.Does is not WhatToDo.SaveClip)
         {
             ShowOrHideTheOverlay(command.Does, said);
@@ -2162,6 +2175,19 @@ internal sealed partial class CompanionHost : IOverlayListener
 
         if (!CompanionSettings.SaveSwitch(_settingsPath, CompanionSettings.CloseToTrayField, on))
             Log.Warning("Could not save the close-to-tray switch to {Path}", _settingsPath);
+
+        Render();
+    }
+
+    private void SetRejoinAutomatically(bool on)
+    {
+        if (_state is null || _state.Settings.RejoinAutomatically == on)
+            return;
+
+        _state.Settings = _state.Settings with { RejoinAutomatically = on };
+
+        if (!CompanionSettings.SaveSwitch(_settingsPath, CompanionSettings.RejoinAutomaticallyField, on))
+            Log.Warning("Could not save the rejoin switch to {Path}", _settingsPath);
 
         Render();
     }
@@ -4827,6 +4853,93 @@ internal sealed partial class CompanionHost : IOverlayListener
         }
     }
 
+    /// <summary>
+    /// Looks at the log once, offers the Rejoin instance button while VRChat has closed in a group
+    /// instance, and starts VRChat back into it at once when the moderator has switched that on.
+    /// </summary>
+    private void ApplyRejoin()
+    {
+        if (_state is null || _engine is null)
+            return;
+
+        _rejoinWatch ??= new RejoinWatch(_clock);
+        _rejoinWatch.Look(_engine.LogIsLive, _engine.CurrentInstance);
+        _state.CanRejoin = _rejoinWatch.Lost is not null;
+
+        if (_state.CanRejoin && _state.Settings.RejoinAutomatically && !_rejoining)
+        {
+            _ = CrashGuard.RunAsync(
+                "rejoining VRChat",
+                () => RejoinInstanceAsync("VRChat closed in a group instance", byVoice: false, automatic: true));
+        }
+    }
+
+    /// <summary>
+    /// Starts VRChat straight back into the group instance it closed in, for the button, the spoken
+    /// command and the automatic setting alike.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Windows starts VRChat, not this client.</strong> The address is handed to
+    /// Windows, which opens it from the <c>vrchat://</c> registration VRChat made for itself, the
+    /// way <see cref="RestartAsync"/> asks for Modbot's own address. The client starts nothing and
+    /// inspects nothing.</para>
+    /// <para>A press that fails stays on offer so it can be pressed again; an automatic one that
+    /// fails is let go, so it is not tried again every second. The instance's id is never written to
+    /// the journal or the log.</para>
+    /// </remarks>
+    /// <param name="what">How the moderator asked, for the first half of the journal line.</param>
+    /// <param name="byVoice">Whether to speak the answer: only somebody who spoke is answered aloud.</param>
+    /// <param name="automatic">Whether the setting started this, not a person.</param>
+    /// <returns>True once Windows has been asked to start VRChat.</returns>
+    private async Task<bool> RejoinInstanceAsync(string what, bool byVoice, bool automatic)
+    {
+        if (_rejoining)
+            return false;
+
+        var lost = _rejoinWatch?.Lost;
+        if (lost is null)
+        {
+            const string nothing = "VRChat has not closed in a group instance.";
+            _journal?.RecordNote("this PC", $"{what}, but nothing happened. {nothing}");
+            if (byVoice)
+                SayBack(nothing, worked: false);
+            Render();
+            return false;
+        }
+
+        _rejoining = true;
+        var started = false;
+        try
+        {
+            started = await Window.Launcher.LaunchUriAsync(RejoinLink.For(lost));
+        }
+        finally
+        {
+            _rejoining = false;
+        }
+
+        if (started)
+        {
+            _rejoinWatch?.Done();
+            _journal?.RecordNote("this PC", $"{what}, so Modbot started VRChat straight back into the instance.");
+            Log.Information("Asked Windows to start VRChat back into the group instance it closed in");
+        }
+        else
+        {
+            if (automatic)
+                _rejoinWatch?.Done();
+
+            _journal?.RecordNote("this PC", $"{what}, but VRChat could not be started.");
+            Log.Warning("Could not start VRChat back into the group instance it closed in");
+        }
+
+        if (byVoice)
+            SayBack(started ? "Rejoining." : "VRChat could not be started.", started);
+
+        Render();
+        return started;
+    }
+
     private void Render()
     {
         if (_state is null)
@@ -4853,6 +4966,11 @@ internal sealed partial class CompanionHost : IOverlayListener
         // is the loop that already knows whether it is.
         CrashGuard.Run("listening for a phrase", ApplyListening);
         times.Done("listening");
+
+        // Same loop again: whether VRChat has just closed in a group instance is read from the log
+        // it was writing a second ago.
+        CrashGuard.Run("watching for VRChat closing", ApplyRejoin);
+        times.Done("rejoin");
 
         _state.SoundProblem = _bleep?.LastProblem;
 
@@ -4910,6 +5028,8 @@ internal sealed partial class CompanionHost : IOverlayListener
                 ClosedToTray = ClosedToTray,
                 SetCloseToTray = SetCloseToTray,
                 SetDebugPage = SetDebugPage,
+                SetRejoinAutomatically = SetRejoinAutomatically,
+                RejoinAsync = () => RejoinInstanceAsync("Pressed Rejoin instance", byVoice: false, automatic: false),
                 Quit = QuitNow,
                 RestartAsync = RestartAsync,
                 CheckForUpdatesAsync = () => _updates?.CheckNowAsync() ?? Task.FromResult(UpdateCheckOutcome.CannotCheck),
