@@ -386,6 +386,18 @@ public class CalendarTwitchPlannerTests
     }
 
     [Fact]
+    public void ACancelledSingleEventOnAChannelWithoutSinglesStillGoesToTheCancelPlan()
+    {
+        var e = Event(Sep20.AddDays(3), TimeSpan.FromHours(2));
+        e.State = CalendarEventStates.Cancelled;
+
+        var plan = Plan(e, Sep21, CalendarTwitchTests.Ready(CalendarTwitchChannelKind.Neither));
+
+        Assert.Equal(CalendarTwitchMode.Sync, plan.Mode);
+        Assert.Null(plan.Problem);
+    }
+
+    [Fact]
     public void AnUnknownChannelKindStillTriesSingleEntries()
     {
         var e = Event(Sep20.AddDays(3), TimeSpan.FromHours(2));

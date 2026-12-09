@@ -110,7 +110,8 @@ public static class CalendarTwitchPlanner
         if (weekly)
             return WeeklyPlan(calendarEvent, settings, now);
 
-        if (settings.ChannelKind == CalendarTwitchChannelKind.Neither)
+        // A cancelled event is no new entry: one made earlier still has to be marked cancelled, so it goes on below.
+        if (settings.ChannelKind == CalendarTwitchChannelKind.Neither && calendarEvent.State != CalendarEventStates.Cancelled)
             return CalendarTwitchPlan.Keep with { Problem = SinglesNeedAffiliate };
 
         return calendarEvent.State == CalendarEventStates.Cancelled
