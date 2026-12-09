@@ -80,7 +80,7 @@ public static class CompanionHealthWords
     public static readonly IReadOnlyList<string> ClipStates =
     [
         "off", "waiting", "recording", "recordingOlderWay", "minimised", "noWindow",
-        "nothingRecordedYet", "folderUnusable", "notOnThisMachine",
+        "nothingRecordedYet", "folderUnusable", "notOnThisMachine", "failed",
     ];
 
     public static readonly IReadOnlyList<string> MicrophoneStates =

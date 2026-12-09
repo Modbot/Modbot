@@ -29,6 +29,7 @@ export const CLIPS: Words = {
   nothingRecordedYet: { label: 'Nothing recorded yet' },
   folderUnusable: { label: 'Folder unusable', tone: 'bad' },
   notOnThisMachine: { label: 'Not on this PC' },
+  failed: { label: 'Failed', tone: 'bad' },
 }
 
 export const MICROPHONE: Words = {
