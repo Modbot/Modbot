@@ -12,8 +12,10 @@ public readonly record struct SavedClip(string Path, long Bytes, DateTimeOffset 
 /// <para><strong>What this reads and writes.</strong> One folder — the clips folder chosen on the
 /// settings screen — and inside it only the <c>.mp4</c> files Modbot itself wrote. It lists them to
 /// add up how much room they take, and deletes the oldest of them when saving another would put the
-/// folder over the limit in settings. It never opens a clip, never reads any other kind of file, and
-/// never touches anything outside that one folder.</para>
+/// folder over the limit in settings. When it deletes a clip it also deletes the <c>.txt</c> file of
+/// what was said in it, if there is one (<see cref="ClipTextWriter"/>), by the clip's own name. It
+/// never opens a clip, never reads any other kind of file, and never touches anything outside that
+/// one folder.</para>
 /// <para><strong>Nothing leaves the machine from here.</strong> No clip, no file name and no count
 /// is sent anywhere by this file. Attaching a clip to a case is something a moderator does
 /// afterwards, in Modbot's web interface, in a browser, by choosing the file. The only upload is
@@ -28,6 +30,12 @@ public sealed class ClipLibrary
 {
     /// <summary>The only kind of file Modbot writes here, and the only kind it counts or deletes.</summary>
     public const string ClipExtension = ".mp4";
+
+    /// <summary>The ending of the text file written beside a clip (<see cref="ClipTextWriter"/>), and the only other kind of file deleted here.</summary>
+    public const string TextExtension = ".txt";
+
+    /// <summary>Where the text of what was said in a clip is kept: beside it, same name, <c>.txt</c> ending.</summary>
+    public static string TextPathFor(string clipPath) => Path.ChangeExtension(clipPath, TextExtension);
 
     /// <summary>
     /// How long a listing of the clips folder stands before <see cref="Saved"/> reads it again.
@@ -171,6 +179,9 @@ public sealed class ClipLibrary
                 File.Delete(clips[index].Path);
                 total -= clips[index].Bytes;
                 deleted++;
+
+                // The text of what was said goes with its clip. It is never counted: a few kilobytes.
+                File.Delete(TextPathFor(clips[index].Path));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

@@ -73,12 +73,13 @@ seconds, against the commands — and is thrown away. That is the whole of it.
 
 The thing doing the checking is a **phrase matcher**, not a speech recogniser. It is a 3.3-megabyte
 model that is handed a short list of phrases and answers one question: *was one of those just
-said?* It has no ability to produce a transcript of anything else, and the companion does not ship a
-recogniser that could.
+said?* It has no ability to produce a transcript of anything else.
 
-That is most of why it was chosen. The same library the companion already uses for the
-[voice](/companion/settings#voice) also offers a full speech recogniser; a program that runs
-unattended on your PC has no business carrying one.
+That is most of why it was chosen. The companion does have a full speech recogniser, a separate
+model that [Dictate](/companion/dictate) downloads when you first tap it. Listening never uses it:
+it writes out only what you speak to Dictate, and what was said in a clip after
+[a clip is saved](/companion/clips#the-words-in-a-clip), never what the microphone hears while
+listening.
 
 ## When the microphone is open
 

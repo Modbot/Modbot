@@ -159,6 +159,31 @@ public class ClipLibraryTests
     }
 
     [Fact]
+    public void TheTextOfWhatWasSaidGoesWithItsClipAndNothingElseDoes()
+    {
+        // The text file written beside a clip would otherwise be left behind when its clip is
+        // deleted to make room. Somebody's own notes with another name are not Modbot's to delete.
+        var folder = Scratch();
+        var oldest = Write(folder, "oldest" + ClipLibrary.ClipExtension, 400);
+        var newest = Write(folder, "newest" + ClipLibrary.ClipExtension, 400);
+        var oldestText = Write(folder, "oldest" + ClipLibrary.TextExtension, 10);
+        var newestText = Write(folder, "newest" + ClipLibrary.TextExtension, 10);
+        var notes = Write(folder, "notes.txt", 10);
+
+        File.SetLastWriteTimeUtc(oldest, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(newest, new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        Assert.Equal(oldestText, ClipLibrary.TextPathFor(oldest));
+        Assert.Equal(1, new ClipLibrary(new FakeClock()).MakeRoom(folder, limitBytes: 500));
+
+        Assert.False(File.Exists(oldest));
+        Assert.False(File.Exists(oldestText));
+        Assert.True(File.Exists(newest));
+        Assert.True(File.Exists(newestText));
+        Assert.True(File.Exists(notes));
+    }
+
+    [Fact]
     public void TheNewestClipIsNeverDeletedToMakeRoom()
     {
         // A limit smaller than one clip would otherwise delete the thing that was just saved, which

@@ -541,6 +541,12 @@ internal sealed partial class CompanionHost : IOverlayListener
 
     private string? _clipProblemBefore;
 
+    /// <summary>The folder the press of Save asked the recorder to write into, for the clip's text file to go beside it.</summary>
+    private string? _clipFolderAsked;
+
+    /// <summary>One saved clip is written out as text at a time.</summary>
+    private readonly SemaphoreSlim _clipTextTurn = new(1, 1);
+
     /// <summary>
     /// How long a Save is given to produce a file before it is called a failure. The recorder acts
     /// on its next frame, which is a fifteenth of a second; this is generous on purpose, because
@@ -1285,6 +1291,12 @@ internal sealed partial class CompanionHost : IOverlayListener
                     _ = CrashGuard.RunAsync("telling the server a clip was saved", () => TellServerAboutClipAsync(tell, now));
                 }
 
+                if (_clipFolderAsked is { } savedInto)
+                {
+                    var clipPath = Path.Combine(savedInto, now);
+                    _ = CrashGuard.RunAsync("writing a saved clip's speech out as text", () => WriteClipTextAsync(clipPath));
+                }
+
                 return;
             }
 
@@ -1425,6 +1437,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         // answer to this press rather than as something it said earlier.
         _clipSavedBefore = _recorder.LastSaved;
         _clipProblemBefore = _recorder.LastProblem;
+        _clipFolderAsked = folder.Path;
         _clipAskedAt = _clock.UtcNow;
         _clipSave = null;
 
@@ -1522,6 +1535,60 @@ internal sealed partial class CompanionHost : IOverlayListener
             () => _engine?.Connections.Count(c => c.AcceptClipSaved(clip)) ?? 0);
         Log.Information(
             told > 0 ? "Told the group's server a clip was saved" : "No paired server took the saved clip");
+    }
+
+    /// <summary>
+    /// After a clip is saved, writes the speech in it out as text beside it, on this PC, with the
+    /// speech model Dictate already downloaded.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Never while recording.</strong> The recorder is always on while Clips is on, so
+    /// this is not in its way: it starts only once the saved file exists, on its own background task
+    /// at low priority, one clip at a time, and the recorder never waits on it.</para>
+    /// <para><strong>What leaves the machine: nothing.</strong> The text is a file beside the clip.
+    /// Nothing is sent, and the model is never fetched from here: when it is not on this PC nothing
+    /// is done (<see cref="ClipTextWriter"/>).</para>
+    /// </remarks>
+    private async Task WriteClipTextAsync(string clipPath)
+    {
+        var modelFolder = Modbot.Companion.Dictation.DictationModel.DictationFolder(_directory);
+        var model = Modbot.Companion.Dictation.DictationModel.Default;
+
+        await _clipTextTurn.WaitAsync(_clipTestStop.Token);
+
+        try
+        {
+            var writer = new ClipTextWriter(
+                () => model.IsPresent(modelFolder),
+                new WindowsClipSoundReader(),
+                () => new Modbot.Companion.App.Dictation.DictationListening(
+                    model, modelFolder, () => null, (line, error) => Log.Information(error, "clip text: {Line}", line)),
+                (line, error) => Log.Warning(error, "clip text: {Line}", line));
+
+            var outcome = await Task.Run(
+                () =>
+                {
+                    var thread = Thread.CurrentThread;
+                    var was = thread.Priority;
+                    thread.Priority = ThreadPriority.BelowNormal;
+
+                    try
+                    {
+                        return writer.Write(clipPath, _clipTestStop.Token);
+                    }
+                    finally
+                    {
+                        thread.Priority = was;
+                    }
+                },
+                _clipTestStop.Token);
+
+            Log.Information("A saved clip's speech was written out as text: {Outcome}", outcome);
+        }
+        finally
+        {
+            _clipTextTurn.Release();
+        }
     }
 
     /// <summary>

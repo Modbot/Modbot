@@ -151,6 +151,35 @@ exactly as they apply to a screenshot or a log, and this page is not advice abou
 that you know what is in the file.
 </Callout>
 
+## The words in a clip
+
+**After a clip is saved, the companion writes out what was said in it as text**, in a plain text
+file next to the clip with the same name and a `.txt` ending. It reads and searches like any other
+text file, and it has a line for each stretch of speech, each starting with the minute and second it
+is at in the clip:
+
+```
+0:04 hey you can't be in here
+0:31 I'm going to ask you one more time
+```
+
+- **It needs the speech model Dictate uses.** If you have never used [Dictate](/companion/dictate),
+  the model is not on your PC, and no text file is written. Saving a clip never downloads it.
+- **It happens on your PC.** The same speech engine Dictate uses, with the same model, writes the
+  words out. Nothing is sent to an outside service: not the sound, not the words, not the file name.
+- **It happens after the clip is saved, never while the recorder is keeping the minutes.** It starts
+  only once the clip file is finished, runs in the background at low priority, and does one clip at a
+  time.
+- **Stretches nobody can be heard in are left out.** The engine makes up words for silence if it is
+  asked to read it, so it is not asked. A clip with nothing to write down gets no text file.
+- **It is a best guess.** Game sound, music and several people talking at once all make it get words
+  wrong. The clip is the record; the text is there to find it by.
+- **The text goes when its clip goes.** When the oldest clips are deleted to make room, their text
+  files are deleted with them.
+
+The text stays in the file beside the clip on your PC. It is not sent to your group's Modbot, and
+your group's case files do not show it or search it.
+
 ## What is not recorded
 
 - **Nothing outside VRChat's window.** Not a second monitor, not a window beside the game, not the
@@ -361,13 +390,16 @@ Video is large, so three things bound it:
 3. **The newest clip is never deleted to make room.** A limit smaller than one clip will not delete
    the thing you just saved.
 
-Only `.mp4` files the companion wrote are ever counted or deleted. Your own videos sitting in the
-same folder are not Modbot's to touch.
+Only `.mp4` files the companion wrote are ever counted, and only those and the `.txt` file of
+[the words in a clip](#the-words-in-a-clip) beside each one are ever deleted. Your own videos, and
+your own notes with another name, sitting in the same folder are not Modbot's to touch.
 
 ## What leaves your PC
 
 **A clip you saved yourself stays a file on your PC** until you choose it in a browser. No frame of
-it and no second of its sound is sent anywhere. Not to Modbot Cloud. Not to us.
+it and no second of its sound is sent anywhere. Not to Modbot Cloud. Not to us. The same goes for
+[the words in a clip](#the-words-in-a-clip): they are written out on your PC, by a speech engine on
+your PC, and stay in a text file beside the clip.
 
 The one way a clip can leave your PC by itself is the answer to a request your group's Modbot sent
 **to your companion**, for a ban, kick or warning **you** made, and only if you ticked **Send clips

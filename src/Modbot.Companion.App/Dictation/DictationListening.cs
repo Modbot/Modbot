@@ -1,4 +1,5 @@
 using Modbot.Companion.App.Listening;
+using Modbot.Companion.Clips;
 using Modbot.Companion.Dictation;
 using Modbot.Companion.Listening;
 using SherpaOnnx;
@@ -38,8 +39,13 @@ namespace Modbot.Companion.App.Dictation;
 /// <para><strong>What this reads.</strong> The five files of the speech model, by the paths
 /// <see cref="DictationModel"/> gives, when a recording is written out. Nothing else on the
 /// disk.</para>
+/// <para><strong>Also writes a saved clip's speech out.</strong> After a clip is saved, the same
+/// engine is handed the clip's sound in pieces, as numbers in memory, to write out as text
+/// (<see cref="RecognizeEach"/>). That path opens no microphone and reads nothing but the model;
+/// the clip's sound is read by another file, and the text is written by the caller, not here.
+/// The engine still never leaves this machine.</para>
 /// </remarks>
-internal sealed class DictationListening : IDictationRecorder, IDictationRecognizer, IDisposable
+internal sealed class DictationListening : IDictationRecorder, IDictationRecognizer, IClipRecognizer, IDisposable
 {
     /// <summary>How much sound Windows collects before handing it over. A fifth of a second.</summary>
     private const int BufferMilliseconds = 200;
@@ -143,6 +149,30 @@ internal sealed class DictationListening : IDictationRecorder, IDictationRecogni
     {
         ArgumentNullException.ThrowIfNull(samples);
 
+        using var recognizer = LoadEngine();
+        return Decode(recognizer, samples);
+    }
+
+    /// <summary>
+    /// Writes each piece of sound out as text, in order: the engine is loaded once for all of them
+    /// and let go of straight afterwards. For a saved clip, which is cut into pieces the engine can
+    /// take (<see cref="IClipRecognizer"/>).
+    /// </summary>
+    public IReadOnlyList<string> RecognizeEach(IReadOnlyList<float[]> pieces)
+    {
+        ArgumentNullException.ThrowIfNull(pieces);
+
+        using var recognizer = LoadEngine();
+        var texts = new List<string>(pieces.Count);
+
+        foreach (var piece in pieces)
+            texts.Add(Decode(recognizer, piece));
+
+        return texts;
+    }
+
+    private OfflineRecognizer LoadEngine()
+    {
         var config = new OfflineRecognizerConfig();
         config.ModelConfig.Moonshine.Preprocessor = _model.PathOf(_folder, DictationModel.PreprocessorFile);
         config.ModelConfig.Moonshine.Encoder = _model.PathOf(_folder, DictationModel.EncoderFile);
@@ -153,7 +183,11 @@ internal sealed class DictationListening : IDictationRecorder, IDictationRecogni
         config.ModelConfig.Provider = "cpu";
         config.ModelConfig.Debug = 0;
 
-        using var recognizer = new OfflineRecognizer(config);
+        return new OfflineRecognizer(config);
+    }
+
+    private string Decode(OfflineRecognizer recognizer, float[] samples)
+    {
         using var stream = recognizer.CreateStream();
 
         stream.AcceptWaveform(_model.SampleRate, samples);
