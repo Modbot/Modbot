@@ -1,3 +1,5 @@
+using Modbot.Core.Net;
+
 namespace Modbot.Core.Configuration;
 
 /// <summary>
@@ -48,6 +50,13 @@ namespace Modbot.Core.Configuration;
 /// host it on, and which a person signed in to the app has no business changing. Unset, no other
 /// site may read an answer, as before.
 /// </para>
+/// <para>
+/// <c>MODBOT_PROXY</c> says what sits in front of Modbot, so the address of a visitor is read the
+/// right way (<see cref="Net.VisitorAddress"/>). It is the same kind of exception as
+/// <c>MODBOT_CORS_ORIGINS</c>: a fact about where this server is hosted, which the operator knows and a
+/// person signed in to the app has no business changing, and a wrong value there would let a stranger
+/// choose their own address. Unset means <c>none</c>.
+/// </para>
 /// </remarks>
 public sealed class ModbotEnvironment
 {
@@ -59,6 +68,7 @@ public sealed class ModbotEnvironment
     public const string MyUrlVariable = "MODBOT_MY_URL";
     public const string SetupCodeVariable = "MODBOT_SETUP_CODE";
     public const string CorsOriginsVariable = "MODBOT_CORS_ORIGINS";
+    public const string ProxyVariable = "MODBOT_PROXY";
 
     /// <summary>Where my.modbot.co is, when nothing says otherwise.</summary>
     public const string DefaultMyUrl = "https://my.modbot.co";
@@ -123,6 +133,17 @@ public sealed class ModbotEnvironment
     /// </remarks>
     public IReadOnlyList<string> CorsOrigins { get; init; } = [];
 
+    /// <summary>
+    /// <c>MODBOT_PROXY</c>: what sits in front of Modbot, which says whose word about a visitor's
+    /// address is believed: <c>none</c>, <c>railway</c>, <c>cloudflare</c> or <c>one-proxy</c>.
+    /// <see cref="ProxyMode.None"/> when unset or not one of those.
+    /// </summary>
+    /// <remarks>
+    /// A typo means <c>none</c>, the safe side: forwarded headers are then ignored, so nobody can
+    /// choose their own address.
+    /// </remarks>
+    public ProxyMode Proxy { get; init; } = ProxyMode.None;
+
     public static ModbotEnvironment Read(IDictionary<string, string?>? source = null)
     {
         string? Get(string key) => source is not null
@@ -144,6 +165,13 @@ public sealed class ModbotEnvironment
             Demo = Truthy(Get(DemoMode.Variable)),
             SetupCode = Blank(Get(SetupCodeVariable)),
             CorsOrigins = Origins(Get(CorsOriginsVariable)),
+            Proxy = Blank(Get(ProxyVariable))?.ToLowerInvariant() switch
+            {
+                "railway" => ProxyMode.Railway,
+                "cloudflare" => ProxyMode.Cloudflare,
+                "one-proxy" => ProxyMode.OneProxy,
+                _ => ProxyMode.None,
+            },
 
             // A year of hours is the ceiling. Anything outside it -- or not a number at all -- is
             // somebody's typo, and a typo should leave the default in place rather than turn the

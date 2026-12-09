@@ -6,6 +6,7 @@ using Modbot.Api.Features.Chat;
 using Modbot.Api.Features.Users;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
+using Modbot.Core.Net;
 using Modbot.Core.Time;
 using Modbot.Core.Users;
 using Modbot.VRChat.RateLimiting;
@@ -27,7 +28,7 @@ public static class LoginHandler
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var address = http.Connection.RemoteIpAddress?.ToString();
+        var address = VisitorAddress.From(http)?.ToString();
 
         // Keyed on what was typed, whichever of the two it is: an attacker who knows somebody's
         // address and their username would otherwise get two separate allowances against the one
