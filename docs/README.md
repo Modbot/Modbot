@@ -31,6 +31,7 @@ npm run dev        # http://localhost:3000, reloads as you edit pages
 npm run build        # writes the whole site to out/
 npm run check-links  # every internal link and #heading in out/ must exist
 npm run check-pages  # every page must be linked from its folder's index.mdx
+npm test             # the check-pages test
 npm start            # serves out/ on PORT (default 8080)
 npm run typecheck
 npm run lint
