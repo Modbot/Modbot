@@ -361,6 +361,7 @@ export type DiscordLinkingSettings = {
   redirectUrl: string | null
   inviteUrl: string | null
   promptNewMembers: boolean
+  offerGroupInvite: boolean
   backupChannelId: string | null
   linkedRoleId: string | null
   eighteenPlusRoleId: string | null
@@ -406,6 +407,7 @@ export type DiscordLinkingSettingsInput = {
   clientSecret: string
   removeClientSecret: boolean
   promptNewMembers: boolean
+  offerGroupInvite: boolean
   backupChannelId: string
   linkedRoleId: string
   eighteenPlusRoleId: string
@@ -532,6 +534,10 @@ export type DiscordGateMode = 'off' | 'watch' | 'on'
 export type DiscordGateSettings = {
   mode: DiscordGateMode
   memberRoleId: string | null
+  /** The lock role a pass takes away. */
+  lockRoleId: string | null
+  /** Modbot puts the lock role on new members itself. */
+  putsOnLockRole: boolean
   channelId: string | null
   message: string | null
   needsLink: boolean
@@ -555,6 +561,9 @@ export type DiscordGateSettings = {
 export type DiscordGateSettingsInput = {
   mode: DiscordGateMode
   memberRoleId: string
+  /** Empty clears it. */
+  lockRoleId: string
+  putsOnLockRole: boolean
   channelId: string
   message: string
   needsLink: boolean
@@ -2488,6 +2497,8 @@ export type LiveWatcher = {
   userId: string
   displayName: string | null
   since: string
+  /** VRChat says they have been away (headset off) for five minutes or more: not counted as watching. */
+  away: boolean
 }
 
 /**
@@ -3835,6 +3846,8 @@ export type FlagRules = {
   autoModRules: FlagRuleAutoModOption[]
   /** New and Visitor-rank accounts count. Off by default. */
   newAccounts: boolean
+  /** A name up to two letters off a staff member's, on another account, counts. Off by default. */
+  nameLikeStaff: boolean
   /** Every flagged join is also posted in `discordChannelId`. Off by default. */
   discordPost: boolean
   /** The channel the post goes in. Null until one is picked. */

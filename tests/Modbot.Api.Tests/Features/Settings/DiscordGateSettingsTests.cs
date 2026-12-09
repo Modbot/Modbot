@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Modbot.Api.Features.Settings;
@@ -247,5 +248,77 @@ public class DiscordGateSettingsTests
         var now = await ReadAsync(waiting);
         Assert.Equal(0, now.MinutesCounted);
         Assert.Null(now.WarnedAt);
+    }
+
+    private static object RoleUpdate(string? memberRoleId, string? lockRoleId, bool? putsOnLockRole = null, string mode = "watch")
+        => new
+        {
+            mode,
+            memberRoleId,
+            lockRoleId,
+            putsOnLockRole,
+            needsLink = false,
+            needsEighteenPlus = false,
+            holdOnSpike = false,
+            pauseInvites = false,
+        };
+
+    [Fact]
+    public async Task ALockRoleAlone_IsEnough_AndComesBackWithTheSwitch()
+    {
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await using var host = await ApiTestHost.StartAsync(_db);
+        var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
+
+        var response = await host.SendJsonAsync(HttpMethod.Put, Path, RoleUpdate(null, "810", true), cookie, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await ApiTestHost.BodyOf(await host.SendJsonAsync(HttpMethod.Get, Path, null, cookie, Ct), Ct);
+        Assert.Equal("810", body.GetProperty("lockRoleId").GetString());
+        Assert.True(body.GetProperty("putsOnLockRole").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("memberRoleId").ValueKind);
+    }
+
+    [Fact]
+    public async Task TheSameRoleForBoth_IsRefused()
+    {
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await using var host = await ApiTestHost.StartAsync(_db);
+        var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
+
+        var response = await host.SendJsonAsync(HttpMethod.Put, Path, RoleUpdate("800", "800"), cookie, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AGateThatIsNotOff_NeedsTheMemberRoleOrTheLockRole()
+    {
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await using var host = await ApiTestHost.StartAsync(_db);
+        var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
+
+        var response = await host.SendJsonAsync(HttpMethod.Put, Path, RoleUpdate(null, null), cookie, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task TheSwitch_IsOffWithoutALockRole_AndEmptyClearsTheLockRole()
+    {
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await using var host = await ApiTestHost.StartAsync(_db);
+        var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
+
+        await host.SendJsonAsync(HttpMethod.Put, Path, RoleUpdate("800", null, true), cookie, Ct);
+        var without = await ApiTestHost.BodyOf(await host.SendJsonAsync(HttpMethod.Get, Path, null, cookie, Ct), Ct);
+        Assert.False(without.GetProperty("putsOnLockRole").GetBoolean());
+
+        await host.SendJsonAsync(HttpMethod.Put, Path, RoleUpdate("800", "810", true), cookie, Ct);
+        await host.SendJsonAsync(HttpMethod.Put, Path, RoleUpdate("800", "", true), cookie, Ct);
+
+        var cleared = await ApiTestHost.BodyOf(await host.SendJsonAsync(HttpMethod.Get, Path, null, cookie, Ct), Ct);
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("lockRoleId").ValueKind);
+        Assert.False(cleared.GetProperty("putsOnLockRole").GetBoolean());
     }
 }

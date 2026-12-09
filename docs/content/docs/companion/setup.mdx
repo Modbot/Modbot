@@ -1,0 +1,47 @@
+---
+title: Check my setup
+description: The companion's Check my setup page - one button that tries log reading, the microphone, clips, the overlay and the link to the site.
+---
+
+The **Check my setup** page of the client's window has one button, **Check my setup**. It is in the
+sidebar under **Settings**. Press it and each part below is tried there and then, and gets a card that
+says **Passed**, **Failed**, **Off** or **Not tested**. A part that failed also says how to fix it, on a line that
+starts **How to fix:**. The button reads **Checking...** until every part has answered.
+
+| Part | What is tried | Fails when |
+|---|---|---|
+| **Log reading** | What the client is reading from VRChat's log. While VRChat is not running it is not tested. | It could not read the log, or VRChat is writing lines and none of them were understood. |
+| **Microphone** | The microphone [Listening](/companion/listening) uses is opened for a moment, to see that sound arrives. | It cannot be opened, sends nothing, or the one you picked is unplugged. Also while the phrase model is not there yet. |
+| **Clips** | A short [test clip](/companion/standing#test-clip) is recorded, cut and played back. | The test clip does not come out or play, there is no usable folder, there is no video encoder, or nothing is being recorded. |
+| **Overlay** | Whether the panel is up in SteamVR now. | SteamVR is not installed or not running, or it refused the panel. |
+| **Link to the site** | Each paired server is called now. | Nothing is paired, there is no answer, the server signed this device out, or it answered with an error. |
+
+**Off** means you switched that part off yourself: Listening, Clips, the
+[headset overlay](/companion/overlay), or reporting to every paired server. It does not count as a
+failure.
+
+**Not tested** means the part could not be tried just now. It counts as neither passed nor failed and
+gets no headset card of its own. It happens to Log reading while VRChat is not running, and to Clips
+while a real clip is being taken, or while the recorder is still waiting for VRChat and nothing has been
+recorded yet.
+
+Clips can take up to about 15 seconds. A failed test clip also clears the saved pass behind **Clips
+ready**.
+
+## In the headset
+
+The result also shows in the headset as [pop-ups](/companion/settings#pop-ups-card), but only when
+the headset overlay is on and up: one card for
+each part that failed, with how to fix it, and a last card that says how many passed, failed, are
+off or were not tested and names every part that failed. When nothing failed there is only that last card. The pop-ups
+keep three cards at a time, so with more than two failures the oldest failed part's card is dropped.
+The last card always names all of them, and the page has the full list.
+
+To open the page from the keyboard, press `G` then `M`, or search for it with `Ctrl` `K`.
+
+## What is opened and sent
+
+Nothing is tried until you press the button. The microphone is only opened while Listening is on, and
+its sound is not listened to or kept. The test clip stays on your PC and is deleted afterwards. Each
+paired server gets one read of the group's rules with this device's own sign-in, and nothing about
+you or your PC goes with it. A check that gets no answer fails after a few seconds.

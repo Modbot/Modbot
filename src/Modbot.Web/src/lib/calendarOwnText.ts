@@ -45,9 +45,24 @@ export function textShown(input: Pick<CalendarEventInput, OwnKey | 'title' | 'de
 }
 
 /**
- * The event's own title and description, which the form has no box for but the server asks for (an
- * event needs a title, and a place with no words of its own is sent these). They stay what the event
- * has while it has words; else they are the first place's own words, the places switched on first, in
+ * What typing `next` into a place's box also changes in the event: a place whose words are the event's
+ * own (a copy, or none of its own) renames the event with them, so the new name shows everywhere. A
+ * place with words that differ from the event's keeps them to itself.
+ */
+export function followedBy(
+  input: Pick<CalendarEventInput, OwnKey | 'title' | 'description'>,
+  key: OwnKey,
+  edited: ReadonlySet<OwnKey>,
+  next: string,
+): Partial<Pick<CalendarEventInput, 'title' | 'description'>> {
+  const field = isTitle(key) ? 'title' : 'description'
+  return textShown(input, key, edited).trim() === input[field].trim() ? { [field]: next } : {}
+}
+
+/**
+ * The event's own title and description, the Shared info boxes, which the server asks for (an event
+ * needs a title, and a place with no words of its own is sent these). They stay what the event has
+ * while it has words; else they are the first place's own words, the places switched on first, in
  * the tabs' order. A place that is on and has none gets those words, so no place is left with a blank.
  */
 export function sharedWords(

@@ -402,7 +402,7 @@ public sealed class StaffCommands
         IReadOnlyList<VRChatInstance> instances, CancellationToken ct)
     {
         var result = new Dictionary<Guid, IReadOnlyList<string?>>();
-        var people = await new InstancePeopleReader(_db).ForInstancesAsync(instances, ct).ConfigureAwait(false);
+        var people = await new InstancePeopleReader(_db).ForInstancesAsync(instances, _clock.UtcNow, ct).ConfigureAwait(false);
 
         var nameless = people.Values
             .Where(p => p.IsWatched)

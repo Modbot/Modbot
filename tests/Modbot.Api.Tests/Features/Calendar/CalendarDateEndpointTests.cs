@@ -271,6 +271,32 @@ public class CalendarDateEndpointTests(PostgresFixture db)
     }
 
     [Fact]
+    public async Task ACancelledDateCanBeBroughtBack_AndBringingBackTwiceIsTheSameAsOnce()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+        var (id, dates) = await CreateAsync(host, manager, Body(host));
+
+        var second = At(dates[1], "plannedStartsAt");
+        await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{id}/dates/cancel", new { plannedStartsAt = second }, manager, Ct);
+
+        var response = await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{id}/dates/bring-back", new { plannedStartsAt = second }, manager, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var view = await EventAsync(host, manager, id);
+        Assert.Contains(view.GetProperty("occurrences").EnumerateArray(), o => At(o, "startsAt") == second);
+        Assert.Empty(view.GetProperty("cancelledDates").EnumerateArray());
+        Assert.Single(await host.FactsAsync(FactType.PlannedDateChanged, id.ToString(), Ct));
+
+        var again = await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{id}/dates/bring-back", new { plannedStartsAt = second }, manager, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
+        Assert.Single(await host.FactsAsync(FactType.PlannedDateChanged, id.ToString(), Ct));
+
+        var notADate = await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{id}/dates/bring-back", new { plannedStartsAt = second.AddMinutes(5) }, manager, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, notADate.StatusCode);
+    }
+
+    [Fact]
     public async Task CancellingOneDateWithTheTickAsksForAPostInTheEventsChannel()
     {
         await using var host = await StartAsync();
@@ -329,6 +355,55 @@ public class CalendarDateEndpointTests(PostgresFixture db)
         var view = await EventAsync(host, manager, id);
         Assert.Equal(second.AddHours(1), At(Assert.Single(view.GetProperty("cancelledDates").EnumerateArray()), "startsAt"));
         Assert.DoesNotContain(view.GetProperty("occurrences").EnumerateArray(), o => At(o, "startsAt") == second.AddHours(1));
+    }
+
+    [Fact]
+    public async Task MovingTheWholeSeriesToAnotherDayKeepsACancelledDateCancelled()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+        var (id, dates) = await CreateAsync(host, manager, Body(host, repeat: "weekly"));
+
+        var second = At(dates[1], "plannedStartsAt");
+        await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{id}/dates/cancel", new { plannedStartsAt = second }, manager, Ct);
+
+        // "All dates", dragged a day later.
+        var response = await host.SendJsonAsync(HttpMethod.Put, $"/api/calendar/events/{id}", Body(host, repeat: "weekly", hourShift: 24), manager, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var view = await EventAsync(host, manager, id);
+        Assert.Equal(second.AddDays(1), At(Assert.Single(view.GetProperty("cancelledDates").EnumerateArray()), "startsAt"));
+        Assert.DoesNotContain(view.GetProperty("occurrences").EnumerateArray(), o => At(o, "startsAt") == second.AddDays(1));
+    }
+
+    [Fact]
+    public async Task ASaveThatWouldLoseACancelledDateIsRefusedUntilAgreed()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+        var (id, dates) = await CreateAsync(host, manager, Body(host, repeat: "weekly"));
+
+        var second = At(dates[1], "plannedStartsAt");
+        await host.SendJsonAsync(HttpMethod.Post, $"/api/calendar/events/{id}/dates/cancel", new { plannedStartsAt = second }, manager, Ct);
+
+        // The event stops repeating: the cancelled date has no date to follow.
+        var refused = await host.SendJsonAsync(HttpMethod.Put, $"/api/calendar/events/{id}", Body(host, repeat: "none"), manager, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+
+        var lost = Assert.Single((await ApiTestHost.BodyOf(refused, Ct)).GetProperty("droppedDates").EnumerateArray());
+        Assert.Equal(second, At(lost, "plannedStartsAt"));
+        Assert.True(lost.GetProperty("cancelled").GetBoolean());
+
+        // Nothing was saved.
+        var unchanged = await EventAsync(host, manager, id);
+        Assert.Equal("weekly", unchanged.GetProperty("repeat").GetString());
+        Assert.Single(unchanged.GetProperty("cancelledDates").EnumerateArray());
+
+        var agreed = JsonSerializer.SerializeToNode(Body(host, repeat: "none"))!.AsObject();
+        agreed["agreedToDrop"] = true;
+        var saved = await host.SendJsonAsync(HttpMethod.Put, $"/api/calendar/events/{id}", agreed, manager, Ct);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Empty((await EventAsync(host, manager, id)).GetProperty("cancelledDates").EnumerateArray());
     }
 
     [Fact]

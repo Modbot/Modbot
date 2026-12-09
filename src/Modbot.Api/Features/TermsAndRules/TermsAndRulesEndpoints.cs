@@ -498,10 +498,10 @@ public static class TermsAndRulesEndpoints
         return null;
     }
 
-    private static Task<List<ServerRule>> InOrderAsync(IQueryable<ServerRule> rules, CancellationToken ct)
+    internal static Task<List<ServerRule>> InOrderAsync(IQueryable<ServerRule> rules, CancellationToken ct)
         => rules.OrderBy(r => r.Position).ThenBy(r => r.CreatedAt).ThenBy(r => r.Id).ToListAsync(ct);
 
-    private static List<RuleView> Numbered(IReadOnlyList<ServerRule> inOrder)
+    internal static List<RuleView> Numbered(IReadOnlyList<ServerRule> inOrder)
         => [.. inOrder.Select((r, at) => new RuleView(r.Id, at + 1, r.Title, r.Text, r.UpdatedAt))];
 
     // ── Both ─────────────────────────────────────────────────────────────────────────────────

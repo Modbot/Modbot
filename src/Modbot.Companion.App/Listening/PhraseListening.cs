@@ -58,8 +58,10 @@ namespace Modbot.Companion.App.Listening;
 /// (<see cref="MicrophoneChoice"/>).</para>
 /// <para><strong>When it listens.</strong> Only while the switch is on — off unless a person turned
 /// it on — and only while VRChat is running, which the client knows because lines are arriving in
-/// VRChat's log (<see cref="ListeningRule"/>). VRChat closing closes the microphone. While it is
-/// open the client says so on every page of its own window, for as long as it is open.</para>
+/// VRChat's log (<see cref="ListeningRule"/>). VRChat closing closes the microphone. The one other
+/// time is a press of Check my setup with the switch on, which opens it for a few seconds to see that
+/// sound arrives and listens to none of it (<see cref="HearsAsync"/>). While it is open, either way,
+/// the client says so on every page of its own window, for as long as it is open.</para>
 /// <para><strong>What this reads.</strong> The four files of the phrase model in the client's own
 /// <c>phrases</c> folder, once, when it starts. Nothing else on the disk.</para>
 /// <para><strong>Its own thread.</strong> Matching must never hold up the loop that reads VRChat's
@@ -164,6 +166,38 @@ internal sealed class PhraseListening : IDisposable
     public Microphone? Using { get; private set; }
 
     /// <summary>
+    /// Check my setup's try of a microphone: opened shared for a moment, true once Windows hands a
+    /// buffer over, false when none arrives before <paramref name="ct"/>. Throws when it cannot be
+    /// opened.
+    /// </summary>
+    /// <remarks>Nothing in the buffer is looked at, kept or listened to.</remarks>
+    public static Task<bool> HearsAsync(string? microphoneId, CancellationToken ct) => Task.Run(
+        async () =>
+        {
+            if (!OperatingSystem.IsWindows())
+                return false;
+
+            var flowing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            using var microphone = new SharedMicrophone(
+                static (_, _, _, _, _) => { },
+                BufferMilliseconds,
+                microphoneId,
+                () => flowing.TrySetResult());
+
+            try
+            {
+                await flowing.Task.WaitAsync(ct).ConfigureAwait(false);
+                return true;
+            }
+            catch (OperationCanceledException)
+            {
+                return false;
+            }
+        },
+        CancellationToken.None);
+
+    /// <summary>
     /// The microphones this PC has right now, with the one Windows calls the default first.
     /// </summary>
     /// <remarks>
@@ -175,7 +209,8 @@ internal sealed class PhraseListening : IDisposable
     /// <para>It is asked only while listening is switched on, so the promise that a switched-off
     /// client asks Windows' audio system nothing at all still holds exactly as it did. The one
     /// addition, made on 2026-11-05: a tap on Dictate asks once, and only when a microphone is
-    /// picked, to find that one; Dictate is itself a person asking for the microphone.</para>
+    /// picked, to find that one; Dictate is itself a person asking for the microphone. Check my setup
+    /// asks too, and only while listening is on.</para>
     /// <para>A machine that will not answer gives an empty list rather than a failure. The picker
     /// then offers the Windows default and nothing else, which is what the client did before there
     /// was a picker at all.</para>

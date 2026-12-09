@@ -114,9 +114,17 @@ internal static class Names
         new Tab(Overlay, Panel.Main, 60,
         [
             Both("overlay-instance", Overlay + ": Instance list", States.OverlayPanel),
+            Both("overlay-rules", Overlay + ": Rules list"),
+            Both("overlay-rule", Overlay + ": a rule open"),
+            Both("overlay-rule-long", Overlay + ": a long rule open"),
             Both("overlay-choices", Overlay + ": Instance list, Rank choices open"),
+            Both("overlay-find-empty", Overlay + ": Find box open, empty"),
+            Both("overlay-find-typing", Overlay + ": Find box, typing"),
+            Both("overlay-find-matches", Overlay + ": Find box, five matches"),
+            Both("overlay-find-none", Overlay + ": Find box, no matches"),
             Both("overlay-two-instances", Overlay + ": two instances"),
             Both("overlay-four-instances", Overlay + ": four instances, two in one world"),
+            Both("overlay-standing", Overlay + ": Standing tab"),
 
             // The lock and the hand bar below the list is on the desktop only; the headset's bar shows when a controller points at the panel.
             Desktop("overlay-instance-edit", Overlay + ": Instance list, Edit mode on"),
@@ -159,6 +167,8 @@ internal static class Names
             One("companion-alerts", "Alerts: whole page", States.Alerts),
             One("companion-overlay", "Overlay: whole page", States.Overlay),
             One("companion-settings", "Settings: whole page", States.Settings),
+            One("companion-standing", "Settings: Where you stand", States.Standing),
+            One("companion-setup", "Check my setup", States.Setup),
             One("companion-log", "VRChat log", States.Log),
             One("companion-debug", "Debug: whole page", States.Debug),
             One("companion-credits", "Credits", States.Credits),

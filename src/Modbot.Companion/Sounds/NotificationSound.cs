@@ -123,6 +123,10 @@ public sealed class NotificationSound
     /// </summary>
     public async Task<bool> PlayAsync(NotificationKind kind, string? about = null, CancellationToken cancellationToken = default)
     {
+        // A leave is seen whether or not its sound is wanted: the next join is a new arrival.
+        if (kind is NotificationKind.Left && about is not null)
+            _rule.Left(about);
+
         var settings = _settings();
 
         // The Test button sounds whether or not the sound is switched on, the way the voice's Test

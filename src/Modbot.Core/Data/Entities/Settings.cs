@@ -305,6 +305,15 @@ public class Settings
     public DateTimeOffset? GoogleStoppedUntil { get; set; }
 
     /// <summary>
+    /// Where the next read of the calendar's changes starts: the newest change time Google gave, less
+    /// a short overlap. Null before the first read.
+    /// </summary>
+    public DateTimeOffset? GoogleReadFrom { get; set; }
+
+    /// <summary>When Google's changes were last read; they are read once a minute at most.</summary>
+    public DateTimeOffset? GoogleReadAt { get; set; }
+
+    /// <summary>
     /// Pause all posting (posts design §4.6): while on, no post goes to any site, Marketing posts and
     /// event posts alike. Posts wait, and one more than an hour late turns Failed with Post now.
     /// The calendar's own copies (its VRChat entry, the Discord event and the channel card) are not
@@ -869,6 +878,13 @@ public class Settings
     public bool DiscordLinkPromptNewMembers { get; set; }
 
     /// <summary>
+    /// "Invite to the group after linking". Off by default. When on, a member who links is offered
+    /// an invite to the managed group, inside the auto-invite limits and whether or not auto-invites
+    /// themselves are on.
+    /// </summary>
+    public bool DiscordLinkOfferGroupInvite { get; set; }
+
+    /// <summary>
     /// Where a new member is mentioned when Discord refuses the direct message. Null means the
     /// prompt stops at the failed DM.
     /// </summary>
@@ -1193,6 +1209,15 @@ public class Settings
 
     /// <summary>The role that opens the server. Modbot gives it when the steps are done.</summary>
     public string? DiscordGateMemberRoleId { get; set; }
+
+    /// <summary>
+    /// The role that hides the server until somebody passes: Modbot takes it away when the steps are
+    /// done. Either this or <see cref="DiscordGateMemberRoleId"/> may be set, or both.
+    /// </summary>
+    public string? DiscordGateLockRoleId { get; set; }
+
+    /// <summary>Modbot itself puts <see cref="DiscordGateLockRoleId"/> on each new member. Off by default.</summary>
+    public bool DiscordGatePutsOnLockRole { get; set; }
 
     /// <summary>The one channel everybody can see, where the gate's message with its button sits.</summary>
     public string? DiscordGateChannelId { get; set; }

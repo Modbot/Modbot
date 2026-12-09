@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Modbot.Api.Auth;
+using Modbot.Api.Features.Audit;
+using Modbot.Api.Features.Analytics;
 using Modbot.Api.Features.Companion.Alerts;
 using Modbot.Api.Features.Companion.Devices;
 using Modbot.Api.Features.Companion.HeadsUps;
@@ -44,6 +46,15 @@ namespace Modbot.Api.Features.Companion.Context;
 /// has been heard from within <see cref="ContextHandler.CompanionRunningWindow"/>. False for everybody
 /// else, including somebody with no paired companion. Older companions ignore it.
 /// </param>
+/// <param name="CameInGroup">
+/// The number of the group of people who arrived within <see cref="CameInTogether.Window"/> of each other
+/// (counted from 1 in order of arrival), or null for somebody who came in alone or was already here when
+/// the moderator came. Older companions ignore it.
+/// </param>
+/// <param name="FirstVisit">
+/// True when this is their first recorded time in any of the group's instances: nothing in the fact log
+/// puts them anywhere else, or in an earlier stretch of this instance's number. Older companions ignore it.
+/// </param>
 public sealed record RosterMemberDto(
     [property: JsonPropertyName("subjectId")] string SubjectId,
     [property: JsonPropertyName("displayName")] string? DisplayName,
@@ -55,7 +66,9 @@ public sealed record RosterMemberDto(
     [property: JsonPropertyName("pictureUrl")] string? PictureUrl = null,
     [property: JsonPropertyName("isMember")] bool? IsMember = null,
     [property: JsonPropertyName("invitation")] string? Invitation = null,
-    [property: JsonPropertyName("companionRunning")] bool? CompanionRunning = null);
+    [property: JsonPropertyName("companionRunning")] bool? CompanionRunning = null,
+    [property: JsonPropertyName("cameInGroup")] int? CameInGroup = null,
+    [property: JsonPropertyName("firstVisit")] bool? FirstVisit = null);
 
 /// <param name="HeadsUps">
 /// What stands in this instance (heads-ups, 2026-10-03), oldest first. Sent only with this
@@ -85,6 +98,27 @@ public sealed record InstanceContextDto(
 /// <param name="AvatarListed">Whether <paramref name="AvatarName"/> is on the problem avatar list. Null when the avatar is.</param>
 /// <param name="Invitation">As <see cref="RosterMemberDto.Invitation"/>.</param>
 /// <param name="CompanionRunning">As <see cref="RosterMemberDto.CompanionRunning"/>.</param>
+/// <param name="AccountMadeOn">The day VRChat says their account was made. Null when the profile has not been read.</param>
+/// <param name="DiscordLinked">Whether they have a linked Discord account. Null for a device whose owner may not see profiles.</param>
+/// <param name="EighteenPlusCheckedAt">When they were first seen as 18+, or marked so by a moderator. Null when they are not marked.</param>
+/// <param name="OlderNames">Names they had before the one shown, newest first, at most three. Null when none are on record and for a device whose owner may not see profiles.</param>
+/// <param name="OpenReport">
+/// True when a member report about them is still open. Only that it is: never who made it or what it says.
+/// Null when none is, and always null for a device whose owner may not see reports (and, as on the Reports
+/// page, for a report about a staff account unless they may review tickets). Older companions ignore it.
+/// </param>
+/// <param name="CameInWith">
+/// The people who joined within <see cref="CameInTogether.Window"/> of this person's latest join in the last
+/// <see cref="CameInTogether.OftenLookBack"/>, in order of arrival, at most <see cref="CameInTogether.MostListed"/>.
+/// Null when there is nobody, and always null for a device whose owner may not read the join
+/// entries of the audit log. Older companions ignore it.
+/// </param>
+/// <param name="OftenWith">
+/// The people who joined within <see cref="CameInTogether.Window"/> of them in at least
+/// <see cref="CameInTogether.OftenSmallest"/> separate visits in the last <see cref="CameInTogether.OftenLookBack"/>,
+/// most visits first. Null when there is nobody, and always null for a device whose owner may not read the join
+/// entries of the audit log. Older companions ignore it.
+/// </param>
 public sealed record UserSummaryDto(
     [property: JsonPropertyName("subjectId")] string SubjectId,
     [property: JsonPropertyName("displayName")] string? DisplayName,
@@ -103,7 +137,14 @@ public sealed record UserSummaryDto(
     [property: JsonPropertyName("avatarName")] string? AvatarName = null,
     [property: JsonPropertyName("avatarListed")] bool? AvatarListed = null,
     [property: JsonPropertyName("invitation")] string? Invitation = null,
-    [property: JsonPropertyName("companionRunning")] bool? CompanionRunning = null);
+    [property: JsonPropertyName("companionRunning")] bool? CompanionRunning = null,
+    [property: JsonPropertyName("accountMadeOn")] DateOnly? AccountMadeOn = null,
+    [property: JsonPropertyName("discordLinked")] bool? DiscordLinked = null,
+    [property: JsonPropertyName("eighteenPlusCheckedAt")] DateTimeOffset? EighteenPlusCheckedAt = null,
+    [property: JsonPropertyName("olderNames")] IReadOnlyList<string>? OlderNames = null,
+    [property: JsonPropertyName("openReport")] bool? OpenReport = null,
+    [property: JsonPropertyName("cameInWith")] IReadOnlyList<TogetherPersonDto>? CameInWith = null,
+    [property: JsonPropertyName("oftenWith")] IReadOnlyList<TogetherPersonDto>? OftenWith = null);
 
 /// <summary>
 /// The overlay's two reads: who is in this instance, and what is known about one of them.
@@ -189,17 +230,25 @@ public static class ContextHandler
         // Whether the instance this address names has closed. Every row with the number (and the
         // world, when one was sent) that could still matter is consulted: if any is open, the
         // instance is open. An address whose rows have all closed ends every watch at the latest close.
-        var closes = await database.VRChatInstances
+        var lives = await database.VRChatInstances
             .AsNoTracking()
             .Where(i => i.VRChatInstanceId == instanceId
                 && (world == null || i.WorldId == world)
                 && (i.ClosedAt == null || i.ClosedAt >= since))
-            .Select(i => i.ClosedAt)
+            .Select(i => new { i.ClosedAt, i.OpenedAt })
             .ToListAsync(ct);
 
+        var closes = lives.Select(i => i.ClosedAt).ToList();
         DateTimeOffset? closedAt = closes.Count > 0 && closes.All(c => c is not null) ? closes.Max() : null;
 
-        var people = await new InstancePeopleReader(database).ForNumberAsync(instanceId, world, since, closedAt, ct);
+        // When the newest stretch of this number began: anything the fact log says about somebody here
+        // before it belongs to an earlier instance that VRChat gave the same number. No row at all (an
+        // instance the group's list never showed) leaves nothing to tell stretches apart by.
+        var thisLifeFrom = lives.Count > 0
+            ? lives.Max(i => i.OpenedAt) - InstancePeopleReader.BeforeOpening
+            : DateTimeOffset.MinValue;
+
+        var people = await new InstancePeopleReader(database).ForNumberAsync(instanceId, world, since, closedAt, clock.UtcNow, ct);
 
         // The heads-ups that stand here, after ending the ones this roster says are over: all of
         // them when the instance has closed or emptied, a message on somebody who has left. The
@@ -229,6 +278,16 @@ public static class ContextHandler
         var pictures = await PictureAddressesAsync(database, apiVersion, subjects, cache, ct);
         var running = await CompanionsRunningAsync(database, subjects, clock.UtcNow, ct);
 
+        // The first-visit mark is for anybody who may read this roster, so that hosts can greet a newcomer:
+        // it needs no audit-log permission, unlike the came-together marks below.
+        var firstVisits = await FirstVisitsAsync(database, subjects, instanceId, world, thisLifeFrom, ct);
+
+        // Only people seen arriving have an arrival time; the ones already here when a moderator came have none.
+        // The marks come from join entries, so they are left out for somebody who may not read those.
+        var together = AuditVisibility.CanSeeType(authentication.OwnerPermissions, FactType.InstanceJoined)
+            ? CameInTogether.Marks(people.Here.Where(p => p.SeenArriving).Select(p => (p.UserId, p.Since)))
+            : new Dictionary<string, int>();
+
         var roster = people.Here
             .Select(person => Describe(
                 person.UserId,
@@ -238,7 +297,9 @@ public static class ContextHandler
                 ranks.GetValueOrDefault(person.UserId),
                 eighteenPlus.TryGetValue(person.UserId, out var marked) ? marked : null,
                 pictures.GetValueOrDefault(person.UserId),
-                running.Contains(person.UserId)))
+                running.Contains(person.UserId),
+                together.TryGetValue(person.UserId, out var group) ? group : null,
+                firstVisits.Contains(person.UserId)))
             .ToList();
 
         return Results.Ok(new InstanceContextDto(instanceId, roster, headsUps));
@@ -289,6 +350,8 @@ public static class ContextHandler
         var belonging = await MembersAndStaff.ReadAsync(database, [subjectId], ct);
         var standing = Standing(match, belonging.IsMember(subjectId), belonging.IsStaff(subjectId));
 
+        var extras = await PersonCardExtras.ReadAsync(database, subjectId, authentication.OwnerPermissions, clock.UtcNow, ct);
+
         var watched = match.Watch is not null;
         var companionRunning = (await CompanionsRunningAsync(database, [subjectId], clock.UtcNow, ct)).Contains(subjectId);
 
@@ -299,7 +362,8 @@ public static class ContextHandler
             return Results.Ok(new UserSummaryDto(
                 subjectId, null, standing, match.PriorActions, null,
                 match.Reasons, [], trustRank, Watched: watched, Invitation: belonging.Invitation(subjectId),
-                CompanionRunning: companionRunning));
+                CompanionRunning: companionRunning, AccountMadeOn: extras.AccountMadeOn, DiscordLinked: extras.DiscordLinked,
+                EighteenPlusCheckedAt: extras.EighteenPlusCheckedAt, OlderNames: extras.OlderNames, OpenReport: extras.OpenReport));
         }
 
         // The web profile's own figures, from the same query: times seen and first seen. Read only
@@ -317,6 +381,14 @@ public static class ContextHandler
         var avatar = ModbotAuth.Allows(authentication.OwnerPermissions, ModbotPermissions.ManageSettings)
             ? await ProblemAvatarEndpoints.PersonAvatarAsync(database, subjectId, ct)
             : null;
+
+        // No facts means no joins, so the empty answer above needs none of this.
+        var (cameInWith, oftenWith) = await TogetherAsync(
+            database,
+            subjectId,
+            AuditVisibility.CanSeeType(authentication.OwnerPermissions, FactType.InstanceJoined),
+            clock.UtcNow,
+            ct);
 
         var roles = new List<string>();
         foreach (var fact in facts)
@@ -348,7 +420,53 @@ public static class ContextHandler
             avatar?.AvatarName,
             avatar is null ? null : avatar.Listed,
             belonging.Invitation(subjectId),
-            companionRunning));
+            companionRunning,
+            extras.AccountMadeOn,
+            extras.DiscordLinked,
+            extras.EighteenPlusCheckedAt,
+            extras.OlderNames,
+            extras.OpenReport,
+            cameInWith,
+            oftenWith));
+    }
+
+    /// <summary>
+    /// The two lists of people on the card (<see cref="UserSummaryDto.CameInWith"/>, <see cref="UserSummaryDto.OftenWith"/>),
+    /// each person with their own flag. A list with nobody in it is null. Both are null unless
+    /// <paramref name="mayReadJoins"/>.
+    /// </summary>
+    private static async Task<(IReadOnlyList<TogetherPersonDto>? CameInWith, IReadOnlyList<TogetherPersonDto>? OftenWith)> TogetherAsync(
+        ModbotContext database,
+        string subjectId,
+        bool mayReadJoins,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        // Both lists come from join entries: for somebody who may not read those, do not even look.
+        if (!mayReadJoins)
+            return (null, null);
+
+        var rows = await CameInTogether.ReadAsync(database, subjectId, now, ct);
+        var (came, often) = CameInTogether.Count(rows, now - CameInTogether.OftenLookBack);
+
+        var ids = came.Concat(often).Select(n => n.SubjectId).Distinct(StringComparer.Ordinal).ToList();
+        if (ids.Count == 0)
+            return (null, null);
+
+        var flagged = await FlagRules.ReadAsync(database, ids, await TrustRanksAsync(database, ids, ct), now, ct);
+
+        IReadOnlyList<TogetherPersonDto>? Named(IReadOnlyList<CameInTogether.Near> people, bool withVisits)
+            => people.Count == 0
+                ? null
+                : people
+                    .Select(n => new TogetherPersonDto(
+                        n.SubjectId,
+                        n.DisplayName,
+                        flagged.GetValueOrDefault(n.SubjectId)?.Reason,
+                        withVisits ? n.Visits : null))
+                    .ToList();
+
+        return (Named(came, false), Named(often, true));
     }
 
     /// <summary>
@@ -374,6 +492,35 @@ public static class ContextHandler
             .Where(u => subjectIds.Contains(u.UserId) && u.TrustRank != null)
             .Select(u => new { u.UserId, u.TrustRank })
             .ToDictionaryAsync(u => u.UserId, u => u.TrustRank, StringComparer.Ordinal, ct);
+
+    /// <summary>
+    /// Which of these VRChat users are on their first visit: no presence fact (arrived, seen here, left)
+    /// puts them in any other instance, nor in this number before <paramref name="thisLifeFrom"/>. A
+    /// person who stays, or leaves and comes back to this same instance, is still on their first visit.
+    /// One query for everybody, off the subject index.
+    /// </summary>
+    internal static async Task<HashSet<string>> FirstVisitsAsync(
+        ModbotContext database,
+        IReadOnlyCollection<string> subjectIds,
+        string instanceId,
+        string? worldId,
+        DateTimeOffset thisLifeFrom,
+        CancellationToken ct)
+    {
+        var seenBefore = await database.Events
+            .AsNoTracking()
+            .Where(e => e.SubjectPlatform == FactPlatform.VRChat
+                && subjectIds.Contains(e.SubjectId)
+                && AnalyticsSql.PresenceTypes.Contains(e.Type)
+                && (e.InstanceId != instanceId
+                    || (worldId != null && e.WorldId != worldId)
+                    || e.OccurredAt < thisLifeFrom))
+            .Select(e => e.SubjectId)
+            .Distinct()
+            .ToListAsync(ct);
+
+        return subjectIds.Except(seenBefore, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
+    }
 
     /// <summary>
     /// Which of these VRChat users have their companion running: a Modbot account linked to them
@@ -544,6 +691,8 @@ public static class ContextHandler
     /// <param name="belonging">What <see cref="MembersAndStaff"/> read for everybody being described.</param>
     /// <param name="pictureUrl">The path this person's picture is served at, or null (<see cref="RosterMemberDto"/>).</param>
     /// <param name="companionRunning">Whether their companion is running now, or null where nobody asked (<see cref="RosterMemberDto"/>).</param>
+    /// <param name="cameInGroup">The group they arrived with, or null (<see cref="RosterMemberDto"/>).</param>
+    /// <param name="firstVisit">Whether this is their first visit to any of the group's instances, or null where nobody asked (<see cref="RosterMemberDto"/>).</param>
     internal static RosterMemberDto Describe(
         string subjectId,
         string? displayName,
@@ -552,7 +701,9 @@ public static class ContextHandler
         TrustRank? trustRank = null,
         bool? eighteenPlus = null,
         string? pictureUrl = null,
-        bool? companionRunning = null)
+        bool? companionRunning = null,
+        int? cameInGroup = null,
+        bool? firstVisit = null)
     {
         var match = flagged.GetValueOrDefault(subjectId) ?? FlagMatch.None;
 
@@ -567,7 +718,9 @@ public static class ContextHandler
             pictureUrl,
             belonging.IsMember(subjectId),
             belonging.Invitation(subjectId),
-            companionRunning);
+            companionRunning,
+            cameInGroup,
+            firstVisit);
     }
 
     /// <summary>

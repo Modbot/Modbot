@@ -170,14 +170,32 @@ export type StatusLine = { text: string; tone: Tone; section: StatusRowId | null
  * that is set up says it is. A part that is not set up is not a fault, so it says nothing here.
  */
 export function statusLine(rows: StatusRow[]): StatusLine {
-  const said = (list: StatusRow[]) => list.map((r) => `${r.name} ${r.state}`).join(' · ')
+  const parts = partsToName(rows)
+  if (parts.length === 0) return { text: 'All working', tone: 'ok', section: null }
 
+  return { text: said(parts), tone: parts[0].tone, section: parts[0].id }
+}
+
+/**
+ * The same line for the sidebar, which is too narrow to name several parts: one part is named as
+ * the line names it, more than one is a count. Same colour, same part opened.
+ */
+export function statusLineShort(rows: StatusRow[]): StatusLine {
+  const parts = partsToName(rows)
+  if (parts.length < 2) return statusLine(rows)
+
+  const tone = parts[0].tone
+  const text = tone === 'muted' ? `${parts.length} parts unknown` : `${parts.length} parts need attention`
+
+  return { text, tone, section: parts[0].id }
+}
+
+const said = (list: StatusRow[]) => list.map((r) => `${r.name} ${r.state}`).join(' · ')
+
+/** What the line names: broken parts first, then parts waiting; else, parts that have not answered. */
+function partsToName(rows: StatusRow[]): StatusRow[] {
   const trouble = [...rows.filter((r) => r.tone === 'bad'), ...rows.filter((r) => r.tone === 'warn')]
-  if (trouble.length > 0)
-    return { text: said(trouble), tone: trouble[0].tone, section: trouble[0].id }
+  if (trouble.length > 0) return trouble
 
-  const unknown = rows.filter((r) => r.tone === 'muted' && r.state.startsWith('unknown'))
-  if (unknown.length > 0) return { text: said(unknown), tone: 'muted', section: unknown[0].id }
-
-  return { text: 'All working', tone: 'ok', section: null }
+  return rows.filter((r) => r.tone === 'muted' && r.state.startsWith('unknown'))
 }

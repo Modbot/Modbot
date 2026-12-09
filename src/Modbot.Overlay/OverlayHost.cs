@@ -84,6 +84,8 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     // and which list of each kind that is (the driver counts it up when a list goes back to its top).
     private readonly ListScroll _rosterScroll = new();
     private readonly ListScroll _eventScroll = new();
+    private readonly ListScroll _rulesScroll = new();
+    private bool _scrolledRules;
     private int _rosterListId;
     private int _eventListId;
 
@@ -324,6 +326,8 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     private ListScroll ScrollFor(OverlayScreen? screen) => screen switch
     {
         { Page: OverlayPage.Events } => _eventScroll,
+        { Page: OverlayPage.Rules } => _rulesScroll,
+        { Page: OverlayPage.Rule, OpenRule: not null } => _personScroll,
         { Page: OverlayPage.Person, Person: not null } => _personScroll,
         _ => _rosterScroll,
     };
@@ -333,6 +337,30 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
 
     /// <summary>A heads-up's words, typed on the runtime's keyboard.</summary>
     public event Action<string>? HeadsUpTyped;
+
+    /// <summary>A name for the Find box, typed on the runtime's keyboard.</summary>
+    public event Action<string>? FindTyped;
+
+    /// <summary>Raised when a controller's trigger clicks the speech button of the Find box. UI thread.</summary>
+    public event Action? FindSpeakPressed;
+
+    private ChatMicScreen? _findMic;
+
+    /// <summary>
+    /// What the Find box's speech button shows, from the controller that fills the box by voice. Null takes
+    /// the button away. Drawn again at once if it looks different. UI thread only, like <see cref="Update"/>.
+    /// </summary>
+    public void SetFindMic(ChatMicScreen? mic)
+    {
+        if (_findMic == mic)
+            return;
+
+        _findMic = mic;
+        Draw();
+    }
+
+    /// <summary>Whether the keyboard that is up is typing a name for the Find box.</summary>
+    private bool _typingFind;
 
     /// <summary>Whether the attached runtime can put a keyboard up. SteamVR can; OpenXR cannot.</summary>
     public bool CanType => _runtime is IOverlayKeyboard { CanType: true };
@@ -490,6 +518,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             // A list that was going stops: nothing is there to see it, and nothing would stop it.
             _rosterScroll.Touch();
             _eventScroll.Touch();
+            _rulesScroll.Touch();
             _personScroll.Touch();
             var barWasShowing = _rayOnPanel || _hints is not null || _lit is not null;
             _rayOnPanel = false;
@@ -616,6 +645,11 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
                     DictatePressed?.Invoke();
                     break;
 
+                // Speaking a name is the companion's business too: it starts the microphone.
+                case OverlayTarget.FindSpeak:
+                    FindSpeakPressed?.Invoke();
+                    break;
+
                 // Close puts the panel away, like the window's Close button; the companion hides it.
                 case OverlayTarget.ClosePanel:
                     CloseRequested?.Invoke();
@@ -653,6 +687,9 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
 
         if (scroll != _eventScroll)
             _eventScroll.Touch();
+
+        if (scroll != _rulesScroll)
+            _rulesScroll.Touch();
 
         if (scroll != _personScroll)
             _personScroll.Touch();
@@ -815,14 +852,15 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
     private bool IsListAt(float across, float down)
         => TargetAt(across, down) switch
         {
-            OverlayTarget.Roster or OverlayTarget.Person or OverlayTarget.Events => true,
+            OverlayTarget.Roster or OverlayTarget.Person or OverlayTarget.Events or OverlayTarget.Rules or OverlayTarget.Rule => true,
             var target => IsOnCard(target) && _root is { } root && ScrollingList.In(root) is { MaxOffset: > 0 },
         };
 
     /// <summary>Whether a target is the open person card or one of its buttons.</summary>
     private static bool IsOnCard(OverlayTarget? target)
         => target is OverlayTarget.PersonCard or OverlayTarget.BackFromPerson or OverlayTarget.RefreshPerson
-            or OverlayTarget.OpenPersonPage or OverlayTarget.CopyName or OverlayTarget.MarkAvatar;
+            or OverlayTarget.OpenPersonPage or OverlayTarget.CopyName or OverlayTarget.MarkAvatar
+            or OverlayTarget.RuleCard or OverlayTarget.BackFromRule or OverlayTarget.PutRuleInChat;
 
     /// <summary>
     /// What is drawn under a point and where on the panel it is, with whose card is open and the avatar it
@@ -835,7 +873,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             ? null
             : OverlayTargets.Find(_root).Where(placed => placed.Bounds.Contains(point)).Select(placed => (PlacedTarget?)placed).LastOrDefault();
 
-        return new Seen(under, _drawn?.Person?.SubjectId, _drawn?.Person?.AvatarName);
+        return new Seen(under, _drawn?.Person?.SubjectId, _drawn?.Person?.AvatarName, _drawn?.OpenRule?.Id);
     }
 
     /// <summary>
@@ -853,7 +891,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         return press is not null && !press.CardMoved && press.CardOffset == _personScroll.Offset && press.Saw == now;
     }
 
-    private readonly record struct Seen(PlacedTarget? Under, string? Person, string? Avatar);
+    private readonly record struct Seen(PlacedTarget? Under, string? Person, string? Avatar, Guid? Rule = null);
 
     /// <summary>A trigger held back as a tap or a drag: what it went down on, and how far down the card was scrolled.</summary>
     private sealed class HeldPress(Seen saw, double cardOffset)
@@ -927,6 +965,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             {
                 _typingHeadsUp = true;
                 _typingFor = null;
+                _typingFind = false;
             }
         }
         else if (target is OverlayTarget.TypeName box)
@@ -935,7 +974,26 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             {
                 _typingFor = box.List;
                 _typingHeadsUp = false;
+                _typingFind = false;
             }
+        }
+        else if (target is OverlayTarget.TypeFind find)
+        {
+            if (keyboard.ShowKeyboard(find.Text))
+            {
+                _typingFind = true;
+                _typingFor = null;
+                _typingHeadsUp = false;
+            }
+        }
+        else if (target is OverlayTarget.FindToggle
+            && _drawn is { Find: not { Open: true } } shut
+            && keyboard.ShowKeyboard(shut.Find?.Text ?? string.Empty))
+        {
+            // Opening the box brings the keyboard up with it, as opening the Name filter does.
+            _typingFind = true;
+            _typingFor = null;
+            _typingHeadsUp = false;
         }
         else if (target is OverlayTarget.Filter { Part: FilterPart.Name } chip
             && FiltersOf(chip.List) is { } filters
@@ -944,6 +1002,7 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         {
             _typingFor = chip.List;
             _typingHeadsUp = false;
+            _typingFind = false;
         }
     }
 
@@ -1110,6 +1169,11 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             _typingHeadsUp = false;
             HeadsUpTyped?.Invoke(typed);
         }
+        else if (_typingFind)
+        {
+            _typingFind = false;
+            FindTyped?.Invoke(typed);
+        }
         else if (_typingFor is { } list)
         {
             _typingFor = null;
@@ -1255,6 +1319,10 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
         if (next is not null && _dictate is { } dictate)
             next = next with { Dictate = dictate with { Frame = _dictateFrame } };
 
+        // The speech button of the Find box is the host's, as Dictate is.
+        if (next is { Find: { } find } && _findMic is { } findMic)
+            next = next with { Find = find with { Mic = findMic } };
+
         // The lists move by pixels here, from the top again when the driver says it is another list.
         if (next is not null)
         {
@@ -1271,12 +1339,20 @@ public sealed class OverlayHost : IOverlayPresenter, IDisposable
             }
 
             // Kept before the wrist takes the page over, so the card is where it was when the panel comes off it.
-            var person = next.Page is OverlayPage.Person ? next.Person?.SubjectId : null;
+            var person = next.Page is OverlayPage.Person
+                ? next.Person?.SubjectId
+                : next.Page is OverlayPage.Rule ? "rule " + next.OpenRule?.Id : null;
             if (person != _scrolledPerson)
             {
                 _scrolledPerson = person;
                 _personScroll.Reset();
             }
+
+            // The Rules list starts from its top each time it is opened from another page; an open rule's Back leaves it where it was.
+            var inRules = next.Page is OverlayPage.Rules or OverlayPage.Rule;
+            if (inRules && !_scrolledRules)
+                _rulesScroll.Reset();
+            _scrolledRules = inRules;
 
             // The moderator's own row stays at the top while the others scroll under it, as in the desktop window.
             next = next with

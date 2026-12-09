@@ -55,6 +55,53 @@ internal static class Samples
     /// <summary>The Instance list: seven people here, one just left.</summary>
     public static OverlayScreen Roster() => Screen(OverlayPage.Instance);
 
+    /// <summary>The headset's Standing tab: a rule with ticks and crosses, the fixes beside the crosses, and a role that was taken.</summary>
+    public static OverlayScreen StandingTab() => Screen(OverlayPage.Standing) with { Standing = SampleStanding(false) };
+
+    /// <summary>
+    /// What a paired server says about where the owner stands (the same ticks and crosses as the website). Without
+    /// <paramref name="testFailed"/> the Clips cross is the press that is left; with it, this PC adds why the test clip failed
+    /// (<see cref="Modbot.Companion.Standing.StandingTestClip"/>).
+    /// </summary>
+    public static Modbot.Shared.Standing.Standing SampleStanding(bool testFailed)
+    {
+        var standing = new Modbot.Shared.Standing.Standing(
+        [
+            new Modbot.Shared.Standing.StandingRule("Staff", false,
+            [
+                new Modbot.Shared.Standing.StandingCondition("Companion running", true, null, null, null, null, null, null),
+                new Modbot.Shared.Standing.StandingCondition("In a group instance", false, "Not in a group instance", "Join a group instance", null, null, null, null),
+                new Modbot.Shared.Standing.StandingCondition("Clips ready", false, "Clips turned off", "Press Test clip", Modbot.Shared.Standing.FixKeys.TestClip, null, null, null),
+                new Modbot.Shared.Standing.StandingCondition("Send clips for my actions", false, "Clips turned off", "Tick Send clips for my actions", Modbot.Shared.Standing.FixKeys.Clips, null, null, null),
+                new Modbot.Shared.Standing.StandingCondition("Warnings", true, null, null, null, 1, 3, 30),
+            ]),
+        ],
+        [new Modbot.Shared.Standing.StandingTaken("take-1", "Staff", "Clips not ready", Now.AddMinutes(-4))]);
+
+        return testFailed
+            ? Modbot.Companion.Standing.StandingTestClip.WithFailure(standing, "Nothing was recorded")!
+            : standing;
+    }
+
+    /// <summary>Where the owner stands with every box ticked and nothing taken.</summary>
+    public static Modbot.Shared.Standing.Standing ReadyStanding()
+    {
+        var standing = SampleStanding(false);
+
+        return standing with
+        {
+            Rules =
+            [
+                .. standing.Rules.Select(rule => rule with
+                {
+                    Met = true,
+                    Conditions = [.. rule.Conditions.Select(c => c with { Met = true, Reason = null, Fix = null, FixKey = null })],
+                }),
+            ],
+            Taken = [],
+        };
+    }
+
     /// <summary>The Instance list with two VRChat clients running, each in its own instance.</summary>
     public static OverlayScreen RosterTwoInstances() => Roster() with
     {
@@ -95,8 +142,53 @@ internal static class Samples
         RosterFilters = new ListFilters(Ranks: new RankPick(0).Toggle(TrustRank.KnownUser), Open: FilterPart.Rank),
     };
 
+    private static OverlayScreen RosterFinding(FindBox find) => Roster() with { Find = find };
+
+    private static readonly ChatMicScreen FindMic = new(DictateState.Idle);
+
+    /// <summary>The Instance list with the Find box open and nothing typed.</summary>
+    public static OverlayScreen FindEmpty() => RosterFinding(new FindBox(true, "", [], false, FindMic));
+
+    /// <summary>The Find box with a name half typed and the server's records still being asked.</summary>
+    public static OverlayScreen FindTyping() => RosterFinding(new FindBox(true, "gar", [], false, FindMic));
+
+    /// <summary>The Find box with five matches: the people here first, the rest from the server's records.</summary>
+    public static OverlayScreen FindMatches() => RosterFinding(new FindBox(
+        true,
+        "sample",
+        [
+            new FoundPerson(Aldric.SubjectId, Aldric.DisplayName),
+            new FoundPerson(Brindle.SubjectId, Brindle.DisplayName),
+            new FoundPerson(Cosima.SubjectId, Cosima.DisplayName),
+            new FoundPerson("usr_sample_halvard", "Halvard Sample"),
+            new FoundPerson("usr_sample_isolde", "Isolde Sample"),
+        ],
+        true,
+        FindMic));
+
+    /// <summary>The Find box with a name nobody has.</summary>
+    public static OverlayScreen FindNone() => RosterFinding(new FindBox(true, "zzyx", [], true, FindMic));
+
     /// <summary>The Audit Log: joins, leaves and the people who were here before the moderator.</summary>
     public static OverlayScreen AuditLog() => Screen(OverlayPage.Events);
+
+    /// <summary>The Rules list: five rules by number and title.</summary>
+    public static OverlayScreen Rules() => Screen(OverlayPage.Rules) with { Rules = SampleRules };
+
+    /// <summary>One rule open, with a short text.</summary>
+    public static OverlayScreen Rule() => Screen(OverlayPage.Rule) with { Rules = SampleRules, OpenRule = SampleRules[1] };
+
+    /// <summary>One rule open whose text is about fifteen hundred letters, so the card has to scroll.</summary>
+    public static OverlayScreen LongRule() => Screen(OverlayPage.Rule) with { Rules = SampleRules, OpenRule = SampleRules[4] };
+
+    private static readonly RuleItem[] SampleRules =
+    [
+        new(Guid.Parse("00000000-0000-0000-0000-000000000001"), 1, "Be kind", "Treat everybody here the way you would want to be treated."),
+        new(Guid.Parse("00000000-0000-0000-0000-000000000002"), 2, "No spamming", "Do not repeat the same message, post it in other places, or fill a channel with noise. If somebody asks you to stop, stop."),
+        new(Guid.Parse("00000000-0000-0000-0000-000000000003"), 3, "Keep it safe for work", "Nothing sexual or graphic in voice, chat, names, avatars or worlds."),
+        new(Guid.Parse("00000000-0000-0000-0000-000000000004"), 4, "Ask before you record", "Always ask the people near you before you take photos or video."),
+        new(Guid.Parse("00000000-0000-0000-0000-000000000005"), 5, "Staff decisions", string.Join(" ", Enumerable.Repeat("Staff may ask you to change what you are doing, move to another instance or leave, and what they decide is final for the night. If you disagree, say so politely afterwards in the support channel and do not argue in the instance.", 7))),
+    ];
 
     private static OverlayScreen Screen(OverlayPage page)
     {
@@ -185,6 +277,10 @@ internal static class Samples
         yield return ("armed", new([Update(true, null)]));
         yield return ("failed", new([Update(false, "Could not start another copy of Modbot.")]));
         yield return ("crash", new([PopUp.FlaggedJoin(crash, Group, null)]));
+        yield return ("roletaken", new(
+        [
+            PopUp.RoleTaken(new Modbot.Shared.Standing.StandingTaken("sample-take", "Staff", "Clips not ready", Now.AddMinutes(-1)), Group),
+        ]));
         yield return ("headsup", new(
         [
             PopUp.HeadsUp("sample-heads-up", HeadsUpKind.KeepAnEye, Aldric.DisplayName!, Fennick.DisplayName, "Was loud near the stage", new PersonInfo(Fennick.TrustRank, true)),
@@ -243,6 +339,15 @@ internal static class Samples
         yield return ("freshness/nobody", roster with { Roster = new Cached<InstanceContext>(new InstanceContext(Instance, []), Freshness.Fresh, TimeSpan.Zero), Left = null });
         yield return ("freshness/nomatch", roster with { RosterFilters = filter });
 
+        // Two people the server says are on their first visit.
+        yield return ("firstvisit/marked", roster with
+        {
+            Roster = new Cached<InstanceContext>(
+                new InstanceContext(Instance, [.. roster.Roster.Value!.Members.Select(m => m.SubjectId == Cosima.SubjectId || m.SubjectId == Fennick.SubjectId ? m with { FirstVisit = true } : m)]),
+                Freshness.Fresh,
+                TimeSpan.Zero),
+        });
+
         // Not in a group instance this server manages: the list comes from this PC's own copy of VRChat's log.
         yield return ("sync/other", NotSynced(roster, true));
         yield return ("sync/none", NotSynced(roster, false));
@@ -294,8 +399,63 @@ internal static class Samples
         yield return ("person/problem-avatar", open with { Person = person with { AvatarName = "Sample Cat", AvatarListed = true }, CanMarkAvatar = true });
         yield return ("person/notes", open with { Person = person with { NoteCount = 2, Watched = true } });
         yield return ("person/last-action", open with { Person = person with { LastAction = "Ban", LastActionAt = Now.AddDays(-30) } });
+        var accountMade = new DateOnly(2021, 4, 9);
+        yield return ("person/account", open with
+        {
+            Person = person with { AccountMadeOn = accountMade, DiscordLinked = true, EighteenPlusCheckedAt = Now.AddDays(-60) },
+        });
+        yield return ("person/older-names", open with { Person = person with { OlderNames = ["Fenn", "Fennick Old", "Nick"] } });
+        yield return ("person/open-report", open with { Person = person with { OpenReport = true } });
+        TogetherPerson[] cameInWith =
+        [
+            new(Cosima.SubjectId, Cosima.DisplayName),
+            new(Elowen.SubjectId, Elowen.DisplayName, "2 kicks or bans · 5 warns"),
+        ];
+        TogetherPerson[] oftenWith =
+        [
+            new(Elowen.SubjectId, Elowen.DisplayName, "2 kicks or bans · 5 warns", 4),
+            new(Brindle.SubjectId, Brindle.DisplayName, null, 3),
+        ];
+        yield return ("person/came-in-with", open with { Person = person with { CameInWith = cameInWith } });
+        yield return ("person/often-here-with", open with { Person = person with { OftenWith = oftenWith } });
+        yield return ("person/all-lines", open with
+        {
+            Person = person with
+            {
+                CameInWith = cameInWith,
+                OftenWith = oftenWith,
+                NoteCount = 2,
+                Watched = true,
+                LastAction = "Warn",
+                LastActionAt = Now.AddDays(-9),
+                AccountMadeOn = accountMade,
+                DiscordLinked = false,
+                EighteenPlusCheckedAt = Now.AddDays(-60),
+                OlderNames = ["Fenn", "Fennick Old"],
+                OpenReport = true,
+            },
+        });
         yield return ("person/invited", open with { Person = person with { Standing = RosterStanding.Ordinary, Invitation = Invitation.Invited } });
         yield return ("person/asked", open with { Person = person with { Standing = RosterStanding.Ordinary, Invitation = Invitation.AskedToJoin } });
+
+        // The list when two sets of people walked in together: a small letter beside each.
+        static RosterMember InGroup(RosterMember m, IReadOnlyDictionary<string, int> groups)
+            => groups.TryGetValue(m.SubjectId, out var group) ? m with { CameInGroup = group } : m;
+
+        var together = new Dictionary<string, int>
+        {
+            [Brindle.SubjectId] = 1,
+            [Cosima.SubjectId] = 1,
+            [Elowen.SubjectId] = 2,
+            [Fennick.SubjectId] = 2,
+        };
+        yield return ("together/groups", roster with
+        {
+            Roster = new Cached<InstanceContext>(
+                new InstanceContext(Instance, [.. roster.Roster.Value!.Members.Select(m => InGroup(m, together))]),
+                Freshness.Fresh,
+                TimeSpan.Zero),
+        });
 
         // Heads-ups: the ones standing, and the one being written.
         var draft = new HeadsUpDraft(Fennick.SubjectId, Fennick.DisplayName, HeadsUpKind.Message, Text: "Watch the stage");
@@ -372,6 +532,15 @@ internal static class Samples
             Elowen.TrustRank,
             true,
             Elowen.SubjectId),
+        new PopUp(
+            "alert:namelike",
+            "Flagged user joined · " + Group,
+            Cosima.DisplayName!,
+            "Name like " + Moderator.DisplayName,
+            PopUpTone.Flagged,
+            Cosima.TrustRank,
+            true,
+            Cosima.SubjectId),
         new PopUp(
             "problem:sample",
             "Could not reach the group",

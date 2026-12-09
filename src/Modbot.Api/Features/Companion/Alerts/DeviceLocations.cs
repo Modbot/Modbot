@@ -1,4 +1,5 @@
 using Modbot.Api.Features.AutomaticRoles;
+using Modbot.Core.Live;
 
 namespace Modbot.Api.Features.Companion.Alerts;
 
@@ -151,6 +152,40 @@ public sealed class DeviceLocations
     }
 
     /// <summary>
+    /// Notes that the client signed in as <paramref name="signedInAs"/> went away or came back in this
+    /// instance, and that it is there. Away is counted from <paramref name="since"/>, the time the
+    /// client gave, so that <see cref="DevicesAttending"/> can leave out a device whose moderators have
+    /// all been away for <see cref="InstanceWatching.AwayAfter"/>.
+    /// </summary>
+    /// <remarks>
+    /// Away lasts until that account says it is back or is reported anywhere else, which ends its stay
+    /// in this instance. Not a new kind of location report: it is by-product of a batch, like the rest.
+    /// </remarks>
+    public void RecordAway(
+        Guid deviceId, string instanceId, DateTimeOffset now, string? worldId, string signedInAs, bool away, DateTimeOffset since)
+    {
+        if (instanceId is not { Length: > 0 })
+            return;
+
+        var world = Named(worldId);
+        bool changed;
+        lock (_gate)
+        {
+            changed = Sweep(now);
+            var places = PlacesOf(deviceId);
+            PlaceClient(places, instanceId, world, now, signedInAs, ref changed);
+
+            var here = Find(places, instanceId, world)!;
+            if (away)
+                here.AwaySince.TryAdd(signedInAs, since);
+            else
+                here.AwaySince.Remove(signedInAs);
+        }
+
+        Tell(changed);
+    }
+
+    /// <summary>
     /// Notes an ingested leave: <paramref name="subjectId"/> left this instance, as reported by the
     /// log of the client signed in as <paramref name="signedInAs"/>.
     /// </summary>
@@ -184,11 +219,14 @@ public sealed class DeviceLocations
             {
                 var left = Refresh(places, instanceId, world, now, ref changed);
                 Remember(left, signedInAs);
+                left.AwaySince.Remove(signedInAs);
                 Trim(places, keep: left);
             }
             else
             {
-                Find(places, instanceId, world)?.Accounts.Remove(subjectId);
+                if (Find(places, instanceId, world) is { } stayed)
+                    TakeOut(stayed, subjectId);
+
                 PlaceClient(places, instanceId, world, now, signedInAs, ref changed);
             }
         }
@@ -246,6 +284,26 @@ public sealed class DeviceLocations
         lock (_gate)
         {
             return [.. _known.Where(pair => IsAmong(pair.Value, instanceId, now, worldId)).Select(pair => pair.Key)];
+        }
+    }
+
+    /// <summary>
+    /// The devices <see cref="DevicesIn"/> names, less those whose moderators there have all been away
+    /// for <see cref="InstanceWatching.AwayAfter"/> or longer.
+    /// </summary>
+    /// <remarks>
+    /// A device with an account here that is not away counts, and so does one that has not said who is
+    /// there (an older app): away is only believed from a client that said it.
+    /// </remarks>
+    public IReadOnlyList<Guid> DevicesAttending(string instanceId, DateTimeOffset now, string? worldId = null)
+    {
+        lock (_gate)
+        {
+            return [.. _known
+                .Where(pair => pair.Value.Any(place => IsCurrent(place, now)
+                    && IsSame(place, instanceId, worldId)
+                    && !IsAway(place, now)))
+                .Select(pair => pair.Key)];
         }
     }
 
@@ -346,11 +404,24 @@ public sealed class DeviceLocations
 
         // One client is in one instance, so a client that moved without a leave is taken out of
         // the one before. Only an instance this account was in can be dropped here.
-        if (places.RemoveAll(other => other != here && other.Accounts.Remove(account) && other.Accounts.Count == 0) > 0)
+        if (places.RemoveAll(other => other != here && TakeOut(other, account) && other.Accounts.Count == 0) > 0)
             changed = true;
 
         Trim(places, keep: here);
     }
+
+    // An account that leaves an instance is no longer away in it.
+    private static bool TakeOut(Place place, string account)
+    {
+        place.AwaySince.Remove(account);
+        return place.Accounts.Remove(account);
+    }
+
+    // Every account known to be here has been away long enough.
+    private static bool IsAway(Place place, DateTimeOffset now)
+        => place.AwaySince.Count > 0
+            && place.Accounts.All(account => place.AwaySince.TryGetValue(account, out var since)
+                && now - since >= InstanceWatching.AwayAfter);
 
     private static void Remember(Place place, string account)
     {
@@ -403,5 +474,8 @@ public sealed class DeviceLocations
         public DateTimeOffset At { get; set; }
 
         public HashSet<string> Accounts { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>When each of those accounts went away here, for the ones that are.</summary>
+        public Dictionary<string, DateTimeOffset> AwaySince { get; } = new(StringComparer.Ordinal);
     }
 }

@@ -190,6 +190,12 @@ last two minutes, in blue so it is not mistaken for the green 18+ mark; it goes 
 refresh. It only shows for somebody your own log saw arrive, so it is never on someone who was already
 here when you arrived, nor on your own row, and neither tag is on a row tagged **Left**.
 
+A green **First visit** tag is on somebody whose first recorded time in any of your group's instances is
+this one, so you can greet them. Modbot works it out from the instances it has seen: somebody who left
+and came back to this same instance still carries it, and it never shows on a person seen in another
+of your group's instances, or in an earlier instance that had the same number. It is on the person's
+row until they leave, and a server that does not say leaves it off.
+
 Above the list is one **Filters** button. Pressing it opens the filters: **Who**, **Rank**, **18+**,
 **Joined**, **Name** and **Sort**; pressing it again closes them. It reads **Filters (2)** while two
 of them are on, and **Clear** beside it puts the whole list back.
@@ -313,6 +319,25 @@ you got there, the Instance list shows no time rather than guessing, and the Aud
 `(here before you)` alone. Your own row never shows it: with no record of your
 arrival it shows no time on your row.
 
+### The Rules tab
+
+The **Rules** tab, beside **Instance** and **Audit Log**, lists your group's rules by number and title,
+in the order and with the numbers the [Terms and rules](/discord/terms-and-rules) page of the web app gives
+them. It is read from your server each time you open the tab, so the list is as that page has it now.
+It is on the headset panel and the desktop overlay alike.
+
+Tap a rule to open its whole text. A long rule is never cut off: on the headset panel it scrolls like
+the person card, and on the desktop overlay the window scrolls. Under the text are two buttons:
+
+- **Back** returns to the list.
+- **Put in chat** puts the rule's title in VRChat's chat box and does not send it. Read it, change
+  it if you like, and send it yourself.
+
+The chat box is reached over OSC, on this PC's own loopback address, the same way
+[Talk](/companion/talk) taps the microphone; nothing goes over the internet. The box takes 144 letters, so
+a longer title is cut there. If VRChat's OSC is switched off, nothing arrives in the box.
+The request for the rules names nothing about you or the instance.
+
 ### Flagged user card
 
 When someone one of your group's [flag rules](/moderation/live#who-is-flagged) matches joins the
@@ -321,9 +346,18 @@ group's name, then the person's display name and a line saying what matched, suc
 `1 kick or ban · 5 warns`. Someone who was already in the instance when you arrived gets the same
 card if they are flagged.
 
+If you switch on **Name like staff**, someone whose name is nearly a staff member's gets the card too,
+with `Name like Alice` as the line. Their own account never matches itself.
+
 Every paired moderator in that instance gets the card, including the one whose client reported the
 join. VRChat's log only says that someone joined; whether your group has kicked or banned them
 before is something only the server knows, so your own client is warned too.
+
+A flagged person gets one pop-up, not two: the flagged user card replaces the plain **Joined** pop-up
+for that person, whichever of the two arrives first. The sound and the voice follow the same rule: the
+plain **Joined** one is dropped if it has not played yet. This only happens when the flagged join is
+actually shown, so with **Flagged join** switched off under [Tell me about](/companion/settings#tell-me-about)
+you still get the plain **Joined** pop-up.
 
 ### Possible crash card
 
@@ -361,6 +395,37 @@ there is no control at all.
 
 While [Dictate](/companion/dictate#when-the-button-is-there) is offered, its button, a microphone with **AI**, sits at the top of the headset panel, the same one the small button panel has. While a list is showing it is in the title strip, on the right. While the panel is blank it is at the top left. The wrist card has no Dictate button. Pressing it starts and stops Dictate. When Dictate is not offered there is no button.
 
+### Find a person
+
+A **Find** button sits under the tabs on the Instance list, the Audit Log and the person card, on the
+headset panel and the desktop overlay alike. Pressing it opens a box with a microphone beside it;
+pressing **Find** again shuts the box and drops what it found. The box is not on the wrist card.
+
+Type part of a name and up to five people appear at once, one row each, drawn as the Instance list
+draws them. The people seen tonight come first: whoever is in the instance, whoever just left, and
+whoever the Audit Log has heard of. After them come people from your server's own records, anyone
+Modbot has ever seen, so somebody a member named a minute ago is found too. Inside each group the
+better the name matches the higher it sits: the whole name, then the start of the name, then the start
+of a word in it, then anywhere in it. Nobody is listed twice. While the server is still being asked
+the box says **Searching**; with nobody to show it says **No matches**. The cross, **Clear**, empties
+the box and its rows.
+
+Tapping a row opens the usual [person card](#the-person-card), with **Back** returning to where you
+were.
+
+- **In the headset**, tapping the box, or opening it, brings up SteamVR's keyboard. What you type fills
+  the box as you go.
+- **On the desktop overlay**, while the box is open, type with the overlay in front; the letters go into
+  the box.
+- **By voice**, press the microphone, say a name, and press it again to stop. The words fill
+  the box and search as typed words do. It listens with the same speech model as
+  [Dictate](/companion/dictate#the-first-time), turned into words on your PC, and what you say goes only
+  into the box, never to AI Chat.
+
+The server's records are only read for a moderator who has
+[**See members**](/accounts/roles-and-permissions#see-members) on that server; without it only the people seen
+tonight are listed. Going to another instance starts with the box shut and empty.
+
 ### The person card
 
 Tapping a person opens their card, on the desktop overlay and on the headset panel alike. It has four
@@ -381,18 +446,54 @@ buttons, the same on both, and a fifth, **Mark avatar**, for a moderator who may
   If the server says no, its reason stays on the card. For the Debug page's made-up people it
   sends nothing.
 
-Under the name, up to three short lines say what your server holds about the person:
+Under the name, short lines say what your server holds about the person:
 
+- **VRChat account made**: the date VRChat says the account was made, so a moderator can see at a
+  glance that it is new.
+- **Discord linked** or **Discord not linked**, and **18+ checked** with its date: whether the person
+  linked a Discord account, and when they were first seen as 18+ or a moderator marked them so. The
+  link needs [**See profiles**](/accounts/roles-and-permissions#see-profiles); without it that part
+  is left out.
+- **Was called**: up to three names the person had before the one shown, newest first. It needs
+  **See profiles** too.
+- **Open report**: a report about the person is waiting on the Reports page. It needs
+  [**See reports**](/accounts/roles-and-permissions#see-reports), follows the same rule as that
+  page for reports about staff, and never says who made the report.
 - **Seen** and **First seen**: how many times a moderator's client saw them arrive, and the date of
   the first time.
 - **Notes** and **Watched**: how many notes stand on them (notes taken back are not counted; what a
   note says is not shown here), and whether somebody is watching them.
 - **Last action**: the last kick, ban, unban or warn your group gave them, and its date.
+- **Came in with** and **Often here with**: the people who joined at about the same time as them
+  ([below](#who-came-in-together)).
 
 A part with nothing behind it is left out, and so is its line: a person nobody has seen arrive has
 no **Seen**, and a person with no action has no **Last action**. These come from the records your
 server already holds, so no request goes to VRChat and the request that fetches the card is the same
 as before. A server too old to send them shows the card without these lines.
+
+### Who came in together
+
+Modbot lists who joined an instance within 10 seconds of each other. It is a fact about the joins and
+says nothing about why.
+
+- **On the list**, people who joined within 10 seconds of each other carry the same small letter, **A**
+  for the first group to arrive, then **B**, and so on. Each join counts against the one before it, so
+  a line of people who each joined within 10 seconds of the last is one group. Somebody who came in
+  alone has no letter, and neither has somebody who was already here when you arrived, because their
+  join time is not known.
+- **Came in with** on a person's card names the people who joined within 10 seconds of that person's
+  latest join, in the order they arrived, up to five. It only looks back 90 days.
+- **Often here with** names the people who joined within 10 seconds of them in at least three separate
+  visits in the last 90 days, the ones they shared most visits with first, up to five. Each name says how
+  many times, such as `Rin (4 times)`. Two visits are not enough to be listed.
+
+Next to a name, in brackets, is that person's own flag, when they have one. A line with nobody to name is left out.
+
+The letters, **Came in with** and **Often here with** need [**See the audit log**](/accounts/roles-and-permissions#see-the-audit-log),
+because they come from past joins; without it none of them is shown. Nothing is stored for this: it is worked
+out from the join records each time a card is opened, so a pair stops showing when the joins are older
+than 90 days or have been removed.
 
 ### Outside group instances
 
@@ -445,8 +546,8 @@ The panel can be moved with a controller:
 | Grip twice quickly on the panel | Puts it back in front of your head, at a readable size. |
 | Any of the above, with the hand the panel is [worn on](#on-your-wrist) | Nothing. That hand ignores the panel it is carrying; use the other one. |
 | Pull the trigger on the panel | Taps what you are pointing at: the alert card to dismiss it, a person's row to open their card, **Back** on the card to return to the Instance or Audit Log screen you opened it from (the person stays open as a tab), **Open in Modbot** or **Copy name** on the card, **Clip** to keep the last few minutes. On a list a tap counts when the trigger comes up without your hand having moved much. |
-| Hold the trigger on a list and move your hand up or down | Drags the Instance list or the Audit Log with your hand, as a finger drags a phone's list, a pixel at a time. Your own row stays at the top. Letting go while your hand is still moving flings the list on, and it slows down by itself and stops at the ends; touching it stops it. Letting go after a drag taps nothing. |
-| Right thumbstick up or down over a list | Scrolls the Instance list or the Audit Log smoothly, faster the further you push. Only the right thumbstick scrolls, whichever hand is pointing; the left one is left for moving in VRChat. It does nothing while the panel is [worn on](#on-your-wrist) the right hand. |
+| Hold the trigger on a list and move your hand up or down | Drags the Instance list, the Audit Log, the Rules list or an open rule with your hand, as a finger drags a phone's list, a pixel at a time. Your own row stays at the top. Letting go while your hand is still moving flings the list on, and it slows down by itself and stops at the ends; touching it stops it. Letting go after a drag taps nothing. |
+| Right thumbstick up or down over a list | Scrolls the Instance list, the Audit Log, the Rules list or an open rule smoothly, faster the further you push. Only the right thumbstick scrolls, whichever hand is pointing; the left one is left for moving in VRChat. It does nothing while the panel is [worn on](#on-your-wrist) the right hand. |
 
 A bar on the right edge of a list that is longer than the panel shows where you are in it: the longer
 the bar, the more of the list you can see. It only shows; it cannot be dragged.
@@ -765,6 +866,8 @@ shown belongs to one of your paired groups, only to that group's server:
   [live updates](/api/live-updates) for the rules and the timings.
 - a [heads-up](/companion/heads-ups), only when you press **Place** or **Clear** on one;
 - one request for a person's card, only when you tap their row. It names that person.
+- one request to find a person, only while the Find box has text in it, each time the text changes. It
+  carries the token and the text typed or spoken, nothing else.
 - from the headset panel and the desktop overlay, one request for each person's picture, to that same
   server and only for the people the roster named a picture for. It names that person and carries
   the token. The server answers from its own saved copy and asks VRChat for nothing. The pictures are

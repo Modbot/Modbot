@@ -835,6 +835,9 @@ const SENTENCES: Record<string, Sentence> = {
     </>
   ),
 
+  'vrchat.instance.away': (p) => <>{p.subject} went away in {p.place ?? 'an instance'}.</>,
+  'vrchat.instance.back': (p) => <>{p.subject} came back in {p.place ?? 'an instance'}.</>,
+
   // Only the clip's fingerprint reached the server; the clip is on that moderator's PC until
   // somebody attaches it to a case file, where the matched file says where it was saved.
   'vrchat.instance.clip-saved': (p) => (
@@ -1453,6 +1456,14 @@ const SENTENCES: Record<string, Sentence> = {
       return (
         <>
           The event<QuotedEvent value={p.text('title')} /> was changed on VRChat
+          {fields.length > 0 ? <>: {fields.join('; ')}</> : null}.
+        </>
+      )
+
+    if (p.text('on') === 'google')
+      return (
+        <>
+          The event<QuotedEvent value={p.text('title')} /> was changed on Google Calendar
           {fields.length > 0 ? <>: {fields.join('; ')}</> : null}.
         </>
       )
@@ -2354,6 +2365,7 @@ const SENTENCES: Record<string, Sentence> = {
     return (
       <>
         Modbot invited {p.subject} to the group
+        {p.entry.data?.['afterLinking'] === true ? ' after they linked their accounts' : null}
         {typeof minutes === 'number' ? (
           <>
             {' '}

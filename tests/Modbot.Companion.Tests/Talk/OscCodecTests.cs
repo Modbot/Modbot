@@ -73,6 +73,19 @@ public class OscCodecTests
     }
 
     [Fact]
+    public void AwayIsReadFromVRChatsAfkValue_AsABoolOrAsAZeroOrOne()
+    {
+        const string address = "/avatar/parameters/AFK";
+
+        var on = Assert.Single(OscCodec.Read(OscCodec.Write(address, true)));
+        Assert.Equal(address, on.Address);
+        Assert.True(on.FirstAsBool);
+        Assert.False(Assert.Single(OscCodec.Read(OscCodec.Write(address, false))).FirstAsBool);
+        Assert.True(Assert.Single(OscCodec.Read(OscCodec.Write(address, 1))).FirstAsBool);
+        Assert.False(Assert.Single(OscCodec.Read(OscCodec.Write(address, 0))).FirstAsBool);
+    }
+
+    [Fact]
     public void ANonYesNoOrNothingAtAllIsNotAnAnswer()
     {
         Assert.Null(Assert.Single(OscCodec.Read(OscCodec.Write("/x", "yes"))).FirstAsBool);
@@ -187,6 +200,49 @@ public class OscCodecTests
     public void AnArgumentOscWritingDoesNotKnowIsRefused()
     {
         Assert.Throws<ArgumentException>(() => OscCodec.Write("/x", 12345678901L));
+    }
+
+    private static string ChatBoxTextOf(string title)
+    {
+        var message = Assert.Single(OscCodec.Read(VRChatOsc.ChatBoxPacket(title)));
+
+        Assert.Equal("/chatbox/input", message.Address);
+        Assert.Equal(false, message.Arguments[1]);
+        Assert.Equal(false, message.Arguments[2]);
+        return Assert.IsType<string>(message.Arguments[0]);
+    }
+
+    [Fact]
+    public void ATitleGoesToTheChatBoxUnsentAndSilent()
+    {
+        var message = Assert.Single(OscCodec.Read(VRChatOsc.ChatBoxPacket("Be kind")));
+
+        Assert.Equal("/chatbox/input", message.Address);
+        Assert.Equal(new object[] { "Be kind", false, false }, message.Arguments);
+    }
+
+    [Fact]
+    public void ATitleOverTheChatBoxLimitIsCutToIt()
+    {
+        var text = ChatBoxTextOf(new string('a', 200));
+
+        Assert.Equal(144, text.Length);
+    }
+
+    [Fact]
+    public void ACutNeverSplitsALetterMadeOfTwoHalves()
+    {
+        const string Pair = "😀";
+
+        // The pair ends on the last letter that fits: it is kept whole.
+        var fits = ChatBoxTextOf(new string('a', 142) + Pair + "more");
+        Assert.Equal(144, fits.Length);
+        Assert.EndsWith(Pair, fits);
+
+        // The pair starts on the last letter that fits and ends past it: it is dropped whole.
+        var straddles = ChatBoxTextOf(new string('a', 143) + Pair + "more");
+        Assert.Equal(143, straddles.Length);
+        Assert.False(char.IsHighSurrogate(straddles[^1]));
     }
 
     private static byte[] BigEndian(int value)

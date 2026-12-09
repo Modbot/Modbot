@@ -5,12 +5,15 @@ using VRC.OSCQuery;
 namespace Modbot.Companion.Talk;
 
 /// <summary>
-/// Taps VRChat's voice button and hears back whether the microphone is muted, over OSC and OSCQuery.
+/// Taps VRChat's voice button and hears back whether the microphone is muted and whether the moderator is
+/// away, over OSC and OSCQuery.
 /// </summary>
 /// <remarks>
 /// <para>What this does: it listens on one free UDP port of this PC's loopback address for the
-/// <c>/avatar/parameters/MuteSelf</c> message VRChat sends whenever its microphone changes, and
-/// sends VRChat the <c>/input/Voice</c> button (1, a moment, then 0) to tap mute. Nothing else is
+/// <c>/avatar/parameters/MuteSelf</c> message VRChat sends whenever its microphone changes and the
+/// <c>/avatar/parameters/AFK</c> message it sends whenever the headset goes off or on, and
+/// sends VRChat the <c>/input/Voice</c> button (1, a moment, then 0) to tap mute. It also puts a line of
+/// text in VRChat's chat box, unsent, to the same loopback address (<see cref="PutAsync"/>). Nothing else is
 /// read, and every other message is dropped unread. What it learns is kept in memory only; nothing
 /// is written to your disk.</para>
 /// <para>What leaves the machine: nothing over the internet. The packets go to this PC's own
@@ -23,7 +26,7 @@ namespace Modbot.Companion.Talk;
 /// own. If the service cannot start, <see cref="Problem"/> says so and the taps still go out; only
 /// hearing back is lost. The start is tried again every half minute until it works.</para>
 /// </remarks>
-public sealed class VRChatOsc : IVRChatMic, IDisposable
+public sealed class VRChatOsc : IVRChatMic, IVRChatChatBox, IDisposable
 {
     /// <summary>The name VRChat shows its user when it first sees Modbot.</summary>
     public const string ServiceName = "Modbot";
@@ -33,7 +36,14 @@ public sealed class VRChatOsc : IVRChatMic, IDisposable
 
     private const string MuteSelfAddress = "/avatar/parameters/MuteSelf";
 
+    private const string AwayAddress = "/avatar/parameters/AFK";
+
     private const string VoiceAddress = "/input/Voice";
+
+    private const string ChatBoxAddress = "/chatbox/input";
+
+    /// <summary>The most letters VRChat's chat box takes; more is cut.</summary>
+    public const int ChatBoxMostLetters = 144;
 
     private const string VRChatServicePrefix = "VRChat-Client-";
 
@@ -56,6 +66,7 @@ public sealed class VRChatOsc : IVRChatMic, IDisposable
     private string? _problem;
     private int _vrchatPort = VRChatDefaultPort;
     private int _muted = -1;
+    private int _away = -1;
     private bool _started;
     private bool _disposed;
     private bool _failureReported;
@@ -87,6 +98,12 @@ public sealed class VRChatOsc : IVRChatMic, IDisposable
 
     /// <summary>Raised, on a background thread, when a start that had failed works and <see cref="Problem"/> goes.</summary>
     public event Action? ProblemCleared;
+
+    /// <summary>Raised, on a background thread, each time VRChat says the moderator went away or came back.</summary>
+    public event Action<bool>? AwayChanged;
+
+    /// <summary>True while VRChat says the moderator is away (headset off, a SteamVR menu open or the End key); null until it has said.</summary>
+    public bool? Away => Volatile.Read(ref _away) switch { 0 => false, 1 => true, _ => null };
 
     /// <inheritdoc />
     public bool? Muted => Volatile.Read(ref _muted) switch { 0 => false, 1 => true, _ => null };
@@ -135,6 +152,7 @@ public sealed class VRChatOsc : IVRChatMic, IDisposable
             query = _startQuery(udpPort);
             query.AddEndpoint<string>("/avatar/change", Attributes.AccessValues.WriteOnly);
             query.AddEndpoint<bool>(MuteSelfAddress, Attributes.AccessValues.WriteOnly);
+            query.AddEndpoint<bool>(AwayAddress, Attributes.AccessValues.WriteOnly);
             query.OnOscServiceAdded += OnServiceAdded;
             RememberVRChatPort(query.GetOSCServices());
 
@@ -230,6 +248,43 @@ public sealed class VRChatOsc : IVRChatMic, IDisposable
         }
     }
 
+    /// <summary>
+    /// The packet that puts text in VRChat's chat box: the text cut to what the box takes, then "send now" off
+    /// and "play the sound" off, so the text waits there to be read and sent by the person.
+    /// </summary>
+    public static byte[] ChatBoxPacket(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var kept = text;
+        if (kept.Length > ChatBoxMostLetters)
+        {
+            // Not between the two halves of one letter.
+            var end = char.IsHighSurrogate(kept[ChatBoxMostLetters - 1]) ? ChatBoxMostLetters - 1 : ChatBoxMostLetters;
+            kept = kept[..end];
+        }
+
+        return OscCodec.Write(ChatBoxAddress, kept, false, false);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> PutAsync(string text, CancellationToken cancellationToken)
+    {
+        RefreshVRChatPort();
+
+        try
+        {
+            using var sender = new UdpClient(AddressFamily.InterNetwork);
+            var target = new IPEndPoint(IPAddress.Loopback, Volatile.Read(ref _vrchatPort));
+            await sender.SendAsync(ChatBoxPacket(text), target, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Stops listening and withdraws the announcement.</summary>
     public void Dispose()
     {
@@ -308,6 +363,8 @@ public sealed class VRChatOsc : IVRChatMic, IDisposable
             {
                 if (message.Address == MuteSelfAddress && message.FirstAsBool is { } muted)
                     HearMuteSelf(muted);
+                else if (message.Address == AwayAddress && message.FirstAsBool is { } away)
+                    HearAway(away);
             }
         }
     }
@@ -321,6 +378,14 @@ public sealed class VRChatOsc : IVRChatMic, IDisposable
             waiter = _waiter;
 
         waiter?.TrySetResult(muted);
+    }
+
+    private void HearAway(bool away)
+    {
+        var before = Interlocked.Exchange(ref _away, away ? 1 : 0);
+
+        if (before != (away ? 1 : 0))
+            AwayChanged?.Invoke(away);
     }
 
     private void OnServiceAdded(OSCQueryServiceProfile profile) => RememberVRChatPort([profile]);

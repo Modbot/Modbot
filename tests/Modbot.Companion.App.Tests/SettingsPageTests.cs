@@ -37,6 +37,7 @@ public sealed class SettingsPageTests
     private static readonly string[] SettingsCards =
     [
         "General",
+        "Where you stand",
         "Clips",
         "Listening",
         "Talk in Discord or VRChat",
@@ -306,7 +307,7 @@ public sealed class SettingsPageTests
     [Theory]
     [InlineData("Alerts", "Overlay", new[] { "Tell me about", "Pop-ups", "Sound", "Voice" })]
     [InlineData("Overlay", "Settings", new[] { "Shared", "Headset", "Desktop" })]
-    [InlineData("Settings", "VRChat log", new[] { "General", "Clips", "Microphone" })]
+    [InlineData("Settings", "Check my setup", new[] { "General", "Clips", "Microphone" })]
     public void TheOpenPagesSectionsAreListedUnderItsSidebarRow(string page, string next, string[] sections)
     {
         AvaloniaTestHost.Run(() =>
@@ -327,7 +328,7 @@ public sealed class SettingsPageTests
 
     [Theory]
     [InlineData("Alerts", "Overlay", "Voice", "Voice")]
-    [InlineData("Settings", "VRChat log", "Microphone", "Listening")]
+    [InlineData("Settings", "Check my setup", "Microphone", "Listening")]
     public void PressingASectionRowScrollsToItAndHighlightsItsCard(string page, string next, string section, string title)
     {
         AvaloniaTestHost.Run(() =>
@@ -1052,6 +1053,32 @@ public sealed class SettingsPageTests
     }
 
     [Fact]
+    public void TheClipsCardHasOneVolumeSliderForEachProgramAndTurningOneDownLeavesTheOther()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Open();
+            harness.Press("Settings");
+
+            var card = harness.Card("Clips");
+            var vrchat = SliderLabelled(card, "VRChat volume");
+            var discord = SliderLabelled(card, "Discord volume");
+
+            Assert.Equal(100, vrchat.Value);
+            Assert.Equal(100, discord.Value);
+            Assert.Empty(harness.Writes);
+
+            discord.Value = 30;
+
+            Assert.Equal(["clips"], harness.Writes);
+            Assert.Equal(30, harness.Snapshot.ClipsOrNone.Settings.DiscordVolume);
+            Assert.Equal(100, harness.Snapshot.ClipsOrNone.Settings.VRChatVolume);
+            Assert.True(harness.Snapshot.ClipsOrNone.Settings.On);
+        });
+    }
+
+    [Fact]
     public void TheSharedCardAndThePopUpsCardShowAChangeMadeWhileTheyAreOpenOrNot()
     {
         AvaloniaTestHost.Run(() =>
@@ -1554,6 +1581,7 @@ public sealed class SettingsPageTests
     [InlineData("VRChat log")]
     [InlineData("Settings")]
     [InlineData("Credits")]
+    [InlineData("Check my setup")]
     public void EveryPageOpensTheFirstTimeWithoutWritingAnything(string page)
     {
         AvaloniaTestHost.Run(() =>

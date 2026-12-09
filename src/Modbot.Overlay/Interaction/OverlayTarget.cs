@@ -69,6 +69,23 @@ public abstract record OverlayTarget
     /// <summary>The events list. Scrolling while pointing here moves the list.</summary>
     public sealed record Events : OverlayTarget;
 
+    /// <summary>A row of the Rules list. Tapping it opens that rule's text.</summary>
+    /// <param name="RuleId">The rule, as <see cref="Modbot.Companion.Overlay.RuleItem.Id"/> names it.</param>
+    public sealed record Rule(string RuleId) : OverlayTarget;
+
+    /// <summary>The Rules list. Scrolling while pointing here moves the list.</summary>
+    public sealed record Rules : OverlayTarget;
+
+    /// <summary>The open rule's card where it is scrolled by pixels. Scrolling while pointing here moves the card; a tap on it does nothing.</summary>
+    public sealed record RuleCard : OverlayTarget;
+
+    /// <summary>The open rule's Back: returns to the Rules list.</summary>
+    public sealed record BackFromRule : OverlayTarget;
+
+    /// <summary>The open rule's Put in chat: its title goes in VRChat's chat box on this PC, not sent.</summary>
+    /// <remarks>Not an action on a person. The loop hands the title straight back to the companion, which owns the way into VRChat.</remarks>
+    public sealed record PutRuleInChat : OverlayTarget;
+
     /// <summary>
     /// The arrow that takes a list scrolled down back to its top. It is not part of the list, so a press on it
     /// is not a press on the row under it and does not start a drag.
@@ -183,6 +200,22 @@ public abstract record OverlayTarget
     /// there while it is showing.
     /// </summary>
     public sealed record TypeName(Views.OverlayPage List, string Text) : OverlayTarget;
+
+    /// <summary>The Find button on the tab row: opens the Find box, or closes it and what it found.</summary>
+    public sealed record FindToggle : OverlayTarget;
+
+    /// <summary>
+    /// The box holding the name found. In a headset, tapping it brings up the runtime's keyboard
+    /// with <paramref name="Text"/> already in it; on the desktop window, typing goes there while
+    /// it is showing.
+    /// </summary>
+    public sealed record TypeFind(string Text) : OverlayTarget;
+
+    /// <summary>The microphone beside the Find box: what is said fills the box.</summary>
+    public sealed record FindSpeak : OverlayTarget;
+
+    /// <summary>The cross in the Find box: empties it and what it found.</summary>
+    public sealed record FindClear : OverlayTarget;
 
     /// <summary>
     /// The "+" at a roster row's end: start writing a heads-up from that row (heads-ups,

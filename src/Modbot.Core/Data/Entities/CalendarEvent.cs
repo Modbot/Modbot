@@ -771,6 +771,33 @@ public class CalendarEventPlace
     /// </summary>
     public string? CreateSent { get; set; }
 
+    /// <summary>
+    /// For Google Calendar, the title Google held the last time Modbot wrote the event or read it.
+    /// A different title on Google now means someone changed it there. Null until Modbot has seen
+    /// one (a place written before reading back began takes Google's as its starting point once).
+    /// </summary>
+    public string? GoogleSeenTitle { get; set; }
+
+    /// <summary>For Google Calendar, the start Google held the last time Modbot wrote or read the event.</summary>
+    public DateTimeOffset? GoogleSeenStartsAt { get; set; }
+
+    /// <summary>For Google Calendar, the end Google held the last time Modbot wrote or read the event.</summary>
+    public DateTimeOffset? GoogleSeenEndsAt { get; set; }
+
+    /// <summary>
+    /// For Google Calendar, a hash of everything else Google held that Modbot sends and never takes
+    /// in (description, location, colour, busy or free, repeat rule, time zone, all-day).
+    /// </summary>
+    public string? GoogleSeenRest { get; set; }
+
+    /// <summary>
+    /// For Google Calendar, the one short line the event shows about the last time Google and Modbot
+    /// differed ("Took in a new title from Google"). Null when nothing has.
+    /// </summary>
+    public string? GoogleNote { get; set; }
+
+    public DateTimeOffset? GoogleNoteAt { get; set; }
+
     public DateTimeOffset UpdatedAt { get; set; }
 }
 

@@ -79,7 +79,8 @@ internal sealed class ClipSound : IDisposable
     private static readonly TimeSpan LookForDiscordEvery = TimeSpan.FromSeconds(30);
 
     private readonly Action<string, Exception?> _log;
-    private readonly List<ISound> _programs = [];
+    private readonly List<(ISound Sound, Func<int> Percent)> _programs = [];
+    private readonly Func<int> _discordPercent;
     private readonly Lock _gate = new();
 
     private byte[] _scratch = [];
@@ -87,9 +88,10 @@ internal sealed class ClipSound : IDisposable
     private bool _haveDiscord;
     private DateTimeOffset _lookForDiscordAt;
 
-    private ClipSound(int sampleRate, Action<string, Exception?> log)
+    private ClipSound(int sampleRate, Func<int> discordPercent, Action<string, Exception?> log)
     {
         SampleRate = sampleRate;
+        _discordPercent = discordPercent;
         _log = log;
     }
 
@@ -125,14 +127,23 @@ internal sealed class ClipSound : IDisposable
     /// would not say, and then there is nothing to record.
     /// </param>
     /// <param name="discordToo">Whether the moderator switched Discord's sound on.</param>
+    /// <param name="vrchatPercent">
+    /// Asked for on every picture, so a slider moved while recording is heard at once: how loud
+    /// VRChat is in the clip, as a percent of the volume it was playing at.
+    /// </param>
+    /// <param name="discordPercent">The same for Discord.</param>
     /// <param name="now">The moment, for deciding when to look for Discord again. Never a clock.</param>
     /// <param name="log">Where one-line notes go.</param>
     public static ClipSound? Start(
         uint gameProcessId,
         bool discordToo,
+        Func<int> vrchatPercent,
+        Func<int> discordPercent,
         DateTimeOffset now,
         Action<string, Exception?> log)
     {
+        ArgumentNullException.ThrowIfNull(vrchatPercent);
+        ArgumentNullException.ThrowIfNull(discordPercent);
         ArgumentNullException.ThrowIfNull(log);
 
         if (!Supported)
@@ -151,9 +162,9 @@ internal sealed class ClipSound : IDisposable
         // VRChat opens at is the rate the whole clip is written at and Discord has to match it.
         foreach (var rate in new[] { ClipSoundRule.PreferredSampleRate, ClipSoundRule.FallbackSampleRate })
         {
-            var sound = new ClipSound(rate, log);
+            var sound = new ClipSound(rate, discordPercent, log);
 
-            if (!sound.Add("VRChat", gameProcessId))
+            if (!sound.Add("VRChat", gameProcessId, vrchatPercent))
             {
                 sound.Dispose();
                 continue;
@@ -198,11 +209,12 @@ internal sealed class ClipSound : IDisposable
         {
             var first = true;
 
-            foreach (var program in _programs)
+            foreach (var (program, percent) in _programs)
             {
                 if (first)
                 {
                     program.Take(into.AsSpan(0, bytes));
+                    TurnDown(into.AsSpan(0, bytes), percent());
                     first = false;
                     continue;
                 }
@@ -210,6 +222,7 @@ internal sealed class ClipSound : IDisposable
                 var scratch = _scratch.AsSpan(0, bytes);
                 scratch.Clear();
                 program.Take(scratch);
+                TurnDown(scratch, percent());
                 MixInto(into.AsSpan(0, bytes), scratch);
             }
         }
@@ -230,7 +243,7 @@ internal sealed class ClipSound : IDisposable
     {
         lock (_gate)
         {
-            foreach (var program in _programs)
+            foreach (var (program, _) in _programs)
                 program.Forget();
         }
     }
@@ -239,7 +252,7 @@ internal sealed class ClipSound : IDisposable
     {
         lock (_gate)
         {
-            foreach (var program in _programs)
+            foreach (var (program, _) in _programs)
                 program.Dispose();
 
             _programs.Clear();
@@ -247,7 +260,7 @@ internal sealed class ClipSound : IDisposable
     }
 
     /// <summary>Adds one named program's sound, or says why it could not be added.</summary>
-    private bool Add(string name, uint processId)
+    private bool Add(string name, uint processId, Func<int> percent)
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
             return false;
@@ -257,7 +270,7 @@ internal sealed class ClipSound : IDisposable
             var program = new OneProgram(processId, SampleRate, BufferMilliseconds);
 
             lock (_gate)
-                _programs.Add(program);
+                _programs.Add((program, percent));
 
             _log($"{name}'s own sound is being recorded into the clip, at {SampleRate} samples a second.", null);
             return true;
@@ -277,7 +290,19 @@ internal sealed class ClipSound : IDisposable
         if (DiscordProcess() is not { } discord)
             return;
 
-        _haveDiscord = Add("Discord", discord);
+        _haveDiscord = Add("Discord", discord, _discordPercent);
+    }
+
+    /// <summary>One program's sound turned down to a percent of itself, in place.</summary>
+    private static void TurnDown(Span<byte> sound, int percent)
+    {
+        if (ClipSettings.ClampVolume(percent) == ClipSettings.MaxVolume)
+            return;
+
+        var samples = MemoryMarshal.Cast<byte, short>(sound);
+
+        for (var at = 0; at < samples.Length; at++)
+            samples[at] = ClipSoundRule.Scale(samples[at], percent);
     }
 
     /// <summary>Two programs' sound added together, in place.</summary>

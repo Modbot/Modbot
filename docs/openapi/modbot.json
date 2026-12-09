@@ -4891,7 +4891,7 @@
           "VRChat proxy"
         ],
         "summary": "Forward a GET to VRChat",
-        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. With anything else in the `auth` cookie it goes out with your own cookies, as you. Needs the `UseVRChatProxy` permission for the service account. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
+        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. Anything else in the `auth` cookie is refused with a 401 and nothing is sent. Needs the `UseVRChatProxy` permission. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
         "operationId": "VRChatProxyGet",
         "parameters": [
           {
@@ -4984,8 +4984,7 @@
           },
           {
             "session": [ ]
-          },
-          { }
+          }
         ]
       },
       "post": {
@@ -4993,7 +4992,7 @@
           "VRChat proxy"
         ],
         "summary": "Forward a POST to VRChat",
-        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. With anything else in the `auth` cookie it goes out with your own cookies, as you. Needs the `UseVRChatProxy` permission for the service account. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
+        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. Anything else in the `auth` cookie is refused with a 401 and nothing is sent. Needs the `UseVRChatProxy` permission. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
         "operationId": "VRChatProxyPost",
         "parameters": [
           {
@@ -5086,8 +5085,7 @@
           },
           {
             "session": [ ]
-          },
-          { }
+          }
         ]
       },
       "put": {
@@ -5095,7 +5093,7 @@
           "VRChat proxy"
         ],
         "summary": "Forward a PUT to VRChat",
-        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. With anything else in the `auth` cookie it goes out with your own cookies, as you. Needs the `UseVRChatProxy` permission for the service account. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
+        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. Anything else in the `auth` cookie is refused with a 401 and nothing is sent. Needs the `UseVRChatProxy` permission. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
         "operationId": "VRChatProxyPut",
         "parameters": [
           {
@@ -5188,8 +5186,7 @@
           },
           {
             "session": [ ]
-          },
-          { }
+          }
         ]
       },
       "delete": {
@@ -5197,7 +5194,7 @@
           "VRChat proxy"
         ],
         "summary": "Forward a DELETE to VRChat",
-        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. With anything else in the `auth` cookie it goes out with your own cookies, as you. Needs the `UseVRChatProxy` permission for the service account. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
+        "description": "Sends the request to `https://api.vrchat.cloud/{path}` and answers with VRChat's status, body and the headers that matter. With a Modbot API key -- in the `Authorization` header, or as the value of a cookie named `auth`, which is where a VRChat client library puts it -- the request goes out as the group's service account. Anything else in the `auth` cookie is refused with a 401 and nothing is sent. Needs the `UseVRChatProxy` permission. Answers 404 while the proxy is switched off, 429 when Modbot's own pacing has stopped the proxy, and 503 when Modbot cannot reach VRChat at all.",
         "operationId": "VRChatProxyDelete",
         "parameters": [
           {
@@ -5290,8 +5287,7 @@
           },
           {
             "session": [ ]
-          },
-          { }
+          }
         ]
       }
     },
@@ -6960,7 +6956,7 @@
           "Settings"
         ],
         "summary": "Update flag rules",
-        "description": "Change which rules make a person Flagged. `warnsAtLeast` is 1 to 99. `liftedBansForDays` is 1 to 3650, or null for a lifted ban to count always. With `everyAutoModRule` false, only the flags of the rules in `autoModRules` count. `newAccounts` makes a Visitor or New User account Flagged; left out, it keeps its setting. `discordPost` also posts every flagged join in the channel `discordChannelId` (an empty string picks none); left out, each keeps its setting. `crashAlert` raises a possible crash alert when `crashLeaves` people (2 to 99) leave one instance within `crashSeconds` seconds (1 to 60); left out, each keeps its setting. A watch on a person always counts and has no setting here.\n\nNeeds the `ManageSettings` permission.",
+        "description": "Change which rules make a person Flagged. `warnsAtLeast` is 1 to 99. `liftedBansForDays` is 1 to 3650, or null for a lifted ban to count always. With `everyAutoModRule` false, only the flags of the rules in `autoModRules` count. `newAccounts` makes a Visitor or New User account Flagged; left out, it keeps its setting. `nameLikeStaff` makes a name up to two letters off a staff member's, on another account, Flagged; left out, it keeps its setting. `discordPost` also posts every flagged join in the channel `discordChannelId` (an empty string picks none); left out, each keeps its setting. `crashAlert` raises a possible crash alert when `crashLeaves` people (2 to 99) leave one instance within `crashSeconds` seconds (1 to 60); left out, each keeps its setting. A watch on a person always counts and has no setting here.\n\nNeeds the `ManageSettings` permission.",
         "operationId": "SetFlagRules",
         "requestBody": {
           "content": {
@@ -9331,6 +9327,78 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TwitchSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/twitch/categories": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Search Twitch categories",
+        "description": "Twitch's categories whose names match `query`, up to 100, for choosing the schedule's category. An empty query answers an empty list. A refusal from Twitch answers 400 with its reason; a rate limit also stops every call to Twitch until it has passed.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "SearchTwitchCategories",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TwitchCategoryView"
+                  }
                 }
               }
             }
@@ -17414,7 +17482,7 @@
           "Settings"
         ],
         "summary": "Get join gate settings",
-        "description": "The Discord join gate's settings: its mode, the member role, the gate channel and message, the steps, the removal time and join spike protection.\n\nNeeds the `ManageSettings` permission.",
+        "description": "The Discord join gate's settings: its mode, the member role and the lock role, the gate channel and message, the steps, the removal time and join spike protection.\n\nNeeds the `ManageSettings` permission.",
         "operationId": "GetDiscordGateSettings",
         "responses": {
           "200": {
@@ -17462,7 +17530,7 @@
           "Settings"
         ],
         "summary": "Update join gate settings",
-        "description": "Save the join gate's settings. `mode` is off, watch (record what would happen, do nothing in Discord) or on. Changing the mode ends everybody's current time at the gate and gates only people who join from then on. `removeAfterMinutes` is one of `removeChoices`, or null for never; changing it, or the steps, starts everybody waiting no later than halfway again, with a new warning. `needsEighteenPlus` needs `needsLink`, and `needsLink` needs account linking to be set up. `needsCaptcha` needs a Turnstile site key, a Turnstile secret key and the public address unless `mode` is off. Left out, `needsCaptcha`, `turnstileSiteKey` and `turnstileSecret` keep what is saved. The secret key is never returned.\n\nNeeds the `ManageSettings` permission.",
+        "description": "Save the join gate's settings. `mode` is off, watch (record what would happen, do nothing in Discord) or on. Changing the mode ends everybody's current time at the gate and gates only people who join from then on. `removeAfterMinutes` is one of `removeChoices`, or null for never; changing it, or the steps, starts everybody waiting no later than halfway again, with a new warning. `needsEighteenPlus` needs `needsLink`, and `needsLink` needs account linking to be set up. `needsCaptcha` needs a Turnstile site key, a Turnstile secret key and the public address unless `mode` is off. Left out, `needsCaptcha`, `turnstileSiteKey` and `turnstileSecret` keep what is saved. The secret key is never returned. `memberRoleId` is given on a pass and `lockRoleId` is taken away on a pass; either or both may be set, and at least one is needed unless `mode` is off. `putsOnLockRole` makes Modbot put the lock role on each new member; left out, `lockRoleId` and `putsOnLockRole` keep what is saved.\n\nNeeds the `ManageSettings` permission.",
         "operationId": "SetDiscordGateSettings",
         "requestBody": {
           "content": {
@@ -17582,7 +17650,7 @@
           "Discord"
         ],
         "summary": "Let somebody in at the join gate",
-        "description": "Give one person waiting at the join gate the member role now, whatever steps they have left. The address names their Discord id. 404 when they are not at the gate.\n\nNeeds the `ManageJoinGate` permission.",
+        "description": "Give one person waiting at the join gate the member role, and take the lock role away, now, whatever steps they have left. The address names their Discord id. 404 when they are not at the gate.\n\nNeeds the `ManageJoinGate` permission.",
         "operationId": "LetInAtDiscordGate",
         "parameters": [
           {
@@ -33878,7 +33946,7 @@
           "Calendar"
         ],
         "summary": "Get calendar",
-        "description": "Every event, with its occurrences in the range, where it is published and how that went, and which places are set up: VRChat needs a managed group and a VRChat account, Discord a server id and a connected bot.\n\nNeeds the `ViewCalendar` permission.",
+        "description": "The events with a date in the range, and every draft, with their occurrences in the range, where each is published and how that went, and which places are set up: VRChat needs a managed group and a VRChat account, Discord a server id and a connected bot.\n\nNeeds the `ViewCalendar` permission.",
         "operationId": "GetCalendar",
         "parameters": [
           {
@@ -34101,7 +34169,7 @@
           "Calendar"
         ],
         "summary": "Update calendar event",
-        "description": "Publishing follows on its own. Several changes close together are sent to VRChat as one. A place that failed goes back to waiting and is sent again, even when nothing it is sent changed; a VRChat event that got no answer is the exception, and keeps its Try again. A refusal (400) lists everything wrong at once, as for a new event.\n\nNeeds the `ManageCalendar` permission.",
+        "description": "Publishing follows on its own. Several changes close together are sent to VRChat as one. A place that failed goes back to waiting and is sent again, even when nothing it is sent changed; a VRChat event that got no answer is the exception, and keeps its Try again. A refusal (400) lists everything wrong at once, as for a new event. When the new times leave dates that were changed on their own with nowhere to go, the save is refused (409) with droppedDates, and nothing is saved until the same request is sent again with agreedToDrop true. With version set to the version the event had when it was read, a save is refused (409) when the event has changed since; left out, the save goes through.\n\nNeeds the `ManageCalendar` permission.",
         "operationId": "UpdateCalendarEvent",
         "parameters": [
           {
@@ -34168,9 +34236,9 @@
           "409": {
             "description": "Conflict",
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/CalendarConflict"
                 }
               }
             }
@@ -34782,6 +34850,100 @@
         ]
       }
     },
+    "/api/calendar/events/{id}/dates/bring-back": {
+      "post": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Bring back a cancelled date of an event",
+        "description": "Brings back one cancelled date of a repeating event, at the times it had. It goes back on VRChat's calendar, its Discord event is made again, and the calendar feed lists it. A date that is not cancelled changes nothing. 409 once the date has ended.\n\nNeeds the `ManageCalendar` permission.",
+        "operationId": "BringBackCalendarDate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarDateBringBackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
     "/api/calendar/events/{id}/{place}/try-again": {
       "post": {
         "tags": [
@@ -34861,6 +35023,70 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/calendar/events/{id}/restore": {
+      "post": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Bring back a deleted calendar event",
+        "description": "Brings back an event that was just deleted, as it was: an event the delete cancelled is scheduled again. Its Discord picture and Bluesky video went with the delete and do not come back. 404 when no deleted event has that id.\n\nNeeds the `ManageCalendar` permission.",
+        "operationId": "RestoreCalendarEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -48022,6 +48248,26 @@
           }
         }
       },
+      "CalendarConflict": {
+        "required": [
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "droppedDates": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DroppedDate"
+            }
+          }
+        }
+      },
       "CalendarCoverView": {
         "required": [
           "coverId"
@@ -48046,6 +48292,18 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "CalendarDateBringBackRequest": {
+        "required": [
+          "plannedStartsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "plannedStartsAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -48643,6 +48901,17 @@
               "null",
               "string"
             ]
+          },
+          "agreedToDrop": {
+            "type": "boolean",
+            "default": false
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           },
           "publishToTwitch": {
             "type": [
@@ -49741,6 +50010,12 @@
             }
           },
           "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
             "type": [
               "null",
               "string"
@@ -53351,6 +53626,8 @@
         "required": [
           "mode",
           "memberRoleId",
+          "lockRoleId",
+          "putsOnLockRole",
           "channelId",
           "message",
           "needsLink",
@@ -53376,6 +53653,15 @@
               "null",
               "string"
             ]
+          },
+          "lockRoleId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "putsOnLockRole": {
+            "type": "boolean"
           },
           "channelId": {
             "type": [
@@ -53515,6 +53801,18 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "lockRoleId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "putsOnLockRole": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }
@@ -53963,6 +54261,7 @@
           "redirectUrl",
           "inviteUrl",
           "promptNewMembers",
+          "offerGroupInvite",
           "backupChannelId",
           "linkedRoleId",
           "eighteenPlusRoleId",
@@ -53994,6 +54293,9 @@
           "promptNewMembers": {
             "type": "boolean"
           },
+          "offerGroupInvite": {
+            "type": "boolean"
+          },
           "backupChannelId": {
             "type": [
               "null",
@@ -54023,6 +54325,7 @@
           "clientSecret",
           "removeClientSecret",
           "promptNewMembers",
+          "offerGroupInvite",
           "backupChannelId",
           "linkedRoleId",
           "eighteenPlusRoleId"
@@ -54046,6 +54349,12 @@
           },
           "promptNewMembers": {
             "type": "boolean"
+          },
+          "offerGroupInvite": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           },
           "backupChannelId": {
             "type": [
@@ -56215,6 +56524,26 @@
           }
         }
       },
+      "DroppedDate": {
+        "required": [
+          "plannedStartsAt",
+          "cancelled",
+          "ownChanges"
+        ],
+        "type": "object",
+        "properties": {
+          "plannedStartsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cancelled": {
+            "type": "boolean"
+          },
+          "ownChanges": {
+            "type": "boolean"
+          }
+        }
+      },
       "EarlierMessageText": {
         "required": [
           "text",
@@ -57795,7 +58124,8 @@
           "discordChannelId",
           "crashAlert",
           "crashLeaves",
-          "crashSeconds"
+          "crashSeconds",
+          "nameLikeStaff"
         ],
         "type": "object",
         "properties": {
@@ -57853,6 +58183,9 @@
           "crashSeconds": {
             "type": "integer",
             "format": "int32"
+          },
+          "nameLikeStaff": {
+            "type": "boolean"
           }
         }
       },
@@ -63496,7 +63829,8 @@
         "required": [
           "userId",
           "displayName",
-          "since"
+          "since",
+          "away"
         ],
         "type": "object",
         "properties": {
@@ -63512,6 +63846,9 @@
           "since": {
             "type": "string",
             "format": "date-time"
+          },
+          "away": {
+            "type": "boolean"
           }
         }
       },
@@ -71367,6 +71704,12 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "nameLikeStaff": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -74231,6 +74574,21 @@
           }
         }
       },
+      "TwitchCategoryView": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "TwitchCheckView": {
         "required": [
           "at",
@@ -74320,6 +74678,17 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "scheduleProblem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "failedEntries": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -76851,7 +77220,7 @@
     },
     {
       "name": "VRChat proxy",
-      "description": "Requests forwarded to VRChat's own API, as the service account or with your own VRChat cookie.",
+      "description": "Requests forwarded to VRChat's own API, as the service account.",
       "x-displayName": "VRChat proxy"
     },
     {

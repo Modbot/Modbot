@@ -132,7 +132,7 @@ public sealed class GroupAutoInvites
 
         // Built here rather than injected, as every other reader of it is: it holds nothing but
         // the context and reads Modbot's own tables.
-        var here = await new InstancePeopleReader(_db).ForInstancesAsync(instances, ct).ConfigureAwait(false);
+        var here = await new InstancePeopleReader(_db).ForInstancesAsync(instances, now, ct).ConfigureAwait(false);
 
         var standing = new List<Standing>();
 
@@ -235,8 +235,25 @@ public sealed class GroupAutoInvites
         DateTimeOffset now,
         CancellationToken ct)
     {
-        var ids = people.Select(p => p.UserId).ToList();
+        var out_ = await NeverOrNotYetAsync(
+            groupId, self, againAfterDays, [.. people.Select(p => p.UserId)], now, ct).ConfigureAwait(false);
 
+        return [.. people.Where(p => !out_.Contains(p.UserId))];
+    }
+
+    /// <summary>
+    /// Who of these may not be invited: in the group, banned, thrown out before, invited within the
+    /// "invite again after" days, or the account Modbot signs in as. One place, so an invite that
+    /// follows a link counts the limits exactly as an auto-invite does.
+    /// </summary>
+    private async Task<HashSet<string>> NeverOrNotYetAsync(
+        string groupId,
+        string? self,
+        int againAfterDays,
+        List<string> ids,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
         var members = await _db.GroupMembers.AsNoTracking()
             .Where(m => m.GroupId == groupId && m.LeftAt == null && ids.Contains(m.UserId))
             .Select(m => m.UserId)
@@ -274,7 +291,94 @@ public sealed class GroupAutoInvites
         if (self is { Length: > 0 })
             out_.Add(self);
 
-        return [.. people.Where(p => !out_.Contains(p.UserId))];
+        return out_;
+    }
+
+    /// <summary>
+    /// Offers an invite to somebody who has just linked their accounts. Returns null when the
+    /// switch is off or there is no managed group, and nothing is read or sent.
+    /// </summary>
+    /// <remarks>
+    /// The limits are the auto-invite ones, counted by the same code: not in the group already, not
+    /// banned or thrown out, not invited within the "invite again after" days, and the thirty-second
+    /// gap that <see cref="GroupInvites"/> keeps for everybody. When one is reached the offer is
+    /// skipped, as an auto-invite would be skipped for that pass; linking never goes round them.
+    /// The rules and the minutes in an instance are not asked: they decide who is worth inviting
+    /// from the instance they stand in, and the person here has just proved who they are.
+    /// </remarks>
+    public async Task<LinkInviteResult?> OfferAfterLinkAsync(string userId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+
+        var settings = await _db.Settings.AsNoTracking()
+            .Where(s => s.Id == 1)
+            .Select(s => new
+            {
+                s.DiscordLinkOfferGroupInvite,
+                s.GroupAutoInviteAgainAfterDays,
+                s.ManagedGroupId,
+                s.VRChatSessionUserId,
+            })
+            .FirstOrDefaultAsync(ct).ConfigureAwait(false);
+
+        if (settings is not { DiscordLinkOfferGroupInvite: true })
+            return null;
+
+        if (settings.ManagedGroupId is not { Length: > 0 } groupId)
+            return null;
+
+        var now = _clock.UtcNow;
+
+        var inGroup = await _db.GroupMembers.AsNoTracking()
+            .AnyAsync(m => m.GroupId == groupId && m.LeftAt == null && m.UserId == userId, ct).ConfigureAwait(false);
+
+        if (inGroup)
+            return LinkInviteResult.AlreadyInGroup;
+
+        var blocked = await NeverOrNotYetAsync(
+            groupId, settings.VRChatSessionUserId, settings.GroupAutoInviteAgainAfterDays, [userId], now, ct)
+            .ConfigureAwait(false);
+
+        if (blocked.Contains(userId))
+            return LinkInviteResult.NotNow;
+
+        // A person is waiting on the link page, so this call goes ahead of the background ones.
+        var result = await _invites.SendAsync(groupId, userId, null, ct, VRChatCallPriority.Interactive)
+            .ConfigureAwait(false);
+
+        // Another invite went out less than thirty seconds ago. Nothing was sent or recorded.
+        if (result.Outcome == InviteOutcome.TooSoon)
+            return LinkInviteResult.NotNow;
+
+        await RecordAfterLinkAsync(userId, result, ct).ConfigureAwait(false);
+
+        if (!result.Worked)
+            _log.Warning("Could not invite {UserId} to the group after linking: {Problem}", userId, result.Problem);
+
+        return result.Worked ? LinkInviteResult.Invited : LinkInviteResult.NotNow;
+    }
+
+    private async Task RecordAfterLinkAsync(string userId, InviteResult result, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        await _partitions.EnsureForAsync(now, ct).ConfigureAwait(false);
+
+        var data = new JsonObject { ["afterLinking"] = true };
+
+        if (result.Problem is { Length: > 0 } problem)
+            data["problem"] = problem;
+
+        await _facts.WriteAsync(
+            new FactRecord
+            {
+                Type = result.Worked ? FactType.GroupAutoInvited : FactType.GroupAutoInviteFailed,
+                OccurredAt = now,
+                SubjectPlatform = FactPlatform.VRChat,
+                SubjectId = userId,
+                Source = FactSource.Modbot,
+                Data = data,
+            },
+            ct).ConfigureAwait(false);
     }
 
     /// <summary>The fact types that mean the group has thrown this person out at some point.</summary>

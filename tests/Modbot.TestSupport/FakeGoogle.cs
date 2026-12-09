@@ -63,10 +63,10 @@ public sealed class FakeGoogle : HttpMessageHandler
                 : Json(TokenStatus, TokenError);
         }
 
-        // Event calls; the bare list read with GET is Check's, answered below as before.
+        // Event calls and the list of changes; the bare list read with GET is Check's, answered below as before.
         if (uri.Host == "www.googleapis.com"
             && EventPath(uri) is { } eventCall
-            && (eventCall.EventId is not null || request.Method == HttpMethod.Post))
+            && (eventCall.EventId is not null || request.Method == HttpMethod.Post || IsChangesList(request.Method, eventCall)))
         {
             if (Answer?.Invoke(request.Method, eventCall) is { } scripted)
                 return scripted;
@@ -180,9 +180,125 @@ public sealed class FakeGoogle : HttpMessageHandler
     /// <summary>For an event call the store answers: true does it and then loses the answer.</summary>
     public Func<HttpMethod, EventCall, bool>? DropAnswer { get; set; }
 
-    /// <summary>The event calls made, in order.</summary>
+    /// <summary>The event calls made, in order. The list of changes is not among them: see <see cref="ChangeLists"/>.</summary>
     public List<Recorded> EventCalls =>
         [.. Requests.Where(r => r.IsCalendarApi && EventPath(r.Uri) is { } call && (call.EventId is not null || r.Method == HttpMethod.Post))];
+
+    /// <summary>The reads of the calendar's changes (<c>orderBy=updated</c>), in order.</summary>
+    public List<Recorded> ChangeLists =>
+        [.. Requests.Where(r => r.IsCalendarApi && EventPath(r.Uri) is { } call && IsChangesList(r.Method, call))];
+
+    /// <summary>
+    /// What stamps <c>updated</c> on an event Modbot or a test wrote. A test sets it to its own clock.
+    /// </summary>
+    public Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.UnixEpoch;
+
+    /// <summary>
+    /// One date of a series as Google holds it once someone changed it there, by calendar and instance
+    /// id. Made by <see cref="ChangeDateOnGoogle"/>; <c>events.instances</c> answers it, and the list
+    /// of changes carries it with <c>recurringEventId</c>.
+    /// </summary>
+    public Dictionary<(string Calendar, string InstanceId), JsonObject> ChangedDates { get; } = [];
+
+    /// <summary>
+    /// A moderator editing an event on Google: <paramref name="change"/> runs on the stored event
+    /// and Google stamps <c>updated</c> as it does for any edit.
+    /// </summary>
+    public void EditOnGoogle(string calendar, string eventId, Action<JsonObject> change)
+    {
+        var stored = Events[(calendar, eventId)];
+        change(stored);
+        stored["updated"] = Stamp();
+    }
+
+    /// <summary>A moderator deleting an event on Google: it stays, with <c>status</c> <c>cancelled</c>.</summary>
+    public void DeleteOnGoogle(string calendar, string eventId) =>
+        EditOnGoogle(calendar, eventId, stored => stored["status"] = "cancelled");
+
+    /// <summary>
+    /// A moderator changing one date of a series on Google: <paramref name="change"/> runs on that
+    /// date, which starts as the series' date planned at <paramref name="planned"/>.
+    /// </summary>
+    public void ChangeDateOnGoogle(string calendar, string seriesId, DateTimeOffset planned, Action<JsonObject> change)
+    {
+        var instanceId = InstanceIdOf(seriesId, planned);
+        var date = ChangedDates.TryGetValue((calendar, instanceId), out var held) ? held : InstanceOf(Events[(calendar, seriesId)], seriesId, planned);
+
+        change(date);
+        date["updated"] = Stamp();
+        ChangedDates[(calendar, instanceId)] = date;
+    }
+
+    private string Stamp() => Clock().ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static bool IsChangesList(HttpMethod method, EventCall call) =>
+        method == HttpMethod.Get && call.EventId is null && Query(call.Uri).ContainsKey("orderBy");
+
+    private static Dictionary<string, string> Query(Uri uri) =>
+        uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => p.Split('=', 2))
+            .ToDictionary(p => p[0], p => p.Length > 1 ? Uri.UnescapeDataString(p[1]) : "");
+
+    private static string InstanceIdOf(string seriesId, DateTimeOffset planned) =>
+        $"{seriesId}_{planned.UtcDateTime:yyyyMMdd'T'HHmmss'Z'}";
+
+    private static JsonObject InstanceOf(JsonObject series, string seriesId, DateTimeOffset planned) => new()
+    {
+        ["id"] = InstanceIdOf(seriesId, planned),
+        ["status"] = "confirmed",
+        ["recurringEventId"] = seriesId,
+        ["originalStartTime"] = new JsonObject { ["dateTime"] = planned.ToString("O", System.Globalization.CultureInfo.InvariantCulture) },
+        ["summary"] = series["summary"]?.DeepClone(),
+        ["start"] = new JsonObject { ["dateTime"] = planned.ToString("O", System.Globalization.CultureInfo.InvariantCulture) },
+    };
+
+    /// <summary>
+    /// <c>events.list</c> with <c>updatedMin</c> and <c>orderBy=updated</c>: the stored events and the
+    /// changed dates updated since then, oldest first, deleted ones included, a page at a time with a
+    /// <c>nextPageToken</c> (the position in the answer) when more is waiting. An event nobody has
+    /// stamped with <c>updated</c> is never in it.
+    /// </summary>
+    private HttpResponseMessage ChangesAnswer(EventCall call)
+    {
+        var query = Query(call.Uri);
+
+        var since = query.TryGetValue("updatedMin", out var min)
+            ? DateTimeOffset.Parse(min, System.Globalization.CultureInfo.InvariantCulture)
+            : DateTimeOffset.MinValue;
+
+        var size = query.TryGetValue("maxResults", out var max) && int.TryParse(max, out var parsed) ? parsed : 250;
+        var skip = query.TryGetValue("pageToken", out var token) && int.TryParse(token, out var from) ? from : 0;
+
+        var changed = Events.Where(e => e.Key.Calendar == call.Calendar).Select(e => (Id: e.Key.Id, Item: e.Value))
+            .Concat(ChangedDates.Where(d => d.Key.Calendar == call.Calendar).Select(d => (Id: d.Key.InstanceId, Item: d.Value)))
+            .Select(e => (e.Id, e.Item, At: UpdatedAt(e.Item)))
+            .Where(e => e.At is { } at && at >= since)
+            .OrderBy(e => e.At)
+            .ThenBy(e => e.Id, StringComparer.Ordinal)
+            .ToList();
+
+        var items = new JsonArray();
+
+        foreach (var (id, item, _) in changed.Skip(skip).Take(size))
+        {
+            var copy = (JsonObject)item.DeepClone();
+            copy["id"] = id;
+            items.Add(copy);
+        }
+
+        var answer = new JsonObject { ["items"] = items };
+
+        if (skip + size < changed.Count)
+            answer["nextPageToken"] = (skip + size).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        return Json(HttpStatusCode.OK, answer.ToJsonString());
+    }
+
+    private static DateTimeOffset? UpdatedAt(JsonObject googleEvent) =>
+        googleEvent["updated"] is JsonValue value && value.TryGetValue<string>(out var text)
+            && DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var at)
+            ? at
+            : null;
 
     /// <summary>One call on a calendar's events.</summary>
     /// <param name="EventId">The event or instance id; null for the calendar's whole list.</param>
@@ -225,6 +341,9 @@ public sealed class FakeGoogle : HttpMessageHandler
 
     private HttpResponseMessage EventAnswer(HttpMethod method, EventCall call, string? body)
     {
+        if (IsChangesList(method, call))
+            return ChangesAnswer(call);
+
         var key = (call.Calendar, call.EventId ?? string.Empty);
 
         if (call.Instances)
@@ -232,22 +351,12 @@ public sealed class FakeGoogle : HttpMessageHandler
             if (NoInstances || !Events.TryGetValue(key, out var series) || Status(series) == "cancelled")
                 return Json(HttpStatusCode.OK, """{"items":[]}""");
 
-            var query = call.Uri.Query.TrimStart('?').Split('&')
-                .Select(p => p.Split('=', 2))
-                .ToDictionary(p => p[0], p => p.Length > 1 ? Uri.UnescapeDataString(p[1]) : "");
+            var planned = DateTimeOffset.Parse(Query(call.Uri)["originalStart"], System.Globalization.CultureInfo.InvariantCulture);
 
-            var planned = DateTimeOffset.Parse(query["originalStart"], System.Globalization.CultureInfo.InvariantCulture);
-            var instanceId = $"{call.EventId}_{planned.UtcDateTime:yyyyMMdd'T'HHmmss'Z'}";
-
-            var instance = new JsonObject
-            {
-                ["id"] = instanceId,
-                ["status"] = "confirmed",
-                ["recurringEventId"] = call.EventId,
-                ["originalStartTime"] = new JsonObject { ["dateTime"] = planned.ToString("O", System.Globalization.CultureInfo.InvariantCulture) },
-                ["summary"] = series["summary"]?.DeepClone(),
-                ["start"] = new JsonObject { ["dateTime"] = planned.ToString("O", System.Globalization.CultureInfo.InvariantCulture) },
-            };
+            // A date someone changed on Google is answered as changed.
+            var instance = ChangedDates.TryGetValue((call.Calendar, InstanceIdOf(call.EventId!, planned)), out var changed)
+                ? (JsonObject)changed.DeepClone()
+                : InstanceOf(series, call.EventId!, planned);
 
             return Json(HttpStatusCode.OK, new JsonObject { ["items"] = new JsonArray(instance) }.ToJsonString());
         }
@@ -260,6 +369,7 @@ public sealed class FakeGoogle : HttpMessageHandler
             if (Events.ContainsKey((call.Calendar, id)))
                 return Error(HttpStatusCode.Conflict, "duplicate", "The requested identifier already exists.");
 
+            sent["updated"] = Stamp();
             Events[(call.Calendar, id)] = sent;
             return Json(HttpStatusCode.OK, Answered(sent, id));
         }
@@ -267,7 +377,17 @@ public sealed class FakeGoogle : HttpMessageHandler
         // An instance id: one date of a series.
         if (call.EventId!.Contains('_', StringComparison.Ordinal) && method == HttpMethod.Put)
         {
-            InstanceWrites.Add((call.Calendar, call.EventId, (JsonObject)JsonNode.Parse(body!)!));
+            var date = (JsonObject)JsonNode.Parse(body!)!;
+            InstanceWrites.Add((call.Calendar, call.EventId, date));
+
+            // Google holds the date as it was written, from now.
+            if (ChangedDates.ContainsKey((call.Calendar, call.EventId)))
+            {
+                var held = (JsonObject)date.DeepClone();
+                held["updated"] = Stamp();
+                ChangedDates[(call.Calendar, call.EventId)] = held;
+            }
+
             return Json(HttpStatusCode.OK, body!);
         }
 
@@ -283,12 +403,14 @@ public sealed class FakeGoogle : HttpMessageHandler
         if (method == HttpMethod.Put)
         {
             Events[key] = (JsonObject)JsonNode.Parse(body!)!;
+            Events[key]["updated"] = Stamp();
             return Json(HttpStatusCode.OK, Answered(Events[key], call.EventId!));
         }
 
         if (method == HttpMethod.Delete)
         {
             stored["status"] = "cancelled";
+            stored["updated"] = Stamp();
             return new HttpResponseMessage(HttpStatusCode.NoContent);
         }
 

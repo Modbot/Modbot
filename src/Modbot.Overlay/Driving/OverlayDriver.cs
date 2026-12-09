@@ -11,6 +11,7 @@ using Modbot.Core.Users;
 using Modbot.Shared.HeadsUps;
 using Modbot.Overlay.Interaction;
 using Modbot.Overlay.Views;
+using StandingReport = Modbot.Shared.Standing.Standing;
 
 namespace Modbot.Overlay.Driving;
 
@@ -24,8 +25,8 @@ namespace Modbot.Overlay.Driving;
 public readonly record struct OverlayTick(bool Drew, bool ContextRefreshed, bool AlertShown);
 
 /// <summary>
-/// Told the two things the loop learns that somebody other than the panel wants to hear: the
-/// companion's voice, today.
+/// Told what the loop learns that somebody other than the panel wants to hear: the companion's
+/// voice, and the clip saver, today.
 /// </summary>
 /// <remarks>
 /// Told after the loop has decided, so a listener hears exactly what the panel shows — an alert
@@ -38,6 +39,11 @@ public interface IOverlayListener
 
     /// <summary>A server rejected this device's token; reads from it have stopped.</summary>
     void TokenRejected(string label);
+
+    /// <summary>
+    /// The moderator's own Ask for help was taken by the server. A teammate's never reaches this.
+    /// </summary>
+    void HelpAsked();
 }
 
 /// <summary>
@@ -175,6 +181,11 @@ public sealed class OverlayDriver : IDisposable
 
     // Why the last Mark avatar on the open card was refused, in words, or null.
     private string? _avatarProblem;
+
+    // The group's rules as the server last listed them, the one a tap opened, and why the last read failed.
+    private IReadOnlyList<RuleItem>? _rules;
+    private RuleItem? _openRule;
+    private string? _rulesProblem;
     private int _rosterSkip;
     private int _eventSkip;
 
@@ -182,6 +193,8 @@ public sealed class OverlayDriver : IDisposable
     // filters), so a panel that scrolls by pixels knows to go back to the top as well.
     private int _rosterListId;
     private int _eventListId;
+    private readonly Func<string, StandingReport?>? _standing;
+
     private OverlayPage _page = OverlayPage.Instance;
 
     // The screen the open person was opened from, which Back goes to. The roster or the events list.
@@ -194,6 +207,22 @@ public sealed class OverlayDriver : IDisposable
 
     // The heads-up being written, if one is.
     private HeadsUpDraft? _draft;
+
+    // The Find box: whether it is open, what is typed in it, the people it found, whether the
+    // server has answered, and a count that makes an answer to an earlier search go unheard.
+    private bool _findOpen;
+    private string _findText = "";
+    private IReadOnlyList<FoundPerson> _findMatches = [];
+    private bool _findDone;
+    private int _findVersion;
+
+    // The search the server has yet to be asked, and when. Each change to the box moves the time
+    // on, so a name typed letter by letter is asked once, after the typing stops.
+    private string? _findAskTerm;
+    private DateTimeOffset _findAskAt;
+
+    /// <summary>How long the Find box waits after the last change before it asks the server.</summary>
+    public static readonly TimeSpan FindPause = TimeSpan.FromMilliseconds(300);
 
     private HashSet<string> _headsUpsTold => _state.HeadsUpsTold;
 
@@ -245,6 +274,12 @@ public sealed class OverlayDriver : IDisposable
     /// </summary>
     public event Action<string>? CopyTextAsked;
 
+    /// <summary>
+    /// Put in chat was pressed on an open rule, on either panel. The loop types nothing: it hands over the
+    /// rule's title exactly as the rule has it, and the way into VRChat's chat box is the companion's.
+    /// </summary>
+    public event Action<string>? ChatTextAsked;
+
     /// <param name="listener">Told when an alert becomes a card and when a server rejects the token. Optional.</param>
     /// <param name="sockets">
     /// Opens the live WebSocket. Null means the link only ever long-polls, which is what the tests
@@ -262,6 +297,10 @@ public sealed class OverlayDriver : IDisposable
     /// Marks a person's avatar as a problem avatar from their card. Null leaves the card without the
     /// button, which is what the tests that are not about it get.
     /// </param>
+    /// <param name="standing">
+    /// The last standing read for a server, by its id, or null when nothing has been read. Null leaves the
+    /// Standing tab empty, which is what the tests that are not about it get.
+    /// </param>
     public OverlayDriver(
         IOverlayPresenter presenter,
         IOverlayReadClient reads,
@@ -270,7 +309,8 @@ public sealed class OverlayDriver : IDisposable
         ILiveSocketFactory? sockets = null,
         PopUps? popUps = null,
         IHeadsUpClient? headsUps = null,
-        IProblemAvatarClient? avatars = null)
+        IProblemAvatarClient? avatars = null,
+        Func<string, StandingReport?>? standing = null)
     {
         ArgumentNullException.ThrowIfNull(presenter);
 
@@ -282,6 +322,7 @@ public sealed class OverlayDriver : IDisposable
         _popUps = popUps;
         _headsUpClient = headsUps;
         _avatarClient = avatars;
+        _standing = standing;
         _state = new InstanceState(clock);
     }
 
@@ -552,6 +593,9 @@ public sealed class OverlayDriver : IDisposable
         _person = null;
         _personWanted = null;
         _avatarProblem = null;
+        _rules = null;
+        _openRule = null;
+        _rulesProblem = null;
         _rosterSkip = 0;
         _eventSkip = 0;
         _rosterListId++;
@@ -561,6 +605,7 @@ public sealed class OverlayDriver : IDisposable
         _rosterFilters = ListFilters.None;
         _eventFilters = ListFilters.None;
         _draft = null;
+        ClearFind(closeBox: true);
 
         // Pop-ups about another live instance still stand.
         if (!othersLive)
@@ -585,6 +630,12 @@ public sealed class OverlayDriver : IDisposable
 
     /// <summary>The person card that is open, or null.</summary>
     public UserSummary? Person => _person;
+
+    /// <summary>The rule that is open, or null.</summary>
+    public RuleItem? OpenRule => _openRule;
+
+    /// <summary>The group's rules as last read, or null while none have been.</summary>
+    public IReadOnlyList<RuleItem>? Rules => _rules;
 
     /// <summary>How many roster rows are scrolled past.</summary>
     public int RosterSkip => _rosterSkip;
@@ -735,6 +786,126 @@ public sealed class OverlayDriver : IDisposable
         Change(list, filters => filters with { Name = clean });
     }
 
+    /// <summary>Whether the Find box is open.</summary>
+    public bool FindOpen => _findOpen;
+
+    /// <summary>What is typed in the Find box.</summary>
+    public string FindText => _findText;
+
+    /// <summary>The people the Find box found, best first, at most five.</summary>
+    public IReadOnlyList<FoundPerson> FoundPeople => _findMatches;
+
+    /// <summary>False while the server's answer to the last search is still on its way.</summary>
+    public bool FindDone => _findDone;
+
+    /// <summary>
+    /// What the Find box is searched for, as typed on SteamVR's keyboard or the desktop window, or
+    /// spoken. The people seen here tonight are matched at once; the server's records are asked
+    /// for the rest, and an answer to an earlier search is dropped. Blank clears the box.
+    /// </summary>
+    public void SetFind(string? text)
+    {
+        var typed = text ?? "";
+        var term = typed.Trim();
+        _findText = typed;
+        _findVersion++;
+        _findAskTerm = null;
+
+        if (term.Length == 0)
+        {
+            _findMatches = [];
+            _findDone = false;
+            return;
+        }
+
+        _findOpen = true;
+        var server = Current() ?? (NotSynced ? SyncServer() : null);
+        _findMatches = Matched(term, []);
+        _findDone = server is null;
+
+        // The server is asked on the next turn after the pause, not now: the desktop box sends
+        // every key, and nine letters are one search, not nine.
+        if (server is not null)
+        {
+            _findAskTerm = term;
+            _findAskAt = _clock.UtcNow + FindPause;
+        }
+    }
+
+    /// <summary>Asks the server for the search that has waited out the pause, if one has.</summary>
+    private void AskFindIfDue()
+    {
+        if (_findAskTerm is not { } term || _clock.UtcNow < _findAskAt)
+            return;
+
+        _findAskTerm = null;
+        var server = Current() ?? (NotSynced ? SyncServer() : null);
+
+        if (server is null)
+        {
+            _findDone = true;
+            return;
+        }
+
+        _ = FindAsync(server, term, _findVersion);
+    }
+
+    private void ClearFind(bool closeBox)
+    {
+        _findVersion++;
+        _findAskTerm = null;
+        _findText = "";
+        _findMatches = [];
+        _findDone = false;
+
+        if (closeBox)
+            _findOpen = false;
+    }
+
+    private IReadOnlyList<FoundPerson> Matched(string term, IEnumerable<FoundPerson> fromServer)
+        => FindMatches.Combine(term, SeenTonight(), fromServer);
+
+    /// <summary>Everybody this client knows from the instance it is in, as the Find box lists them.</summary>
+    private IEnumerable<FoundPerson> SeenTonight()
+    {
+        var seen = new List<FoundPerson>();
+
+        if (RosterHere() is { } context)
+            seen.AddRange(context.Members.Select(m => new FoundPerson(m.SubjectId, m.DisplayName)));
+
+        seen.AddRange(_leavers.Current().Select(l => new FoundPerson(l.Member.SubjectId, l.Member.DisplayName)));
+
+        foreach (var person in (NotSynced ? _localEvents : _events).Select(e => e.Person))
+        {
+            if (person is not null)
+                seen.Add(new FoundPerson(person.SubjectId, person.DisplayName));
+        }
+
+        seen.AddRange(LocalMembers().Select(m => new FoundPerson(m.SubjectId, m.DisplayName)));
+        return seen;
+    }
+
+    private async Task FindAsync(Server server, string term, int version)
+    {
+        IReadOnlyList<FoundPerson> fromServer = [];
+
+        try
+        {
+            var read = await _reads.FindPeopleAsync(server.Pairing, term, FindMatches.Limit, CancellationToken.None);
+            if (read.Outcome == ReadOutcome.Fetched && read.Value is { } found)
+                fromServer = [.. found.People.Where(p => !TestPeople.IsTest(p.SubjectId))];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException)
+        {
+        }
+
+        if (version != _findVersion)
+            return;
+
+        _findMatches = Matched(term, fromServer);
+        _findDone = true;
+    }
+
     private void Change(OverlayPage list, Func<ListFilters, ListFilters> change)
     {
         if (list is OverlayPage.Events)
@@ -808,8 +979,18 @@ public sealed class OverlayDriver : IDisposable
     /// <summary>Shows one of the panel's screens, as a tab does.</summary>
     public void GoTo(OverlayPage page)
     {
-        // The Person screen with nobody open is a blank card. Asking for it shows the roster.
-        _page = page is OverlayPage.Person && _person is null ? OverlayPage.Instance : page;
+        // The Person screen with nobody open is a blank card. Asking for it shows the roster. A rule with
+        // none open shows the rules.
+        _page = page switch
+        {
+            OverlayPage.Person when _person is null => OverlayPage.Instance,
+            OverlayPage.Rule when _openRule is null => OverlayPage.Rules,
+            _ => page,
+        };
+
+        // Read each time the tab is opened; nothing polls.
+        if (page is OverlayPage.Rules)
+            _ = LoadRulesAsync();
     }
 
     /// <summary>
@@ -861,6 +1042,16 @@ public sealed class OverlayDriver : IDisposable
             case OverlayTarget.MarkAvatar:
                 _ = MarkAvatarAsync();
                 break;
+            case OverlayTarget.Rule row when _rules?.FirstOrDefault(r => r.Id.ToString() == row.RuleId) is { } rule:
+                _openRule = rule;
+                _page = OverlayPage.Rule;
+                break;
+            case OverlayTarget.BackFromRule:
+                _page = OverlayPage.Rules;
+                break;
+            case OverlayTarget.PutRuleInChat when _openRule is { } putting:
+                ChatTextAsked?.Invoke(putting.Title);
+                break;
             case OverlayTarget.BackToTop top:
                 if (top.List is OverlayPage.Events)
                     _eventSkip = 0;
@@ -871,6 +1062,15 @@ public sealed class OverlayDriver : IDisposable
                 // A filter's choices and a heads-up being written share the space under the tabs.
                 _draft = _draft is { Sending: true } ? _draft : null;
                 Filter(target);
+                break;
+            case OverlayTarget.FindToggle:
+                if (_findOpen)
+                    ClearFind(closeBox: true);
+                else
+                    _findOpen = true;
+                break;
+            case OverlayTarget.FindClear:
+                ClearFind(closeBox: false);
                 break;
             case OverlayTarget.AddHeadsUp add:
                 StartHeadsUp(add.SubjectId);
@@ -959,6 +1159,11 @@ public sealed class OverlayDriver : IDisposable
         {
             sent = new HeadsUpSent(HeadsUpSendOutcome.Unreachable);
         }
+
+        // Told before the walked-away check below: the help was placed whether or not the strip is
+        // still there.
+        if (sent.Outcome is HeadsUpSendOutcome.Done && draft.Kind is HeadsUpKind.AskForHelp)
+            _listener?.HelpAsked();
 
         // The moderator walked somewhere else while it was on its way: the strip is gone already.
         if (asked != _shownChanges || _draft is not { Sending: true } waiting)
@@ -1187,7 +1392,7 @@ public sealed class OverlayDriver : IDisposable
                 : LocalMembers().FirstOrDefault(m => m.SubjectId == subjectId))
             ?? _leavers.Find(subjectId);
         _person = known is null
-            ? new UserSummary(subjectId, null, RosterStanding.Ordinary, 0, null, [], [])
+            ? new UserSummary(subjectId, _findMatches.FirstOrDefault(m => m.SubjectId == subjectId)?.DisplayName, RosterStanding.Ordinary, 0, null, [], [])
             : new UserSummary(known.SubjectId, known.DisplayName, known.Standing, known.PriorActions, null, known.Flags, [], Invitation: known.Invitation, CompanionRunning: known.CompanionRunning);
 
         // Somebody the Debug page made up exists only on this PC: their card is what the Events
@@ -1215,6 +1420,49 @@ public sealed class OverlayDriver : IDisposable
         if (read.Outcome == ReadOutcome.Fetched && read.Value is { } summary
             && asked == _shownChanges && _personWanted == subjectId)
             _person = summary;
+    }
+
+    /// <summary>
+    /// Reads the group's rules from the current server, as the Rules tab is opened. One GET with the device
+    /// token, naming nothing about the moderator or the instance; the answer is kept only while this instance
+    /// is shown. A rule that is open is swapped for what the server now says, or closed when it is gone.
+    /// </summary>
+    public async Task LoadRulesAsync()
+    {
+        var server = Current() ?? (NotSynced ? SyncServer() : null);
+        if (server is null)
+            return;
+
+        var asked = _shownChanges;
+
+        ReadResult<IReadOnlyList<RuleItem>> read;
+        try
+        {
+            read = await _reads.GetRulesAsync(server.Pairing, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException)
+        {
+            read = new ReadResult<IReadOnlyList<RuleItem>>(ReadOutcome.Unreachable);
+        }
+
+        if (asked != _shownChanges)
+            return;
+
+        if (read.Outcome == ReadOutcome.Fetched && read.Value is { } rules)
+        {
+            _rules = rules;
+            _rulesProblem = null;
+
+            _openRule = _openRule is { } open ? rules.FirstOrDefault(r => r.Id == open.Id) : null;
+            if (_openRule is null && _page is OverlayPage.Rule)
+                _page = OverlayPage.Rules;
+
+            return;
+        }
+
+        _rulesProblem = read.Outcome == ReadOutcome.Unauthorised
+            ? "This server has turned this PC away."
+            : "The rules could not be read.";
     }
 
     /// <summary>The server whose group owns the instance the moderator is standing in.</summary>
@@ -1317,6 +1565,8 @@ public sealed class OverlayDriver : IDisposable
     /// </summary>
     public async Task<OverlayTick> TickAsync(CancellationToken cancellationToken = default)
     {
+        AskFindIfDue();
+
         var server = Current();
 
         if (server is null)
@@ -1921,6 +2171,9 @@ public sealed class OverlayDriver : IDisposable
             new Cached<InstanceContext>(context, Freshness.Fresh, TimeSpan.Zero),
             Freshness.Fresh,
             Person: _person,
+            Rules: _rules,
+            OpenRule: _openRule,
+            RulesProblem: _rulesProblem,
             RosterSkip: _rosterSkip,
             Page: _page,
             Events: [.. ListFiltering.WithoutRepeatedHere([.. _localEvents.Where(e => IsHere(e.InstanceId, e.WorldId))], ModeratorId)],
@@ -1939,8 +2192,11 @@ public sealed class OverlayDriver : IDisposable
             OtherGroup: _instance.IsGroupInstance,
             ModeratorArrived: ModeratorArrived(),
             ModeratorId: ModeratorId,
-            Instances: InstanceChoices());
+            Instances: InstanceChoices(),
+            Find: FindBoxNow());
     }
+
+    private FindBox FindBoxNow() => new(_findOpen, _findText, _findMatches, _findDone);
 
     private OverlayScreen Build(Server server)
     {
@@ -1970,6 +2226,9 @@ public sealed class OverlayDriver : IDisposable
             _showing,
             problem,
             Person: _person,
+            Rules: _rules,
+            OpenRule: _openRule,
+            RulesProblem: _rulesProblem,
             AvatarProblem: _avatarProblem,
             RosterSkip: _rosterSkip,
             Page: _page,
@@ -1997,7 +2256,9 @@ public sealed class OverlayDriver : IDisposable
             Left: _leavers.Current(),
             ModeratorArrived: ModeratorArrived(),
             ModeratorId: ModeratorId,
-            Instances: InstanceChoices());
+            Instances: InstanceChoices(),
+            Find: FindBoxNow(),
+            Standing: _standing?.Invoke(server.Pairing.ServerId));
     }
 
     /// <summary>

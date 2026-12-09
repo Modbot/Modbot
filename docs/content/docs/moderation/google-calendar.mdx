@@ -139,9 +139,10 @@ quick fixes are one change there.
 | **Events planned before** | **Tick all upcoming events** ticks every scheduled or open event everyone may see. |
 | **Events only members see** | Never sent, ticked or not. A public Google calendar would show them to anyone. |
 | **A repeating event** | One Google event that repeats, as in Modbot. A date cancelled on its own is left out of it; a date moved, or given its own words or other values, is changed on Google on its own. |
-| **An edit** | Sent again whole. A change made on Google itself is replaced by Modbot's next change, so edit events in Modbot. |
+| **An edit** | Sent again whole. See [Changes made on Google](#changes-made-on-google). |
 | **A cancelled event** | Kept, with **Cancelled:** in front of its title, until a day after the date it was cancelled on; then removed. A repeating one stops at that date. |
 | **A deleted event** | Removed from Google at once. |
+| **An event deleted on Google** | Made again on Google. |
 | **A finished event** | Kept on Google as history. |
 | **Turning Keep Google updated off** | Nothing more is sent. What is on Google stays as it is. |
 
@@ -157,6 +158,28 @@ is invited or emailed.
 Modbot asks first: click it again to go ahead. It deletes a few each pass, so a full calendar takes a
 minute or two. Events you made on the calendar yourself are left alone. Google keeps deleted events
 for a while as cancelled entries you do not see.
+
+### Changes made on Google
+
+Modbot checks the calendar for changes about once a minute, and looks at an event again just before
+it sends a change to it.
+
+| Changed on Google | What happens |
+|---|---|
+| **The title** | Comes into Modbot, for a repeating event as the title of the whole repeat. **Cancelled:** in front is left off. |
+| **The start or end** | Comes into Modbot, for a repeating event as the time of the whole repeat. |
+| **Anything else** | The description, the world and place, the colour, **Show as**, the repeat and its excluded dates, the time zone, all-day: Modbot puts its own back. |
+| **One date of a repeating event** | Put back as Modbot has it. |
+| **A title that is empty or too long, or an end before the start** | Put back as Modbot has it. |
+| **The same thing changed in both** | Modbot's stays, and is written to Google again. |
+| **The event deleted** | Made again. |
+
+Only events that are scheduled or open come in this way. A finished or cancelled event is left alone.
+
+When something comes in or is put back, the event's Google line says so: **Took in a new title from
+Google**, **Took in a new time from Google**, **Took in a new title and time from Google**,
+**Replaced a change made on Google** or **Made again after it was deleted on Google**. The line stays
+until the next change or until the event is removed from Google.
 
 ### On each event
 

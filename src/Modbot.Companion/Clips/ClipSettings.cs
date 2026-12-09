@@ -46,6 +46,11 @@ namespace Modbot.Companion.Clips;
 /// <param name="DiscordSound">
 /// Whether Discord's own sound goes into a clip beside VRChat's. False unless a person turned it on.
 /// </param>
+/// <param name="VRChatVolume">
+/// How loud VRChat's sound is in a clip, as a percent of the volume it was playing at, between
+/// <see cref="MinVolume"/> and <see cref="MaxVolume"/>. Always read through <see cref="ClampVolume"/>.
+/// </param>
+/// <param name="DiscordVolume">The same for Discord's sound.</param>
 /// <param name="TellServer">
 /// Whether saving a clip in a group's instance tells that group's paired server, with the file's
 /// fingerprint and never the file. False unless a person turned it on.
@@ -55,6 +60,16 @@ namespace Modbot.Companion.Clips;
 /// made (2026-10-24; this narrows the old promise that a clip never leaves the PC). False unless a
 /// person turned it on; without it every request is answered "Clips was off".
 /// </param>
+/// <param name="SaveOnCrash">
+/// Whether a possible-crash card saves the last few minutes without a press (2026-12-05). False
+/// unless a person turned it on, and it does nothing while <paramref name="On"/> is false. The clip
+/// stays on this PC, as one saved by a press does.
+/// </param>
+/// <param name="SaveOnHelp">
+/// Whether the moderator's own Ask for help saves the last few minutes without a press
+/// (2026-12-05). A teammate's does not count. False unless a person turned it on, and it does
+/// nothing while <paramref name="On"/> is false.
+/// </param>
 public sealed record ClipSettings(
     bool On = false,
     int Minutes = ClipSettings.DefaultMinutes,
@@ -62,8 +77,23 @@ public sealed record ClipSettings(
     int KeepGigabytes = ClipSettings.DefaultKeepGigabytes,
     bool DiscordSound = false,
     bool TellServer = false,
-    bool SendForActions = false)
+    bool SendForActions = false,
+    bool SaveOnCrash = false,
+    bool SaveOnHelp = false,
+    int VRChatVolume = ClipSettings.DefaultVolume,
+    int DiscordVolume = ClipSettings.DefaultVolume)
 {
+    /// <summary>The quietest a program can be turned down to in a clip: silent.</summary>
+    public const int MinVolume = 0;
+
+    /// <summary>
+    /// The loudest, and the usual: a program goes into the clip at the volume it was playing at.
+    /// A slider can only turn a program down, never up.
+    /// </summary>
+    public const int MaxVolume = 100;
+
+    public const int DefaultVolume = 100;
+
     /// <summary>The shortest length on offer. Below this a clip rarely holds what happened.</summary>
     public const int MinMinutes = 2;
 
@@ -87,6 +117,8 @@ public sealed record ClipSettings(
     public static int ClampKeepGigabytes(int gigabytes)
         => Math.Clamp(gigabytes, MinKeepGigabytes, MaxKeepGigabytes);
 
+    public static int ClampVolume(int percent) => Math.Clamp(percent, MinVolume, MaxVolume);
+
     /// <summary>The chosen length, clamped, as a span.</summary>
     public TimeSpan Length => TimeSpan.FromMinutes(ClampMinutes(Minutes));
 
@@ -99,5 +131,7 @@ public sealed record ClipSettings(
         Minutes = ClampMinutes(Minutes),
         Folder = string.IsNullOrWhiteSpace(Folder) ? null : Folder.Trim(),
         KeepGigabytes = ClampKeepGigabytes(KeepGigabytes),
+        VRChatVolume = ClampVolume(VRChatVolume),
+        DiscordVolume = ClampVolume(DiscordVolume),
     };
 }

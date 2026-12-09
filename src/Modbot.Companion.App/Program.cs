@@ -14,6 +14,7 @@ using Modbot.Companion.Pairing;
 using Modbot.Companion.Pipeline;
 using Modbot.Companion.Presentation;
 using Modbot.Companion.Sounds;
+using Modbot.Companion.Standing;
 using Modbot.Companion.Startup;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.TestRemote;
@@ -367,6 +368,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     private Journal.SentJournal? _journal;
     private CompanionEngine? _engine;
     private VRChatLogTail? _tail;
+    private VRChatLogSetupCheck? _logSetup;
     private string? _lastLoggedFile;
     private long _lastLoggedLines;
     private int _consecutiveTickFailures;
@@ -381,6 +383,13 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// </summary>
     private ClipLinks? _clipLinks;
     private ClipSender? _clipSender;
+    private ClipTest? _clipTest;
+    private StandingWatcher? _standing;
+
+    /// <summary>Why the last test clip did not pass, or null.</summary>
+    private string? TestClipFailure() => _clipTest is { State: ClipTestState.Failed } failed ? failed.Failure : null;
+    private IReadOnlyList<ServerPairing> _livePairings = [];
+    private readonly CancellationTokenSource _clipTestStop = new();
     private HttpClient? _uploadHttp;
 
     private readonly DispatcherTimer _clipLinkLoop = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -693,8 +702,25 @@ internal sealed partial class CompanionHost : IOverlayListener
             note: text => _journal?.RecordNote("this PC", text),
             folder: Path.Combine(_directory, "clips", "sending"));
         _clipLinks.ClipRequested += (pairing, request) => _ = _clipSender.Ask(pairing, request);
+
+        // The test clip behind "Clips ready": records a few seconds, cuts them and plays them back.
+        // It runs from ApplyClips once the recorder keeps, and tells the server through the settings.
+        _clipTest = new ClipTest(
+            new RecorderClipSource(() => _recorder),
+            new WindowsClipCutter(),
+            new WindowsClipPlayback(),
+            _clock,
+            Path.Combine(_directory, "clips", "testing"),
+            passedAt: CompanionSettings.LoadClipTestPassed(_settingsPath),
+            remember: passedAt => CompanionSettings.SaveClipTestPassed(_settingsPath, passedAt),
+            realClipBusy: () => _clipSender?.IsBusy == true);
         _clipLinkLoop.Tick += async (_, _) =>
             await CrashGuard.RunAsync("keeping the clip link", () => _clipLinks.PumpAsync());
+        _clipLinkLoop.Tick += async (_, _) =>
+        {
+            if (_standing is { } standing)
+                await CrashGuard.RunAsync("reading where the owner stands", () => standing.PumpAsync(_livePairings, _clipTestStop.Token));
+        };
         _clipLinkLoop.Start();
         Window.Pictures = new GroupPictures(_http, () =>
         {
@@ -753,6 +779,10 @@ internal sealed partial class CompanionHost : IOverlayListener
             Wanted = kind => _state!.Settings.NotificationFilters.PopUpShows(kind),
         };
         _updatePrompt = new UpdatePrompt(_popUps, _clock, RestartAsync);
+        _standing = new StandingWatcher(
+            new HttpStandingClient(_http), _popUps, _clock,
+            CompanionSettings.LoadSeenTakes(_settingsPath),
+            ids => CompanionSettings.SaveSeenTakes(_settingsPath, ids));
 
         if (_state.DebugPageOn)
             StartTestEvents();
@@ -1141,7 +1171,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                             Log.Warning(ex, "Clips: {Line}", line);
                     });
 
-                if (_recorder.Start(settings.Length, settings.DiscordSound))
+                if (_recorder.Start(settings.Length, settings.DiscordSound, settings.VRChatVolume, settings.DiscordVolume))
                 {
                     // Recording again, so whatever the last one had to say on its way out — that
                     // VRChat had closed, or that it would not stop — is no longer the state of
@@ -1195,17 +1225,26 @@ internal sealed partial class CompanionHost : IOverlayListener
             saved.Sum(c => c.Bytes),
             _recorder?.LastSaved ?? _clipsLastSaved,
             _recorder?.LastProblem ?? _clipsProblem,
-            ScreenRecording.Supported);
+            ScreenRecording.Supported,
+            _clipTest is { State: ClipTestState.Failed } failed ? failed.Failure : null,
+            ClipSound.Supported);
+
+        var keeping = ClipRecordingRule.IsKeeping(wanted);
+        if (_clipTest is not null)
+            _ = CrashGuard.RunAsync("testing a clip", () => _clipTest.RunIfDueAsync(keeping, _clipTestStop.Token));
 
         _clipSettingsFeed.Set(new ClipSettingsReport(
-            settings.On, ClipRecordingRule.IsKeeping(wanted), settings.Minutes, settings.SendForActions, settings.DiscordSound));
+            settings.On, keeping, settings.Minutes, settings.SendForActions, settings.DiscordSound,
+            _clipTest?.Passed == true));
 
         // Each live paired server gets its own link the whole time the companion runs, panel or no
         // panel, so the server sees it as open. A clip request on it is acted on only while the
         // switch is on (see ClipSender).
-        _clipLinks?.Want(_state.Connections
+        _livePairings = _state.Connections
             .Where(c => !c.IsPaused && c.State is not (ConnectionState.Stopped or ConnectionState.NeedsRenegotiation))
-            .Select(c => c.Pairing));
+            .Select(c => c.Pairing)
+            .ToList();
+        _clipLinks?.Want(_livePairings);
 
         // What the overlay's Save a clip control shows. Worked out here rather than in the overlay
         // because this is the half that owns the recorder; the panel is only told the answer.
@@ -1303,6 +1342,10 @@ internal sealed partial class CompanionHost : IOverlayListener
             _recorder = null;
         }
 
+        // The two volumes are the exception: a running recorder takes them from the next picture on,
+        // so moving a slider never throws away the minutes already kept.
+        _recorder?.SetVolumes(clamped.VRChatVolume, clamped.DiscordVolume);
+
         // A new switch-on gets a fresh go at a machine that failed last time, and a clean card.
         if (!before.On && clamped.On)
         {
@@ -1398,6 +1441,35 @@ internal sealed partial class CompanionHost : IOverlayListener
 
         _journal?.RecordNote("this PC", $"Saved a clip of the last few minutes as {name}. It is on this PC only.");
         Render();
+    }
+
+    /// <summary>
+    /// The possible-crash card came up, or the moderator's own Ask for help was placed: the same cut
+    /// as a press, when that reason's switch on the Clips card is on.
+    /// </summary>
+    /// <remarks>
+    /// When the switch is on but nothing is being kept — the moderator's own VRChat going down is
+    /// the usual cause — there is no clip to cut, and the journal says why. A save still waiting for
+    /// its answer already holds the minutes this one would, so it is not asked twice.
+    /// </remarks>
+    private void SaveClipByItself(ClipAutomaticReason reason)
+    {
+        if (_state is null)
+            return;
+
+        switch (ClipAutomaticRule.Decide(_state.Clips, reason))
+        {
+            case ClipAutomaticAnswer.Save when _clipAskedAt is null:
+                SaveClip();
+                break;
+            case ClipAutomaticAnswer.CannotSave:
+                var why = ClipAutomaticRule.WhyNot(reason, _state.Clips.State);
+                _journal?.RecordNote("this PC", why);
+                Log.Information("{Why}", why);
+                break;
+            default:
+                break;
+        }
     }
 
     /// <summary>What <see cref="TellServerAboutClipAsync"/> needs to know about a press of Save a clip.</summary>
@@ -1951,6 +2023,71 @@ internal sealed partial class CompanionHost : IOverlayListener
         Render();
     }
 
+    /// <summary>
+    /// Check my setup: every part tried live, the answer kept for the page and put up in the headset.
+    /// </summary>
+    private void CheckSetup()
+    {
+        if (_state is not { } state)
+            return;
+
+        // Drawn first so what is checked is what is current.
+        Render();
+
+        _ = CrashGuard.RunAsync(
+            "checking the setup",
+            () => CheckSetupAsync(state, _popUps, new LiveSetupDevices(this), Render, SetupTimeouts.Default));
+    }
+
+    /// <summary>The whole of one press, apart from the client it is pressed in, so it can be tested.</summary>
+    /// <remarks>
+    /// A press while the checks are running does nothing. The last answer's cards are taken away
+    /// before the new ones go up, so a part that now passes does not keep a failed card. Shown to the
+    /// pop-ups without a kind, so the Tell me about card never hides it: somebody pressed the button
+    /// to see it. Called on the UI thread and comes back to it.
+    /// </remarks>
+    internal static async Task CheckSetupAsync(
+        CompanionAppState state,
+        PopUps? popUps,
+        ISetupDevices devices,
+        Action render,
+        SetupTimeouts timeouts)
+    {
+        if (state.SetupRunning)
+            return;
+
+        state.SetupRunning = true;
+        render();
+
+        try
+        {
+            var result = await SetupCheck.RunAsync(
+                state.Snapshot(),
+                devices,
+                timeouts,
+                open =>
+                {
+                    state.SetupMicrophoneOpen = open;
+                    render();
+                });
+            state.Setup = result;
+
+            if (popUps is null)
+                return;
+
+            foreach (var id in SetupCheck.CardIds())
+                popUps.Clear(id);
+
+            foreach (var card in result.Cards())
+                popUps.Show(card);
+        }
+        finally
+        {
+            state.SetupRunning = false;
+            render();
+        }
+    }
+
     private void TestVoice()
     {
         _voice?.Test();
@@ -1981,15 +2118,28 @@ internal sealed partial class CompanionHost : IOverlayListener
     {
         // The same moment the overlay draws its card: a sound that points at something already on
         // screen, and one sound however many times the alert is noticed.
-        _bleep?.Ask(NotificationKind.FlaggedJoin, alert.DisplayName ?? alert.SubjectId);
+        // Asked about by id, the way a plain join is, so the sound can tell they are one person.
+        _bleep?.Ask(NotificationKind.FlaggedJoin, alert.SubjectId);
 
         if (alert.IsCrash)
+        {
             _voice?.Announcer.Problem("Possible crash");
+            Dispatcher.UIThread.Post(() => CrashGuard.Run(
+                "saving a clip for a possible crash", () => SaveClipByItself(ClipAutomaticReason.PossibleCrash)));
+        }
         else
-            _voice?.Announcer.FlaggedJoin(alert.DisplayName);
+        {
+            _voice?.Announcer.FlaggedJoin(alert.DisplayName, alert.SubjectId);
+        }
     }
 
     void IOverlayListener.TokenRejected(string label) => AnnounceTokenRejected(label);
+
+    // The placing finishes on whatever thread the server answered on; the recorder and the window
+    // belong to the window's own.
+    void IOverlayListener.HelpAsked()
+        => Dispatcher.UIThread.Post(() => CrashGuard.Run(
+            "saving a clip for a help call", () => SaveClipByItself(ClipAutomaticReason.AskedForHelp)));
 
     /// <summary>The Events page's filter bar changed. Remembered in settings.json so the page opens the way it was left.</summary>
     private void SetEventsFilters(EventFilterSet filters)
@@ -2068,10 +2218,14 @@ internal sealed partial class CompanionHost : IOverlayListener
     {
         var folder = VRChatLogFolders.Resolve(_state!.Settings.VRChatLogFolder);
         _tail = new VRChatLogTail(folder);
+        _logSetup = new VRChatLogSetupCheck(_clock, PresenceObserver.InstanceStaleAfter);
         _state.LogFolder = folder;
         Log.Information("Watching VRChat's log folder {Directory}", folder);
 
         var observer = new PresenceObserver(_tail, _clock);
+        if (!_state.SafeStart)
+            ReadAway(observer);
+
         _engine = new CompanionEngine(
             observer,
             _clock,
@@ -2129,7 +2283,12 @@ internal sealed partial class CompanionHost : IOverlayListener
             // overlay off: the sound waits with the card, and a sound has no overlay to tick it.
             _notices?.TellWaiting();
             if (_state is not null)
+            {
                 _state.ReadingFault = null;
+
+                if (_logSetup is not null && _tail is not null)
+                    _state.LogSetup = _logSetup.Look(_tail.Folder);
+            }
 
             DescribeTick(tick);
             NoticeTokenRejections();
@@ -2345,6 +2504,8 @@ internal sealed partial class CompanionHost : IOverlayListener
             _overlayHost.Tapped += target => _overlay?.Tap(target);
             _overlayHost.NameTyped += (list, name) => _overlay?.SetName(list, name);
             _overlayHost.HeadsUpTyped += words => _overlay?.SetHeadsUpText(words);
+            _overlayHost.FindTyped += words => _overlay?.SetFind(words);
+            _overlayHost.FindSpeakPressed += ToggleFindSpeech;
             _overlayHost.DictatePressed += ToggleDictateFromDesktop;
             _overlayHost.CloseRequested += () =>
             {
@@ -2685,7 +2846,10 @@ internal sealed partial class CompanionHost : IOverlayListener
             headsUps: new HttpHeadsUpClient(_http!),
 
             // Mark avatar goes out only when it is pressed on a person's card.
-            avatars: new HttpProblemAvatarClient(_http!));
+            avatars: new HttpProblemAvatarClient(_http!),
+
+            // What the Standing tab shows: the last read for that server, or nothing yet.
+            standing: id => StandingTestClip.WithFailure(_standing?.Latest(id), TestClipFailure()));
 
         // Save a clip on either panel. The loop only says that somebody asked; this half owns the
         // recorder, the folder and the limit on it, so this is where a clip is actually written.
@@ -2698,6 +2862,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         // clipboard are this half's.
         _overlay.OpenPageAsked += OpenPersonPage;
         _overlay.CopyTextAsked += CopyText;
+        _overlay.ChatTextAsked += PutInChat;
 
         foreach (var connection in _state?.Connections ?? [])
             _overlay.Add(connection.Pairing, connection.Pairing.OverlayLabel);
@@ -3166,6 +3331,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     {
         ShowDesktopDictate();
         ShowHeadsetDictate();
+        ShowFindMic();
         ShowMainFeedback();
 
         if (_buttonHost is null || _overlayHost is null)
@@ -3611,6 +3777,8 @@ internal sealed partial class CompanionHost : IOverlayListener
             _desktopOverlay.SwitchPressed += SetDesktopOverlay;
             _desktopOverlay.NameTyped += (list, name) => _overlay?.SetName(list, name);
             _desktopOverlay.HeadsUpTyped += words => _overlay?.SetHeadsUpText(words);
+            _desktopOverlay.FindTyped += words => _overlay?.SetFind(words);
+            _desktopOverlay.FindSpeakPressed += ToggleFindSpeech;
 
             _desktopOverlayShortcut = new DesktopOverlayShortcut(ToggleDesktopOverlay);
             _desktopOverlayShortcut.Ask(settings.ShortcutOrDefault);
@@ -4421,6 +4589,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _overlayLoop.Stop();
         _clipLinkLoop.Stop();
         _clipLinks?.Dispose();
+        _clipTestStop.Cancel();
         _clipSender?.Dispose();
         _uploadHttp?.Dispose();
         StopInputLoop();
@@ -4472,6 +4641,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _listener = null;
         _listeningLevel.Stop();
         StopTalk();
+        StopOsc();
         StopFeedback();
         StopDictation();
         StopChat();
@@ -4719,6 +4889,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 TogglePause, Unpair, PairAsync, OpenPairingPageAsync, SetStartWithWindows, SetLogFolder,
                 AttachSteamVr, ShowOverlayWindow, PinOverlaySample, PlaceOverlay, AnchorOverlay, SetVoice, TestVoice)
             {
+                CheckSetup = CheckSetup,
                 ShowEscapeBubble = ShowEscapeBubble,
                 SetEventsFilters = SetEventsFilters,
                 SendTestEvent = SendTestEvent,
@@ -4751,6 +4922,8 @@ internal sealed partial class CompanionHost : IOverlayListener
                 ChoosePopUpSpot = ChoosePopUpSpot,
                 SetClips = SetClips,
                 SaveClip = SaveClip,
+                StandingFor = id => StandingTestClip.WithFailure(_standing?.Latest(id), TestClipFailure()),
+                TestClip = () => { if (_clipTest is not null) _ = CrashGuard.RunAsync("testing a clip", () => _clipTest.RunAsync(_clipTestStop.Token)); },
                 SetListening = SetListening,
                 SetTalk = SetTalk,
                 SetTalkRecording = SetTalkRecording,

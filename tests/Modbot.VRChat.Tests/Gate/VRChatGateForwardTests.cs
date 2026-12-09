@@ -12,15 +12,13 @@ namespace Modbot.VRChat.Tests.Gate;
 /// <summary>
 /// The gate's one non-SDK call (VRChat proxy design): a forwarded request goes out on the session
 /// client's own HttpClient, paced like everything else, and VRChat's answer comes back whatever
-/// its status; a request on a caller's own cookie needs no session and sends nothing of Modbot's.
+/// its status.
 /// </summary>
 public class VRChatGateForwardTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static readonly VRChatEndpoint Proxy = new(VRChatEndpointClass.Proxy, null, "GET /api/1/users/usr_test");
-    private static readonly VRChatEndpoint Passthrough = new(VRChatEndpointClass.ProxyPassthrough, null, "GET /api/1/auth/user");
-
     private static VRChatProxyRequest Request(params (string Name, string Value)[] headers) => new(
         "GET", "api/1/users/usr_test", "?n=1",
         [.. headers.Select(h => new KeyValuePair<string, string>(h.Name, h.Value))],
@@ -39,7 +37,7 @@ public class VRChatGateForwardTests
 
         var result = await gate.ForwardAsync(
             Proxy, Request(("Authorization", "Bearer mbk_secret"), ("Cookie", "auth=mbk_secret"), ("Accept", "application/json")),
-            VRChatProxyAccount.Service, ct: Ct);
+            ct: Ct);
 
         // VRChat's 404 is the answer, not a failure.
         Assert.True(result.Success, result.ErrorMessage);
@@ -68,51 +66,17 @@ public class VRChatGateForwardTests
             new VRChatConnection("modbot@example.com", "hunter2", AuthCookie: "storedCookie"));
         var gate = NewGate(vrchat, store, out var harness);
 
-        var first = await gate.ForwardAsync(Proxy, Request(), VRChatProxyAccount.Service, ct: Ct);
+        var first = await gate.ForwardAsync(Proxy, Request(), ct: Ct);
         Assert.True(first.Success);
         Assert.Equal(429, first.Value!.StatusCode);
 
-        var second = await gate.ForwardAsync(Proxy, Request(), VRChatProxyAccount.Service, ct: Ct);
+        var second = await gate.ForwardAsync(Proxy, Request(), ct: Ct);
         Assert.False(second.Success);
         Assert.Equal(VRChatFailureKind.RateLimited, second.Kind);
         Assert.True(second.WasNotSent);
 
         Assert.Single(handler.Sent);
         Assert.True((await harness.HealthAsync(VRChatEndpointClass.Proxy)).IsColdStopped);
-    }
-
-    [Fact]
-    public async Task OnACallersOwnCookie_NoSessionIsNeeded_AndOnlyTheirCookieGoesOut()
-    {
-        using var server = new StubHttpServer(_ => (200, """{"id":"usr_theirs"}"""));
-
-        // Nothing configured at all: a pass-through must work on a Modbot with no service account.
-        var vrchat = new FakeVRChat();
-        var store = new FakeConnectionStore(new VRChatConnection());
-        var gate = NewGate(vrchat, store, out _, apiHost: new Uri(server.BaseUrl));
-
-        var request = new VRChatProxyRequest(
-            "GET", "api/1/auth/user", "",
-            [
-                new KeyValuePair<string, string>("Cookie", "auth=authcookie_theirs"),
-                new KeyValuePair<string, string>("Authorization", "Bearer mbk_secret"),
-            ],
-            null, null);
-
-        var result = await gate.ForwardAsync(Passthrough, request, VRChatProxyAccount.Caller, ct: Ct);
-
-        Assert.True(result.Success, result.ErrorMessage);
-        Assert.Equal(200, result.Value!.StatusCode);
-        Assert.Contains("usr_theirs", Encoding.UTF8.GetString(result.Value.Body), StringComparison.Ordinal);
-
-        var head = Assert.Single(server.Heads);
-        Assert.StartsWith("GET /api/1/auth/user ", server.Requests.Single(), StringComparison.Ordinal);
-        Assert.Contains("Cookie: auth=authcookie_theirs", head, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Authorization", head, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("User-Agent: Modbot/", head, StringComparison.OrdinalIgnoreCase);
-
-        Assert.Equal(0, vrchat.GetCurrentUserCalls);
-        Assert.Equal(VRChatSessionState.Unconfigured, gate.State);
     }
 
     /// <summary>Gives the substitute client a real HttpClient over a recording handler, and a configuration to read the host and User-Agent from.</summary>
@@ -128,14 +92,12 @@ public class VRChatGateForwardTests
         vrchat.Client.HttpClient.Returns(new HttpClient(handler));
     }
 
-    private static VRChatGate NewGate(
-        FakeVRChat vrchat, FakeConnectionStore store, out LimiterHarness harness, Uri? apiHost = null)
+    private static VRChatGate NewGate(FakeVRChat vrchat, FakeConnectionStore store, out LimiterHarness harness)
     {
         harness = new LimiterHarness();
 
         return new VRChatGate(
-            new FakeClientFactory(vrchat.Client), store, harness.Limiter, harness.Clock, new FakeMonotonicClock(),
-            apiHost: apiHost);
+            new FakeClientFactory(vrchat.Client), store, harness.Limiter, harness.Clock, new FakeMonotonicClock());
     }
 
     /// <summary>Answers every request the same way and remembers what was asked.</summary>

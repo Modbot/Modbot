@@ -55,7 +55,7 @@ Discord in your group's name.
 
 The page works like Google Calendar. At the top are **Today**, the arrows for back and forward, the
 dates on screen (for example **September 2026** or **Sep 21 – 27, 2026**), and a switch between four
-views:
+views. The page reads only the dates on screen, not every event there is:
 
 - **Day** and **Week** show the hours down the side, in your own clock, and one column a day, Monday
   first. The page opens scrolled to an hour before the first event on screen, or to 8 AM when there
@@ -282,7 +282,11 @@ and where it is going:
   [Changing one date of a repeating event](#changing-one-date-of-a-repeating-event).
 - **All dates** moves every date by the same amount, the same as editing the whole event. The days of
   the week and the **Last date** move with it: a Monday and Wednesday event dragged one day later
-  becomes Tuesday and Thursday.
+  becomes Tuesday and Thursday. A date that was cancelled or changed on its own moves with the series
+  and keeps its changes: dragged one day later, the cancelled Sunday is the cancelled Monday. Dates
+  that are over stay as they were. If a cancelled or changed date has no date to move to, or the move
+  would put it in the past, Modbot lists those dates and asks before saving; nothing is saved until
+  you agree.
 
 Close the box to leave the event where it was.
 
@@ -300,11 +304,11 @@ drew.
 <Step>
 ### Fill it in
 
-Open the tab of each place the event should go to (see [where it goes](#where-it-goes)), type its
-title and description straight into the picture of how that place shows the event, and set the rest
-on the **Shared info** tab. Every field is described below. To schedule it, an event needs a title, typed on any
-place's tab, plus a world if the instance should open by itself, and a channel if the
-**Discord post** is on.
+Type the **Title** and **Description** on the **Shared info** tab, then open the tab of each place the
+event should go to (see [where it goes](#where-it-goes)) to change its words straight in the picture of
+how that place shows the event. Set the rest on the **Shared info** tab. Every field is described
+below. To schedule it, an event needs a title, typed on the **Shared info** tab or on any place's tab,
+plus a world if the instance should open by itself, and a channel if the **Discord post** is on.
 </Step>
 <Step>
 ### Save it
@@ -325,6 +329,11 @@ the **VRChat** tab and says **Pick a list**.
 The buttons stay at the bottom of the form while you scroll, and are the same on every tab, on a
 phone too. When you edit an event
 that is already scheduled, **Save** takes the place of **Schedule** and **Save draft**.
+
+If someone else changed the event after you opened it, **Save** is refused with **This event was
+changed since you opened it.** Nothing is saved, and their change stays. **Reload** opens the form
+again on the event as it is now; what you typed is gone. Dragging an event follows the same rule,
+and so does its **Undo**.
 
 **Schedule** and **Save** first look the event over. If something looks off, the form stays open and
 says what, above the buttons, and the button becomes **Schedule anyway** or **Save anyway**. Click it
@@ -414,7 +423,7 @@ that field.
 
 | Tab | What is on it |
 |---|---|
-| **Shared info** | The fill-ins and links, **Categories**, **When**, **Where**, and **Name** in a template. No title or description: each place has its own. |
+| **Shared info** | The event's **Title** and **Description**, the fill-ins and links, **Categories**, **When**, **Where**, and **Name** in a template. |
 | **VRChat** | The event as VRChat shows it, then the [VRChat calendar](#vrchat-calendar) settings and [Open the instance](#open-the-instance). |
 | **Discord** | The Discord event and the Discord post, each the way Discord shows it, with the [Discord picture](#the-discord-picture) and the [Discord channel post](#discord-channel-post) settings. |
 | **Google Calendar** | The event as Google's own event popup shows it, then the [Google Calendar](#google-calendar-settings-on-the-form) settings. |
@@ -462,23 +471,28 @@ be refused, such as a title that is too long.
 
 ### Title and description
 
-There is no title or description on the **Shared info** tab. Each place has its own, typed on its tab.
+The **Shared info** tab has a **Title** and a **Description**: the event's own words. Each place's tab
+starts from them, and can be given words of its own.
 
 | Field | Notes |
 |---|---|
-| **Title** | Required to schedule: an event needs a title from at least one place. A draft needs none. Up to 100 characters. The count beside it, such as **12 / 100**, turns red when it is too long. |
+| **Title** | Required to schedule: an event needs a title, typed on the **Shared info** tab or on a place's tab. A draft needs none. Up to 100 characters. On a place's tab the count beside it, such as **12 / 100**, turns red when it is too long. |
 | **Description** | Optional, except for the VRChat calendar. Up to 1,000 characters, counted the same way. Line breaks are kept. The Discord event and the Discord post share one title and description. |
 
 **What each place is sent.** A place with a title of its own is sent that. A place with none is sent the
-event's title, which is the first title typed: the places the event goes to first, in the order of
-the tabs (**VRChat**, **Discord**, **Google Calendar**, **Bluesky**), then the others. The same goes for the
-description. An empty box shows those words muted, so you can see what that place will say. An
-event made before the form changed keeps its title and description; they show muted in any box that
-has no words of its own.
+event's title, from the **Shared info** tab. If that is empty, it is the first title typed on a place's
+tab: the places the event goes to first, in the order of the tabs (**VRChat**, **Discord**, **Google
+Calendar**, **Bluesky**), then the others. The same goes for the description. An empty box on a place's
+tab shows those words muted, so you can see what that place will say.
+
+**Renaming from a place's tab.** Typing in a place's title or description while it holds the event's
+words (a copy of them, or none of its own) changes the event's **Title** or **Description** too, so the
+new name shows on the calendar, in the details, in drafts and in the duplicate check. A place whose
+words already differ from the event's keeps its typing to itself.
 
 An event with no title anywhere is refused with **An event needs a title.** when you **Schedule** or
 **Save** it. A draft may have none, and shows as **Untitled event**. An event
-that goes to the VRChat calendar needs a description, from the **VRChat** tab or from any other place's.
+that goes to the VRChat calendar needs a description, from the **Shared info** tab or from any place's tab.
 
 Each place shows its own text the way that place reads it:
 
@@ -509,10 +523,10 @@ post.
 | Field | Notes |
 |---|---|
 | **Starts** | The date and time of the first time it happens. |
-| **Ends** | Must be after the start. An event can last at most 7 days. |
+| **Ends** | Must be after the start. An event can last at most 7 days. Changing **Starts** moves it too, keeping the length. |
 | **Time zone** | The time zone **Starts** and **Ends** are in. |
 | **Repeat** | **Does not repeat**, **Daily**, **Weekly** or **Monthly**. |
-| Days of the week | Only for **Weekly**: tick **Mon** to **Sun**. The day of the first start is always included, even if you leave it unticked. |
+| Days of the week | Only for **Weekly**: tick **Mon** to **Sun**. Choosing **Weekly** ticks the day of the first start. That day is always included, even if you untick it. Changing **Starts** to another weekday moves the ticked days along with it, as [dragging](#moving-events-by-dragging) does. |
 | **Every** | Only for repeating events. How many days, weeks or months apart it happens, from 1 to 52: **Weekly** with **Every 2 weeks** is every other week. |
 | **Ends** | Only for repeating events. **Never**, **On a date** or **After a number of times**. |
 | **Last date** | For **Ends: On a date**. The last day it may start on. It cannot be before the start. |
@@ -1369,9 +1383,10 @@ again after it, so they stay as you left them.
 
 ### Changes made on Google
 
-Modbot does not read anything back from Google. A change made to the event on Google itself is
-replaced the next time the event changes in Modbot, and an event deleted on Google is added again
-then. Edit your events in Modbot.
+A new title, start or end made on Google comes into Modbot, and the event says so. Anything else
+changed on Google is put back as Modbot has it, and where both changed the same thing, Modbot's
+stays. An event deleted on Google is made again. See
+[Changes made on Google](/moderation/google-calendar#changes-made-on-google).
 
 ### On the event
 
@@ -1685,6 +1700,11 @@ other date as it is: for example, skip the week of a holiday, start one week an 
 one week in another world.
 
 - **Cancel one date:** open the date, click **Cancel event**, then **This date**.
+- **Bring a cancelled date back:** open it and click **Bring back**.
+- **Edit a cancelled date:** open it, click **Edit**, then **This date** or **All dates**. **This date**
+  brings the date back first, then opens its form.
+- **Delete one date:** open it, click **Delete**, then **This date** (cancels it) or **All dates**
+  (deletes the whole event).
 - **Move one date:** drag it and choose **This date**, or open it, click **Edit**, then **This date**,
   and change **Starts** and **Ends**.
 - **Change anything else on one date:** open it, click **Edit**, then **This date**. The form is the
@@ -1760,7 +1780,16 @@ What happens to that one date:
 puts that date back. A date you put back to exactly its planned time, with the event's own title,
 description and every other value, is a normal date again.
 
-**Cancelling a date cannot be undone from the page.** Its other dates are not affected.
+**Bring back.** A cancelled date shows **Bring back** where **Cancel event** was. Click it and the date
+is on the calendar again, at its own time, with what it says for itself. Its other dates are not
+affected. Bringing a date back twice does the same as once.
+
+**Delete on one date.** **Delete** on a date of a repeating event asks **This date** or **All dates**.
+**This date** cancels only that date. **All dates** deletes every date of the event.
+
+**Undo after a delete.** After a delete, **Event deleted · Undo** shows at the bottom of the screen;
+**Undo** brings the event back, scheduled again. It comes back without its Discord picture and its
+Bluesky video.
 
 **Then changing the whole event's times.** If you later change the whole event's times (with **All
 dates** or **Edit**), each changed date follows the event to the same day: cancel one Sunday, then move the

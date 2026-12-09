@@ -42,9 +42,17 @@ internal static partial class Surfaces
         foreach (var (position, screen) in Samples.OverlayStates())
             StateBoth("overlay-instance", position, OverlayDraw(screen));
 
+        Overlay("overlay-rules", Samples.Rules());
+        Overlay("overlay-rule", Samples.Rule());
+        Overlay("overlay-rule-long", Samples.LongRule());
         Overlay("overlay-choices", Samples.RosterWithChoices());
+        Overlay("overlay-find-empty", Samples.FindEmpty());
+        Overlay("overlay-find-typing", Samples.FindTyping());
+        Overlay("overlay-find-matches", Samples.FindMatches());
+        Overlay("overlay-find-none", Samples.FindNone());
         Overlay("overlay-two-instances", Samples.RosterTwoInstances());
         Overlay("overlay-four-instances", Samples.RosterFourInstances());
+        Overlay("overlay-standing", Samples.StandingTab());
 
         Func<OverlayLook, RenderTargetBitmap> ButtonDraw(ButtonScreen screen)
             => look => Drawing.Draw(ButtonView.Build(screen, look), OverlayButton.PanelPixels, OverlayButton.PanelPixels);

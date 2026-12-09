@@ -23,6 +23,10 @@ public sealed record FlagRuleAutoModOption(
     [property: JsonPropertyName("counts")] bool Counts);
 
 /// <param name="LiftedBansForDays">How many days a lifted ban still counts. Null means always.</param>
+/// <param name="NameLikeStaff">
+/// Whether a name up to two letters off a staff member's, on another account, makes somebody
+/// Flagged. Null or left out keeps what is set now.
+/// </param>
 /// <param name="DiscordPost">Whether a flagged join is also posted in the Discord channel.</param>
 /// <param name="DiscordChannelId">The channel it is posted in. Null when none is picked.</param>
 /// <param name="CrashAlert">Whether many people leaving one instance at once raises a possible crash alert.</param>
@@ -45,7 +49,8 @@ public sealed record FlagRulesView(
     [property: JsonPropertyName("discordChannelId")] string? DiscordChannelId,
     [property: JsonPropertyName("crashAlert")] bool CrashAlert,
     [property: JsonPropertyName("crashLeaves")] int CrashLeaves,
-    [property: JsonPropertyName("crashSeconds")] int CrashSeconds);
+    [property: JsonPropertyName("crashSeconds")] int CrashSeconds,
+    [property: JsonPropertyName("nameLikeStaff")] bool NameLikeStaff);
 
 /// <param name="AutoModRules">The rules that count when <c>everyAutoModRule</c> is false.</param>
 /// <param name="LiftedBansForDays">
@@ -77,7 +82,8 @@ public sealed record SetFlagRulesRequest(
     [property: JsonPropertyName("discordChannelId")] string? DiscordChannelId = null,
     [property: JsonPropertyName("crashAlert")] bool? CrashAlert = null,
     [property: JsonPropertyName("crashLeaves")] int? CrashLeaves = null,
-    [property: JsonPropertyName("crashSeconds")] int? CrashSeconds = null);
+    [property: JsonPropertyName("crashSeconds")] int? CrashSeconds = null,
+    [property: JsonPropertyName("nameLikeStaff")] bool? NameLikeStaff = null);
 
 /// <summary>
 /// Settings → Moderation → Flagged: which rules make a person Flagged on the companion and the
@@ -190,6 +196,7 @@ public static class FlagRuleSettingsEndpoints
                     WarnsAtLeast = body.WarnsAtLeast,
                     Nuisance = body.Nuisance,
                     NewAccounts = body.NewAccounts ?? before.NewAccounts,
+                    NameLikeStaff = body.NameLikeStaff ?? before.NameLikeStaff,
                     DiscordPost = post,
                     DiscordChannelId = channelId,
                     CrashAlert = body.CrashAlert ?? before.CrashAlert,
@@ -226,6 +233,7 @@ public static class FlagRuleSettingsEndpoints
                 + "`liftedBansForDays` is 1 to 3650, or null for a lifted ban to count always. With "
                 + "`everyAutoModRule` false, only the flags of the rules in `autoModRules` count. "
                 + "`newAccounts` makes a Visitor or New User account Flagged; left out, it keeps its setting. "
+                + "`nameLikeStaff` makes a name up to two letters off a staff member's, on another account, Flagged; left out, it keeps its setting. "
                 + "`discordPost` also posts every flagged join in the channel `discordChannelId` (an empty string "
                 + "picks none); left out, each keeps its setting. "
                 + "`crashAlert` raises a possible crash alert when `crashLeaves` people (2 to 99) leave one instance "
@@ -252,6 +260,7 @@ public static class FlagRuleSettingsEndpoints
             ["warnsAtLeast"] = rules.WarnsAtLeast,
             ["nuisance"] = rules.Nuisance,
             ["newAccounts"] = rules.NewAccounts,
+            ["nameLikeStaff"] = rules.NameLikeStaff,
             ["discordPost"] = rules.DiscordPost,
             ["discordChannelId"] = rules.DiscordChannelId,
             ["crashAlert"] = rules.CrashAlert,
@@ -303,6 +312,7 @@ public static class FlagRuleSettingsEndpoints
             rules.DiscordChannelId,
             rules.CrashAlert,
             rules.CrashLeaves,
-            rules.CrashSeconds);
+            rules.CrashSeconds,
+            rules.NameLikeStaff);
     }
 }

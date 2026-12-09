@@ -308,6 +308,29 @@ public class CompanionLiveTests
     }
 
     [Fact]
+    public async Task TheClipsOp_WithAFailedTestClip_IsNotReady()
+    {
+        var (host, token) = await ReadyAsync();
+        await using var keep = host;
+        var deviceId = await DeviceIdAsync(host);
+
+        using var socket = await ConnectAsync(host, token);
+        await NextOfKindAsync(socket, "hello");
+
+        await socket.SendAsync(
+            JsonSerializer.SerializeToUtf8Bytes(new { op = "clips", on = true, recording = true, minutes = 10, sendForActions = true, discordSound = true, testClip = false }),
+            WebSocketMessageType.Text, true, Ct);
+
+        var reports = host.Services.GetRequiredService<ClipSettingsReports>();
+
+        for (var attempt = 0; attempt < 50 && reports.For(deviceId) is null; attempt++)
+            await Task.Delay(100, Ct);
+
+        Assert.Equal(new ClipSettingsReport(true, true, 10, true, true, false), reports.For(deviceId));
+        Assert.False(reports.IsReady([deviceId]));
+    }
+
+    [Fact]
     public async Task TheClipsOp_IsKeptAsTheDevicesReport()
     {
         var (host, token) = await ReadyAsync();

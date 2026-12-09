@@ -53,11 +53,11 @@ One tab per area, across the top:
 
 | Tab | What | Where it is drawn |
 |---|---|---|
-| Overlay | The main panel: Instance list (its other states are switches, below), Rank choices open, one to four instances, and the desktop window with Edit mode on (the lock and hand bar below the list) | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
+| Overlay | The main panel: Instance list (its other states are switches, below), Rank choices open, one to four instances, the Standing tab (ticks and crosses, with the fix beside each cross, and the role that was taken), and the desktop window with Edit mode on (the lock and hand bar below the list) | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Button panel | The Hide and Show panel (headset), the desktop's show and hide button, and the Dictate button's states | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Notifications | The pop-ups | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
 | Chat | The chat pop-up | `Surfaces.Vr.cs`, `Surfaces.Desktop.cs` |
-| Companion app | The main window's pages and the sidebar (its own row, cut from the window); Alerts, Overlay, Settings and Debug as whole pages; then "Pop-ups and tray": the tray notice, the tray menu with its tooltip, and the Windows message boxes | `Surfaces.Companion.cs`, `Surfaces.Windows.cs` |
+| Companion app | The main window's pages and the sidebar (its own row, cut from the window); Alerts, Overlay, Settings and Debug as whole pages, and Settings again with its Where you stand section showing; then "Pop-ups and tray": the tray notice, the tray menu with its tooltip, and the Windows message boxes | `Surfaces.Companion.cs`, `Surfaces.Windows.cs` |
 
 The desktop tiles are the real windows (`DesktopOverlayWindow` and the others), shown offscreen and
 photographed, so their own top strip and frame are there. The companion tiles are the real
@@ -174,7 +174,8 @@ it in VRChat colours) to find its old picture, which is `Tile.WasId`.
 | Desktop button | Dictate button: with it, none (AI Chat off) |
 | Dictate button | Ready, Starting, Listening, Writing, Sending, Getting ready, short notice |
 | Chat pop-up | No messages, conversation, answer failed |
-| Notifications | Pop-ups: flagged join, problem and action; update ready; update asks to confirm; update could not restart; possible crash; heads-up placed |
+| Notifications | Pop-ups: flagged join, problem and action; update ready; update asks to confirm; update could not restart; possible crash; role taken; heads-up placed |
+| Settings: Where you stand | Test clip cross: not passed, failed (with why), every box ticked. The Clips card has its own Test clip switch on the Settings row: not run, failed (the failure shows under the Test clip button) |
 
 The companion app's rows have their own switches, listed in `States.cs`. Their **Window** switch (Search and shortcuts, on the
 Audit Log, Alerts, Overlay and Debug) holds what a page opens over itself:
@@ -195,6 +196,7 @@ the sidebar is where its change shows; a change that is a strip above a page sta
 |---|---|
 | Sidebar | Open page: Servers, Alerts (its sections are listed). Health line: reading VRChat's log, VRChat not running, log not understood. Update: nothing new, ready to install, check for updates, checking, up to date, could not check, downloading, asks to confirm, restarting to update, could not restart to update. Feedback button: Feedback, hidden, sent, nothing heard, starting, listening, writing, tidying, sending, getting ready. Crash details: none, nothing to copy yet, could not reach the clipboard, copied. Restart: Restart, asks to confirm, restarting, could not restart. Debug row: hidden, shown |
 | Servers | The page's own changes: Server states, Group pictures, Paired servers, the pairing line, the strips (listening, log problem, server problem, server warning, update; each one at a time, none by default), Window (above) |
+| Check my setup | Result: all passed, some failed (with the How to fix lines), some off, some not tested |
 
 The base of every companion page has no update waiting, so no update strip and no update line in its sidebar: the Update switch
 of the Sidebar row holds the line, and the Servers row's "Strip: update" switch holds the strip above the page (the app's words,

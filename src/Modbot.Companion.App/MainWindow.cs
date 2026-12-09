@@ -35,6 +35,9 @@ internal enum Page
     Settings,
     Credits,
 
+    /// <summary>One button that checks each part and says how to fix what fails.</summary>
+    Setup,
+
     /// <summary>Only with the Debug page switch on, or <c>MODBOT_DEBUG_MODE=1</c>.</summary>
     Debug,
 }
@@ -611,6 +614,7 @@ public sealed partial class MainWindow : Window
         NavItem(Page.Alerts, "Alerts", null);
         NavItem(Page.Overlay, "Overlay", null);
         NavItem(Page.Settings, "Settings", null);
+        NavItem(Page.Setup, SetupCheck.Title, null);
 
         NavItem(Page.Log, "VRChat log", null);
 
@@ -751,6 +755,7 @@ public sealed partial class MainWindow : Window
             Page.Log => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
             Page.Settings => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
             Page.Credits => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
+            Page.Setup => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Servers | Parts.Shared,
             Page.Debug => Parts.Log | Parts.Events | Parts.Settings | Parts.Servers | Parts.Shared,
             _ => Parts.Log | Parts.Events | Parts.Overlays | Parts.Settings | Parts.Shared,
         };
@@ -921,7 +926,7 @@ public sealed partial class MainWindow : Window
             case Page.Log:
                 RefreshLog();
                 break;
-            case Page.Events or Page.Credits or Page.Debug:
+            case Page.Events or Page.Credits or Page.Setup or Page.Debug:
                 break;
             default:
                 RenderPairingNotice();
@@ -991,6 +996,9 @@ public sealed partial class MainWindow : Window
                 break;
             case Page.Credits:
                 RenderCredits();
+                break;
+            case Page.Setup:
+                RenderSetup();
                 break;
             case Page.Debug when _snapshot.DebugPage:
                 RenderDebug();
@@ -1432,6 +1440,8 @@ public sealed partial class MainWindow : Window
             "General",
             showTitle: false));
 
+        AddStandingSection();
+
         _body.Children.Add(SectionHeading("Clips"));
         _body.Children.Add(Ui.Card(ClipsCard(), "Clips", PillAndSwitch(_clipsPill, _clipsOn)));
 
@@ -1461,6 +1471,7 @@ public sealed partial class MainWindow : Window
         _debugPageBox.IsChecked = _snapshot.DebugPage;
         _debugPageBox.IsEnabled = !_snapshot.DebugMode;
 
+        RefreshStanding();
         RefreshClipControls(_snapshot.ClipsOrNone);
         RefreshListeningControls(_snapshot.ListeningOrNone);
         RefreshTalkControls();
@@ -1831,6 +1842,8 @@ public sealed partial class MainWindow : Window
     {
         if (control.Parent is Panel panel)
             panel.Children.Remove(control);
+        else if (control.Parent is Decorator { Child: { } child } decorator && ReferenceEquals(child, control))
+            decorator.Child = null;
     }
 
     private static Control Dock(Control control, Dock side)
@@ -1873,6 +1886,9 @@ public sealed record MainWindowActions(
     Action<VoiceSettings> SetVoice,
     Action TestVoice)
 {
+    /// <summary>The Check my setup page's button: checks every part and puts the answer on the page and in the headset.</summary>
+    public Action CheckSetup { get; init; } = () => { };
+
     /// <summary>Added after the positional list so nothing that builds the record has to change.</summary>
     public Action<EventFilterSet> SetEventsFilters { get; init; } = _ => { };
 
@@ -2009,6 +2025,15 @@ public sealed record MainWindowActions(
     /// nothing at all when nothing is being kept.
     /// </summary>
     public Action SaveClip { get; init; } = () => { };
+
+    /// <summary>
+    /// What was last read of where a paired server's owner stands on its automatic roles, by server
+    /// id. Null when nothing has been read.
+    /// </summary>
+    public Func<string, Modbot.Shared.Standing.Standing?> StandingFor { get; init; } = _ => null;
+
+    /// <summary><strong>Test clip</strong>: record and play back a short test clip now.</summary>
+    public Action TestClip { get; init; } = () => { };
 
     /// <summary>
     /// The Listening card's switch changed. Added after the positional list the same way the

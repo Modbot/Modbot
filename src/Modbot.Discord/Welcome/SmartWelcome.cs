@@ -7,6 +7,7 @@ using Modbot.Core.Data.Entities;
 using Modbot.Core.Discord;
 using Modbot.Core.Time;
 using Modbot.Discord.Cards;
+using Modbot.Discord.Gate;
 using Modbot.Discord.Gateway;
 using Npgsql;
 
@@ -114,7 +115,7 @@ public sealed class SmartWelcome
 
         // The join gate comes first, here too: a member it still holds waits, and the update that
         // lets them in sends it (design §3.3).
-        if (!GateIsDone(settings, member.RoleIds))
+        if (!await GateIsDoneAsync(settings, guildId, member.UserId, member.RoleIds, member.JoinedAt, ct).ConfigureAwait(false))
         {
             await WaitAsync(member.UserId, ct).ConfigureAwait(false);
             return null;
@@ -144,7 +145,7 @@ public sealed class SmartWelcome
         if (!waiting)
             return null;
 
-        if (!GateIsDone(settings, member.RoleIds))
+        if (!await GateIsDoneAsync(settings, guildId, member.UserId, member.RoleIds, member.JoinedAt, ct).ConfigureAwait(false))
             return null;
 
         // Discord says they are partway through onboarding: the welcome waits for them to finish it,
@@ -155,14 +156,29 @@ public sealed class SmartWelcome
         return await SendAsync(gateway, settings, guildId, member.UserId, member.RoleIds, ct).ConfigureAwait(false);
     }
 
-    /// <summary>The join gate is off, has no member role to give, or has given it to this member.</summary>
-    private static bool GateIsDone(Settings settings, IReadOnlyList<string> roleIds)
+    /// <summary>
+    /// The join gate is off, has no role to give or take away, has let this member in, or is not
+    /// holding them. "Let in" is the gate's own rule (<see cref="JoinGate.LetInAlready(string?, string?, IReadOnlyCollection{string}, DateTimeOffset, DateTimeOffset)"/>),
+    /// so a new member with no lock role yet, whom the gate has yet to see get it, is not done.
+    /// </summary>
+    private async Task<bool> GateIsDoneAsync(Settings settings, string guildId, string userId, IReadOnlyList<string> roleIds, DateTimeOffset? joinedAt, CancellationToken ct)
     {
-        var gateRole = settings.DiscordGateMemberRoleId;
+        var memberRole = settings.DiscordGateMemberRoleId;
+        var lockRole = settings.DiscordGateLockRoleId;
 
-        return settings.DiscordGateMode != DiscordGateModes.On
-               || gateRole is null
-               || roleIds.Contains(gateRole, StringComparer.Ordinal);
+        if (settings.DiscordGateMode != DiscordGateModes.On || (memberRole is null && lockRole is null))
+            return true;
+
+        if (JoinGate.LetInAlready(memberRole, lockRole, roleIds, joinedAt ?? DateTimeOffset.MinValue, _clock.UtcNow))
+            return true;
+
+        // Somebody the gate has no open row for is not at the gate: an exempt member, or one the gate
+        // has already closed. Only a held one waits out the lock role's settling time.
+        return memberRole is null
+               && !roleIds.Contains(lockRole!, StringComparer.Ordinal)
+               && !await _db.DiscordGateEntries.AsNoTracking()
+                   .AnyAsync(e => e.GuildId == guildId && e.DiscordUserId == userId && e.ClosedAt == null && !e.WatchOnly, ct)
+                   .ConfigureAwait(false);
     }
 
     /// <summary>Up to three steps for a member who holds these roles: matching rules, then defaults (design §4).</summary>

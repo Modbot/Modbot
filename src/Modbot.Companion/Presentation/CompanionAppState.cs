@@ -3,6 +3,7 @@ using Modbot.Companion.Credits;
 using Modbot.Companion.Ingest;
 using Modbot.Companion.Journal;
 using Modbot.Companion.Listening;
+using Modbot.Companion.LogReading;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.Pairing;
 using Modbot.Companion.Pipeline;
@@ -293,6 +294,18 @@ public sealed record CompanionAppSnapshot(
     /// <summary>What went wrong with the Talk feature last, in one sentence, or null. Shown on the Settings card.</summary>
     public string? TalkProblem { get; init; }
 
+    /// <summary>Why the last attempt to read VRChat's log failed, or null while reading works. For the Check my setup page.</summary>
+    public string? ReadingFault { get; init; }
+
+    /// <summary>What the look at the start of VRChat's log found. For the Check my setup page, which fails on the same condition as the log warning.</summary>
+    public LogSetupResult LogSetup { get; init; } = LogSetupResult.NoLog;
+
+    /// <summary>What the last press of Check my setup found, or null before the first press.</summary>
+    public SetupResult? Setup { get; init; }
+
+    /// <summary>Whether Check my setup is running its checks now.</summary>
+    public bool SetupRunning { get; init; }
+
     /// <summary>The desktop overlay row, never null: <see cref="DesktopOverlayStatus.None"/> until the host has said.</summary>
     public DesktopOverlayStatus DesktopOverlayOrNone => DesktopOverlay ?? DesktopOverlayStatus.None;
 
@@ -534,6 +547,13 @@ public sealed class CompanionAppState
     public LogHealth LogHealth { get; set; } = LogHealth.Empty;
 
     /// <summary>
+    /// What the look at VRChat's log folder found when the client started, and found again when VRChat
+    /// started. It raises the same warning as <see cref="LogHealthStatus.NotUnderstood"/>, at once,
+    /// instead of after the ten minutes that takes.
+    /// </summary>
+    public LogSetupResult LogSetup { get; set; } = LogSetupResult.NoLog;
+
+    /// <summary>
     /// Why the last attempt to read VRChat's log failed, in one line, or null while reading works.
     /// The full story is in the client's own log file; this is the pointer to it.
     /// </summary>
@@ -624,8 +644,24 @@ public sealed class CompanionAppState
             OverlayButtonShortcut = Settings.OverlayButtonShortcut,
             Talk = Settings.Talk,
             TalkProblem = TalkProblem,
+            ReadingFault = ReadingFault,
+            LogSetup = LogSetup,
+            Setup = Setup,
+            SetupRunning = SetupRunning,
         };
     }
+
+    /// <summary>What the last press of Check my setup found, or null before the first press. Set by the host.</summary>
+    public SetupResult? Setup { get; set; }
+
+    /// <summary>Whether Check my setup is running its checks now. Set by the host.</summary>
+    public bool SetupRunning { get; set; }
+
+    /// <summary>
+    /// Whether Check my setup's try of the microphone has it open now. Nothing is listened to, but the
+    /// microphone is open, so the window says so like any other time. Set by the host.
+    /// </summary>
+    public bool SetupMicrophoneOpen { get; set; }
 
     /// <summary>What went wrong with the Talk feature last, or null. Set by the host from the controller's readout.</summary>
     public string? TalkProblem { get; set; }
@@ -635,7 +671,8 @@ public sealed class CompanionAppState
         // A microphone that is open says so, on every page, for as long as it is open. Nothing
         // else in this client needs that, and this does: a program listening quietly is the thing
         // a moderator is right to be afraid of, so it is never quiet about it. It goes away by
-        // itself the moment VRChat closes or the switch is turned off.
+        // itself the moment VRChat closes or the switch is turned off, and the moment Check my setup's
+        // try of the microphone lets it go.
         //
         // The second wording is the few seconds after the name was heard, when an instruction
         // would actually be acted on. It is worked out from the clock every time a snapshot is
@@ -643,13 +680,16 @@ public sealed class CompanionAppState
         // thing this banner must never do is say "waiting" about a client that is not.
         if (Listening.IsWaitingForCommand)
             yield return CompanionWords.Listening(heardName: true, Listening.Called);
-        else if (Listening.IsListening)
+        else if (Listening.IsListening || SetupMicrophoneOpen)
             yield return CompanionWords.Listening(heardName: false, Listening.Called);
 
         if (ReadingFault is { } fault)
             yield return CompanionWords.ReadingFailed(fault);
 
-        if (logStatus is LogHealthStatus.NotUnderstood)
+        // The first look is a guess from the start of the log, so a line understood since then
+        // (Healthy) settles it the other way.
+        if (logStatus is LogHealthStatus.NotUnderstood
+            || (LogSetup.IsProblem() && logStatus is not LogHealthStatus.Healthy))
         {
             // Critical, because it is the silent-failure case: nothing errors, presence simply
             // stops accruing, and the history lost while nobody noticed cannot be recovered.
@@ -669,6 +709,11 @@ public sealed class CompanionAppState
         // subsystem must not have, and the buffer forgets on purpose when it fills or ages out.
         foreach (var connection in Connections.Where(c => c.DroppedAsMalformed > 0))
             yield return CompanionWords.EventsRefused(connection.ServerId, connection.DroppedAsMalformed);
+
+        // The clip is still recorded, silent, so this is a warning and not a fault. Worked out with
+        // the saved Clips switch, which is what a snapshot shows, not the host's older copy of it.
+        if ((Clips with { Settings = Settings.Clips }).WarnsNoSound)
+            yield return CompanionWords.ClipsHaveNoSound();
 
         // Informational, and it stays informational: an update is never installed under a
         // running client, so the moderator chooses the moment by quitting and reopening.

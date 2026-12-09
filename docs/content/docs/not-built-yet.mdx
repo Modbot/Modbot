@@ -40,9 +40,6 @@ is coming on any date. The rest of these docs only describe what Modbot does tod
 
 - **Pictures on Google.** An event on [Google Calendar](/moderation/calendar#google-calendar) has
   no picture: Google takes attachments only from Google Drive, and Modbot has no Drive.
-- **Reading changes back from Google.** Modbot only writes to the Google calendar. A change made on
-  Google is replaced by Modbot's next change to that event, and is never brought into Modbot. Edit
-  events in Modbot.
 - **An "Add to Google Calendar" link for each event.** Google's add-one-event links ignore repeats,
   and the copy they make never changes or cancels when the event does. Members follow the whole
   calendar instead, with its [public links](/moderation/google-calendar#making-it-public-and-the-links).
@@ -71,9 +68,6 @@ is coming on any date. The rest of these docs only describe what Modbot does tod
   [heads-up](/companion/heads-ups) or flagged user card only for the instance it is showing, and the
   companion records only one VRChat window, so a clip your group's Modbot asks for can show a
   different instance from the one the action was in.
-- **A check, when the client first starts, that VRChat is writing the lines it reads.** The client
-  only warns after ten minutes of lines it cannot understand; see
-  [Warnings in the window](/companion/install#warnings-in-the-window).
 - **Keeping things drawn over VRChat out of a [clip](/companion/clips).** A clip is the part of
   your screen VRChat's window sits in, so a chat overlay or a notification drawn on top of the game
   is in it. Everything outside that window never is, and nothing at all is recorded while you are
@@ -83,11 +77,6 @@ is coming on any date. The rest of these docs only describe what Modbot does tod
 - **Any program's sound in a clip but VRChat's and Discord's.** Those two, and nothing else your PC
   is playing. There is no setting for the rest and there is not going to be one — see
   [the sound](/companion/clips#the-sound).
-- **A volume for each program in a clip.** VRChat and Discord go in at whatever they are playing at.
-  If one drowns out the other, change it in Windows' own volume mixer.
-- **Sound in a clip on Windows older than version 2004.** That is where Windows learned to hand over
-  one program's sound rather than everything the speakers are playing. On an older Windows the clip
-  records as usual and is silent, which is better than recording your music.
 - **A clip of an action when the moderator's companion was not there.** Modbot can
   [ask for a clip](/companion/clips#clips-for-your-own-actions-sent-automatically) of a ban, kick or
   warning, but only from the companion of the moderator who made it, and only if it was in the same
@@ -119,9 +108,6 @@ is coming on any date. The rest of these docs only describe what Modbot does tod
 
 ## Discord
 
-- **Inviting somebody to the group when they link their Discord account.** Linking gives them the
-  roles you have paired and nothing else. Modbot can invite people who are already spending time in
-  your instances — that is [Auto-invites](/moderation/auto-invites) — but it is not tied to linking.
 - **Discord's own check against a post sent twice.** Discord can refuse a second message with the
   same id sent within a few minutes (`enforce_nonce`), but the library Modbot uses cannot send that
   id. A [post](/moderation/marketing#never-posted-twice) is kept to once by writing it down before

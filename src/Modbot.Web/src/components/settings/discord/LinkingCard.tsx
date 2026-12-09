@@ -61,6 +61,7 @@ function LinkingForm({
   const [clientId, setClientId] = useState(settings.clientId ?? '')
   const [clientSecret, setClientSecret] = useState('')
   const [prompt, setPrompt] = useState(settings.promptNewMembers)
+  const [offerInvite, setOfferInvite] = useState(settings.offerGroupInvite)
   const [backupChannelId, setBackupChannelId] = useState(settings.backupChannelId ?? '')
   const [linkedRoleId, setLinkedRoleId] = useState(settings.linkedRoleId ?? '')
   const [eighteenPlusRoleId, setEighteenPlusRoleId] = useState(settings.eighteenPlusRoleId ?? '')
@@ -80,6 +81,7 @@ function LinkingForm({
         clientSecret,
         removeClientSecret: false,
         promptNewMembers: prompt,
+        offerGroupInvite: offerInvite,
         backupChannelId,
         linkedRoleId,
         eighteenPlusRoleId,
@@ -121,6 +123,9 @@ function LinkingForm({
       <div className="flex max-w-lg flex-col gap-3">
         <Switch checked={prompt} onChange={setPrompt}>
           Prompt new joiners to link their VRChat account
+        </Switch>
+        <Switch checked={offerInvite} onChange={setOfferInvite}>
+          Invite to the group after linking
         </Switch>
         <ChannelPicker
           label="Backup channel"

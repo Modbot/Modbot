@@ -96,6 +96,10 @@ public sealed record ServerPairing
     public Uri ContextEndpoint(string instanceId, string? worldId = null)
         => new(BaseUri, $"/api/v{ApiVersion}/companion/context?{Address(instanceId, worldId)}");
 
+    /// <summary>The group's rules, in order, for the panel's Rules page.</summary>
+    public Uri RulesEndpoint()
+        => new(BaseUri, $"/api/v{ApiVersion}/companion/rules");
+
     /// <summary>Whether this device's owner may use AI Chat on the paired server right now.</summary>
     public Uri ChatEndpoint()
         => new(BaseUri, $"/api/v{ApiVersion}/companion/chat");
@@ -103,6 +107,10 @@ public sealed record ServerPairing
     /// <summary>Where a dictated message is sent to AI Chat; the answer comes back as a stream.</summary>
     public Uri ChatMessagesEndpoint()
         => new(BaseUri, $"/api/v{ApiVersion}/companion/chat/messages");
+
+    /// <summary>Where this device's owner stands on the paired server's automatic roles, and the roles it took from them lately.</summary>
+    public Uri StandingEndpoint()
+        => new(BaseUri, $"/api/v{ApiVersion}/companion/standing");
 
     /// <summary>Whether this device's owner may send feedback on the paired server, and whether AI tidies it.</summary>
     public Uri FeedbackEndpoint()
@@ -135,6 +143,10 @@ public sealed record ServerPairing
     /// <summary>One person's profile summary — prior actions, roles, join date, times seen, notes, current flags.</summary>
     public Uri UserEndpoint(string subjectId)
         => new(BaseUri, $"/api/v{ApiVersion}/companion/user/{Uri.EscapeDataString(subjectId)}");
+
+    /// <summary>The people on record whose name holds <paramref name="query"/>, at most <paramref name="limit"/>.</summary>
+    public Uri FindEndpoint(string query, int limit)
+        => new(BaseUri, $"/api/v{ApiVersion}/companion/find?q={Uri.EscapeDataString(query)}&limit={limit}");
 
     /// <summary>
     /// The address of one person's page in the server's web app: its audit page with that person's
@@ -213,7 +225,7 @@ public sealed record ServerPairing
     private static string ClipsQuery(ClipSettingsReport? clips)
         => clips is null
             ? ""
-            : $"&clipsOn={Bool(clips.On)}&clipsRecording={Bool(clips.Recording)}&clipsMinutes={clips.Minutes}&clipsSendForActions={Bool(clips.SendForActions)}&clipsDiscordSound={Bool(clips.DiscordSound)}";
+            : $"&clipsOn={Bool(clips.On)}&clipsRecording={Bool(clips.Recording)}&clipsMinutes={clips.Minutes}&clipsSendForActions={Bool(clips.SendForActions)}&clipsDiscordSound={Bool(clips.DiscordSound)}" + (clips.TestClip is { } test ? $"&clipsTestClip={Bool(test)}" : "");
 
     private static string Bool(bool value) => value ? "true" : "false";
 

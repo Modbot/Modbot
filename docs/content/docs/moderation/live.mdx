@@ -19,7 +19,8 @@ Every open group instance gets a card, whether or not anybody from your team is 
   Beside it: who can join (**Group members**, **Members and friends** or **Anyone**) and the region.
 - **The head count**, on the right. A dash means Modbot has no number for it yet.
 - **Watching.** The moderators whose companion is in the instance right now, or
-  **Nobody watching**.
+  **Nobody watching**. A moderator who has been [away](/companion/away) for five minutes shows
+  **Away** beside their name.
 - **Here now.** Only while somebody is watching: everyone in the instance, with a count. Each name
   opens the [person popup](/moderation/popups#person-popup).
 - **Last seen**, with a time. Only when nobody is watching now but somebody was earlier: who was
@@ -58,12 +59,13 @@ red row and the **Flagged user joined** card on the [companion overlay](/compani
 | **Nuisance on VRChat** | VRChat marks the account as a nuisance. | `Nuisance` |
 | **AutoMod** | An [AutoMod](/moderation/flags) flag on them, or on a Discord account linked to them, that nobody dismissed. Flags from a rule still on trial do not count. | `AutoMod: Slurs` |
 | **New accounts** | The account is a Visitor or a New User on VRChat. Off to start with. | `New account` |
+| **Name like staff** | The name is up to two letters off a staff member's, such as an added dot or a swapped letter, on another account. Staff are the group's owner and everyone listed with a role that can kick, remove or ban. A name of two letters or fewer must match exactly, and one of three to five letters may be one letter off. Off to start with. | `Name like Alice` |
 
 When several match, all of them are listed, such as `2 kicks or bans · Nuisance`. A watch is always
 listed first, as the word alone. Its reason is only on the person's **Notes** tab, for anyone who
 can see the audit log.
 
-Every rule except **New accounts** is on to start with. To change them: **Settings**, **Moderation**,
+Every rule except **New accounts** and **Name like staff** is on to start with. To change them: **Settings**, **Moderation**,
 **Flagged**, for anyone with
 [**Change settings**](/accounts/roles-and-permissions#change-settings). You can turn each
 rule off except **Watched**, set the number of warns (1 to 99), and pick which AutoMod rules count
@@ -166,6 +168,14 @@ This needs a companion and a server that are both up to date; an older companion
 VRChat, in the instance it reported last.
 
 If you have two PCs, or two VRChats, in the same instance, you appear once.
+
+### Away
+
+When you take your headset off, VRChat says you are [away](/companion/away) and your companion
+tells Modbot. Five minutes after that you stop counting as watching and show **Away** beside your
+name, as long as somebody else is watching. An instance whose only moderators are away reads
+**Nobody watching**. Coming back, before or after the five minutes, counts you again from that
+moment. Away is counted from the moment VRChat said it, not from when Modbot heard.
 
 When two moderators overlap, the instance counts as watched without a break. If Alice arrives at
 eight, Bob at half past and Alice leaves at nine, the list is built from everything reported since

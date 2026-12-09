@@ -107,7 +107,7 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
 
     private OverlayScreen? _drawn;
 
-    // Which page and person the body drawn now is, so a redraw of the same one keeps where its own scroll
+    // Which page and person (or open rule) the body drawn now is, so a redraw of the same one keeps where its own scroll
     // (the person card's) stood instead of going back to the top.
     private (OverlayPage Page, string? Person, bool Idle)? _bodyKey;
 
@@ -259,6 +259,42 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
     /// Null while no heads-up is being written.
     /// </summary>
     private string? _typingHeadsUp;
+
+    /// <summary>A name for the Find box, as typed here while the box is open.</summary>
+    public event Action<string>? FindTyped;
+
+    /// <summary>The speech button of the Find box, pressed.</summary>
+    public event Action? FindSpeakPressed;
+
+    /// <summary>
+    /// What is typed in the Find box, kept here for the same reason as <see cref="_typing"/>. Null while the
+    /// box is shut.
+    /// </summary>
+    private string? _typingFind;
+
+    private ChatMicScreen? _findMic;
+
+    /// <summary>Whether letters go into the Find box: it is open and no heads-up is being written.</summary>
+    private bool TypingFind => _drawn is { Find.Open: true } && !WritingHeadsUp;
+
+    /// <summary>
+    /// The text the Find box now holds when something other than this window's keys changed it (a spoken
+    /// name), so the next key adds to that and not to what was typed before.
+    /// </summary>
+    public void SetFindText(string text) => _typingFind = text;
+
+    /// <summary>
+    /// What the Find box's speech button shows, from the controller that fills the box by voice. Null takes
+    /// the button away. UI thread only.
+    /// </summary>
+    public void SetFindMic(ChatMicScreen? mic)
+    {
+        if (_findMic == mic)
+            return;
+
+        _findMic = mic;
+        DrawScreen();
+    }
 
     /// <summary>
     /// The name being typed, kept here rather than read back off the drawn screen: the drive
@@ -417,6 +453,20 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
             _typingHeadsUp = longer.Length > HeadsUpRules.MaxTextLength ? longer[..HeadsUpRules.MaxTextLength] : longer;
 
             HeadsUpTyped?.Invoke(_typingHeadsUp);
+            e.Handled = true;
+            return;
+        }
+
+        if (TypingFind && !string.IsNullOrEmpty(e.Text))
+        {
+            var typedFind = new string(e.Text.Where(c => !char.IsControl(c)).ToArray());
+            if (typedFind.Length == 0)
+                return;
+
+            var longerFind = (_typingFind ?? string.Empty) + typedFind;
+            _typingFind = longerFind.Length > ListFilters.LongestName ? longerFind[..ListFilters.LongestName] : longerFind;
+
+            FindTyped?.Invoke(_typingFind);
             e.Handled = true;
             return;
         }
@@ -616,6 +666,9 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
             ? _typingHeadsUp ?? draft.Text
             : null;
 
+        // The Find box's text starts from what the driver holds when it opens, and is let go when it shuts.
+        _typingFind = screen.Find is { Open: true } open ? _typingFind ?? open.Text : null;
+
         // The name being typed starts from what the list already holds whenever its filter opens,
         // and is let go when it closes.
         if (TypingFor != _typingFor)
@@ -647,12 +700,16 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
         // The Dictate button is on the strip, from the card the controller last gave; the drive loop's own
         // screen (_drawn) stays as it sent it, so what looks the same is still told apart.
         var withDictate = screen with { Dictate = _dictate.Dictate is DictateState.Off ? null : _dictate with { Frame = _dictateFrame } };
+
+        // The Find box's speech button is this window's, from the controller that fills the box by voice.
+        if (withDictate.Find is { } find && _findMic is { } findMic)
+            withDictate = withDictate with { Find = find with { Mic = findMic } };
         var options = WindowOptions;
 
         // A page with no list scrolled by pixels scrolls in the frame's own viewer, which a new tree
         // starts at the top: its place is read from the tree being replaced when it is the same body.
         Vector? kept = null;
-        var bodyKey = (screen.Page, screen.Person?.SubjectId, screen.IsIdle);
+        var bodyKey = (screen.Page, screen.Page is OverlayPage.Rule ? screen.OpenRule?.Id.ToString() : screen.Person?.SubjectId, screen.IsIdle);
 
         if (shown is null && _bodyKey == bodyKey && _panel.Content is Control old)
             kept = old.GetLogicalDescendants().OfType<ScrollViewer>().FirstOrDefault()?.Offset;
@@ -1602,6 +1659,17 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
             return;
         }
 
+        if (target is OverlayTarget.FindSpeak)
+        {
+            FindSpeakPressed?.Invoke();
+            e.Handled = true;
+            return;
+        }
+
+        // Emptied by the cross: what is typed next starts from nothing.
+        if (target is OverlayTarget.FindClear)
+            _typingFind = string.Empty;
+
         // Nothing under the press and it is on the strip: that is the way to move the window.
         if (target is null && OverlayView.OnStrip(e.Source as Visual) && !_settings.Locked
             && e.GetCurrentPoint(_panel).Properties.IsLeftButtonPressed)
@@ -1647,6 +1715,26 @@ internal sealed class DesktopOverlayWindow : Window, IOverlayPresenter
                     e.Handled = true;
                     return;
                 case Key.J or Key.K or Key.Up or Key.Down:
+                    return;
+            }
+        }
+
+        // The Find box takes letters the same way while it is open.
+        if (TypingFind)
+        {
+            switch (e.Key)
+            {
+                case Key.Back:
+                    if (_typingFind is { Length: > 0 } finding)
+                    {
+                        var shorter = new System.Globalization.StringInfo(finding);
+                        _typingFind = shorter.LengthInTextElements > 1 ? shorter.SubstringByTextElements(0, shorter.LengthInTextElements - 1) : string.Empty;
+                        FindTyped?.Invoke(_typingFind);
+                    }
+
+                    e.Handled = true;
+                    return;
+                case Key.J or Key.K:
                     return;
             }
         }

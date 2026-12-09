@@ -1,8 +1,10 @@
 using Modbot.Companion.Instances;
+using Modbot.Companion.Presentation;
 using Modbot.Companion.Sounds;
 using Modbot.Core.Time;
 using Modbot.Core.Users;
 using Modbot.Shared.HeadsUps;
+using Modbot.Shared.Standing;
 
 namespace Modbot.Companion.Overlay;
 
@@ -129,6 +131,23 @@ public sealed record PopUp(
             PopUpTone.Plain,
             info?.Rank,
             info?.EighteenPlus == true);
+
+    /// <summary>
+    /// The card a role Modbot took from the owner becomes: which role, and which condition failed,
+    /// in the same plain words the audit log uses. One id per take, so a take seen twice is one card.
+    /// </summary>
+    /// <param name="groupLabel">What the panel calls the group whose server took it, or null.</param>
+    public static PopUp RoleTaken(StandingTaken taken, string? groupLabel)
+    {
+        ArgumentNullException.ThrowIfNull(taken);
+
+        return new PopUp(
+            "role-taken:" + taken.Id,
+            groupLabel is { Length: > 0 } label ? "Role taken · " + label : "Role taken",
+            taken.Role,
+            taken.Reason,
+            PopUpTone.Problem);
+    }
 }
 
 /// <summary>
@@ -151,7 +170,13 @@ public sealed class PopUps
     private readonly List<Shown> _shown = [];
     private readonly Lock _gate = new();
 
-    public PopUps(IModbotClock clock) => _clock = clock;
+    private readonly FlaggedJoinMemory _flaggedJoins;
+
+    public PopUps(IModbotClock clock)
+    {
+        _clock = clock;
+        _flaggedJoins = new FlaggedJoinMemory(clock);
+    }
 
     /// <summary>
     /// How long a pop-up is kept at all. Set from settings, and changed while running.
@@ -184,9 +209,22 @@ public sealed class PopUps
     /// What happened, so the moderator's filters can be asked. Null for a card that is not a
     /// notification — the overlay preview and the sample screens — which is never filtered.
     /// </param>
+    /// <remarks>
+    /// A flagged join that is shown takes the same person's plain "Joined" card away if it is up,
+    /// and a plain "Joined" for them that comes just after it is not shown. A flagged join the
+    /// moderator's filters refused does neither, so the plain card stays.
+    /// </remarks>
     public void Show(PopUp popUp, NotificationKind? kind = null)
     {
         ArgumentNullException.ThrowIfNull(popUp);
+
+        // A leave is seen whether or not the moderator wants its card: the next join is a new
+        // arrival, not the one a flagged alert already told.
+        if (kind is NotificationKind.Left && popUp.SubjectId is { Length: > 0 } leaver)
+        {
+            lock (_gate)
+                _flaggedJoins.Forget(leaver);
+        }
 
         if (kind is { } asked && Wanted is { } wanted && !wanted(asked))
             return;
@@ -194,8 +232,23 @@ public sealed class PopUps
         lock (_gate)
         {
             var now = _clock.UtcNow;
+
+            if (popUp.SubjectId is { Length: > 0 } who)
+            {
+                if (kind is NotificationKind.FlaggedJoin)
+                {
+                    _flaggedJoins.Note(who);
+                    _shown.RemoveAll(s => s.Kind is NotificationKind.Joined
+                        && string.Equals(s.PopUp.SubjectId, who, StringComparison.Ordinal));
+                }
+                else if (kind is NotificationKind.Joined && _flaggedJoins.Recent(who))
+                {
+                    return;
+                }
+            }
+
             _shown.RemoveAll(s => string.Equals(s.PopUp.Id, popUp.Id, StringComparison.Ordinal));
-            _shown.Insert(0, new Shown(popUp, now));
+            _shown.Insert(0, new Shown(popUp, now, kind));
 
             // The oldest that only tells goes first; a card that asks waits to be answered.
             while (_shown.Count > Math.Max(1, MostAtOnce))
@@ -310,5 +363,5 @@ public sealed class PopUps
         }
     }
 
-    private sealed record Shown(PopUp PopUp, DateTimeOffset ShownAt);
+    private sealed record Shown(PopUp PopUp, DateTimeOffset ShownAt, NotificationKind? Kind);
 }

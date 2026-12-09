@@ -285,6 +285,10 @@ public sealed partial class OverlayView
         if (screen.Clips.IsVisible || screen.Talk.IsVisible)
             stack.Children.Add(ClipsAndTalk(screen.Clips, screen.Talk));
 
+        // Find a person by name, on the screens that show people.
+        if (screen.Find is { } find && screen.Page is OverlayPage.Instance or OverlayPage.Events or OverlayPage.Person)
+            stack.Children.Add(FindStrip(screen, find));
+
         // The list's own filters, between the tabs and the list, and the open one's choices under
         // them. Each list keeps its own. Not over an empty list, where they would have nothing to
         // filter, unless something is picked and has to be seen to be cleared.
@@ -316,6 +320,9 @@ public sealed partial class OverlayView
         stack.Children.Add(screen.Page switch
         {
             OverlayPage.Events => EventsPanel(screen),
+            OverlayPage.Rules => RulesPanel(screen),
+            OverlayPage.Rule when screen.OpenRule is { } rule => RulePanel(screen, rule),
+            OverlayPage.Standing => StandingPanel(screen),
             OverlayPage.Person when screen.Person is { } person => PersonPanel(screen, person),
             _ => RosterPanel(screen),
         });
@@ -339,6 +346,119 @@ public sealed partial class OverlayView
                 Child = new ScrollingList(card, V.Heading, _scrollOffset ?? 0),
             }
             : card;
+    }
+
+    /// <summary>
+    /// The group's rules by number and title, one row for each; a tap opens that rule's text. Where the panel
+    /// scrolls by pixels the whole of the list is drawn in a window that moves it.
+    /// </summary>
+    private Control RulesPanel(OverlayScreen screen)
+    {
+        var rows = new StackPanel { Spacing = CardGap };
+        Control body = rows;
+
+        if (screen.RulesProblem is { Length: > 0 } problem)
+        {
+            var why = Text(problem, T.Density.TextSmall, T.DangerBrush);
+            why.TextWrapping = TextWrapping.Wrap;
+            why.MaxLines = 3;
+            rows.Children.Add(why);
+        }
+
+        var rules = screen.RulesOrNone;
+
+        if (rules.Count == 0)
+        {
+            rows.Children.Add(InfoCard("Nothing yet."));
+        }
+        else if (Scrolled)
+        {
+            var list = new StackPanel { Spacing = CardGap };
+
+            foreach (var rule in rules)
+                list.Children.Add(RuleRow(rule));
+
+            body = Scrolling(rows, list, OverlayPage.Rules);
+        }
+        else
+        {
+            foreach (var rule in rules)
+                rows.Children.Add(RuleRow(rule));
+        }
+
+        return new Border { Tag = new OverlayTarget.Rules(), Background = Brushes.Transparent, Child = body };
+    }
+
+    /// <summary>One rule in the list: its number and title on one line, cut with an ellipsis when the title is long.</summary>
+    private Control RuleRow(RuleItem rule)
+    {
+        var v = V!;
+        var words = Text(rule.Number + "  " + rule.Title, T.Density.TextBase, v.Text, FontWeight.Bold);
+        words.VerticalAlignment = VerticalAlignment.Center;
+
+        return new Border
+        {
+            Tag = new OverlayTarget.Rule(rule.Id.ToString()),
+            Height = CardHeight,
+            Padding = new Thickness(14, 0),
+            CornerRadius = new CornerRadius(VRChatLook.CardRadius),
+            Background = T.Surface3Brush,
+            BorderBrush = v.RaisedEdge,
+            BorderThickness = new Thickness(VRChatLook.EdgeWidth),
+            BoxShadow = v.CardShadow,
+            Child = words,
+        };
+    }
+
+    /// <summary>
+    /// The open rule: its number and title, the whole of its text, and Back and Put in chat under it. A rule
+    /// longer than the room left scrolls where the panel scrolls by pixels, as a person card does; it is never cut.
+    /// </summary>
+    private Control RulePanel(OverlayScreen screen, RuleItem rule)
+    {
+        var lines = new StackPanel { Spacing = 10 };
+
+        var title = Text(rule.Number + "  " + rule.Title, T.Density.TextBase * 1.4, T.TextBrush, FontWeight.SemiBold);
+        title.TextWrapping = TextWrapping.Wrap;
+        title.MaxLines = 0;
+        title.TextTrimming = TextTrimming.None;
+        lines.Children.Add(title);
+
+        var text = Text(rule.Text, T.Density.TextBase, T.TextBrush);
+        text.TextWrapping = TextWrapping.Wrap;
+        text.MaxLines = 0;
+        text.TextTrimming = TextTrimming.None;
+        lines.Children.Add(text);
+
+        lines.Children.Add(new WrapPanel
+        {
+            Orientation = Orientation.Horizontal,
+            ItemSpacing = 10,
+            LineSpacing = 10,
+            Margin = new Thickness(0, 8, 0, 0),
+            Children =
+            {
+                Press("Back", new OverlayTarget.BackFromRule()),
+                Press("Put in chat", new OverlayTarget.PutRuleInChat()),
+            },
+        });
+
+        var card = new Border
+        {
+            Background = T.SurfaceBrush,
+            BorderBrush = T.AccentForegroundBrush,
+            BorderThickness = new Thickness(6, T.Density.Hairline, T.Density.Hairline, T.Density.Hairline),
+            CornerRadius = T.CornerRadius,
+            Padding = new Thickness(18, 14),
+            Child = lines,
+        };
+
+        return new Border
+        {
+            Tag = new OverlayTarget.RuleCard(),
+            Background = Brushes.Transparent,
+            Child = Scrolled ? new ScrollingList(card, V.Heading, _scrollOffset ?? 0) : card,
+        };
     }
 
     /// <summary>
@@ -645,6 +765,9 @@ public sealed partial class OverlayView
     /// <summary>A sheet of paper with a folded corner, on the mock's 24-unit square.</summary>
     private const string PageIcon = "F1 M6 3h9l5 5v13H6zM14 4v5h5M8 12h8v2H8zm0 4h8v2H8z";
 
+    /// <summary>Three short lines, each with a bullet, on the mock's 24-unit square.</summary>
+    private const string RulesIcon = "F1 M4 6h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zM4 16h2v2H4zm4 0h12v2H8z";
+
     /// <summary>
     /// The tabs as the mock has them: equal rounded buttons, each with an icon and a bold label,
     /// and the one showing in the highlights colour. The Person tab is there only while a person is
@@ -656,6 +779,10 @@ public sealed partial class OverlayView
         {
             VRChatTab(v, "Instance", PersonIcon, OverlayPage.Instance, screen.Page),
             VRChatTab(v, "Audit Log", PageIcon, OverlayPage.Events, screen.Page),
+
+            // Chosen while a rule is open too: the open rule is a part of the Rules list, as the Person tab's card is not.
+            VRChatTab(v, "Rules", RulesIcon, OverlayPage.Rules, screen.Page is OverlayPage.Rule ? OverlayPage.Rules : screen.Page),
+            VRChatTab(v, "Standing", PersonIcon, OverlayPage.Standing, screen.Page),
         };
 
         if (screen.Person is { } person)
@@ -1243,8 +1370,8 @@ public sealed partial class OverlayView
         if (hereBefore)
             lines.Children.Add(Text(ListFiltering.HereBeforeYouLabel, T.Density.TextSmall, T.TextDimBrush));
 
-        // What the server holds about them, a label and a value each, three short lines at most to
-        // keep the card short. Whatever it did not send, or has nothing on, is left out.
+        // What the server holds about them, a label and a value each, seven short lines at most, and a card taller than the room
+        // scrolls (PersonPanel). Whatever it did not send, or has nothing on, is left out.
         foreach (var line in PersonDetailLines(person))
             lines.Children.Add(Text(line, T.Density.TextSmall, T.TextDimBrush));
 
@@ -1291,13 +1418,36 @@ public sealed partial class OverlayView
     }
 
     /// <summary>
-    /// The lines under a person card's name for what the server knows of them: "Seen 12 · First seen
-    /// 2026-03-02", "Notes 2 · Watched", "Last action Ban · 2026-11-10". A part the server did not send
-    /// (an older server) or has nothing on (nobody saw them arrive, no notes, no action, not watched)
-    /// is left out, and a line with no part is left out with it.
+    /// The lines under a person card's name for what the server knows of them: "VRChat account made
+    /// 2021-04-09", "Discord linked · 18+ checked 2026-01-02", "Was called Old Name", "Open report", "Seen 12 ·
+    /// First seen 2026-03-02", "Notes 2 · Watched", "Last action Ban · 2026-11-10". A part the server did not
+    /// send (an older server, or a moderator who may not read it) or has nothing on (nobody saw them arrive, no
+    /// notes, no action, not watched, no report) is left out, and a line with no part is left out with it. An
+    /// open report says that one is waiting and never who made it: the server does not send that.
     /// </summary>
     public static IReadOnlyList<string> PersonDetailLines(UserSummary person)
     {
+        List<string?> made =
+        [
+            person.AccountMadeOn is { } madeOn ? "VRChat account made " + madeOn.ToString("yyyy-MM-dd") : null,
+        ];
+
+        List<string?> accounts =
+        [
+            person.DiscordLinked switch { true => "Discord linked", false => "Discord not linked", null => null },
+            person.EighteenPlusCheckedAt is { } checkedAt ? "18+ checked " + checkedAt.ToString("yyyy-MM-dd") : null,
+        ];
+
+        List<string?> names =
+        [
+            person.OlderNames is { Count: > 0 } older ? "Was called " + string.Join(", ", older) : null,
+        ];
+
+        List<string?> report =
+        [
+            person.OpenReport == true ? "Open report" : null,
+        ];
+
         List<string?> seen =
         [
             person.TimesSeen is > 0 ? $"Seen {person.TimesSeen}" : null,
@@ -1319,10 +1469,37 @@ public sealed partial class OverlayView
 
         return
         [
-            .. new[] { seen, standing, action }
+            .. new[] { made, accounts, names, report, seen, standing, action }
                 .Select(parts => string.Join(" · ", parts.Where(p => p is not null)))
                 .Where(line => line.Length > 0),
+            .. TogetherLine("Came in with: ", person.CameInWith, withVisits: false),
+            .. TogetherLine("Often here with: ", person.OftenWith, withVisits: true),
         ];
+    }
+
+    /// <summary>
+    /// "Came in with: Rin (Nuisance rank), Sam" or "Often here with: Rin (4 times · Nuisance rank)": each name, then in
+    /// brackets how many visits they shared (the second line only) and their own flag when they have one. No line when
+    /// there is nobody. Nothing is said about what it means.
+    /// </summary>
+    private static IEnumerable<string> TogetherLine(string heading, IReadOnlyList<TogetherPerson>? people, bool withVisits)
+    {
+        if (people is not { Count: > 0 })
+            yield break;
+
+        yield return heading + string.Join(", ", people.Select(person =>
+        {
+            var name = person.DisplayName is { Length: > 0 } shown ? shown : person.SubjectId;
+
+            List<string> inBrackets = [];
+            if (withVisits && person.Visits is { } visits)
+                inBrackets.Add(visits == 1 ? "1 time" : $"{visits} times");
+
+            if (person.Flag is { Length: > 0 } flag)
+                inBrackets.Add(flag);
+
+            return inBrackets.Count == 0 ? name : $"{name} ({string.Join(" · ", inBrackets)})";
+        }));
     }
 
     /// <summary>
@@ -1502,6 +1679,86 @@ public sealed partial class OverlayView
     }
 
     /// <summary>
+    /// Where the wearer stands on the automatic roles: one card per rule, a tick or a cross for each of
+    /// its conditions, the words of the press that fixes a cross beside it, and under them what was taken.
+    /// Short enough to read without scrolling.
+    /// </summary>
+    private Control StandingPanel(OverlayScreen screen)
+    {
+        var rows = new StackPanel { Spacing = CardGap };
+        var standing = screen.Standing;
+
+        if (standing is null || (standing.Rules.Count == 0 && standing.Taken.Count == 0))
+        {
+            rows.Children.Add(InfoCard("Nothing yet."));
+            return rows;
+        }
+
+        foreach (var rule in standing.Rules)
+        {
+            var lines = new StackPanel { Spacing = 6 };
+            lines.Children.Add(Text(rule.Name, 19, V.Text, FontWeight.Bold));
+
+            foreach (var condition in rule.Conditions)
+            {
+                var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+                line.Children.Add(TickOrCross(condition.Met));
+                line.Children.Add(Text(condition.Label, 17, V.Text));
+
+                if (!condition.Met && condition.Fix is { } fix)
+                    line.Children.Add(Text(fix, 17, V.Subtext));
+
+                lines.Children.Add(line);
+            }
+
+            rows.Children.Add(StandingCard(lines));
+        }
+
+        if (standing.Taken.Count > 0)
+        {
+            var lines = new StackPanel { Spacing = 6 };
+            lines.Children.Add(Text("Taken", 19, V.Text, FontWeight.Bold));
+
+            foreach (var taken in standing.Taken)
+            {
+                var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+                line.Children.Add(TickOrCross(false));
+                line.Children.Add(Text(taken.Role, 17, V.Text));
+                line.Children.Add(Text(taken.Reason, 17, V.Subtext));
+                lines.Children.Add(line);
+            }
+
+            rows.Children.Add(StandingCard(lines));
+        }
+
+        return rows;
+    }
+
+    private Control StandingCard(Control content) => new Border
+    {
+        Background = V.Button,
+        BorderBrush = V.RaisedEdge,
+        BorderThickness = new Thickness(VRChatLook.EdgeWidth),
+        CornerRadius = new CornerRadius(VRChatLook.CardRadius),
+        BoxShadow = V.CardShadow,
+        Padding = new Thickness(14, 12),
+        Child = content,
+    };
+
+    /// <summary>A tick in the OK colour or a cross in the danger colour, drawn as lines so no font is needed.</summary>
+    private Control TickOrCross(bool met) => new Avalonia.Controls.Shapes.Path
+    {
+        Data = Geometry.Parse(met ? "M 1,10 L 7,16 L 19,2" : "M 2,2 L 18,18 M 18,2 L 2,18"),
+        Stroke = met ? T.OkBrush : T.DangerBrush,
+        StrokeThickness = 3,
+        StrokeLineCap = PenLineCap.Round,
+        StrokeJoin = PenLineJoin.Round,
+        Width = 20,
+        Height = 20,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    /// <summary>
     /// A card that says one thing large: "Nothing yet", or why the list is empty.
     /// </summary>
     private Control InfoCard(string big)
@@ -1521,8 +1778,8 @@ public sealed partial class OverlayView
     /// <summary>
     /// The marks a roster row carries for who the person is to the group and how long they have been here:
     /// "Invited", "Asked to join" or "Not invited" when the server says they are not a member ("Not in group" from
-    /// a server too old to say which; nothing from one too old to say at all), and "New" when they joined in the last
-    /// two minutes.
+    /// a server too old to say which; nothing from one too old to say at all), "New" when they joined in the last
+    /// two minutes, and "First visit" when the server says this is their first time in any of the group's instances.
     /// </summary>
     private List<Control> ArrivalMarks(RosterMember member, bool isNew)
     {
@@ -1534,8 +1791,37 @@ public sealed partial class OverlayView
         if (isNew)
             marks.Add(TagChip("New", T.Palette.Info, T.InfoBrush));
 
+        if (member.FirstVisit == true)
+            marks.Add(TagChip(FirstVisitWords, T.Palette.Ok, T.OkBrush));
+
         return marks;
     }
+
+    /// <summary>
+    /// The small letter on the row of somebody who arrived with others: the same letter for everybody who
+    /// came in together. A fact about when they arrived and nothing more, so it is the neutral colour.
+    /// </summary>
+    private Control CameInGroupMark(int group)
+    {
+        var mark = TagChip(GroupLetter(group), T.Palette.TextDim, T.TextDimBrush);
+        AutomationProperties.SetName(mark, "Came in together, group " + GroupLetter(group));
+
+        return mark;
+    }
+
+    /// <summary>The letter a group number is shown as: 1 is A, 26 is Z, 27 is AA.</summary>
+    internal static string GroupLetter(int group)
+    {
+        var letters = "";
+
+        for (var n = Math.Max(group, 1); n > 0; n = (n - 1) / 26)
+            letters = (char)('A' + (n - 1) % 26) + letters;
+
+        return letters;
+    }
+
+    /// <summary>What a roster row says of somebody on their first visit to the group's instances.</summary>
+    public const string FirstVisitWords = "First visit";
 
     /// <summary>What a row and a card say of somebody who is not in the group.</summary>
     internal static string InvitationWords(Invitation invitation) => invitation switch

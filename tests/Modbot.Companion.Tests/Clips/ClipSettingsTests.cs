@@ -133,6 +133,41 @@ public class ClipSettingsTests
     }
 
     [Fact]
+    public void SavingAClipOnACrashOrOnHelpIsOffUntilSomebodyTurnsItOn()
+    {
+        Assert.False(ClipSettings.Default.SaveOnCrash);
+        Assert.False(ClipSettings.Default.SaveOnHelp);
+        Assert.False(new ClipSettings(On: true).SaveOnCrash);
+        Assert.False(new ClipSettings(On: true).SaveOnHelp);
+
+        var path = TempFile("""{ "clips": { "on": true, "minutes": 10 } }""");
+        var loaded = CompanionSettings.Load(path, _ => null).Clips;
+        Assert.False(loaded.SaveOnCrash);
+        Assert.False(loaded.SaveOnHelp);
+    }
+
+    [Fact]
+    public void SavingAClipOnACrashOrOnHelpSurvivesARoundTripAndIsWrittenEvenWhenOff()
+    {
+        var path = TempFile("{}");
+
+        Assert.True(CompanionSettings.SaveClips(path, ClipSettings.Default));
+        var text = File.ReadAllText(path);
+        Assert.Contains("\"saveOnCrash\": false", text, StringComparison.Ordinal);
+        Assert.Contains("\"saveOnHelp\": false", text, StringComparison.Ordinal);
+
+        Assert.True(CompanionSettings.SaveClips(path, ClipSettings.Default with { On = true, SaveOnCrash = true }));
+        var crashOnly = CompanionSettings.Load(path, _ => null).Clips;
+        Assert.True(crashOnly.SaveOnCrash);
+        Assert.False(crashOnly.SaveOnHelp);
+
+        Assert.True(CompanionSettings.SaveClips(path, ClipSettings.Default with { On = true, SaveOnHelp = true }));
+        var helpOnly = CompanionSettings.Load(path, _ => null).Clips;
+        Assert.False(helpOnly.SaveOnCrash);
+        Assert.True(helpOnly.SaveOnHelp);
+    }
+
+    [Fact]
     public void DiscordsSoundIsOffUntilSomebodyTurnsItOn()
     {
         // VRChat's sound is what Clips means and has no field. Discord's is a second program and a
@@ -175,6 +210,76 @@ public class ClipSettingsTests
         Assert.True(CompanionSettings.SaveClips(path, new ClipSettings(true, 3)));
 
         Assert.Contains("\"discordSound\": false", File.ReadAllText(path), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EachProgramGoesInAtFullVolumeUntilSomebodyTurnsItDown()
+    {
+        // A client updated into a version with the sliders must not change how any clip sounds.
+        Assert.Equal(100, ClipSettings.Default.VRChatVolume);
+        Assert.Equal(100, ClipSettings.Default.DiscordVolume);
+        Assert.Equal(100, new ClipSettings(On: true).VRChatVolume);
+    }
+
+    [Fact]
+    public void AFileWithNoVolumeFieldsLeavesBothAtFullVolume()
+    {
+        var path = TempFile("""{ "clips": { "on": true, "minutes": 4 } }""");
+
+        var clips = CompanionSettings.Load(path, _ => null).Clips;
+
+        Assert.Equal(100, clips.VRChatVolume);
+        Assert.Equal(100, clips.DiscordVolume);
+    }
+
+    [Fact]
+    public void TurningOneProgramDownSurvivesARoundTripAndLeavesTheOtherAlone()
+    {
+        var path = TempFile("{}");
+
+        Assert.True(CompanionSettings.SaveClips(path, ClipSettings.Default with { On = true, DiscordVolume = 35 }));
+
+        var clips = CompanionSettings.Load(path, _ => null).Clips;
+
+        Assert.Equal(35, clips.DiscordVolume);
+        Assert.Equal(100, clips.VRChatVolume);
+
+        Assert.True(CompanionSettings.SaveClips(path, clips with { VRChatVolume = 60 }));
+
+        clips = CompanionSettings.Load(path, _ => null).Clips;
+
+        Assert.Equal(60, clips.VRChatVolume);
+        Assert.Equal(35, clips.DiscordVolume);
+    }
+
+    [Fact]
+    public void BothVolumesAreWrittenIntoTheFileEvenAtFullVolume()
+    {
+        var path = TempFile("{}");
+
+        Assert.True(CompanionSettings.SaveClips(path, ClipSettings.Default));
+
+        var text = File.ReadAllText(path);
+        Assert.Contains("\"vrchatVolume\": 100", text, StringComparison.Ordinal);
+        Assert.Contains("\"discordVolume\": 100", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(-5, 0)]
+    [InlineData(0, 0)]
+    [InlineData(40, 40)]
+    [InlineData(100, 100)]
+    [InlineData(250, 100)]
+    public void AVolumeInTheFileIsBroughtInsideZeroToAHundred(int written, int expected)
+    {
+        var path = TempFile($$"""{ "clips": { "vrchatVolume": {{written}}, "discordVolume": {{written}} } }""");
+
+        var clips = CompanionSettings.Load(path, _ => null).Clips;
+
+        Assert.Equal(expected, clips.VRChatVolume);
+        Assert.Equal(expected, clips.DiscordVolume);
+        Assert.Equal(expected, (new ClipSettings(VRChatVolume: written)).Clamped().VRChatVolume);
+        Assert.Equal(expected, (new ClipSettings(DiscordVolume: written)).Clamped().DiscordVolume);
     }
 
     [Fact]

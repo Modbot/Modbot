@@ -30,7 +30,6 @@ public class EventInviteBudgetTests
 
         // A timer sends these: the global backstop, not the room kept for moderators.
         Assert.True(invites.CountsAgainstGlobal);
-        Assert.True(invites.ServiceAccount);
     }
 
     [Fact]

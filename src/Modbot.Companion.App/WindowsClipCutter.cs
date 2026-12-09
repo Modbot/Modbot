@@ -321,7 +321,7 @@ public sealed class WindowsClipCutter : IClipCutter
     }
 
     /// <summary>Finds the first picture stream and the first sound stream, by their number; -1 when there is none.</summary>
-    private static (int Video, int Audio) FindStreams(IMFSourceReader reader)
+    internal static (int Video, int Audio) FindStreams(IMFSourceReader reader)
     {
         var video = -1;
         var audio = -1;

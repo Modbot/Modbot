@@ -85,6 +85,11 @@ internal static class States
             new("upgraded", "Upgraded past this client"),
             new("refused", "Refused events"),
         ]),
+        new("clipsound", "Strip: clips have no sound", "Strips",
+        [
+            new("none", "None"),
+            new("old", "Windows older than version 2004"),
+        ]),
         new("update", "Strip: update", "Strips",
         [
             new("none", "None"),
@@ -358,6 +363,7 @@ internal static class States
             new("failed", "Stopped"),
         ],
         Card: "Clips"),
+        new("testclip", "Test clip", "Clips", [new("none", "Not run"), new("failed", "Failed, with why")], Card: "Clips"),
         new("lastclip", "Last clip line", "Clips", [new("shown", "A clip saved"), new("none", "None saved yet")], Card: "Clips"),
         new("folder", "Clips folder", "Clips", [new("usual", "The usual folder"), new("set", "A folder set")], Card: "Clips"),
         new("folderproblem", "Clips folder problem", "Clips",
@@ -449,6 +455,17 @@ internal static class States
         new("folder", "Log folder", "Folder", [new("usual", "Blank"), new("set", "A folder set")]),
     ];
 
+    public static Switch[] Setup { get; } =
+    [
+        new("result", "What the check found", "Result",
+        [
+            new("passed", "All passed"),
+            new("failed", "Some failed"),
+            new("off", "Some off"),
+            new("not-tested", "Some not tested"),
+        ]),
+    ];
+
     public static Switch[] Debug { get; } =
     [
         new("pin", "Sample screen", "Sample screens",
@@ -486,7 +503,20 @@ internal static class States
             new("failed", "Update could not restart"),
             new("crash", "Possible crash"),
             new("headsup", "Heads-up placed"),
+            new("roletaken", "Role taken"),
         ]),
+    ];
+
+    /// <summary>The Where you stand row: the Settings page with the section showing, each way the test clip cross can read.</summary>
+    public static Switch[] Standing { get; } =
+    [
+        new("test", "Test clip cross", "Where you stand",
+        [
+            new("notpassed", "Test clip not passed"),
+            new("failed", "Test clip failed, with why"),
+            new("ready", "Every box ticked"),
+        ],
+        Card: "Where you stand"),
     ];
 
     public static Switch[] Dictate { get; } =
@@ -558,6 +588,11 @@ internal static class States
             new("nobody", "Nobody here"),
             new("nomatch", "Nobody matches the filter"),
         ]),
+        new("firstvisit", "First visit", "List",
+        [
+            new("none", "Nobody on a first visit"),
+            new("marked", "Two people on a first visit"),
+        ]),
         new("sync", "Group", "List",
         [
             new("synced", "In a group instance"),
@@ -613,8 +648,19 @@ internal static class States
             new("problem-avatar", "Problem avatar"),
             new("notes", "Notes and watched"),
             new("last-action", "Last action"),
+            new("account", "Account made, Discord, 18+"),
+            new("older-names", "Older names"),
+            new("open-report", "Open report"),
+            new("came-in-with", "Came in with"),
+            new("often-here-with", "Often here with"),
+            new("all-lines", "Every line"),
             new("invited", "Invited"),
             new("asked", "Asked to join"),
+        ]),
+        new("together", "Came in together", "List",
+        [
+            new("none", "None"),
+            new("groups", "Two groups"),
         ]),
         new("headsup", "Heads-up", "Heads-up",
         [

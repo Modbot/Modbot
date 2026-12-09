@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -23,6 +23,7 @@ import { SyncTimings } from './SyncTimings'
 import { GB, bytes, remember, remembered } from './units'
 import { dateTime } from '@/components/charts/format'
 import { lengthOfTime } from '@/lib/format'
+import { wantsOpen, whenAimed } from '@/lib/settingsAim'
 
 /**
  * Server: what this install tells the world it is, how long it keeps things, and what it is.
@@ -107,9 +108,19 @@ export function DataSection() {
  */
 function Disclosure({ label, children }: { label: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
+  const fold = useRef<HTMLDetailsElement>(null)
+
+  // Opens for a search result that asked for a card inside (lib/settingsAim.ts).
+  useEffect(() => {
+    const look = () => {
+      if (fold.current && wantsOpen(label)) fold.current.open = true
+    }
+    look()
+    return whenAimed(look)
+  }, [label])
 
   return (
-    <details className="group" onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details ref={fold} className="group" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary
         className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
         style={{ fontSize: 'var(--text-small)' }}

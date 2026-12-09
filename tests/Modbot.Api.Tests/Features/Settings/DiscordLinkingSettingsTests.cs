@@ -29,10 +29,11 @@ public class DiscordLinkingSettingsTests
         string? clientSecret = null,
         bool removeClientSecret = false,
         bool promptNewMembers = false,
+        bool offerGroupInvite = false,
         string? backupChannelId = null,
         string? linkedRoleId = null,
         string? eighteenPlusRoleId = null)
-        => new { clientId, clientSecret, removeClientSecret, promptNewMembers, backupChannelId, linkedRoleId, eighteenPlusRoleId };
+        => new { clientId, clientSecret, removeClientSecret, promptNewMembers, offerGroupInvite, backupChannelId, linkedRoleId, eighteenPlusRoleId };
 
     [Fact]
     public async Task WithoutChangeSettings_ItIsRefused()
@@ -42,6 +43,24 @@ public class DiscordLinkingSettingsTests
 
         Assert.Equal(HttpStatusCode.Forbidden, (await host.SendJsonAsync(HttpMethod.Get, Path, null, cookie, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await host.SendJsonAsync(HttpMethod.Put, Path, Update(), cookie, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task AnOlderClientThatSendsNoGroupInviteSwitch_KeepsTheStoredValue()
+    {
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await using var host = await ApiTestHost.StartAsync(_db);
+        var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await host.SendJsonAsync(HttpMethod.Put, Path, Update(offerGroupInvite: true), cookie, Ct)).StatusCode);
+
+        var withoutSwitch = new { clientId = "1234567890", removeClientSecret = false, promptNewMembers = false };
+        Assert.Equal(HttpStatusCode.OK, (await host.SendJsonAsync(HttpMethod.Put, Path, withoutSwitch, cookie, Ct)).StatusCode);
+
+        var body = await ApiTestHost.BodyOf(await host.SendJsonAsync(HttpMethod.Get, Path, null, cookie, Ct), Ct);
+        Assert.True(body.GetProperty("offerGroupInvite").GetBoolean());
     }
 
     [Fact]
@@ -59,7 +78,7 @@ public class DiscordLinkingSettingsTests
         }
 
         var response = await host.SendJsonAsync(
-            HttpMethod.Put, Path, Update(clientSecret: "very-secret", promptNewMembers: true, linkedRoleId: "801"), cookie, Ct);
+            HttpMethod.Put, Path, Update(clientSecret: "very-secret", promptNewMembers: true, offerGroupInvite: true, linkedRoleId: "801"), cookie, Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var text = await response.Content.ReadAsStringAsync(Ct);
@@ -69,6 +88,7 @@ public class DiscordLinkingSettingsTests
         Assert.True(body.GetProperty("clientSecretStored").GetBoolean());
         Assert.True(body.GetProperty("available").GetBoolean());
         Assert.True(body.GetProperty("promptNewMembers").GetBoolean());
+        Assert.True(body.GetProperty("offerGroupInvite").GetBoolean());
         Assert.Equal("https://modbot.example.com/api/discord-link/callback", body.GetProperty("redirectUrl").GetString());
 
         // Manage Roles is asked for because a linked role is set.

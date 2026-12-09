@@ -136,6 +136,8 @@ public static class AuditVisibility
         [FactType.InstancePresenceObserved] = AuditCategory.Moderation,
         [FactType.InstanceLogStopped] = AuditCategory.Moderation,
         [FactType.InstanceClientHere] = AuditCategory.Moderation,
+        [FactType.InstanceAway] = AuditCategory.Moderation,
+        [FactType.InstanceBack] = AuditCategory.Moderation,
 
         // A moderator saving a clip in an instance: the same timeline as the presence around it,
         // and the same people asking.

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Modbot.Api.Auth;
 using Modbot.Api.Features.Auth.Account;
 using Modbot.Api.Features.Auth.VRChatLink;
@@ -12,6 +13,7 @@ using Modbot.Core.Data.Entities;
 using Modbot.Core.Discord;
 using Modbot.Core.Security;
 using Modbot.Core.Time;
+using Modbot.VRChat.Invites;
 
 namespace Modbot.Api.Features.DiscordLink;
 
@@ -237,6 +239,8 @@ public static class DiscordLinkEndpoints
                 [FromServices] LinkCheckLimit limit,
                 [FromServices] VRChatBioCheck bioCheck,
                 [FromServices] DiscordAccountLinks links,
+                [FromServices] GroupAutoInvites invites,
+                [FromServices] ILoggerFactory loggers,
                 [FromServices] IModbotClock clock,
                 HttpContext http,
                 CancellationToken ct) =>
@@ -302,18 +306,40 @@ public static class DiscordLinkEndpoints
                 if (!saved.Saved)
                     return Results.Ok(new LinkPageCheckResult(false, saved.Refusal!, await StatusAsync(db, session, now, ct)));
 
+                var vrchatUserId = pending.VRChatUserId;
                 db.DiscordLinkCodes.Remove(pending);
                 await db.SaveChangesAsync(ct);
 
+                // Inside the auto-invite limits: a limit that is reached shows as "not now".
+                // The link is already saved, so a failed offer must not turn into a 500 for the person.
+                LinkInviteResult? offer;
+                try
+                {
+                    offer = await invites.OfferAfterLinkAsync(vrchatUserId, ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    loggers.CreateLogger("Modbot.DiscordLink").LogError(
+                        ex, "The account was linked, but the group invite offer after linking failed.");
+                    offer = LinkInviteResult.NotNow;
+                }
+
                 return Results.Ok(new LinkPageCheckResult(
                     true,
-                    $"Linked to {check.Profile?.DisplayName ?? pending.VRChatUserId}.",
+                    $"Linked to {check.Profile?.DisplayName ?? vrchatUserId}." + offer switch
+                    {
+                        LinkInviteResult.Invited => " Invited to the group.",
+                        LinkInviteResult.AlreadyInGroup => " Already in the group.",
+                        LinkInviteResult.NotNow => " Not invited to the group now.",
+                        _ => string.Empty,
+                    },
                     await StatusAsync(db, session, now, ct)));
             })
             .WithName("CheckDiscordLinkBio")
             .WithSummary("Check the VRChat bio")
             .WithDescription(
                 "Read the VRChat bio and save the link if the code is there. "
+                + "With the group invite switch on, a saved link is followed by an invite to the group, inside the auto-invite limits. "
                 + "Needs Discord sign-in. One profile fetch through the gate on users.read. Six checks per "
                 + "code, one every ten seconds per Discord account, thirty a minute across the deployment.")
             .Produces<LinkPageCheckResult>()

@@ -1,0 +1,51 @@
+---
+title: Away
+description: How the companion tells Modbot you have taken your headset off, and what changes when you are away for five minutes.
+---
+
+When you take your headset off, VRChat marks you **away**. The companion reads that and tells your
+group's Modbot, so the [Live](/moderation/live) page does not count somebody who is not looking
+as watching the instance.
+
+VRChat sets away when the headset comes off, when a SteamVR system menu is open, and when you press
+the **End** key.
+
+## What changes
+
+| After | What Modbot does |
+|---|---|
+| Away for 5 minutes | You show as **Away** on the Live page and stop counting as [watching](/moderation/live#when-a-moderator-counts-as-watching). If nobody else is watching, the instance reads **Nobody watching**. |
+| Away for 5 minutes | A new [Ask for help](/companion/heads-ups#who-sees-it) is not sent to your companion at once. You read it with the roster when you are back. |
+| Back | You count as watching again, from that moment. |
+
+Taking the headset off for less than five minutes changes nothing. Away is counted from the moment
+VRChat said it, so a short break or a quick look in a SteamVR menu is not a gap in the cover.
+
+Only the moderator's main VRChat, the one running in the headset, says it. A VRChat started with
+`--no-vr` on the same PC never does.
+
+## How the companion reads it
+
+VRChat's log does not say whether you are away, so the companion reads VRChat's **OSC** value
+`/avatar/parameters/AFK`. OSC is VRChat's own way of telling a program on the same PC about your
+avatar; the companion listens on this PC's own loopback address only, so nothing about it leaves your
+PC except the two events below.
+
+OSC has to be switched on in VRChat's Action Menu, under **Osc** → **Enabled**. With it off, the
+companion hears nothing and you never show as away. VRChat shows a notice naming **Modbot** the first
+time it hears from it, and Modbot takes no fixed port, so other OSC programs keep working. This is
+the same OSC that [Talk in Discord or VRChat](/companion/talk) uses, and it runs whether or not Talk
+is on. It does not run in safe start.
+
+## What it sends
+
+Two quiet events, to your group's Modbot only and never to Modbot Cloud, and only while you are in
+that group's instance:
+
+- **Went away**, when VRChat's away turns on.
+- **Came back**, when it turns off.
+
+Each is sent once per change, and again after you move to another instance while still away. They
+are in the [audit log](/moderation/audit-log) as **Went away** and **Came back**, count as nothing
+else (no arrival, no daily total) and are never announced in Discord. The client's own Audit Log
+page lists them as **You went away** and **You came back**.

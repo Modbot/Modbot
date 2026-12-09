@@ -20,6 +20,17 @@ public readonly record struct PanelCursor(float Across, float Down);
 /// </param>
 public sealed record InstanceChoice(string Client, string Label, bool Shown, string? Number = null);
 
+/// <summary>The Find box on the panel.</summary>
+/// <param name="Open">Whether the box is showing.</param>
+/// <param name="Text">What is typed in it.</param>
+/// <param name="Matches">The people found, best first, at most five.</param>
+/// <param name="Done">False while the server's answer is still on its way, so "no matches" is not said too early.</param>
+/// <param name="Mic">
+/// The speech button's state, set by the panel's host (the drive loop knows nothing of speech). Null
+/// leaves the box without a speech button.
+/// </param>
+public sealed record FindBox(bool Open, string Text, IReadOnlyList<FoundPerson> Matches, bool Done, ChatMicScreen? Mic = null);
+
 /// <summary>Which screen of the main panel is showing.</summary>
 /// <remarks>
 /// Three to move between by the tabs across the top and by tapping a roster row, and a fourth the
@@ -35,8 +46,17 @@ public enum OverlayPage
     /// <summary>What the live link has heard here, newest first.</summary>
     Events,
 
+    /// <summary>Where the wearer stands on the automatic roles: a tick or a cross for each condition.</summary>
+    Standing,
+
     /// <summary>One person, opened by tapping their row.</summary>
     Person,
+
+    /// <summary>The group's rules by number and title.</summary>
+    Rules,
+
+    /// <summary>One rule, opened by tapping its row.</summary>
+    Rule,
 
     /// <summary>
     /// Four big lines for a panel worn on a wrist. Not a tab: the panel is on this screen exactly
@@ -156,6 +176,10 @@ public enum OverlayPage
 /// The instances this PC's running VRChat clients are in, for choosing which one the panel shows. Null
 /// while there are fewer than two of them.
 /// </param>
+/// <param name="Find">The Find box: whether it is open, what is typed in it and the people it found. Null is closed.</param>
+/// <param name="Rules">The group's rules in order, or null while none have been read.</param>
+/// <param name="OpenRule">The rule opened by tapping its row, or null.</param>
+/// <param name="RulesProblem">Why the rules could not be read, in words, or null.</param>
 public sealed record OverlayScreen(
     string? GroupLabel,
     Cached<InstanceContext> Roster,
@@ -192,7 +216,12 @@ public sealed record OverlayScreen(
     bool PinOwnRow = false,
     bool CanMarkAvatar = false,
     ButtonScreen? Dictate = null,
-    IReadOnlyList<InstanceChoice>? Instances = null)
+    IReadOnlyList<InstanceChoice>? Instances = null,
+    FindBox? Find = null,
+    IReadOnlyList<RuleItem>? Rules = null,
+    RuleItem? OpenRule = null,
+    string? RulesProblem = null,
+    Modbot.Shared.Standing.Standing? Standing = null)
 {
     private static readonly IReadOnlyDictionary<string, DateTimeOffset?> NoArrivals = new Dictionary<string, DateTimeOffset?>();
 
@@ -217,6 +246,9 @@ public sealed record OverlayScreen(
 
     /// <summary>The Audit Log's filters, never null.</summary>
     public ListFilters EventFiltersOrNone => EventFilters ?? ListFilters.None;
+
+    /// <summary>The group's rules, never null.</summary>
+    public IReadOnlyList<RuleItem> RulesOrNone => Rules ?? [];
 
     /// <summary>The heads-ups standing here, never null.</summary>
     public IReadOnlyList<HeadsUp> HeadsUpsOrNone => HeadsUps ?? [];
@@ -309,12 +341,14 @@ public sealed record OverlayScreen(
             && PinOwnRow == other.PinOwnRow
             && Cursor == other.Cursor
             && Page == other.Page
+            && SameStanding(Standing, other.Standing)
             && NoKeyboard == other.NoKeyboard
             && CanPlaceHeadsUps == other.CanPlaceHeadsUps
             && CanMarkAvatar == other.CanMarkAvatar
             && Draft == other.Draft
             && HeadsUpsOrNone.SequenceEqual(other.HeadsUpsOrNone)
             && (Instances ?? []).SequenceEqual(other.Instances ?? [])
+            && SameFind(Find, other.Find)
             && RosterFiltersOrNone == other.RosterFiltersOrNone
             && EventFiltersOrNone == other.EventFiltersOrNone
             && SameMinute(other)
@@ -327,12 +361,36 @@ public sealed record OverlayScreen(
             && Person?.Roles.Count == other.Person?.Roles.Count
             && Person?.AvatarName == other.Person?.AvatarName
             && Person?.AvatarListed == other.Person?.AvatarListed
+            && Person?.AccountMadeOn == other.Person?.AccountMadeOn
+            && Person?.DiscordLinked == other.Person?.DiscordLinked
+            && Person?.EighteenPlusCheckedAt == other.Person?.EighteenPlusCheckedAt
+            && (Person?.OlderNames ?? []).SequenceEqual(other.Person?.OlderNames ?? [])
+            && Person?.OpenReport == other.Person?.OpenReport
+            && (Person?.CameInWith ?? []).SequenceEqual(other.Person?.CameInWith ?? [])
+            && (Person?.OftenWith ?? []).SequenceEqual(other.Person?.OftenWith ?? [])
             && AvatarProblem == other.AvatarProblem
+            && RulesProblem == other.RulesProblem
+            && OpenRule == other.OpenRule
+            && RulesOrNone.SequenceEqual(other.RulesOrNone)
             && Freshness == other.Freshness
             && Health == other.Health
             && Alert?.AlertId == other.Alert?.AlertId
             && Roster.Describe() == other.Roster.Describe()
             && SameRoster(Roster.Value, other.Roster.Value);
+    }
+
+    private static bool SameFind(FindBox? a, FindBox? b)
+    {
+        if (a is not { Open: true } || b is not { Open: true })
+            return a is not { Open: true } && b is not { Open: true };
+
+        // The meter's level is left out: it moves every moment, and redrawing the whole panel for it is not worth it.
+        return a.Text == b.Text
+            && a.Done == b.Done
+            && a.Matches.SequenceEqual(b.Matches)
+            && a.Mic?.State == b.Mic?.State
+            && a.Mic?.Percent == b.Mic?.Percent
+            && a.Mic?.Notice == b.Mic?.Notice;
     }
 
     /// <summary>
@@ -346,6 +404,22 @@ public sealed record OverlayScreen(
             return true;
 
         return Now.UtcTicks / TimeSpan.TicksPerMinute == other.Now.UtcTicks / TimeSpan.TicksPerMinute;
+    }
+
+    /// <summary>Whether two standing reports would draw the same: the records compare by content, their lists do not.</summary>
+    private static bool SameStanding(Modbot.Shared.Standing.Standing? left, Modbot.Shared.Standing.Standing? right)
+    {
+        if (ReferenceEquals(left, right))
+            return true;
+
+        if (left is null || right is null)
+            return false;
+
+        return left.Rules.Count == right.Rules.Count
+            && left.Rules.Zip(right.Rules).All(pair => pair.First.Name == pair.Second.Name
+                && pair.First.Met == pair.Second.Met
+                && pair.First.Conditions.SequenceEqual(pair.Second.Conditions))
+            && left.Taken.SequenceEqual(right.Taken);
     }
 
     /// <summary>
@@ -438,6 +512,8 @@ public sealed record OverlayScreen(
                 || left.IsMember != right.IsMember
                 || left.Invitation != right.Invitation
                 || left.CompanionRunning != right.CompanionRunning
+                || left.CameInGroup != right.CameInGroup
+                || left.FirstVisit != right.FirstVisit
                 || !left.Flags.SequenceEqual(right.Flags, StringComparer.Ordinal))
             {
                 return false;

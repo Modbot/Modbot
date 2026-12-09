@@ -402,6 +402,8 @@ public sealed class SentJournal
             CompanionEventType.LogStopped => PresenceKind.LogStopped,
             CompanionEventType.AvatarChanged => PresenceKind.AvatarChanged,
             CompanionEventType.ClientHere => PresenceKind.ClientHere,
+            CompanionEventType.Away => PresenceKind.Away,
+            CompanionEventType.Back => PresenceKind.Back,
             _ => (PresenceKind?)null,
         }, who, avatar);
     }
@@ -435,6 +437,8 @@ public sealed class SentJournal
         PresenceKind.Left => $"{who} left your world",
         PresenceKind.LogStopped => "VRChat's log stopped while you were in this world",
         PresenceKind.ClientHere => $"{who} is here too",
+        PresenceKind.Away => "You went away",
+        PresenceKind.Back => "You came back",
         PresenceKind.AvatarChanged => avatar is null ? $"{who} changed avatar" : $"{who} switched to the avatar “{avatar}”",
         _ => $"{who} was in your world",
     };

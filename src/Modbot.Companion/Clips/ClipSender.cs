@@ -45,6 +45,8 @@ public sealed class ClipSender : IDisposable
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private readonly TimeSpan _cutLimit;
 
+    private int _active;
+
     private readonly CancellationTokenSource _stop = new();
     private readonly SemaphoreSlim _cutting = new(1, 1);
     private readonly HashSet<Guid> _seen = [];
@@ -125,6 +127,9 @@ public sealed class ClipSender : IDisposable
             return Task.CompletedTask;
         }
 
+        // Counted from here, before the task starts, so a test clip that looks a moment later sees it.
+        Interlocked.Increment(ref _active);
+
         return Task.Run(async () =>
         {
             try
@@ -139,8 +144,18 @@ public sealed class ClipSender : IDisposable
                 _note($"A clip of the {request.Action} was asked for, but something went wrong and none was sent: {ex.Message}");
                 await TryAnswerCouldNotCutAsync(pairing, request, expires).ConfigureAwait(false);
             }
+            finally
+            {
+                Interlocked.Decrement(ref _active);
+            }
         });
     }
+
+    /// <summary>
+    /// Whether a real clip request is being answered. The test clip waits for this to be false,
+    /// because it takes a recording out of the recorder.
+    /// </summary>
+    public bool IsBusy => Volatile.Read(ref _active) > 0;
 
     private bool Past(DateTimeOffset expires) => _clock.UtcNow >= expires;
 

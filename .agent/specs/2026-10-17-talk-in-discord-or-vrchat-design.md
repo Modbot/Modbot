@@ -185,8 +185,10 @@ retries, `…WithHttpInfoAsync`) apply or are touched.
 
 **The Companion's promises still hold, and the source guard says so:** the OSC and press code
 reads nothing from disk, opens no outbound connection beyond the loopback address, reads no
-keyboard, and names no program or window. **Off until switched on:** nothing listens, advertises
-or presses until a person ticks the box; unticking gives the port and the advertisement back.
+keyboard, and names no program or window. **Off until switched on (changed 2026-12-06):** nothing
+presses a key or claims a hotkey until a person ticks the box. The OSC service itself now runs
+whenever the companion runs, because it reads VRChat's away value (issue #46: showing a moderator
+as away needs the AFK value). Talk off only stops Talk; the loopback-only promise still holds.
 
 ## 6. Tested, and not
 

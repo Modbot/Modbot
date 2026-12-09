@@ -58,6 +58,16 @@ public enum CompanionEventType
     /// same as <see cref="LogStopped"/>.
     /// </remarks>
     ClientHere,
+
+    /// <summary>
+    /// The moderator went away: VRChat's away value turned on. The subject is the moderator's account
+    /// and the time is when the client heard it. Counts as nothing else on the server. An older server
+    /// rejects this one event as malformed and accepts the rest of the batch.
+    /// </summary>
+    Away,
+
+    /// <summary>The moderator came back after an <see cref="Away"/>. Same handling.</summary>
+    Back,
 }
 
 /// <summary>

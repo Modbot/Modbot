@@ -3,6 +3,12 @@ using NodaTime;
 
 namespace Modbot.Core.Calendar;
 
+/// <summary>A date of a series that a change to the whole series could not keep: what it had of its own is lost.</summary>
+/// <param name="PlannedStartsAt">The date's planned start before the change.</param>
+/// <param name="Cancelled">The date was cancelled.</param>
+/// <param name="OwnChanges">The date had its own times, title, description or values.</param>
+public sealed record DroppedDate(DateTimeOffset PlannedStartsAt, bool Cancelled, bool OwnChanges);
+
 /// <summary>
 /// Keeps the dates of a repeating event that were cancelled or changed on their own in line with the
 /// event's repeat (calendar design §2.2).
@@ -22,13 +28,26 @@ public static class CalendarDates
     /// is what happened, and Past events counts it as it ran.
     /// </remarks>
     /// <param name="zoneBefore">The event's time zone before the change, which the days were counted in.</param>
-    public static void Rematch(CalendarEvent calendarEvent, DateTimeZone zoneBefore, DateTimeOffset now)
+    /// <param name="dayShift">
+    /// How many days the whole series moved (<see cref="DayShift"/>). Each date's own change moves with
+    /// it, so a series dragged to another weekday keeps its cancelled dates cancelled and its dates'
+    /// own times and words. A date's own start and end move by the same days.
+    /// </param>
+    /// <returns>
+    /// The changes that were dropped and that had something of their own to lose: a cancelled date or
+    /// a date with its own times, words or values. A date that was only held on VRChat or Google as it
+    /// was planned is not listed.
+    /// </returns>
+    public static IReadOnlyList<DroppedDate> Rematch(
+        CalendarEvent calendarEvent, DateTimeZone zoneBefore, DateTimeOffset now, int dayShift = 0)
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
         ArgumentNullException.ThrowIfNull(zoneBefore);
 
+        List<DroppedDate> dropped = [];
+
         if (calendarEvent.DateChanges.Count == 0)
-            return;
+            return dropped;
 
         var zone = CalendarRepeat.ZoneOf(calendarEvent);
         var length = CalendarRepeat.LengthOf(calendarEvent);
@@ -47,13 +66,26 @@ public static class CalendarDates
             var sentToVRChat = MayBeOnVRChat(change);
             var sentToGoogle = MayBeOnGoogle(change);
 
-            var day = Instant.FromDateTimeOffset(change.PlannedStartsAt).InZone(zoneBefore).Date;
+            var day = Instant.FromDateTimeOffset(change.PlannedStartsAt).InZone(zoneBefore).Date.PlusDays(dayShift);
             var planned = calendarEvent.Repeat == CalendarRepeats.None ? null : DateOn(calendarEvent, zone, day);
+
+            // A date that the move would put in the past is not carried there.
+            if (planned is { } over && dayShift != 0 && over + length <= now)
+                planned = null;
 
             if (planned is not { } starts || !taken.Add(starts))
             {
+                if (!IsPlain(change, length))
+                    dropped.Add(new DroppedDate(change.PlannedStartsAt, change.Cancelled, HasOwnChanges(change, length)));
+
                 calendarEvent.DateChanges.Remove(change);
                 continue;
+            }
+
+            if (dayShift != 0)
+            {
+                change.StartsAt = MovedByDays(change.StartsAt, zone, dayShift);
+                change.EndsAt = MovedByDays(change.EndsAt, zone, dayShift);
             }
 
             if (starts != change.PlannedStartsAt)
@@ -70,7 +102,42 @@ public static class CalendarDates
             if (IsPlain(change, length) && !sentToVRChat && !sentToGoogle)
                 calendarEvent.DateChanges.Remove(change);
         }
+
+        return dropped;
     }
+
+    /// <summary>
+    /// How many days the series moved when its first start went from <paramref name="firstBefore"/> (in
+    /// <paramref name="zoneBefore"/>) to where the event has it now: the difference of the two days; for a
+    /// monthly repeat, the difference of the day of the month, so a date stays in its own month. A daily or
+    /// weekly series that moved by whole repeats (a week for weekly, a day for daily, times Every) has the
+    /// same dates, so that gives 0; any other move is the shortest way round the repeat, and half a repeat
+    /// counts forward. 0 when the event does not repeat.
+    /// </summary>
+    public static int DayShift(CalendarEvent calendarEvent, DateTimeOffset firstBefore, DateTimeZone zoneBefore)
+    {
+        ArgumentNullException.ThrowIfNull(calendarEvent);
+        ArgumentNullException.ThrowIfNull(zoneBefore);
+
+        if (calendarEvent.Repeat == CalendarRepeats.None)
+            return 0;
+
+        var was = Instant.FromDateTimeOffset(firstBefore).InZone(zoneBefore).Date;
+        var now = Instant.FromDateTimeOffset(calendarEvent.StartsAt).InZone(CalendarRepeat.ZoneOf(calendarEvent)).Date;
+
+        if (calendarEvent.Repeat == CalendarRepeats.Monthly)
+            return now.Day - was.Day;
+
+        var days = Period.DaysBetween(was, now);
+        var length = (calendarEvent.Repeat == CalendarRepeats.Weekly ? 7 : 1) * CalendarRepeat.EveryOf(calendarEvent);
+        var rest = ((days % length) + length) % length;
+        return rest * 2 > length ? rest - length : rest;
+    }
+
+    private static DateTimeOffset? MovedByDays(DateTimeOffset? at, DateTimeZone zone, int days) =>
+        at is not { } value
+            ? null
+            : zone.AtLeniently(Instant.FromDateTimeOffset(value).InZone(zone).LocalDateTime.PlusDays(days)).ToDateTimeOffset();
 
     /// <summary>
     /// Whether VRChat may still hold this date as it was changed: something was sent for it, or its
@@ -140,19 +207,22 @@ public static class CalendarDates
     }
 
     /// <summary>A change that changes nothing: the planned time, the event's own words and no value of its own.</summary>
-    public static bool IsPlain(CalendarDateChange change, TimeSpan length)
+    public static bool IsPlain(CalendarDateChange change, TimeSpan length) =>
+        !change.Cancelled && !HasOwnChanges(change, length);
+
+    /// <summary>A date with its own times, title, description or values, whether or not it is cancelled.</summary>
+    public static bool HasOwnChanges(CalendarDateChange change, TimeSpan length)
     {
         ArgumentNullException.ThrowIfNull(change);
 
         var starts = change.StartsAt ?? change.PlannedStartsAt;
         var ends = change.EndsAt ?? starts + length;
 
-        return !change.Cancelled
-            && starts == change.PlannedStartsAt
-            && ends == change.PlannedStartsAt + length
-            && change.Title is null
-            && change.Description is null
-            && !CalendarDateValues.HasOwn(change);
+        return starts != change.PlannedStartsAt
+            || ends != change.PlannedStartsAt + length
+            || change.Title is not null
+            || change.Description is not null
+            || CalendarDateValues.HasOwn(change);
     }
 
     /// <summary>The start of the event's date on <paramref name="day"/> in its zone, or null when it has none that day.</summary>

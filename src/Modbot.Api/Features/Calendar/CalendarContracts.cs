@@ -77,6 +77,10 @@ namespace Modbot.Api.Features.Calendar;
 /// <c>busy</c> or <c>free</c>: whether the event makes the calendar's owner busy on Google Calendar. Null keeps what the
 /// event has; a new event starts with free.
 /// </param>
+/// <param name="AgreedToDrop">
+/// Save even when dates changed on their own (cancelled, or given their own times or words) cannot follow the series to its
+/// new times and are lost. Without it such a save is refused with 409 and droppedDates, and nothing is saved.
+/// </param>
 /// <param name="PublishToBluesky">
 /// Post each date of the event on the Bluesky account in Settings. Null keeps what the event has;
 /// a new event starts with it off.
@@ -106,6 +110,10 @@ namespace Modbot.Api.Features.Calendar;
 /// </param>
 /// <param name="BlueskyQuotesOff">Quote posts of Bluesky's post are not allowed. Null keeps what the event has; a new event allows them.</param>
 /// <param name="BlueskyLanguages">The languages Bluesky's post is written in, up to 3 codes such as <c>en</c>. Null keeps what the event has; an empty list says none.</param>
+/// <param name="Version">
+/// Changing an event: the version the event had when the form was opened. A different one refuses the save
+/// (409), because the event changed since. Null saves without the check. Ignored for a new event.
+/// </param>
 /// <param name="PublishToTwitch">
 /// Put the event on the Twitch schedule of the channel in Settings. Null keeps what the event has; for a new
 /// event, null ticks it when Twitch is set up and the event is visible to everyone. An event only the group's
@@ -171,7 +179,20 @@ public sealed record CalendarEventRequest(
     CalendarBlueskyGifChoice? BlueskyGif = null,
     string? GoogleColour = null,
     string? GoogleShowAs = null,
+    bool AgreedToDrop = false,
+    int? Version = null,
     bool? PublishToTwitch = null);
+
+/// <summary>
+/// Why a calendar event was not changed (409). Only the refusal for dates that would be lost also has
+/// <paramref name="DroppedDates"/>; send the same request again with <c>agreedToDrop</c> true to save anyway.
+/// </summary>
+/// <param name="Error">What is wrong, in a sentence.</param>
+/// <param name="DroppedDates">
+/// The dates changed on their own (cancelled, or given their own times, words or values) that the new times
+/// cannot keep, each with its planned start before the change. Null for any other refusal.
+/// </param>
+public sealed record CalendarConflict(string Error, IReadOnlyList<Modbot.Core.Calendar.DroppedDate>? DroppedDates = null);
 
 /// <summary>
 /// The GIF of an event's Bluesky post: its address on Klipy's media host as Klipy gave it, and its alt text.
@@ -272,6 +293,11 @@ public sealed record CalendarInviteChoicesView(
 /// it. Null for every other place, and before Google has answered a write (Google Calendar design
 /// step 3, 2026-10-03).
 /// </param>
+/// <param name="Note">
+/// Google Calendar only: the one short line about the last time Google and Modbot differed ("Took in
+/// a new title from Google", "Replaced a change made on Google"). Null when nothing has (Google
+/// Calendar read-back, 2026-12-06).
+/// </param>
 public sealed record CalendarPlaceView(
     string Place,
     string State,
@@ -281,7 +307,8 @@ public sealed record CalendarPlaceView(
     MissingGroupPermission? MissingGroupPermission = null,
     bool CanTryAgain = false,
     IReadOnlyList<string>? Problems = null,
-    string? Link = null);
+    string? Link = null,
+    string? Note = null);
 
 /// <param name="PlannedStartsAt">
 /// One date of a repeating event, by its planned start, whose own VRChat or Google write failed.
@@ -363,6 +390,10 @@ public sealed record CalendarDateRequest(
 /// Also post in the event's channel that this date is cancelled, once, as a whole-event cancel can.
 /// </param>
 public sealed record CalendarDateCancelRequest(DateTimeOffset PlannedStartsAt, bool PostInChannel = false);
+
+/// <summary>Bring back one cancelled date of a repeating event.</summary>
+/// <param name="PlannedStartsAt">The date as the repeat plans it.</param>
+public sealed record CalendarDateBringBackRequest(DateTimeOffset PlannedStartsAt);
 
 /// <summary>A picture uploaded to VRChat for an event's VRChat calendar entry.</summary>
 /// <param name="FileId">The <c>file_…</c> id VRChat gave it, to save as the event's <c>vrChatImageId</c>.</param>

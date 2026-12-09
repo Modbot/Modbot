@@ -573,7 +573,10 @@ What it sends a Modbot server it is paired with is the same kind of event, only 
 belong to a group, with the same version and clock fields. One more event goes only to that server
 and never to Modbot Cloud, and only if the moderator ticked **Tell the group's Modbot when I save a
 clip**: that they saved a clip in the group's instance, when, and the file's SHA-256 and size. It
-lets the server recognise the clip if they later attach it to a case in a browser. The clip, its
+lets the server recognise the clip if they later attach it to a case in a browser. Two more events
+go only to that server, and never to Modbot Cloud: that the moderator went away or came back, with
+the time. They come from VRChat's own away value (headset off), which the client reads over OSC on
+that PC's own loopback address, and which it listens for whether or not Talk is on. The clip, its
 file name and where it is on their PC are not sent by that box. A further box, **Send clips for my
 actions automatically**, off by default, lets the server ask for the clip itself, in the one case
 described below, and the answer goes only to that server.
@@ -664,7 +667,9 @@ open a microphone: if the person using that PC switches **Listening** on in its 
 "Modbot, clip that" out loud saves a clip, which is there for the times they are wearing a headset
 and cannot reach a keyboard. That is off unless they switch it on, it only opens the microphone
 while VRChat's log shows it running (and for up to ten minutes after), and it shares the microphone
-the way a voice chat program does rather than taking it. **Nothing it hears is recorded, kept or
+the way a voice chat program does rather than taking it. The one other time it opens for Listening is
+a press of **Check my setup** with Listening on, which opens it for five seconds at most to see that
+sound arrives; that sound is not listened to or kept. **Nothing it hears is recorded, kept or
 sent**: the sound goes through a speech model that is asked only whether one of a few short phrases
 was said — the name "Modbot", and after it "clip that", "clip this", "show overlay" or "hide
 overlay" — and is thrown away as it arrives. The client reads which phrase matched and never asks the

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Modbot.Analytics.Facts;
 using Modbot.Api.Features.Companion.Alerts;
 using Modbot.Api.Features.Companion.Context;
@@ -242,6 +243,85 @@ public class OverlayReadTests
             host, token, $"/api/v1/companion/user/{running.VRChatUserId}", ct)).CompanionRunning);
         Assert.False((await GetAsync<UserSummaryDto>(
             host, token, $"/api/v1/companion/user/{idle.VRChatUserId}", ct)).CompanionRunning);
+    }
+
+    /// <summary>
+    /// The row says who is on a first visit: nothing puts them in another instance. Somebody who left and came
+    /// back to this same instance is still on it; somebody seen in another instance earlier is not.
+    /// </summary>
+    [Fact]
+    public async Task ARosterSaysWhoIsOnAFirstVisit()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        // This token's owner may pair a companion and nothing else: no audit-log permission is needed.
+        var (host, token) = await ReadyAsync(ct);
+        await using var _ = host;
+
+        var moderator = await host.PairModeratorAsync(ct);
+
+        await WriteAsync(host,
+            Fact(FactType.InstanceJoined, moderator.VRChatUserId, Noon.AddMinutes(-40), device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_first", Noon.AddMinutes(-30), "First", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_back", Noon.AddMinutes(-30), "Back", device: moderator.DeviceId),
+            Fact(FactType.InstanceLeft, "usr_back", Noon.AddMinutes(-20), "Back", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_back", Noon.AddMinutes(-10), "Back", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_regular", Noon.AddHours(-3), "Regular", instance: "11111", device: moderator.DeviceId),
+            Fact(FactType.InstanceLeft, "usr_regular", Noon.AddHours(-2), "Regular", instance: "11111", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_regular", Noon.AddMinutes(-30), "Regular", device: moderator.DeviceId));
+
+        var roster = await GetAsync<InstanceContextDto>(
+            host, token, $"/api/v1/companion/context?instanceId={Instance}", ct);
+
+        bool? FirstVisitOf(string subjectId) => Assert.Single(roster.Members, m => m.SubjectId == subjectId).FirstVisit;
+
+        Assert.True(FirstVisitOf("usr_first"));
+        Assert.True(FirstVisitOf("usr_back"));
+        Assert.False(FirstVisitOf("usr_regular"));
+    }
+
+    /// <summary>
+    /// VRChat reuses a number, so a fact in this number from before the newest instance opened belongs to an
+    /// earlier instance and counts as another visit.
+    /// </summary>
+    [Fact]
+    public async Task AFactFromAnEarlierInstanceWithTheSameNumber_IsNotThisVisit()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, token) = await ReadyAsync(ct);
+        await using var _ = host;
+
+        var moderator = await host.PairModeratorAsync(ct);
+
+        await using (var database = host.Database)
+        {
+            database.VRChatInstances.Add(new VRChatInstance
+            {
+                Id = Guid.NewGuid(),
+                Location = $"wrld_4b34:{Instance}",
+                WorldId = "wrld_4b34",
+                VRChatInstanceId = Instance,
+                GroupId = Group,
+                Type = "group",
+                OpenedAt = Noon.AddHours(-1),
+                LastSeenAt = Noon,
+            });
+            await database.SaveChangesAsync(ct);
+        }
+
+        await WriteAsync(host,
+            Fact(FactType.InstanceJoined, moderator.VRChatUserId, Noon.AddMinutes(-40), device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_first", Noon.AddMinutes(-30), "First", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_earlier", Noon.AddHours(-5), "Earlier", device: moderator.DeviceId),
+            Fact(FactType.InstanceLeft, "usr_earlier", Noon.AddHours(-4), "Earlier", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_earlier", Noon.AddMinutes(-30), "Earlier", device: moderator.DeviceId));
+
+        var roster = await GetAsync<InstanceContextDto>(
+            host, token, $"/api/v1/companion/context?instanceId={Instance}", ct);
+
+        bool? FirstVisitOf(string subjectId) => Assert.Single(roster.Members, m => m.SubjectId == subjectId).FirstVisit;
+
+        Assert.True(FirstVisitOf("usr_first"));
+        Assert.False(FirstVisitOf("usr_earlier"));
     }
 
     /// <summary>
@@ -881,6 +961,391 @@ public class OverlayReadTests
             Assert.Null(s.LastActionAt);
             Assert.NotEqual(true, s.Watched);
         }
+    }
+
+    [Fact]
+    public async Task PeopleWhoJoinedWithinTenSecondsOfEachOtherShareAGroupNumberOnTheRoster()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion | ModbotPermissions.ViewAuditLog, ct);
+
+        var moderator = await host.PairModeratorAsync(ct);
+        var now = host.Clock.UtcNow;
+
+        await WriteAsync(host,
+            Fact(FactType.InstanceJoined, moderator.VRChatUserId, now.AddMinutes(-40), device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_a", now.AddMinutes(-30), "A", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_b", now.AddMinutes(-30).AddSeconds(5), "B", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_alone", now.AddMinutes(-20), "Alone", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_c", now.AddMinutes(-10), "C", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_d", now.AddMinutes(-10).AddSeconds(9), "D", device: moderator.DeviceId));
+
+        var roster = await GetAsync<InstanceContextDto>(
+            host, token, $"/api/v1/companion/context?instanceId={Instance}", ct);
+
+        int? GroupOf(string id) => roster.Members.Single(m => m.SubjectId == id).CameInGroup;
+
+        Assert.Equal(1, GroupOf("usr_a"));
+        Assert.Equal(1, GroupOf("usr_b"));
+        Assert.Equal(2, GroupOf("usr_c"));
+        Assert.Equal(2, GroupOf("usr_d"));
+        Assert.Null(GroupOf("usr_alone"));
+    }
+
+    [Fact]
+    public async Task SomebodyWhoMayNotPairACompanion_GetsNoRosterAndSoNoFirstVisits()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        var token = await PairOwnedAsync(host, ModbotPermissions.ViewAuditLog, ct);
+
+        var response = await host.Client.SendAsync(
+            host.WithToken(HttpMethod.Get, $"/api/v1/companion/context?instanceId={Instance}", token), ct);
+
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task TheRosterLeavesOutGroupNumbers_ForSomebodyWhoMayNotReadTheAuditLog()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion, ct);
+
+        var moderator = await host.PairModeratorAsync(ct);
+        var now = host.Clock.UtcNow;
+
+        await WriteAsync(host,
+            Fact(FactType.InstanceJoined, moderator.VRChatUserId, now.AddMinutes(-40), device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_a", now.AddMinutes(-30), "A", device: moderator.DeviceId),
+            Fact(FactType.InstanceJoined, "usr_b", now.AddMinutes(-30).AddSeconds(5), "B", device: moderator.DeviceId));
+
+        var roster = await GetAsync<InstanceContextDto>(
+            host, token, $"/api/v1/companion/context?instanceId={Instance}", ct);
+
+        Assert.NotEmpty(roster.Members);
+        Assert.All(roster.Members, m => Assert.Null(m.CameInGroup));
+    }
+
+    /// <summary>
+    /// "usr_subject" joined three separate instances with "usr_a" a few seconds apart, and in the last one also
+    /// with "usr_c" (who is flagged). "usr_far" joined that last instance a minute later.
+    /// </summary>
+    private static async Task SeedCameInTogetherAsync(CompanionApiTestHost host)
+    {
+        var now = host.Clock.UtcNow;
+
+        await WriteAsync(host,
+            Fact(FactType.MemberKicked, "usr_c", now.AddDays(-40), instance: null),
+            Fact(FactType.MemberKicked, "usr_c", now.AddDays(-20), instance: null),
+            Fact(FactType.InstanceJoined, "usr_subject", now.AddDays(-30), "Subject", instance: "801"),
+            Fact(FactType.InstanceJoined, "usr_a", now.AddDays(-30).AddSeconds(3), "Aldric", instance: "801"),
+            Fact(FactType.InstanceJoined, "usr_subject", now.AddDays(-20), "Subject", instance: "802"),
+            Fact(FactType.InstanceJoined, "usr_a", now.AddDays(-20).AddSeconds(3), "Aldric", instance: "802"),
+            Fact(FactType.InstanceJoined, "usr_subject", now.AddDays(-2), "Subject", instance: "803"),
+            Fact(FactType.InstanceJoined, "usr_a", now.AddDays(-2).AddSeconds(2), "Aldric", instance: "803"),
+            Fact(FactType.InstanceJoined, "usr_c", now.AddDays(-2).AddSeconds(6), "Cosima", instance: "803"),
+            Fact(FactType.InstanceJoined, "usr_far", now.AddDays(-2).AddSeconds(66), "Far", instance: "803"));
+    }
+
+    [Fact]
+    public async Task ACardNamesWhoCameInWithAndWhoIsOftenHereWith_ForSomebodyWhoMayReadTheAuditLog()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedCameInTogetherAsync(host);
+        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion | ModbotPermissions.ViewAuditLog, ct);
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_subject", ct);
+
+        // Only the latest visit, in the order they arrived; the one a minute later is not with them.
+        Assert.Equal(["usr_a", "usr_c"], summary.CameInWith!.Select(p => p.SubjectId));
+        Assert.Equal("Aldric", summary.CameInWith![0].DisplayName);
+        Assert.Null(summary.CameInWith![0].Visits);
+
+        // Three separate visits: usr_a is often here with them, usr_c (one visit) is not.
+        var often = Assert.Single(summary.OftenWith!);
+        Assert.Equal("usr_a", often.SubjectId);
+        Assert.Equal(3, often.Visits);
+    }
+
+    [Fact]
+    public async Task ACardLeavesOutBothLines_ForSomebodyWhoMayNotReadTheAuditLog()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedCameInTogetherAsync(host);
+        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion, ct);
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_subject", ct);
+
+        Assert.Null(summary.CameInWith);
+        Assert.Null(summary.OftenWith);
+    }
+
+    [Fact]
+    public async Task APersonNamedOnACardCarriesTheirOwnFlag()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedCameInTogetherAsync(host);
+        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion | ModbotPermissions.ViewAuditLog, ct);
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_subject", ct);
+
+        Assert.Null(summary.CameInWith!.Single(p => p.SubjectId == "usr_a").Flag);
+        Assert.Equal("2 kicks or bans", summary.CameInWith!.Single(p => p.SubjectId == "usr_c").Flag);
+    }
+
+    [Fact]
+    public async Task ACardWithNobodyWhoCameInWithThemLeavesBothLinesOut()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await WriteAsync(host, Fact(FactType.InstanceJoined, "usr_solo", host.Clock.UtcNow.AddDays(-1), "Solo", instance: "811"));
+        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion | ModbotPermissions.ViewAuditLog, ct);
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_solo", ct);
+
+        Assert.Null(summary.CameInWith);
+        Assert.Null(summary.OftenWith);
+    }
+
+    [Fact]
+    public async Task CameInWithOnlyLooksBackNinetyDays()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        var now = host.Clock.UtcNow;
+        await WriteAsync(host,
+            Fact(FactType.InstanceJoined, "usr_old", now.AddDays(-30), "Old", instance: "821"),
+            Fact(FactType.InstanceJoined, "usr_oldmate", now.AddDays(-30).AddSeconds(2), "Mate", instance: "821"));
+        var token = await PairOwnedAsync(host, ModbotPermissions.PairCompanion | ModbotPermissions.ViewAuditLog, ct);
+
+        // The log has no month far enough back, so the clock moves on instead: the joins are now 100 days old.
+        host.Clock.Advance(TimeSpan.FromDays(70));
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_old", ct);
+
+        Assert.Null(summary.CameInWith);
+        Assert.Null(summary.OftenWith);
+    }
+
+    private const ModbotPermissions ReadsPeople =
+        ModbotPermissions.PairCompanion | ModbotPermissions.ViewProfile | ModbotPermissions.ViewReports;
+
+    /// <summary>A device paired to an owner holding exactly these permissions.</summary>
+    private static async Task<string> PairOwnedAsync(CompanionApiTestHost host, ModbotPermissions permissions, CancellationToken ct)
+    {
+        var owner = await host.CreateOwnerAsync(permissions, ct);
+        var (token, _) = await host.PairDeviceToAsync(owner.Id, ct);
+        return token;
+    }
+
+    /// <summary>The account, link, name changes and report the person card's extra lines come from.</summary>
+    private static async Task SeedPersonCardAsync(
+        CompanionApiTestHost host, string reportState, CancellationToken ct)
+    {
+        using var scope = host.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+
+        // The database is shared and the reset leaves these tables alone, so clear what an earlier
+        // test of the card wrote under the same ids.
+        await database.MemberReports.Where(r => r.ReportedVRChatUserId == "usr_card").ExecuteDeleteAsync(ct);
+        await database.DiscordAccountLinks.Where(l => l.VRChatUserId == "usr_card" || l.DiscordUserId == "7001").ExecuteDeleteAsync(ct);
+        await database.VRChatUsers.Where(u => u.UserId == "usr_card").ExecuteDeleteAsync(ct);
+        await database.Users.Where(u => u.DiscordUserId == "7001").ExecuteUpdateAsync(
+            s => s.SetProperty(u => u.DiscordUserId, (string?)null), ct);
+
+        database.VRChatUsers.Add(new VRChatUser
+        {
+            UserId = "usr_card",
+            DisplayName = "Rin",
+            DateJoined = new DateOnly(2021, 4, 9),
+            Is18PlusVerified = true,
+            Is18PlusVerifiedAt = Noon.AddDays(-40),
+            FirstSeenAt = Noon.AddDays(-30),
+            LastSeenAt = Noon,
+            LastRefreshedAt = Noon,
+        });
+        database.DiscordAccountLinks.Add(new DiscordAccountLink
+        {
+            DiscordUserId = "7001",
+            DiscordUsername = "rin",
+            VRChatUserId = "usr_card",
+            LinkedAt = Noon.AddDays(-20),
+        });
+        database.MemberReports.Add(new MemberReport
+        {
+            ReporterDiscordId = "7002",
+            ReporterName = "Quillfeather",
+            ReportedDiscordId = "7001",
+            ReportedVRChatUserId = "usr_card",
+            Text = "they were rude",
+            State = reportState,
+            CreatedAt = Noon.AddDays(-1),
+            ClosedAt = reportState == MemberReportStates.Closed ? Noon : null,
+            ClosedByUsername = reportState == MemberReportStates.Closed ? "alice" : null,
+        });
+        await database.SaveChangesAsync(ct);
+
+        await WriteAsync(
+            host,
+            new FactRecord
+            {
+                Type = FactType.UserProfileFirstSeen,
+                OccurredAt = Noon.AddDays(-30),
+                SubjectPlatform = FactPlatform.VRChat,
+                SubjectId = "usr_card",
+                Source = FactSource.SyncDiff,
+                Data = new JsonObject { ["baseline"] = new JsonObject { ["displayName"] = "Neo" } },
+            },
+            new FactRecord
+            {
+                Type = FactType.UserProfileChanged,
+                OccurredAt = Noon.AddDays(-10),
+                OccurredBefore = Noon.AddDays(-9),
+                SubjectPlatform = FactPlatform.VRChat,
+                SubjectId = "usr_card",
+                Source = FactSource.SyncDiff,
+                Data = new JsonObject
+                {
+                    ["changed"] = new JsonObject
+                    {
+                        ["displayName"] = new JsonObject { ["old"] = "Trinity", ["new"] = "Rin" },
+                    },
+                },
+            });
+    }
+
+    [Fact]
+    public async Task APersonCardCarriesTheAccountDateDiscordLinkEighteenPlusDateOlderNamesAndAnOpenReport()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedPersonCardAsync(host, MemberReportStates.Open, ct);
+        var token = await PairOwnedAsync(host, ReadsPeople, ct);
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_card", ct);
+
+        Assert.Equal(new DateOnly(2021, 4, 9), summary.AccountMadeOn);
+        Assert.True(summary.DiscordLinked);
+        Assert.Equal(Noon.AddDays(-40), summary.EighteenPlusCheckedAt);
+        Assert.Equal(["Trinity", "Neo"], summary.OlderNames);
+        Assert.True(summary.OpenReport);
+    }
+
+    [Fact]
+    public async Task AClosedReportGivesNoOpenReportLine()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedPersonCardAsync(host, MemberReportStates.Closed, ct);
+        var token = await PairOwnedAsync(host, ReadsPeople, ct);
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_card", ct);
+
+        Assert.Null(summary.OpenReport);
+    }
+
+    [Fact]
+    public async Task APersonCardHoldsBackWhatTheOwnerMayNotRead()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedPersonCardAsync(host, MemberReportStates.Open, ct);
+        var plain = await PairOwnedAsync(host, ModbotPermissions.PairCompanion, ct);
+        var profilesOnly = await PairOwnedAsync(host, ModbotPermissions.PairCompanion | ModbotPermissions.ViewProfile, ct);
+
+        var withNothing = await GetAsync<UserSummaryDto>(host, plain, "/api/v1/companion/user/usr_card", ct);
+        var withProfiles = await GetAsync<UserSummaryDto>(host, profilesOnly, "/api/v1/companion/user/usr_card", ct);
+
+        // The account date and the 18+ date carry no link or report, so they are not held back.
+        Assert.Null(withNothing.DiscordLinked);
+        Assert.Null(withNothing.OlderNames);
+        Assert.Null(withNothing.OpenReport);
+
+        Assert.True(withProfiles.DiscordLinked);
+        Assert.Equal(["Trinity", "Neo"], withProfiles.OlderNames);
+        Assert.Null(withProfiles.OpenReport);
+    }
+
+    [Fact]
+    public async Task AReportAboutAStaffAccountIsNotOnTheCardOfSomebodyWithoutReviewTickets()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedPersonCardAsync(host, MemberReportStates.Open, ct);
+
+        // The reported Discord account (7001) belongs to a staff account whose Discord is proven.
+        using (var scope = host.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+            var staff = await TestAccounts.CreateAsync(
+                database, "staffer_card", TestAccounts.Password, ModbotPermissions.ViewMembers, linked: true, ct);
+            staff.DiscordUserId = "7001";
+            staff.DiscordVerifiedAt = Noon.AddDays(-5);
+            await database.SaveChangesAsync(ct);
+        }
+
+        var withoutReview = await PairOwnedAsync(host, ReadsPeople, ct);
+        var withReview = await PairOwnedAsync(host, ReadsPeople | ModbotPermissions.ReviewTickets, ct);
+
+        var held = await GetAsync<UserSummaryDto>(host, withoutReview, "/api/v1/companion/user/usr_card", ct);
+        var seen = await GetAsync<UserSummaryDto>(host, withReview, "/api/v1/companion/user/usr_card", ct);
+
+        Assert.Null(held.OpenReport);
+        Assert.True(seen.OpenReport);
+    }
+
+    [Fact]
+    public async Task APersonCardNeverCarriesWhoMadeTheReport()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await SeedPersonCardAsync(host, MemberReportStates.Open, ct);
+        var token = await PairOwnedAsync(host, ReadsPeople, ct);
+
+        var response = await host.Client.SendAsync(
+            host.WithToken(HttpMethod.Get, "/api/v1/companion/user/usr_card", token), ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        Assert.Contains("\"openReport\":true", body);
+        Assert.DoesNotContain("Quillfeather", body);
+        Assert.DoesNotContain("7002", body);
+        Assert.DoesNotContain("they were rude", body);
+    }
+
+    [Fact]
+    public async Task APersonCardWithNothingExtraLeavesTheNewLinesOut()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (host, _) = await ReadyAsync(ct);
+        await using var _ = host;
+        await WriteAsync(host, Fact(FactType.MemberJoined, "usr_plain", Noon.AddDays(-25), "Rin", instance: null));
+        var token = await PairOwnedAsync(host, ReadsPeople, ct);
+
+        var summary = await GetAsync<UserSummaryDto>(host, token, "/api/v1/companion/user/usr_plain", ct);
+
+        Assert.Null(summary.AccountMadeOn);
+        Assert.Equal(false, summary.DiscordLinked);
+        Assert.Null(summary.EighteenPlusCheckedAt);
+        Assert.Null(summary.OlderNames);
+        Assert.Null(summary.OpenReport);
     }
 
     [Fact]

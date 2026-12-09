@@ -1,6 +1,8 @@
+using Modbot.Companion.Clips;
 using Modbot.Companion.Ingest;
 using Modbot.Companion.Instances;
 using Modbot.Companion.Journal;
+using Modbot.Companion.LogReading;
 using Modbot.Companion.Pairing;
 using Modbot.Companion.Pipeline;
 using Modbot.Companion.Presentation;
@@ -149,6 +151,74 @@ public class CompanionAppStateTests : IDisposable
         var warning = Assert.Single(snapshot.Warnings).Message;
         Assert.Contains("verbose logging flags", warning);
         Assert.Contains("log format has changed", warning);
+    }
+
+    [Theory]
+    [InlineData(LogSetupResult.SettingsOff)]
+    [InlineData(LogSetupResult.LinesNotUnderstood)]
+    public void ALogThatFailedTheLookOnStartIsWarnedAboutAtOnce(LogSetupResult found)
+    {
+        // The same warning as the ten-minute one, with no ten minutes: nothing has been read yet
+        // beyond the first look at the start of the log.
+        var state = State();
+        state.LogSetup = found;
+
+        var warning = Assert.Single(state.Snapshot().Warnings).Message;
+
+        Assert.Contains("verbose logging flags", warning);
+        Assert.Contains("log format has changed", warning);
+    }
+
+    [Fact]
+    public void ALogThatFailedTheLookAndThenShowsUnderstoodEventsIsNotWarnedAbout()
+    {
+        // The look at the start of a log is a guess; the lines Modbot has since recognised are not.
+        var state = State();
+        state.LogSetup = LogSetupResult.SettingsOff;
+        state.LogHealth = new LogHealth(
+            900,
+            40,
+            12,
+            _clock.UtcNow,
+            _clock.UtcNow,
+            LastTimestampedLineAt: _clock.UtcNow,
+            LastBehaviourLineAt: _clock.UtcNow);
+
+        var snapshot = state.Snapshot();
+
+        Assert.Equal(LogHealthStatus.Healthy, snapshot.LogStatus);
+        Assert.Empty(snapshot.Warnings);
+    }
+
+    [Fact]
+    public void BothTheLookAndTheLiveCountersAgreeingIsOneWarningNotTwo()
+    {
+        var state = State();
+        state.LogSetup = LogSetupResult.SettingsOff;
+        state.LogHealth = new LogHealth(
+            9000,
+            400,
+            0,
+            _clock.UtcNow,
+            null,
+            LastTimestampedLineAt: _clock.UtcNow,
+            LastBehaviourLineAt: _clock.UtcNow);
+
+        Assert.Single(state.Snapshot().Warnings);
+    }
+
+    [Theory]
+    [InlineData(LogSetupResult.NoFolder)]
+    [InlineData(LogSetupResult.NoLog)]
+    [InlineData(LogSetupResult.NotRunning)]
+    [InlineData(LogSetupResult.TooEarly)]
+    [InlineData(LogSetupResult.Fine)]
+    public void ALookThatFoundNothingWrongSaysNothing(LogSetupResult found)
+    {
+        var state = State();
+        state.LogSetup = found;
+
+        Assert.Empty(state.Snapshot().Warnings);
     }
 
     [Fact]
@@ -320,6 +390,42 @@ public class CompanionAppStateTests : IDisposable
 
         // The variable's own answer, which greys the switch and never follows it.
         Assert.Equal(variable, snapshot.DebugMode);
+    }
+
+    [Fact]
+    public void ClipsOnAnOlderWindowsWarnThatThereIsNoSound()
+    {
+        // The Windows version is faked: the host says whether this Windows can record a program's
+        // sound, and a Windows older than version 2004 cannot.
+        var state = State();
+        state.Settings = state.Settings with { Clips = new ClipSettings(On: true) };
+        state.Clips = ClipsStatus.None with { SoundSupported = false };
+
+        var warning = Assert.Single(state.Snapshot().Warnings);
+
+        Assert.Equal(WarningSeverity.Warning, warning.Severity);
+        Assert.Contains("no sound", warning.Message);
+        Assert.Contains("older than version 2004", warning.Message);
+        Assert.Contains("Update Windows", warning.Message);
+    }
+
+    [Fact]
+    public void NoSoundWarningIsLeftOutWhenClipsAreOffOrSoundWorks()
+    {
+        var state = State();
+
+        // Clips off: nothing is recorded, so there is nothing to warn about.
+        state.Clips = ClipsStatus.None with { SoundSupported = false };
+        Assert.Empty(state.Snapshot().Warnings);
+
+        // Clips on and this Windows can record a program's sound.
+        state.Settings = state.Settings with { Clips = new ClipSettings(On: true) };
+        state.Clips = ClipsStatus.None with { SoundSupported = true };
+        Assert.Empty(state.Snapshot().Warnings);
+
+        // A PC that cannot record at all has its own line on the card, not this one.
+        state.Clips = ClipsStatus.None with { Supported = false, SoundSupported = false };
+        Assert.Empty(state.Snapshot().Warnings);
     }
 
     [Fact]

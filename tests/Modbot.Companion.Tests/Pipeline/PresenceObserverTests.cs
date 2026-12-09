@@ -326,4 +326,87 @@ public sealed class PresenceObserverTests : IDisposable
         Assert.Equal(LogFixture.GroupInstanceId, observer.CurrentInstance?.InstanceId);
         Assert.Equal(LogFixture.GroupId, observer.CurrentInstance?.GroupId);
     }
+
+    /// <summary>A moderator standing in the group instance, with the observer already caught up.</summary>
+    private PresenceObserver InTheGroupInstance()
+    {
+        File.Copy(LogFixture.Path, LogPath);
+        var observer = Observer();
+        observer.Poll();
+
+        File.AppendAllLines(LogPath,
+        [
+            "2026.09.03 21:00:00 Debug      -  [Behaviour] OnLeftRoom",
+            "2026.09.03 21:00:10 Debug      -  [Behaviour] Joining " + LogFixture.GroupLocation,
+            "2026.09.03 21:00:11 Debug      -  [Behaviour] OnPlayerJoined bin¹ (" + LogFixture.LocalUserId + ")",
+        ]);
+
+        observer.Poll();
+        return observer;
+    }
+
+    private static ObservedPresence[] AwayOrBack(IEnumerable<ObservedPresence> observed)
+        => observed.Where(o => o.Kind is PresenceKind.Away or PresenceKind.Back).ToArray();
+
+    [Fact]
+    public void TheMainClientGoingAway_IsReportedOnce_AndComingBackOnce()
+    {
+        var observer = InTheGroupInstance();
+
+        observer.SetAway(true);
+        var went = Assert.Single(AwayOrBack(observer.Poll()));
+
+        Assert.Equal(PresenceKind.Away, went.Kind);
+        Assert.Equal(LogFixture.LocalUserId, went.SubjectId);
+        Assert.Equal(LogFixture.LocalUserId, went.SignedInAs);
+        Assert.Equal(LogFixture.GroupInstanceId, went.Instance.InstanceId);
+        Assert.True(went.Quiet);
+        Assert.Empty(AwayOrBack(observer.Poll()));
+
+        observer.SetAway(false);
+        var came = Assert.Single(AwayOrBack(observer.Poll()));
+
+        Assert.Equal(PresenceKind.Back, came.Kind);
+        Assert.Empty(AwayOrBack(observer.Poll()));
+    }
+
+    [Fact]
+    public void NotAway_ReportsNeitherAwayNorBack()
+    {
+        var observer = InTheGroupInstance();
+
+        Assert.Empty(AwayOrBack(observer.Poll()));
+    }
+
+    [Fact]
+    public void StillAwayAfterMovingToAnotherInstance_SaysAwayAgainThere()
+    {
+        var observer = InTheGroupInstance();
+        observer.SetAway(true);
+        Assert.Single(AwayOrBack(observer.Poll()));
+
+        File.AppendAllLines(LogPath,
+        [
+            "2026.09.03 21:05:00 Debug      -  [Behaviour] OnLeftRoom",
+            "2026.09.03 21:05:10 Debug      -  [Behaviour] Joining " + LogFixture.GroupLocation.Replace(":85019", ":85020"),
+            "2026.09.03 21:05:11 Debug      -  [Behaviour] OnPlayerJoined bin¹ (" + LogFixture.LocalUserId + ")",
+        ]);
+
+        var again = Assert.Single(AwayOrBack(observer.Poll()));
+
+        Assert.Equal(PresenceKind.Away, again.Kind);
+        Assert.Equal("85020", again.Instance.InstanceId);
+    }
+
+    [Fact]
+    public void AwayWithNoInstanceToBeAwayFrom_ReportsNothing()
+    {
+        var observer = InTheGroupInstance();
+        File.AppendAllLines(LogPath, ["2026.09.03 21:05:00 Debug      -  [Behaviour] OnLeftRoom"]);
+        observer.Poll();
+
+        observer.SetAway(true);
+
+        Assert.Empty(AwayOrBack(observer.Poll()));
+    }
 }

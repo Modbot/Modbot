@@ -100,6 +100,14 @@ protocol §4.2).)*
   owner leaving end it, any report from the device in a different instance ends it, and so does a
   report from the device that a client's own account left this one. A report that names no account,
   from a different instance, can end any of that device's watches.
+- **Away** (added 2026-12-06). A client's moderator can take the headset off. The client says so
+  (`Away`, `Back`, client protocol §4.2). A stretch **ends five minutes after the `Away`** unless a
+  `Back` comes first; a `Back` after the cut starts a fresh stretch at that time. The cut is
+  measured from the away fact's own time, and the stretch is cut at that mark, not at the next report.
+  While away the moderator is still in the instance, so their person line stays, but they are listed
+  `Away` only while another client watches; an instance where every watcher is away reads unwatched.
+  Ask for help skips a device that is away (a pin still reaches it). Team analytics cover is
+  unchanged: it counts the Joined, Presence and Left types only.
 - Overlapping stretches are one unbroken watch, as before.
 - The watcher list groups stretches by moderator: one moderator running two PCs in one instance is
   one line, dated at the earlier of them. A reader wants to know who is there, not how many

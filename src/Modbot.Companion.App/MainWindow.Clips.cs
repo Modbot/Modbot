@@ -33,12 +33,20 @@ public sealed partial class MainWindow
     private readonly CheckBox _clipsDiscordSound = new();
     private readonly CheckBox _clipsTellServer = new();
     private readonly CheckBox _clipsSendForActions = new();
+    private readonly CheckBox _clipsSaveOnCrash = new();
+    private readonly CheckBox _clipsSaveOnHelp = new();
 
     private readonly SliderRow _clipsMinutes = new(
         ClipSettings.MinMinutes, ClipSettings.MaxMinutes, 1, v => $"{(int)v}", buttonStep: 1);
+    // One for each program: how loud it is in a clip, turned down from what it was playing at.
+    private readonly SliderRow _clipsVRChatVolume = new(
+        ClipSettings.MinVolume, ClipSettings.MaxVolume, 1, v => $"{Math.Round(v):0}%", buttonStep: 5);
+    private readonly SliderRow _clipsDiscordVolume = new(
+        ClipSettings.MinVolume, ClipSettings.MaxVolume, 1, v => $"{Math.Round(v):0}%", buttonStep: 5);
     // Made in SetUpClips: it needs the window, which a field cannot name yet.
     private FolderField _clipsFolder = null!;
     private readonly Button _clipsSave = ClipsSaveButton();
+    private readonly Button _clipsTest = Ui.Button("Test clip");
     private readonly Border _clipsPill = new() { VerticalAlignment = VerticalAlignment.Center };
     // The switch names what it does, sound included. A moderator turning this on is turning on a
     // recording of what people say in the instance, and finding that out afterwards would be the
@@ -47,6 +55,7 @@ public sealed partial class MainWindow
         "Keep the last few minutes, with VRChat's sound", Ui.T.Density.TextSmall, Ui.T.TextBrush);
     private readonly TextBlock _clipsLine = Ui.Faint("");
     private readonly TextBlock _clipsProblem = Ui.Faint("");
+    private readonly TextBlock _clipsTestFailure = Ui.Faint("");
 
     /// <summary>The card's save button: an open clapperboard, then <strong>Clip</strong>.</summary>
     private static Button ClipsSaveButton()
@@ -98,7 +107,17 @@ public sealed partial class MainWindow
         _clipsSendForActions.Content = Ui.Text("Send clips for my actions automatically", Ui.T.Density.TextSmall, Ui.T.TextBrush);
         _clipsSendForActions.IsCheckedChanged += (_, _) => ClipsChanged();
 
+        // Each one presses Clip for the moderator at the moment it names; both do nothing while
+        // the Clips switch is off.
+        _clipsSaveOnCrash.Content = Ui.Text("Save a clip on a possible crash", Ui.T.Density.TextSmall, Ui.T.TextBrush);
+        _clipsSaveOnCrash.IsCheckedChanged += (_, _) => ClipsChanged();
+
+        _clipsSaveOnHelp.Content = Ui.Text("Save a clip when I ask for help", Ui.T.Density.TextSmall, Ui.T.TextBrush);
+        _clipsSaveOnHelp.IsCheckedChanged += (_, _) => ClipsChanged();
+
         _clipsMinutes.Slider.ValueChanged += (_, _) => ClipsChanged();
+        _clipsVRChatVolume.Slider.ValueChanged += (_, _) => ClipsChanged();
+        _clipsDiscordVolume.Slider.ValueChanged += (_, _) => ClipsChanged();
 
         _clipsFolder = new FolderField(
             () => Quiet,
@@ -106,8 +125,10 @@ public sealed partial class MainWindow
             () => _actions.SetClips(_snapshot.ClipsOrNone.Settings with { Folder = null }));
 
         _clipsSave.Click += (_, _) => _actions.SaveClip();
+        _clipsTest.Click += (_, _) => _actions.TestClip();
 
         _clipsProblem.Foreground = Ui.T.DangerBrush;
+        _clipsTestFailure.Foreground = Ui.T.DangerBrush;
     }
 
     /// <summary>What the Clips card's switch and slider say right now, as one settings record.</summary>
@@ -123,6 +144,10 @@ public sealed partial class MainWindow
             DiscordSound = _clipsDiscordSound.IsChecked == true,
             TellServer = _clipsTellServer.IsChecked == true,
             SendForActions = _clipsSendForActions.IsChecked == true,
+            SaveOnCrash = _clipsSaveOnCrash.IsChecked == true,
+            SaveOnHelp = _clipsSaveOnHelp.IsChecked == true,
+            VRChatVolume = (int)_clipsVRChatVolume.Slider.Value,
+            DiscordVolume = (int)_clipsDiscordVolume.Slider.Value,
         });
     }
 
@@ -133,13 +158,18 @@ public sealed partial class MainWindow
         _clipsDiscordSound.IsChecked = clips.Settings.DiscordSound;
         _clipsTellServer.IsChecked = clips.Settings.TellServer;
         _clipsSendForActions.IsChecked = clips.Settings.SendForActions;
+        _clipsSaveOnCrash.IsChecked = clips.Settings.SaveOnCrash;
+        _clipsSaveOnHelp.IsChecked = clips.Settings.SaveOnHelp;
 
         _clipsMinutes.Follow(ClipSettings.ClampMinutes(clips.Settings.Minutes));
+        _clipsVRChatVolume.Follow(ClipSettings.ClampVolume(clips.Settings.VRChatVolume));
+        _clipsDiscordVolume.Follow(ClipSettings.ClampVolume(clips.Settings.DiscordVolume));
 
         // Only refilled while nobody is typing in it: the window redraws on a timer.
         _clipsFolder.Show(clips.Settings.Folder, clips.Folder.Path);
 
         _clipsSave.IsEnabled = clips.CanSave;
+        _clipsTest.IsEnabled = clips.CanSave;
         _clipsPill.Child = StatePill(clips.State);
         _clipsLine.Text = Describe(clips);
         _clipsLine.IsVisible = _clipsLine.Text.Length > 0;
@@ -150,13 +180,21 @@ public sealed partial class MainWindow
         _clipsDiscordSound.IsEnabled = clips.Supported;
         _clipsTellServer.IsEnabled = clips.Supported;
         _clipsSendForActions.IsEnabled = clips.Supported;
+        _clipsSaveOnCrash.IsEnabled = clips.Supported;
+        _clipsSaveOnHelp.IsEnabled = clips.Supported;
         _clipsMinutes.Slider.IsEnabled = clips.Supported;
+        _clipsVRChatVolume.Slider.IsEnabled = clips.Supported;
+        _clipsDiscordVolume.Slider.IsEnabled = clips.Supported;
         _clipsFolder.IsEnabled = clips.Supported;
 
         // A label names a control and an error says what failed; this card's sentences are the
         // folder's problem, the last thing that went wrong, and why it cannot record here at all.
         _clipsProblem.Text = clips.Unsupported ?? clips.Folder.Problem ?? clips.LastProblem ?? "";
         _clipsProblem.IsVisible = _clipsProblem.Text.Length > 0;
+
+        // What failed beside the Test clip button, as an error says it and nothing more.
+        _clipsTestFailure.Text = clips.TestFailure ?? "";
+        _clipsTestFailure.IsVisible = _clipsTestFailure.Text.Length > 0;
     }
 
     /// <summary>
@@ -168,7 +206,8 @@ public sealed partial class MainWindow
         foreach (var control in new Control[]
         {
             _clipsWhat, _clipsDiscordSound, _clipsTellServer, _clipsSendForActions,
-            _clipsSave, _clipsLine, _clipsProblem,
+            _clipsSaveOnCrash, _clipsSaveOnHelp,
+            _clipsSave, _clipsTest, _clipsTestFailure, _clipsLine, _clipsProblem,
         })
         {
             DetachFromParent(control);
@@ -184,10 +223,16 @@ public sealed partial class MainWindow
             {
                 _clipsWhat,
                 Ui.WithStatus(_clipsSave, _clipsLine),
+                _clipsTest,
+                _clipsTestFailure,
                 _clipsDiscordSound,
                 _clipsTellServer,
                 _clipsSendForActions,
+                _clipsSaveOnCrash,
+                _clipsSaveOnHelp,
                 _clipsMinutes.Build("Minutes"),
+                _clipsVRChatVolume.Build("VRChat volume"),
+                _clipsDiscordVolume.Build("Discord volume"),
                 new StackPanel
                 {
                     Spacing = 8,
