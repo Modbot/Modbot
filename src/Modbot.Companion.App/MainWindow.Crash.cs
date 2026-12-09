@@ -23,6 +23,10 @@ namespace Modbot.Companion.App;
 public sealed partial class MainWindow
 {
     private readonly Button _crashCopy = Ui.Button("Copy crash details");
+
+    // Shown only while VRChat has closed in a group instance. Pressed after Copy crash details,
+    // because starting VRChat again starts a new log.
+    private readonly Button _crashRejoin = Ui.Button("Rejoin instance");
     private readonly TextBlock _crashLine = Ui.Faint("");
 
     /// <summary>
@@ -33,12 +37,14 @@ public sealed partial class MainWindow
     {
         _crashCopy.Click += async (_, _) => await CrashGuard.RunAsync("copying crash details", CopyCrashDetailsAsync);
         _crashLine.IsVisible = false;
+        _crashRejoin.IsVisible = false;
+        _crashRejoin.Click += async (_, _) => await CrashGuard.RunAsync("rejoining VRChat", async () => await _actions.RejoinAsync());
 
         return new StackPanel
         {
             Spacing = 2,
             Margin = new Thickness(0, 2, 0, 0),
-            Children = { _crashCopy, _crashLine },
+            Children = { _crashCopy, _crashRejoin, _crashLine },
         };
     }
 

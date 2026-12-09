@@ -453,6 +453,38 @@ public class CompanionSettingsTests : IDisposable
         Assert.False(CompanionSettings.Load(Path_, NoEnvironment).DebugPage);
     }
 
+    [Theory]
+    [InlineData("""{ "pairingPage": "https://modbot.example/pair" }""")]
+    [InlineData("{}")]
+    [InlineData("""{ "rejoinAutomatically": null }""")]
+    [InlineData("""{ "rejoinAutomatically": "yes please" }""")]
+    public void AFileWithoutRejoinAutomaticallyReadsAsOff(string json)
+    {
+        Write(json);
+
+        Assert.False(CompanionSettings.Load(Path_, NoEnvironment).RejoinAutomatically);
+    }
+
+    [Fact]
+    public void AMissingFileReadsRejoinAutomaticallyAsOff()
+        => Assert.False(CompanionSettings.Load(Path_, NoEnvironment).RejoinAutomatically);
+
+    [Fact]
+    public void RejoinAutomaticallyIsSavedAndReadBackWithEveryOtherFieldKept()
+    {
+        Write("""{ "pairingPage": "https://modbot.example/pair", "checkForUpdates": false }""");
+
+        Assert.True(CompanionSettings.SaveSwitch(Path_, CompanionSettings.RejoinAutomaticallyField, true));
+
+        var on = CompanionSettings.Load(Path_, NoEnvironment);
+        Assert.True(on.RejoinAutomatically);
+        Assert.False(on.CheckForUpdates);
+        Assert.Equal(new Uri("https://modbot.example/pair"), on.PairingPage);
+
+        Assert.True(CompanionSettings.SaveSwitch(Path_, CompanionSettings.RejoinAutomaticallyField, false));
+        Assert.False(CompanionSettings.Load(Path_, NoEnvironment).RejoinAutomatically);
+    }
+
     [Fact]
     public void ThePassOfTheTestClip_IsSavedAndReadBack_WithEveryOtherFieldKept()
     {

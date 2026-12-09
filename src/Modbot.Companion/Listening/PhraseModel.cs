@@ -31,6 +31,9 @@ public enum WhatToDo
 
     /// <summary>Take the panel in front of them away.</summary>
     HideOverlay,
+
+    /// <summary>Start VRChat straight back into the group instance it closed in.</summary>
+    Rejoin,
 }
 
 /// <summary>
@@ -156,6 +159,7 @@ public sealed record PhraseModel(
         new("clip this", "▁C LI P ▁THIS", WhatToDo.SaveClip),
         new("show overlay", "▁SHOW ▁OVER LA Y", WhatToDo.ShowOverlay),
         new("hide overlay", "▁HI DE ▁OVER LA Y", WhatToDo.HideOverlay),
+        new("go back", "▁GO ▁BACK", WhatToDo.Rejoin),
     ];
 
     public static PhraseModel Default { get; } = new(

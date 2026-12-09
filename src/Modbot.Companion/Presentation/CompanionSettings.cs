@@ -105,6 +105,13 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     public bool SendHealth { get; init; } = true;
 
     /// <summary>
+    /// Whether VRChat is started straight back into its group instance as soon as it closes there,
+    /// without the moderator pressing anything. Off unless <c>"rejoinAutomatically": true</c> is in
+    /// the file. VRChat logs no clean exit, so a deliberate quit looks the same as a crash.
+    /// </summary>
+    public bool RejoinAutomatically { get; init; }
+
+    /// <summary>
     /// Where the event backup goes, and whether it is sent: the environment, then the file's
     /// <c>cloud</c> object, then on to <c>https://cloud.modbot.co</c>.
     /// </summary>
@@ -415,6 +422,8 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
 
     public const string SendHealthField = "sendHealth";
 
+    public const string RejoinAutomaticallyField = "rejoinAutomatically";
+
     public const string VRChatLogFolderField = "vrchatLogFolder";
 
     public const string OverlayOnField = "overlayOn";
@@ -526,6 +535,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             CloseToTray = shape?.CloseToTray ?? true,
             DebugPage = shape?.DebugPage ?? false,
             SendHealth = shape?.SendHealth ?? true,
+            RejoinAutomatically = shape?.RejoinAutomatically ?? false,
             VRChatLogFolder = string.IsNullOrWhiteSpace(shape?.VRChatLogFolder) ? null : shape.VRChatLogFolder.Trim(),
             Cloud = CloudSettings.Resolve(shape?.Cloud?.Endpoint, shape?.Cloud?.Disabled, environment),
             OverlayOn = shape?.OverlayOn ?? true,
@@ -1238,7 +1248,8 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         [property: JsonPropertyName("desktopBubble")] JsonObject? DesktopBubble = null,
         [property: JsonPropertyName("desktopChatSwitches")] JsonObject? DesktopChatSwitches = null,
         [property: JsonPropertyName("debugPage")] bool? DebugPage = null,
-        [property: JsonPropertyName("sendHealth")] bool? SendHealth = null);
+        [property: JsonPropertyName("sendHealth")] bool? SendHealth = null,
+        [property: JsonPropertyName("rejoinAutomatically")] bool? RejoinAutomatically = null);
 
     private sealed record TalkShape(
         [property: JsonPropertyName("on")] bool? On,
