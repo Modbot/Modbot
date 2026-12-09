@@ -624,10 +624,10 @@ public class CompanionSourceGuardTests
     }
 
     [Fact]
-    public void OnlyTheSeventeenDeclaredPlacesMakeOutboundRequests()
+    public void OnlyTheEighteenDeclaredPlacesMakeOutboundRequests()
     {
         // "What does this program send, and where" should have a short, complete answer findable
-        // by somebody who has never seen the codebase. Seventeen files, each with a remarks block
+        // by somebody who has never seen the codebase. Eighteen files, each with a remarks block
         // saying what it sends: one posts observations, one asks the time, one trades a pairing
         // code for a token, one reads the overlay's context, one holds the overlay's live
         // WebSocket open, one backs the client's events up to Modbot Cloud (cloud event backup
@@ -655,7 +655,10 @@ public class CompanionSourceGuardTests
         // (SetupSiteProbe.cs, added 2026-12-06: one GET of the group's rules with no body, to the paired
         // server only, with the device token), and one reads where the device's owner stands on the automatic
         // roles (StandingClient.cs, added 2026-12-06: a GET with no body per paired server, at most once a
-        // minute, with the device token). Nothing else reaches the network.
+        // minute, with the device token), and one tells each paired server how the companion is doing
+        // (HttpCompanionHealthClient.cs, added 2026-12-06: one POST of the health report about once a
+        // minute, to the paired server only, with the device token, nothing while paused or in a test
+        // copy, and one last note when Send health to the server is turned off). Nothing else reaches the network.
         //
         // The ninth is a download and nothing else, and so is the twelfth. The thirteenth and the
         // fourteenth send text and never a sound. Nothing a microphone hears reaches the network
@@ -687,6 +690,7 @@ public class CompanionSourceGuardTests
                 "HttpChatClient.cs",
                 "HttpClipUploader.cs",
                 "HttpCloudLogClient.cs",
+                "HttpCompanionHealthClient.cs",
                 "HttpFeedbackClient.cs",
                 "HttpIngestTransport.cs",
                 "HttpOverlayReadClient.cs",
