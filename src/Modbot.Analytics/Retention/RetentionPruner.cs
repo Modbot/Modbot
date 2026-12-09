@@ -104,12 +104,16 @@ public sealed partial class RetentionPruner
         // setting of their own (Discord commands design §3.4, decision 10).
         var reportsReduced = await Reports.MemberReports.RemoveOldTextAsync(_db, _clock.UtcNow, ct);
 
+        // Companion health: not a fact class either, and not tied to the presence window. Thirty
+        // days, fixed.
+        var companionRowsDeleted = await PruneCompanionHealthAsync(ct);
+
         // Nothing expires: every class is set to keep forever. Not an error -- it is the default
         // for moderation facts, and a deployment may well choose it for everything.
         if (cutoffs.Values.All(c => c is null))
         {
             await RecordAsync([], [], messagesDropped, ct);
-            return new RetentionResult([], [], messagesDropped, memberCountsDeleted, reportsReduced);
+            return new RetentionResult([], [], messagesDropped, memberCountsDeleted, reportsReduced, companionRowsDeleted);
         }
 
         var dropped = new List<string>();
@@ -153,7 +157,7 @@ public sealed partial class RetentionPruner
 
         await RecordAsync(dropped, movedOut, messagesDropped, ct);
 
-        return new RetentionResult(dropped, movedOut, messagesDropped, memberCountsDeleted, reportsReduced);
+        return new RetentionResult(dropped, movedOut, messagesDropped, memberCountsDeleted, reportsReduced, companionRowsDeleted);
     }
 
     /// <summary>
@@ -174,6 +178,29 @@ public sealed partial class RetentionPruner
         return await _db.GroupMemberCounts
             .Where(r => r.CountedAt < cutoff)
             .ExecuteDeleteAsync(ct);
+    }
+
+    /// <summary>How long a companion's error lines, and a revoked companion's health row, are kept.</summary>
+    public static readonly TimeSpan CompanionHealthKeptFor = TimeSpan.FromDays(30);
+
+    /// <summary>
+    /// Deletes companion error lines older than thirty days, and the health row of every companion
+    /// revoked more than thirty days ago. A revoked device keeps its rows for that long so the page
+    /// can still explain it; its own error lines go with the first rule or with the row.
+    /// </summary>
+    private async Task<int> PruneCompanionHealthAsync(CancellationToken ct)
+    {
+        var cutoff = _clock.UtcNow - CompanionHealthKeptFor;
+
+        var lines = await _db.CompanionErrors
+            .Where(e => e.At < cutoff)
+            .ExecuteDeleteAsync(ct);
+
+        var revoked = await _db.CompanionHealth
+            .Where(h => _db.CompanionDevices.Any(d => d.Id == h.DeviceId && d.RevokedAt != null && d.RevokedAt < cutoff))
+            .ExecuteDeleteAsync(ct);
+
+        return lines + revoked;
     }
 
     /// <summary>
@@ -474,9 +501,14 @@ public sealed partial class RetentionPruner
 /// Closed member reports whose text and message copy were removed as older than the report
 /// retention setting. The records stay.
 /// </param>
+/// <param name="CompanionRowsDeleted">
+/// Companion error lines older than thirty days, plus health rows of companions revoked more than
+/// thirty days ago.
+/// </param>
 public sealed record RetentionResult(
     IReadOnlyList<string> Dropped,
     IReadOnlyList<string> MovedOut,
     IReadOnlyList<string> MessagesDropped,
     int MemberCountsDeleted = 0,
-    int MemberReportsReduced = 0);
+    int MemberReportsReduced = 0,
+    int CompanionRowsDeleted = 0);

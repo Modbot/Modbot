@@ -120,7 +120,8 @@ The label says how it is going:
 **Pause reporting** stops the client capturing or sending anything for that server, straight away.
 What happens while you are paused is not saved up for later: it is never sent. Events that were
 already queued before you paused are sent when you press **Resume reporting**. Pausing one server
-does not pause any other.
+does not pause any other. Pausing also stops [health reports](/companion/health) to that server,
+after one last note that you paused, so the site shows **Paused** and not an alarm.
 
 ### Unpair
 
@@ -146,7 +147,8 @@ stores the token in `%APPDATA%\Modbot\pairings.json`, encrypted so only your Win
 read it. The rest of that file is left readable, so you can see which servers the client talks to.
 The one-time code is never saved.
 
-The token can only send presence events to that server, ask its time, and read that group's
+The token can only send presence events to that server, ask its time, send the server
+[health reports](/companion/health) about this companion, and read that group's
 roster and alerts for the overlay. When the server serves VRChat pictures, it can also read the
 picture the server has already saved for any person the server knows, not only the people on a roster
 (these are pictures VRChat shows to anyone holding the address, and the server asks VRChat for

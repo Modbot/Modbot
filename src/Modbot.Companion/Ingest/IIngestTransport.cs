@@ -68,8 +68,10 @@ public sealed record RefusedEvent(int Index, string Reason);
 /// <remarks>
 /// An interface so the ingest logic can be tested against every failure the network has, and so
 /// that a reader looking for "what does this program send to a server, and where" has exactly one
-/// place to look. The only other path is the event backup to Modbot Cloud (<c>ICloudLogClient</c>): no
-/// telemetry, no crash reporter carrying event data.
+/// place to look for observations. The other paths are the event backup to Modbot Cloud
+/// (<c>ICloudLogClient</c>) and the health report to each paired server (<c>HttpCompanionHealthClient</c>:
+/// how the companion is doing, in words, and its own warnings and errors in reduced form, never an
+/// event, never a log line from VRChat). No crash reporter carrying event data.
 /// </remarks>
 public interface IIngestTransport
 {

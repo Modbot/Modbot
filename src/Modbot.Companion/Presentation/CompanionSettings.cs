@@ -97,6 +97,14 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
     public bool DebugPage { get; init; }
 
     /// <summary>
+    /// Whether the companion tells each paired server how it is doing, from the Settings page's
+    /// <strong>Send health to the server</strong> switch. On unless <c>"sendHealth": false</c> is in
+    /// the file, so a file written before this setting existed reports as the owner decided
+    /// (companion health on the site, 2026-12-05).
+    /// </summary>
+    public bool SendHealth { get; init; } = true;
+
+    /// <summary>
     /// Where the event backup goes, and whether it is sent: the environment, then the file's
     /// <c>cloud</c> object, then on to <c>https://cloud.modbot.co</c>.
     /// </summary>
@@ -405,6 +413,8 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
 
     public const string DebugPageField = "debugPage";
 
+    public const string SendHealthField = "sendHealth";
+
     public const string VRChatLogFolderField = "vrchatLogFolder";
 
     public const string OverlayOnField = "overlayOn";
@@ -515,6 +525,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             StartWithWindows = shape?.StartWithWindows ?? true,
             CloseToTray = shape?.CloseToTray ?? true,
             DebugPage = shape?.DebugPage ?? false,
+            SendHealth = shape?.SendHealth ?? true,
             VRChatLogFolder = string.IsNullOrWhiteSpace(shape?.VRChatLogFolder) ? null : shape.VRChatLogFolder.Trim(),
             Cloud = CloudSettings.Resolve(shape?.Cloud?.Endpoint, shape?.Cloud?.Disabled, environment),
             OverlayOn = shape?.OverlayOn ?? true,
@@ -1226,7 +1237,8 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         [property: JsonPropertyName("popUpSpot")] string? PopUpSpot = null,
         [property: JsonPropertyName("desktopBubble")] JsonObject? DesktopBubble = null,
         [property: JsonPropertyName("desktopChatSwitches")] JsonObject? DesktopChatSwitches = null,
-        [property: JsonPropertyName("debugPage")] bool? DebugPage = null);
+        [property: JsonPropertyName("debugPage")] bool? DebugPage = null,
+        [property: JsonPropertyName("sendHealth")] bool? SendHealth = null);
 
     private sealed record TalkShape(
         [property: JsonPropertyName("on")] bool? On,

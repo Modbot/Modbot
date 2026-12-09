@@ -41,7 +41,9 @@ public enum ConnectionState
 /// able to pause one without pausing the other, and neither operator gains visibility into the
 /// other's instances.</para>
 /// <para><strong>What it sends.</strong> Batches of <see cref="CompanionEvent"/>, to one URL, over
-/// HTTPS, with one bearer token. Nothing else. The server never sends anything back that this
+/// HTTPS, with one bearer token. Nothing else from here. (The same server is also sent a small health
+/// report, by <c>CompanionHealthSender</c>, and never while this connection is paused, except one last
+/// note just before the pause.) The server never sends anything back that this
 /// client acts on — there is no command channel, by design, so the client's behaviour stays fully
 /// described by its own source. (The one thing a server can ask for, over the separate clip link, is
 /// a clip of an action the moderator made, and only while they have switched that on.)</para>

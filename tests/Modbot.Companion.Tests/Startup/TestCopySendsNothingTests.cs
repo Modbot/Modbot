@@ -43,4 +43,11 @@ public class TestCopySendsNothingTests
     {
         Assert.False(TestCopy.MayDownload);
     }
+
+    [Fact]
+    public void ATestCopySendsNoHealthReport_TheRealCopyMay()
+    {
+        Assert.False(TestCopy.MayReportHealth);
+        Assert.True(Real.MayReportHealth);
+    }
 }

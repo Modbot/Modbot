@@ -97,6 +97,8 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     public DbSet<CompanionDeviceRecord> CompanionDevices => Set<CompanionDeviceRecord>();
     public DbSet<CompanionPairingCodeRecord> CompanionPairingCodes => Set<CompanionPairingCodeRecord>();
+    public DbSet<CompanionHealthRecord> CompanionHealth => Set<CompanionHealthRecord>();
+    public DbSet<CompanionErrorRecord> CompanionErrors => Set<CompanionErrorRecord>();
     public DbSet<EvidenceBlob> EvidenceBlobs => Set<EvidenceBlob>();
 
     /// <summary>Which case files hold which evidence files, and which have been taken off.</summary>
@@ -954,6 +956,44 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             // index that has to exist. Unique because two devices sharing a token would make
             // "revoke that install" ambiguous.
             entity.HasIndex(e => e.TokenHash).IsUnique();
+        });
+
+        builder.Entity<CompanionHealthRecord>(entity =>
+        {
+            entity.ToTable("companion_health");
+
+            entity.HasKey(e => e.DeviceId);
+            entity.Property(e => e.DeviceId).ValueGeneratedNever();
+
+            entity.Property(e => e.LogReading).HasMaxLength(32);
+            entity.Property(e => e.Clips).HasMaxLength(32);
+            entity.Property(e => e.Microphone).HasMaxLength(32);
+            entity.Property(e => e.Overlay).HasMaxLength(32);
+            entity.Property(e => e.LiveLink).HasMaxLength(32);
+
+            // A device is revoked, never deleted, so its health row outlives it until retention.
+            entity.HasOne<CompanionDeviceRecord>().WithMany().HasForeignKey(e => e.DeviceId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<CompanionErrorRecord>(entity =>
+        {
+            entity.ToTable("companion_error");
+
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedOnAdd();
+
+            entity.Property(e => e.Level).HasMaxLength(16);
+            entity.Property(e => e.Area).HasMaxLength(32);
+            entity.Property(e => e.What).HasMaxLength(120);
+            entity.Property(e => e.Kind).HasMaxLength(64);
+
+            // "This device's latest lines" and "lines older than 30 days" are the only two reads.
+            entity.HasIndex(e => new { e.DeviceId, e.At });
+            entity.HasIndex(e => e.At);
+
+            entity.HasOne<CompanionDeviceRecord>().WithMany().HasForeignKey(e => e.DeviceId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<CompanionPairingCodeRecord>(entity =>

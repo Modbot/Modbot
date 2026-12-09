@@ -38,6 +38,30 @@ public class CompanionSettingsTests : IDisposable
     }
 
     [Fact]
+    public void SendingHealthIsOnUntilTheModeratorTurnsItOff()
+    {
+        Assert.True(CompanionSettings.Load(Path_, NoEnvironment).SendHealth);
+
+        Write("""{ "sendHealth": false }""");
+        Assert.False(CompanionSettings.Load(Path_, NoEnvironment).SendHealth);
+
+        Write("""{ "somethingElse": 1 }""");
+        Assert.True(CompanionSettings.Load(Path_, NoEnvironment).SendHealth);
+    }
+
+    [Fact]
+    public void TheHealthSwitchIsSavedWithoutLosingTheRestOfTheFile()
+    {
+        Write("""{ "pairingPage": "https://modbot.example/pair" }""");
+
+        Assert.True(CompanionSettings.SaveSwitch(Path_, CompanionSettings.SendHealthField, false));
+
+        var read = CompanionSettings.Load(Path_, NoEnvironment);
+        Assert.False(read.SendHealth);
+        Assert.Equal(new Uri("https://modbot.example/pair"), read.PairingPage);
+    }
+
+    [Fact]
     public void AGroupCanPointTheButtonAtItsOwnServer()
     {
         Write("""{ "pairingPage": "https://modbot.example/pair" }""");

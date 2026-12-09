@@ -13,8 +13,11 @@ namespace Modbot.Companion.App;
 /// <para>
 /// <strong>What this reads and writes.</strong> Nothing is read. Log lines are written to your
 /// disk at <c>%APPDATA%\Modbot\logs\client-&lt;date&gt;.log</c>, one file a day, the last seven kept,
-/// and echoed to the terminal the client was started from when there is one. Nothing in these
-/// files leaves the machine: Modbot never uploads its own log. It exists so that when the client
+/// and echoed to the terminal the client was started from when there is one. The files never leave
+/// the machine: Modbot never uploads its log file. What does leave, while "Send health to the server"
+/// is on, is the fixed wording of the last few warnings and errors, with every value, name and path
+/// taken out, and the name of the exception's type (<c>ErrorLineSink</c>),
+/// inside the small health report each paired server gets. It exists so that when the client
 /// misbehaves, the moderator -- or whoever they ask for help -- can open a text file and see what
 /// happened, rather than watching a tray icon vanish.
 /// </para>
@@ -43,6 +46,9 @@ internal static class CompanionLog
 
     /// <summary>Where the log files are, once <see cref="Start"/> has run.</summary>
     public static string? Folder { get; private set; }
+
+    /// <summary>The warnings and errors for the health report, kept while the client runs.</summary>
+    public static ErrorLineSink ErrorLines { get; } = new();
 
     /// <param name="dataFolder">Modbot's own folder (<see cref="Modbot.Companion.Startup.DataFolder"/>).</param>
     public static string LogFolder(string dataFolder) => Path.Combine(dataFolder, "logs");
@@ -92,6 +98,7 @@ internal static class CompanionLog
                 shared: true,
                 flushToDiskInterval: TimeSpan.FromSeconds(1),
                 outputTemplate: template)
+            .WriteTo.Sink(ErrorLines, LogEventLevel.Warning)
             .CreateLogger();
 
         Log.Information(

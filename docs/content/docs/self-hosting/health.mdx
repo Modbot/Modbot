@@ -125,6 +125,29 @@ many failed. See [The email limit](/accounts/staff-accounts#the-email-limit).
 how many were dropped. **To Modbot Cloud** says **Off**, or when the last batch was sent, how many
 are waiting and how many were dropped. See [Logs](/self-hosting/logs).
 
+### Companions
+
+Shown only when at least one companion is paired and not revoked. One row for each, with the person
+it belongs to, its version, when your Modbot last heard from it, and the state of its **Log**,
+**Clips**, **Microphone** and **Overlay**. A state that is a problem is coloured: **Not understood**
+(the log, which means VRChat's log lines arrive and Modbot cannot read them), **Folder unusable**
+(clips), **No microphone**, and **Could not start** (the overlay). The microphone you picked can also
+say **Not plugged in**.
+
+Open a row to see its latest warnings and errors, newest first: the time, whether it was a warning or
+an error, the area, what happened, the kind of error and how many times in a row. They are cut down
+on the PC before they are sent, so none holds a path, a name or a message.
+
+Beside **Last heard** a row can say **Paused**, **Turned off by the moderator** or **Closed**, or
+**Quiet** while an event is on and the companion has gone silent. A companion that has never reported
+says **No report**; a companion from before health existed looks like this. While it says **Paused**,
+**Turned off by the moderator** or **Closed**, the states beside it are the last it sent and none of
+them is coloured. Only **Quiet** is sent to you as an alert.
+
+What the companion sends, what it never sends, and the switch a moderator has to turn it off are on
+[Health](/companion/health). When a companion counts as quiet and how you are told is on
+[Alerts by email](/self-hosting/alerts#companions-going-quiet).
+
 ### Discord bot
 
 Shown when relevant. The bot is **not set up**, **connecting**, **working**, **reconnecting**, or

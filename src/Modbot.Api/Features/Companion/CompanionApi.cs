@@ -86,6 +86,10 @@ public static class CompanionApi
         services.AddSingleton<HeadsUpSignal>();
         services.AddScoped<DeviceAuthenticator>();
 
+        // The newest health report per companion, and the pace a companion may report at: shared
+        // by the report route, the Health page's read and the quiet checker.
+        services.AddSingleton<HealthReports.CompanionHealthMemory>();
+
         // A clip with every action: the requests, and the watcher that makes them.
         services.AddSingleton<ClipRequestSignal>();
         services.AddScoped<ClipRequestStore>();
@@ -352,6 +356,22 @@ public static class CompanionApi
             .Produces<CompanionError>(StatusCodes.Status400BadRequest)
             .Produces<CompanionError>(StatusCodes.Status401Unauthorized)
             .Produces<CompanionError>(StatusCodes.Status404NotFound)
+            .AllowAnonymous();
+
+        companion.MapPost("/health", HealthReports.CompanionHealthEndpoint.ReportAsync)
+            .WithName("SubmitClientHealth")
+            .WithSummary("Send client health")
+            .WithDescription(
+                "How this companion says it is doing: state words and its own warnings in "
+                + "reduced form, about once a minute. Replaces the device's last report. One "
+                + "report per ten seconds per device; a body over 8 KB is refused. The token can "
+                + "write only its own device's report.")
+            .Accepts<Modbot.Shared.Companion.CompanionHealthReport>("application/json")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<CompanionError>(StatusCodes.Status400BadRequest)
+            .Produces<CompanionError>(StatusCodes.Status401Unauthorized)
+            .Produces<CompanionError>(StatusCodes.Status413PayloadTooLarge)
+            .Produces<CompanionError>(StatusCodes.Status429TooManyRequests)
             .AllowAnonymous();
 
         // The companion's own Unpair. A companion built before this gets a 404 here, and one

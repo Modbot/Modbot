@@ -56,6 +56,80 @@ public class CompanionDeviceRecord
 }
 
 /// <summary>
+/// The latest health report from one companion: how it says it is doing. One row per device,
+/// replaced by each report.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A report is rewritten only when something changed or five minutes have passed, like
+/// last-seen, and the newest report is also held in memory so the Health page is never a minute
+/// behind. A revoked device keeps its row until the retention pass removes it.
+/// </para>
+/// <para>
+/// <see cref="QuietSince"/> and <see cref="QuietToldAt"/> are the state of the "gone quiet"
+/// notice, kept here so a restart does not tell the same thing twice.
+/// </para>
+/// </remarks>
+public class CompanionHealthRecord
+{
+    public Guid DeviceId { get; set; }
+
+    /// <summary>When the server last heard a report, on its own clock.</summary>
+    public DateTimeOffset ReportedAt { get; set; }
+
+    public bool Paused { get; set; }
+
+    public bool TurnedOff { get; set; }
+
+    public bool Closing { get; set; }
+
+    public string LogReading { get; set; } = string.Empty;
+
+    public string Clips { get; set; } = string.Empty;
+
+    public string Microphone { get; set; } = string.Empty;
+
+    public bool MicrophoneMissing { get; set; }
+
+    public string Overlay { get; set; } = string.Empty;
+
+    public string LiveLink { get; set; } = string.Empty;
+
+    public int Waiting { get; set; }
+
+    /// <summary>When the quiet checker first found this companion quiet during an event. Null while it is heard from.</summary>
+    public DateTimeOffset? QuietSince { get; set; }
+
+    /// <summary>When the "has not been heard from" notice went out. Null when none is owed a "back".</summary>
+    public DateTimeOffset? QuietToldAt { get; set; }
+}
+
+/// <summary>
+/// One warning or error line a companion sent, in the reduced form it was sent in.
+/// </summary>
+/// <remarks>
+/// At most 50 are kept per device, and none past 30 days.
+/// </remarks>
+public class CompanionErrorRecord
+{
+    public long Id { get; set; }
+
+    public Guid DeviceId { get; set; }
+
+    public DateTimeOffset At { get; set; }
+
+    public string Level { get; set; } = string.Empty;
+
+    public string Area { get; set; } = string.Empty;
+
+    public string What { get; set; } = string.Empty;
+
+    public string Kind { get; set; } = string.Empty;
+
+    public int Times { get; set; }
+}
+
+/// <summary>
 /// A pairing code, between being shown in the web UI and being redeemed by a client.
 /// </summary>
 /// <remarks>

@@ -64,6 +64,34 @@ started has not finished a sync pass yet.
 Turning a check off clears what it was saying, so turning it back on later does not open with a
 recovery email about a problem you never heard about.
 
+### Companions going quiet
+
+Beside the checks above, Modbot tells the same staff accounts when a paired
+[companion](/companion/health) stops reporting while an event is on, and once more when it is back.
+This one is not in the table and has no switch of its own: it is on whenever somebody is ticked under
+**Who is emailed**, and nothing is said, and nothing is marked as said, while nobody is.
+
+A companion counts as **quiet** when all of these are true:
+
+- it is not revoked, its owner's account may still use it, and your Modbot heard from it in the last
+  7 days;
+- an event on your [calendar](/moderation/calendar) is on, from 10 minutes before it starts until it
+  ends, repeating events included;
+- it has sent no report for more than 15 minutes;
+- its last report did not say it was paused, turned off or closing. Those are a moderator stopping it
+  on purpose, so they are never an alert.
+
+Outside events nothing is said, because a PC that is off is normal. A moderator who switches
+**Send health to the server** off shows as **Turned off by the moderator** on the
+[Health page](/self-hosting/health#companions), and is never alerted.
+
+The notice names the person, not the PC, for example *Rin's companion has not been heard from since
+19:40 UTC. Cat Night is on.*, and links to the Companions card on the Health page. It is a warning,
+so it reaches each person the way their own [notification settings](/accounts/notifications) say. It
+is sent once for each companion when it goes quiet and once when it reports again, and a restart of
+Modbot does not send either a second time. The **quiet time** above also holds back a second notice
+for the same companion inside it.
+
 ## In Modbot Cloud
 
 Set up in Modbot Cloud, under **Logs**, by you once you have claimed your server, or by a Modbot
