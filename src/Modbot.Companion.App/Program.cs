@@ -7,6 +7,7 @@ using Modbot.Companion.Clips;
 using Modbot.Companion.Credits;
 using Modbot.Companion.Listening;
 using Modbot.Companion.App.Listening;
+using Modbot.Companion.Health;
 using Modbot.Companion.Ingest;
 using Modbot.Companion.Instances;
 using Modbot.Companion.LogReading;
@@ -367,6 +368,10 @@ internal sealed partial class CompanionHost : IOverlayListener
     private PairingCoordinator? _pairing;
     private Journal.SentJournal? _journal;
     private CompanionEngine? _engine;
+
+    /// <summary>Tells each paired server how this companion is doing; null in a test copy.</summary>
+    private CompanionHealthSender? _health;
+    private readonly CancellationTokenSource _healthStop = new();
     private VRChatLogTail? _tail;
     private VRChatLogSetupCheck? _logSetup;
     private string? _lastLoggedFile;
@@ -2274,8 +2279,69 @@ internal sealed partial class CompanionHost : IOverlayListener
         // where no server has anything to say. Read only; nothing here is sent.
         _engine.Observed += observed => _overlay?.NoteObserved(observed);
 
+        // A test copy never tells a server anything about itself (DataFolder.MayReportHealth).
+        if (_data.MayReportHealth)
+        {
+            _health = new CompanionHealthSender(
+                new HttpCompanionHealthClient(_http!),
+                _clock,
+                () => _state!.Snapshot(),
+                () => _engine!.Connections,
+                () => _state!.Settings.SendHealth,
+                CompanionLog.ErrorLines);
+        }
+
         _engineLoop.Tick += async (_, _) => await CrashGuard.RunAsync("reading VRChat's log", EngineTickAsync);
         _engineLoop.Start();
+    }
+
+    /// <summary>
+    /// Offers the health sender its turn. It runs on its own, so a slow server never holds up the
+    /// reading loop, and it never overlaps itself.
+    /// </summary>
+    private void TickHealth()
+    {
+        if (_health is { } health)
+            _ = RunHealthTickAsync(health);
+    }
+
+    private async Task RunHealthTickAsync(CompanionHealthSender health)
+    {
+        try
+        {
+            await health.TickAsync(_healthStop.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutting down.
+        }
+        catch (Exception ex)
+        {
+            // Debug, not Warning: a warning would be offered to the very report that failed.
+            Log.Debug(ex, "A health report could not be sent");
+        }
+    }
+
+    /// <summary>
+    /// Sends the closing note to each server, waiting only a few seconds for the answers.
+    /// </summary>
+    private void CloseHealth()
+    {
+        var health = _health;
+        _health = null;
+        _healthStop.Cancel();
+        if (health is null)
+            return;
+
+        try
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            health.CloseAsync(limit.Token).Wait(TimeSpan.FromSeconds(4));
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "The closing health note could not be sent");
+        }
     }
 
     /// <summary>
@@ -2310,6 +2376,7 @@ internal sealed partial class CompanionHost : IOverlayListener
 
             DescribeTick(tick);
             NoticeTokenRejections();
+            TickHealth();
         }
         catch (OperationCanceledException)
         {
@@ -4604,6 +4671,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     private void StopEverything()
     {
         _engineLoop.Stop();
+        CloseHealth();
         _overlayLoop.Stop();
         _clipLinkLoop.Stop();
         _clipLinks?.Dispose();

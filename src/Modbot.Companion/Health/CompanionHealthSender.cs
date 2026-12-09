@@ -38,7 +38,7 @@ public sealed class CompanionHealthSender
     private readonly Func<bool> _enabled;
     private readonly IHealthErrorSource _errors;
     private readonly BackoffPolicy _backoff;
-    private readonly Dictionary<string, ServerState> _states = new(StringComparer.Ordinal);
+    private readonly Dictionary<ServerConnection, ServerState> _states = new(ReferenceEqualityComparer.Instance);
     private readonly SemaphoreSlim _busy = new(1, 1);
     private bool? _wasEnabled;
 
@@ -92,6 +92,11 @@ public sealed class CompanionHealthSender
         if (!_enabled())
             return;
 
+        // Read now, on the caller's thread, before anything waits.
+        var snapshot = _snapshot();
+        var now = _clock.UtcNow;
+        var connections = _connections().ToArray();
+
         try
         {
             await _busy.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -103,10 +108,8 @@ public sealed class CompanionHealthSender
 
         try
         {
-            var snapshot = _snapshot();
-            var now = _clock.UtcNow;
             var sends = new List<Task>();
-            foreach (var connection in _connections())
+            foreach (var connection in connections)
             {
                 var state = StateFor(connection);
                 if (state.Stopped || connection.IsPaused || connection.State == ConnectionState.Stopped)
@@ -126,13 +129,12 @@ public sealed class CompanionHealthSender
             _busy.Release();
         }
     }
-
     private async Task TickCoreAsync(CancellationToken cancellationToken)
     {
         var enabled = _enabled();
         var snapshot = _snapshot();
         var now = _clock.UtcNow;
-        var connections = _connections();
+        var connections = _connections().ToArray();
         var wasEnabled = _wasEnabled ?? enabled;
         _wasEnabled = enabled;
 
@@ -161,6 +163,10 @@ public sealed class CompanionHealthSender
             foreach (var state in _states.Values)
                 state.LastAttempt = null;
         }
+
+        // A server that was paired again is a new connection, with a clean slate.
+        foreach (var gone in _states.Keys.Where(c => !connections.Contains(c)).ToList())
+            _states.Remove(gone);
 
         var fresh = _errors.TakeNew();
         foreach (var connection in connections)
@@ -289,10 +295,10 @@ public sealed class CompanionHealthSender
 
     private ServerState StateFor(ServerConnection connection)
     {
-        if (!_states.TryGetValue(connection.ServerId, out var state))
+        if (!_states.TryGetValue(connection, out var state))
         {
             state = new ServerState();
-            _states[connection.ServerId] = state;
+            _states[connection] = state;
         }
 
         return state;

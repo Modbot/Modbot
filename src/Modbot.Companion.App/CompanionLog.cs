@@ -47,6 +47,9 @@ internal static class CompanionLog
     /// <summary>Where the log files are, once <see cref="Start"/> has run.</summary>
     public static string? Folder { get; private set; }
 
+    /// <summary>The warnings and errors for the health report, kept while the client runs.</summary>
+    public static ErrorLineSink ErrorLines { get; } = new();
+
     /// <param name="dataFolder">Modbot's own folder (<see cref="Modbot.Companion.Startup.DataFolder"/>).</param>
     public static string LogFolder(string dataFolder) => Path.Combine(dataFolder, "logs");
 
@@ -95,6 +98,7 @@ internal static class CompanionLog
                 shared: true,
                 flushToDiskInterval: TimeSpan.FromSeconds(1),
                 outputTemplate: template)
+            .WriteTo.Sink(ErrorLines, LogEventLevel.Warning)
             .CreateLogger();
 
         Log.Information(
