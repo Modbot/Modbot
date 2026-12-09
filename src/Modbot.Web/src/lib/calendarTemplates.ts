@@ -92,6 +92,8 @@ export function inputFromTemplate(fields: CalendarTemplateFields, base: Calendar
     draft: false,
     // Left out, a new event ticks Google Calendar itself once it is set up.
     publishToGoogle: fields.publishToGoogle ?? null,
+    // Likewise for the Twitch schedule, and a template saved before it has none.
+    publishToTwitch: fields.publishToTwitch ?? null,
     vrChatTitle: fields.vrChatTitle ?? '',
     vrChatDescription: fields.vrChatDescription ?? '',
     discordTitle: fields.discordTitle ?? '',

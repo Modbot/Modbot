@@ -4572,7 +4572,19 @@ export type TwitchSettings = {
   places: TwitchPostPlaces
   /** The VRChat group's roles, for choosing who a VRChat post is for. */
   vrChatRoles: { id: string; name: string }[]
+  /** Keep Twitch schedule updated: ticked events go to the channel's schedule. */
+  scheduleOn: boolean
+  /** Every entry Modbot put on the schedule is being deleted. */
+  scheduleRemoving: boolean
+  /** The channel is checked and its owner is signed in with the schedule scope: Keep Twitch schedule updated may be turned on. */
+  canSchedule: boolean
+  /** The category every schedule entry gets; null for none. */
+  scheduleCategoryId: string | null
+  scheduleCategoryName: string | null
 }
+
+/** A Twitch category, as Search Categories finds it. */
+export type TwitchCategory = { id: string; name: string }
 
 /** What a save of Settings → Twitch may carry. A field left out keeps what is stored. */
 export type TwitchSettingsInput = {
@@ -4585,6 +4597,11 @@ export type TwitchSettingsInput = {
   postTitle?: string
   postText?: string
   places?: TwitchPostPlaces
+  /** Keep Twitch schedule updated. On needs a Check that passed and the owner signed in. */
+  scheduleOn?: boolean
+  /** The schedule's category; an empty id removes it. */
+  scheduleCategoryId?: string
+  scheduleCategoryName?: string
 }
 
 /** One time the channel was live on Twitch. */
@@ -6035,6 +6052,13 @@ export const api = {
 
   /** Forgets the owner's sign-in. The client id, secret and channel are kept. */
   twitchSignOut: () => del<TwitchSettings>('/api/settings/twitch/sign-in'),
+
+  /** Keep Twitch schedule updated goes off and every entry Modbot put on the schedule is deleted, a few each pass. */
+  removeTwitchEntries: () => post<TwitchSettings>('/api/settings/twitch/remove-entries'),
+
+  /** The categories whose names match; for the schedule's category. */
+  searchTwitchCategories: (query: string) =>
+    request<TwitchCategory[]>(`/api/settings/twitch/categories?query=${encodeURIComponent(query)}`),
 
   twitchLive: () => request<TwitchLive>('/api/twitch/live'),
 
