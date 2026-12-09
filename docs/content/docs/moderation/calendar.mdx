@@ -14,6 +14,8 @@ Modbot does the rest:
 - puts it on your group's own **Google calendar**, once one is [connected](/moderation/google-calendar);
 - posts it on your group's **Bluesky** account, one post for each date, once one is
   [connected](/moderation/bluesky);
+- puts it on your Twitch channel's **Schedule** tab, once the channel's account has
+  [signed in](/moderation/twitch-schedule);
 - **opens the group instance** a few minutes before the start, if you ask it to.
 
 Each of these has a tab in the event form. An event made from nothing goes nowhere until you change
@@ -359,6 +361,10 @@ its tab. Typing in the title or description in its picture counts. An event made
 a copy keeps the places it had. **Schedule** names the places once, as described under
 [Save it](#save-it).
 
+**Twitch schedule is the exception.** A new event starts with it ticked whenever Twitch is set up,
+unless the event is for members only, because Twitch's Schedule is where viewers look for what is
+coming. Untick it for an event the channel should not show.
+
 | Tab | What it does | Its own settings |
 |---|---|---|
 | **VRChat** | Puts the event on your group's [VRChat calendar](#vrchats-group-calendar). | [VRChat calendar](#vrchat-calendar), and [Open the instance](#open-the-instance) |
@@ -366,6 +372,7 @@ a copy keeps the places it had. **Schedule** names the places once, as described
 | **Discord**, the post | Posts a [card](#the-channel-post) in a channel. | [Discord channel post](#discord-channel-post) |
 | **Google Calendar** | Puts the event on your group's [Google calendar](#google-calendar). | The [Google Calendar](#google-calendar-settings-on-the-form) colour and **Show as**, and **Visible to**, under [Where](#where) |
 | **Bluesky** | [Posts each date on Bluesky](#bluesky) a set time before it starts. | [Bluesky](#bluesky-settings-on-the-form) |
+| **Twitch schedule** | Puts the event on your channel's [Twitch Schedule](/moderation/twitch-schedule). It starts ticked when Twitch is set up. | None: its switch is all there is. Where it goes: **Visible to** under [Where](#where) |
 
 The [calendar feed](#the-calendar-feed) always lists the event and has no tab. Opening the instance
 is part of the **VRChat** tab: changing **Minutes early** or who is invited turns it on.
@@ -381,13 +388,15 @@ tabs lists what is missing and links to **Settings**:
 | **Discord event**, **Discord channel post** | A **Server id** and the bot connected, in **Settings**, **Discord**. While the bot is connecting or reconnecting, these say **Not set up** too, because nothing is sent until it is back. |
 | **Google Calendar** | A key and a calendar that **Check** found Modbot may change, and **Keep Google updated** on, in **Settings**, **Google Calendar**. See [Google Calendar](/moderation/google-calendar). |
 | **Bluesky** | An account that passed **Check** and **Posting** on, in **Settings**, **Bluesky**. See [Bluesky](/moderation/bluesky). |
+| **Twitch schedule** | A Twitch app and channel that passed **Check**, the channel's own account signed in with **Sign in to Twitch**, and **Keep Twitch schedule updated** on, in **Settings**, **Twitch**. See [Twitch schedule](/moderation/twitch-schedule). |
 
 The **Discord post** also says **Not set up** until you pick a channel on the **Discord** tab.
 
-**Members only.** The **Google Calendar** tab says **Members only** for an event only your members may see:
+**Members only.** The **Google Calendar** and **Twitch schedule** tabs say **Members only** for an event only your members may see:
 **Visible to** is **Group**, or VRChat shows the event only to some of your group's roles. Set
 **Visible to** to **Everyone** to send it. An event that was on Google keeps its place, and goes to
-Google again once everyone may see it.
+Google again once everyone may see it. An event that was on the Twitch schedule is taken off it,
+because that page is public, and goes back once everyone may see the event.
 
 You can still save an event with a place that is not set up. Nothing is sent there until it is set
 up; then Modbot catches up by itself. The event shows the same **Not set up** where that place would
@@ -396,7 +405,7 @@ be, and so does [Health](#on-health).
 ### The tabs
 
 The form has a **Shared info** tab, then one tab for each place that is set up: **VRChat**,
-**Discord**, **Google Calendar** and **Bluesky**. The Discord event and the Discord post share the
+**Discord**, **Google Calendar**, **Bluesky** and **Twitch schedule**. The Discord event and the Discord post share the
 **Discord** tab, one above the other; clicking in one makes it the one you are working on. A tab with
 a dot is a place the event goes to. The calendar feed has no tab; it uses the event's words. On a
 phone the row of tabs scrolls sideways. Saving works from any tab. When a save is stopped by a field
@@ -410,6 +419,7 @@ that field.
 | **Discord** | The Discord event and the Discord post, each the way Discord shows it, with the [Discord picture](#the-discord-picture) and the [Discord channel post](#discord-channel-post) settings. |
 | **Google Calendar** | The event as Google's own event popup shows it, then the [Google Calendar](#google-calendar-settings-on-the-form) settings. |
 | **Bluesky** | The post, then [Bluesky](#bluesky-settings-on-the-form)'s **Post it**. |
+| **Twitch schedule** | The switch. Twitch's Schedule has no description or picture, so there is nothing to type: the title is the event's own. See [Twitch schedule](/moderation/twitch-schedule). |
 
 **Typing into the picture.** A place's tab draws the event the way that place shows it, and the
 title, the description and the picture are boxes you type in or click on, in the place of the real
@@ -1703,7 +1713,7 @@ whole event:
 | The repeat (**Repeat**, days, **Every**, **Ends**, **Last date**, **Times**) and the **Time zone** | They are the rule that makes the dates. |
 | **Notify group members** | VRChat is told once, when the event is made. |
 | Draft | An event is a draft or it is not; a date is not. |
-| Where it goes (**VRChat calendar**, **Discord event**, **Discord channel post**, **Google Calendar**, **Bluesky**) | A date goes where its event goes. To keep one date out of a place, cancel the date. |
+| Where it goes (**VRChat calendar**, **Discord event**, **Discord channel post**, **Google Calendar**, **Bluesky**, **Twitch schedule**) | A date goes where its event goes. To keep one date out of a place, cancel the date. |
 | **Categories** | They are Modbot's own labels, counted for the whole event. |
 | **Pick from a list** | The [world list](/moderation/world-lists) belongs to the event. A date follows the list's pick. A world typed on a date, other than the pick, is that date's own world and comes from no list; blank, or the same as the pick, follows the list again. |
 
@@ -1782,6 +1792,8 @@ for events that are **Scheduled** or **Open**:
   to the setting that is missing. **Google Calendar · Not set up** shows while events are ticked for
   it and Google Calendar is not set up, or **Keep Google updated** is off. **Bluesky · Not set up**
   shows while events are ticked for it and Bluesky is not set up, or **Posting** is off.
+  **Twitch schedule · Not set up** shows while events are ticked for it and Twitch is not set up (no
+  sign-in, or **Check** has not passed), or **Keep Twitch schedule updated** is off.
 - **Google Calendar · limited until …** in the same card means Google asked Modbot to slow down.
   Nothing is sent to Google until then; the events wait and go after.
 - **Possible duplicates in Discord** lines in the same **Calendar** card name each set of
