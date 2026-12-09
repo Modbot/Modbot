@@ -100,10 +100,10 @@ public sealed class FakeTwitch : HttpMessageHandler
     public HttpStatusCode ScheduleStatus { get; set; } = HttpStatusCode.OK;
 
     /// <summary>The entries on the channel's schedule, which Get Schedule gives and the write calls change.</summary>
-    public List<FakeSegment> Segments { get; } = [];
+    public List<FakeEntry> Entries { get; } = [];
 
     /// <summary>Twitch's limit on entries in a schedule.</summary>
-    public int MostSegments { get; set; } = 365;
+    public int MostEntries { get; set; } = 365;
 
     /// <summary>A title holding this text fails AutoMod (400). Null refuses none.</summary>
     public string? RefusedTitleText { get; set; }
@@ -116,13 +116,13 @@ public sealed class FakeTwitch : HttpMessageHandler
         new("512980", "Virtual Reality Games"),
     ];
 
-    private int _segmentsMade;
+    private int _entriesMade;
 
     /// <summary>
     /// One schedule entry. A weekly entry is kept as its first date only: the fake does not repeat it.
     /// <see cref="CanceledUntil"/> is a guess: the end for a single entry, a week on for a weekly one.
     /// </summary>
-    public sealed record FakeSegment(
+    public sealed record FakeEntry(
         string Id,
         DateTimeOffset StartsAt,
         int Minutes,
@@ -228,7 +228,7 @@ public sealed class FakeTwitch : HttpMessageHandler
             if (uri.AbsolutePath == "/helix/schedule/segment")
             {
                 return ownerCall
-                    ? WriteSegment(request.Method, query, body)
+                    ? WriteEntry(request.Method, query, body)
                     : Json(HttpStatusCode.Unauthorized, """{"error":"Unauthorized","status":401,"message":"Missing user token"}""");
             }
 
@@ -298,10 +298,10 @@ public sealed class FakeTwitch : HttpMessageHandler
             ? start
             : (DateTimeOffset?)null;
 
-        var wanted = Segments
-            .Where(segment => ids.Count == 0 || ids.Contains(segment.Id))
-            .Where(segment => from is null || segment.StartsAt >= from)
-            .OrderBy(segment => segment.StartsAt)
+        var wanted = Entries
+            .Where(entry => ids.Count == 0 || ids.Contains(entry.Id))
+            .Where(entry => from is null || entry.StartsAt >= from)
+            .OrderBy(entry => entry.StartsAt)
             .ToList();
 
         // A page is 25 at most; the cursor is how many were already given.
@@ -315,7 +315,7 @@ public sealed class FakeTwitch : HttpMessageHandler
         {
             data = new
             {
-                segments = page.Select(SegmentJson).ToArray(),
+                segments = page.Select(EntryJson).ToArray(),
                 broadcaster_id = ChannelId,
                 broadcaster_login = Login,
             },
@@ -329,7 +329,7 @@ public sealed class FakeTwitch : HttpMessageHandler
     /// that is too long, a full schedule or a new start on a weekly entry, 404 for an id it has not got. The
     /// wording of the 400s is a guess from the reference; Twitch's real words are not confirmed (plan §3).
     /// </summary>
-    private HttpResponseMessage WriteSegment(HttpMethod method, Dictionary<string, string> query, string? body)
+    private HttpResponseMessage WriteEntry(HttpMethod method, Dictionary<string, string> query, string? body)
     {
         if (query.GetValueOrDefault("broadcaster_id") != OwnerId)
             return Refuse(HttpStatusCode.BadRequest, "The broadcaster ID must match the user ID found in the request's OAuth token.");
@@ -354,32 +354,32 @@ public sealed class FakeTwitch : HttpMessageHandler
             var title = parts.TryGetValue("title", out var named) ? named.GetString() ?? string.Empty : string.Empty;
 
             var refusal = CheckLength(minutes) ?? CheckTitle(title) ?? CheckOverlap(starts, minutes, null)
-                ?? (Segments.Count >= MostSegments ? Refuse(HttpStatusCode.BadRequest, "The schedule is full.") : null);
+                ?? (Entries.Count >= MostEntries ? Refuse(HttpStatusCode.BadRequest, "The schedule is full.") : null);
 
             if (refusal is not null)
                 return refusal;
 
-            var made = new FakeSegment(
-                "segment-" + ++_segmentsMade,
+            var made = new FakeEntry(
+                "segment-" + ++_entriesMade,
                 starts,
                 minutes,
                 title,
                 parts.TryGetValue("category_id", out var category) ? category.GetString() : null,
                 recurring);
 
-            Segments.Add(made);
+            Entries.Add(made);
 
-            return OneSegment(made);
+            return OneEntryAnswer(made);
         }
 
-        var segment = Segments.FirstOrDefault(one => one.Id == query.GetValueOrDefault("id"));
+        var entry = Entries.FirstOrDefault(one => one.Id == query.GetValueOrDefault("id"));
 
-        if (segment is null)
+        if (entry is null)
             return Refuse(HttpStatusCode.NotFound, "The segment was not found.");
 
         if (method == HttpMethod.Delete)
         {
-            Segments.Remove(segment);
+            Entries.Remove(entry);
             return new HttpResponseMessage(HttpStatusCode.NoContent);
         }
 
@@ -387,11 +387,11 @@ public sealed class FakeTwitch : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.InternalServerError);
 
         var change = ReadBody(body);
-        var changed = segment;
+        var changed = entry;
 
         if (change.TryGetValue("start_time", out var newStart))
         {
-            if (segment.IsRecurring)
+            if (entry.IsRecurring)
                 return Refuse(HttpStatusCode.BadRequest, "Cannot change the start_time of a recurring segment.");
 
             if (!canSendSingles)
@@ -416,18 +416,18 @@ public sealed class FakeTwitch : HttpMessageHandler
             {
                 CanceledUntil = cancel.ValueKind != JsonValueKind.True
                     ? null
-                    : segment.IsRecurring ? segment.StartsAt.AddDays(7) : segment.StartsAt.AddMinutes(segment.Minutes),
+                    : entry.IsRecurring ? entry.StartsAt.AddDays(7) : entry.StartsAt.AddMinutes(entry.Minutes),
             };
         }
 
-        var refused = CheckLength(changed.Minutes) ?? CheckTitle(changed.Title) ?? CheckOverlap(changed.StartsAt, changed.Minutes, segment.Id);
+        var refused = CheckLength(changed.Minutes) ?? CheckTitle(changed.Title) ?? CheckOverlap(changed.StartsAt, changed.Minutes, entry.Id);
 
         if (refused is not null)
             return refused;
 
-        Segments[Segments.IndexOf(segment)] = changed;
+        Entries[Entries.IndexOf(entry)] = changed;
 
-        return OneSegment(changed);
+        return OneEntryAnswer(changed);
     }
 
     private HttpResponseMessage? CheckLength(int minutes) =>
@@ -439,32 +439,32 @@ public sealed class FakeTwitch : HttpMessageHandler
         : null;
 
     private HttpResponseMessage? CheckOverlap(DateTimeOffset starts, int minutes, string? except) =>
-        Segments.Any(one => one.Id != except && one.StartsAt < starts.AddMinutes(minutes) && starts < one.StartsAt.AddMinutes(one.Minutes))
+        Entries.Any(one => one.Id != except && one.StartsAt < starts.AddMinutes(minutes) && starts < one.StartsAt.AddMinutes(one.Minutes))
             ? Refuse(HttpStatusCode.BadRequest, "The segment overlaps with an existing segment.")
             : null;
 
-    private HttpResponseMessage OneSegment(FakeSegment segment) =>
+    private HttpResponseMessage OneEntryAnswer(FakeEntry entry) =>
         Json(HttpStatusCode.OK, JsonSerializer.Serialize(new
         {
             data = new
             {
-                segments = new[] { SegmentJson(segment) },
+                segments = new[] { EntryJson(entry) },
                 broadcaster_id = ChannelId,
                 broadcaster_login = Login,
             },
         }));
 
-    private object SegmentJson(FakeSegment segment) => new
+    private object EntryJson(FakeEntry entry) => new
     {
-        id = segment.Id,
-        start_time = Stamp(segment.StartsAt),
-        end_time = Stamp(segment.StartsAt.AddMinutes(segment.Minutes)),
-        title = segment.Title,
-        canceled_until = segment.CanceledUntil is { } until ? Stamp(until) : null,
-        category = segment.CategoryId is { } id
+        id = entry.Id,
+        start_time = Stamp(entry.StartsAt),
+        end_time = Stamp(entry.StartsAt.AddMinutes(entry.Minutes)),
+        title = entry.Title,
+        canceled_until = entry.CanceledUntil is { } until ? Stamp(until) : null,
+        category = entry.CategoryId is { } id
             ? new { id, name = Categories.FirstOrDefault(one => one.Id == id)?.Name ?? "Unknown" }
             : null,
-        is_recurring = segment.IsRecurring,
+        is_recurring = entry.IsRecurring,
     };
 
     private static string Stamp(DateTimeOffset time) =>

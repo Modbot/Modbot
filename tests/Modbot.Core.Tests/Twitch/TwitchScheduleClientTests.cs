@@ -34,14 +34,14 @@ public class TwitchScheduleClientTests
         return signedIn.Value!.Access;
     }
 
-    private static TwitchSegmentToSend Single(DateTimeOffset starts, string title = "Movie night", int minutes = 90, string? category = null) =>
+    private static TwitchEntryToSend Single(DateTimeOffset starts, string title = "Movie night", int minutes = 90, string? category = null) =>
         new(starts, "Europe/London", minutes, IsRecurring: false, category, title);
 
     private static List<FakeTwitch.Recorded> ApiCalls(FakeTwitch twitch) =>
         [.. twitch.Requests.Where(call => call.Uri.Host == "api.twitch.tv")];
 
-    private static Task<TwitchResult<TwitchScheduleEntry>> CreateAsync(TwitchClient client, string token, TwitchSegmentToSend segment) =>
-        client.CreateSegmentAsync(token, FakeTwitch.ClientId, FakeTwitch.ChannelId, segment, CancellationToken.None);
+    private static Task<TwitchResult<TwitchScheduleEntry>> CreateAsync(TwitchClient client, string token, TwitchEntryToSend entry) =>
+        client.CreateEntryAsync(token, FakeTwitch.ClientId, FakeTwitch.ChannelId, entry, CancellationToken.None);
 
     [Fact]
     public async Task ACreateSendsTheWholeEntryWithTheOwnersToken()
@@ -116,7 +116,7 @@ public class TwitchScheduleClientTests
         Assert.Equal(TwitchProblem.AffiliatesOnly, refused.Failure!.Problem);
         Assert.Equal(403, refused.Failure.Status);
         Assert.Equal("Twitch only takes single entries from Affiliates and Partners.", TwitchErrors.Sentence(refused.Failure));
-        Assert.Empty(twitch.Segments);
+        Assert.Empty(twitch.Entries);
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public class TwitchScheduleClientTests
 
         Assert.Equal(TwitchProblem.Overlap, refused.Failure!.Problem);
         Assert.Equal("This overlaps another entry on your schedule.", TwitchErrors.Sentence(refused.Failure));
-        Assert.Single(twitch.Segments);
+        Assert.Single(twitch.Entries);
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public class TwitchScheduleClientTests
     public async Task AFullScheduleIsSortedAndSaysSo()
     {
         var (client, twitch) = Start();
-        twitch.MostSegments = 1;
+        twitch.MostEntries = 1;
         var token = await OwnerTokenAsync(client);
         await CreateAsync(client, token, Single(Evening));
 
@@ -166,9 +166,9 @@ public class TwitchScheduleClientTests
         var (client, twitch) = Start();
 
         await Assert.ThrowsAsync<ArgumentException>(() => CreateAsync(client, " ", Single(Evening)));
-        await Assert.ThrowsAsync<ArgumentException>(() => client.ChangeSegmentAsync(
-            string.Empty, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", new TwitchSegmentChange(Title: "x"), CancellationToken.None));
-        await Assert.ThrowsAsync<ArgumentException>(() => client.DeleteSegmentAsync(
+        await Assert.ThrowsAsync<ArgumentException>(() => client.ChangeEntryAsync(
+            string.Empty, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", new TwitchEntryChange(Title: "x"), CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.DeleteEntryAsync(
             string.Empty, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", CancellationToken.None));
 
         Assert.Empty(ApiCalls(twitch));
@@ -184,7 +184,7 @@ public class TwitchScheduleClientTests
         var refused = await CreateAsync(client, app.Value!.Value, Single(Evening));
 
         Assert.Equal(TwitchProblem.SignInAgain, refused.Failure!.Problem);
-        Assert.Empty(twitch.Segments);
+        Assert.Empty(twitch.Entries);
     }
 
     [Fact]
@@ -207,8 +207,8 @@ public class TwitchScheduleClientTests
         var token = await OwnerTokenAsync(client);
         await CreateAsync(client, token, Single(Evening, "Movie night", 90, "509660"));
 
-        var changed = await client.ChangeSegmentAsync(
-            token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", new TwitchSegmentChange(Minutes: 120, CategoryId: string.Empty), CancellationToken.None);
+        var changed = await client.ChangeEntryAsync(
+            token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", new TwitchEntryChange(Minutes: 120, CategoryId: string.Empty), CancellationToken.None);
 
         Assert.Null(changed.Failure);
         Assert.Equal(Evening.AddMinutes(120), changed.Value!.EndsAt);
@@ -234,8 +234,8 @@ public class TwitchScheduleClientTests
         var token = await OwnerTokenAsync(client);
         await CreateAsync(client, token, Single(Evening));
 
-        var cancelled = await client.ChangeSegmentAsync(
-            token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", new TwitchSegmentChange(IsCanceled: true), CancellationToken.None);
+        var cancelled = await client.ChangeEntryAsync(
+            token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", new TwitchEntryChange(IsCanceled: true), CancellationToken.None);
 
         Assert.NotNull(cancelled.Value!.CanceledUntil);
         using (var body = JsonDocument.Parse(ApiCalls(twitch).Last().Body!))
@@ -244,8 +244,8 @@ public class TwitchScheduleClientTests
             Assert.Single(body.RootElement.EnumerateObject());
         }
 
-        var lifted = await client.ChangeSegmentAsync(
-            token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", new TwitchSegmentChange(IsCanceled: false), CancellationToken.None);
+        var lifted = await client.ChangeEntryAsync(
+            token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", new TwitchEntryChange(IsCanceled: false), CancellationToken.None);
 
         Assert.Null(lifted.Value!.CanceledUntil);
     }
@@ -257,12 +257,12 @@ public class TwitchScheduleClientTests
         var token = await OwnerTokenAsync(client);
         await CreateAsync(client, token, Single(Evening) with { IsRecurring = true });
 
-        var refused = await client.ChangeSegmentAsync(
-            token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", new TwitchSegmentChange(StartsAt: Evening.AddHours(1)), CancellationToken.None);
+        var refused = await client.ChangeEntryAsync(
+            token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", new TwitchEntryChange(StartsAt: Evening.AddHours(1)), CancellationToken.None);
 
         Assert.Equal(TwitchProblem.WeeklyDate, refused.Failure!.Problem);
         Assert.Equal("Twitch can't change one date of a weekly entry.", TwitchErrors.Sentence(refused.Failure));
-        Assert.Equal(Evening, twitch.Segments.Single().StartsAt);
+        Assert.Equal(Evening, twitch.Entries.Single().StartsAt);
     }
 
     [Fact]
@@ -271,9 +271,9 @@ public class TwitchScheduleClientTests
         var (client, _) = Start();
         var token = await OwnerTokenAsync(client);
 
-        var changed = await client.ChangeSegmentAsync(
-            token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-9", new TwitchSegmentChange(Title: "x"), CancellationToken.None);
-        var deleted = await client.DeleteSegmentAsync(token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-9", CancellationToken.None);
+        var changed = await client.ChangeEntryAsync(
+            token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-9", new TwitchEntryChange(Title: "x"), CancellationToken.None);
+        var deleted = await client.DeleteEntryAsync(token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-9", CancellationToken.None);
 
         Assert.Equal(TwitchProblem.NotFound, changed.Failure!.Problem);
         Assert.Equal(TwitchProblem.NotFound, deleted.Failure!.Problem);
@@ -287,11 +287,11 @@ public class TwitchScheduleClientTests
         var token = await OwnerTokenAsync(client);
         await CreateAsync(client, token, Single(Evening));
 
-        var deleted = await client.DeleteSegmentAsync(token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", CancellationToken.None);
+        var deleted = await client.DeleteEntryAsync(token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", CancellationToken.None);
 
         Assert.Null(deleted.Failure);
         Assert.True(deleted.Value);
-        Assert.Empty(twitch.Segments);
+        Assert.Empty(twitch.Entries);
 
         var call = ApiCalls(twitch).Last();
         Assert.Equal(HttpMethod.Delete, call.Method);
@@ -332,8 +332,8 @@ public class TwitchScheduleClientTests
         twitch.ApiStatus = HttpStatusCode.TooManyRequests;
         twitch.ResetAt = 1_800_000_000;
 
-        var change = await client.ChangeSegmentAsync(token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", new TwitchSegmentChange(Title: "x"), CancellationToken.None);
-        var delete = await client.DeleteSegmentAsync(token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", CancellationToken.None);
+        var change = await client.ChangeEntryAsync(token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", new TwitchEntryChange(Title: "x"), CancellationToken.None);
+        var delete = await client.DeleteEntryAsync(token, FakeTwitch.ClientId, FakeTwitch.ChannelId, "segment-1", CancellationToken.None);
         var byIds = await client.ScheduleByIdsAsync(token, FakeTwitch.ClientId, FakeTwitch.ChannelId, ["segment-1"], ownerToken: true, CancellationToken.None);
         var window = await client.ScheduleWindowAsync(token, FakeTwitch.ClientId, FakeTwitch.ChannelId, Evening, Evening.AddDays(28), ownerToken: true, CancellationToken.None);
         var search = await client.SearchCategoriesAsync(token, FakeTwitch.ClientId, "vr", 10, ownerToken: true, CancellationToken.None);
@@ -364,9 +364,9 @@ public class TwitchScheduleClientTests
     {
         var (client, twitch) = Start();
         var token = await OwnerTokenAsync(client);
-        twitch.Segments.Add(new("a", Evening, 60, "One", null, false));
-        twitch.Segments.Add(new("b", Evening.AddDays(1), 60, "Two", "509658", false));
-        twitch.Segments.Add(new("c", Evening.AddDays(2), 60, "Three", null, true));
+        twitch.Entries.Add(new("a", Evening, 60, "One", null, false));
+        twitch.Entries.Add(new("b", Evening.AddDays(1), 60, "Two", "509658", false));
+        twitch.Entries.Add(new("c", Evening.AddDays(2), 60, "Three", null, true));
 
         var found = await client.ScheduleByIdsAsync(token, FakeTwitch.ClientId, FakeTwitch.ChannelId, ["c", "b", "gone"], ownerToken: true, CancellationToken.None);
 
@@ -403,7 +403,7 @@ public class TwitchScheduleClientTests
         var token = await OwnerTokenAsync(client);
 
         for (var day = 0; day < 30; day++)
-            twitch.Segments.Add(new("day-" + day, Evening.AddDays(day), 60, "Day " + day, null, false));
+            twitch.Entries.Add(new("day-" + day, Evening.AddDays(day), 60, "Day " + day, null, false));
 
         // 28 days from the first evening: entries 0 to 27.
         var found = await client.ScheduleWindowAsync(
@@ -443,7 +443,7 @@ public class TwitchScheduleClientTests
     public async Task AnAppTokenMayReadTheSchedule()
     {
         var (client, twitch) = Start();
-        twitch.Segments.Add(new("a", Evening, 60, "One", null, false));
+        twitch.Entries.Add(new("a", Evening, 60, "One", null, false));
         var app = await client.TokenAsync(FakeTwitch.ClientId, FakeTwitch.ClientSecret, CancellationToken.None);
 
         var found = await client.ScheduleWindowAsync(
