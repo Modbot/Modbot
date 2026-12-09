@@ -148,7 +148,7 @@ export const TOPICS = [
     needs: ['ManageSettings'],
     cards: ['Account', 'Posting', 'Profile', 'Weekly line-up', 'Tags', 'GIF search'],
   },
-  { value: 'twitch', label: 'Twitch', group: 'Connections', needs: ['ManageSettings'], cards: ['App', 'Live', 'Live post'] },
+  { value: 'twitch', label: 'Twitch', group: 'Connections', needs: ['ManageSettings'], cards: ['App', 'Live', 'Live post', 'Schedule'] },
   {
     value: 'kofi',
     label: 'Ko-fi',
