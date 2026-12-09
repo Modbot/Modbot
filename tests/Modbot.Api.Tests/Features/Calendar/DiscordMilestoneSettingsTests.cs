@@ -45,6 +45,7 @@ public class DiscordMilestoneSettingsTests
         Assert.Equal(1, view.FirstAt);
         Assert.Equal(5, view.RegularAt);
         Assert.Equal(60, view.BackDays);
+        Assert.Equal(1, view.PointsPerEvent);
         Assert.False(view.PostFirst);
         Assert.False(view.PostRegular);
         Assert.False(view.PostBack);
@@ -121,6 +122,37 @@ public class DiscordMilestoneSettingsTests
         var stored = await StoredAsync(host);
         Assert.Equal(3, stored.MilestoneFirstAt);
         Assert.Null(stored.MilestonesFrom);
+    }
+
+    [Fact]
+    public async Task PointsPerEvent_IsSaved_AndKeptWhenALaterSaveLeavesItOut()
+    {
+        await using var host = await ReadSurfaceTestHost.StartAsync(_db);
+        await host.ResetAsync(Ct);
+        var cookie = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
+
+        var saved = await host.PutJsonAsync(Url, new { pointsPerEvent = 5 }, cookie, Ct);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal(5, (await StoredAsync(host)).PointsPerEvent);
+
+        var other = await host.PutJsonAsync(Url, new { firstAt = 2 }, cookie, Ct);
+        Assert.Equal(HttpStatusCode.OK, other.StatusCode);
+        Assert.Equal(5, (await StoredAsync(host)).PointsPerEvent);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1001)]
+    public async Task PointsPerEventOutsideItsRange_IsRefused_AndNothingIsSaved(int pointsPerEvent)
+    {
+        await using var host = await ReadSurfaceTestHost.StartAsync(_db);
+        await host.ResetAsync(Ct);
+        var cookie = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
+
+        var refused = await host.PutJsonAsync(Url, new { pointsPerEvent }, cookie, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal(1, (await StoredAsync(host)).PointsPerEvent);
     }
 
     [Fact]
