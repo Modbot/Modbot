@@ -32,7 +32,7 @@ namespace Modbot.Companion.App.Tests;
 public sealed class SettingsPageTests
 {
     /// <summary>The Alerts page's cards, in the order they are drawn.</summary>
-    private static readonly string[] AlertCardTitles = ["Tell me about", "Pop-ups", "Sound", "Voice"];
+    private static readonly string[] AlertCardTitles = ["Tell me about", "Pop-ups", "Sound", "Buzz", "Voice"];
 
     private static readonly string[] SettingsCards =
     [
@@ -311,7 +311,7 @@ public sealed class SettingsPageTests
     }
 
     [Theory]
-    [InlineData("Alerts", "Overlay", new[] { "Tell me about", "Pop-ups", "Sound", "Voice" })]
+    [InlineData("Alerts", "Overlay", new[] { "Tell me about", "Pop-ups", "Sound", "Buzz", "Voice" })]
     [InlineData("Overlay", "Settings", new[] { "Shared", "Headset", "Desktop" })]
     [InlineData("Settings", "Check my setup", new[] { "General", "Clips", "Microphone" })]
     public void TheOpenPagesSectionsAreListedUnderItsSidebarRow(string page, string next, string[] sections)

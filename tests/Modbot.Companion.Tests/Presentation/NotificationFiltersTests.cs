@@ -6,7 +6,7 @@ using Modbot.Companion.Voice;
 namespace Modbot.Companion.Tests.Presentation;
 
 /// <summary>
-/// Which kinds of event raise a notification, and by which of the three ways. The defaults are the
+/// Which kinds of event raise a notification, and by which of the four ways. The defaults are the
 /// load-bearing part: somebody who never opens this card must keep being told exactly what they
 /// were told before it existed.
 /// </summary>
@@ -25,7 +25,7 @@ public class NotificationFiltersTests
         Assert.False(filters.PopUpShows(NotificationKind.Left));
         Assert.False(filters.SoundPlays(NotificationKind.Left));
 
-        // All three ways raised a flagged join and a problem.
+        // Every way raised a flagged join and a problem.
         foreach (var way in NotificationFilters.Ways)
         {
             Assert.True(filters.Wants(way, NotificationKind.FlaggedJoin));
@@ -48,6 +48,7 @@ public class NotificationFiltersTests
     [InlineData(NotificationKind.FlaggedJoin)]
     [InlineData(NotificationKind.LogStopped)]
     [InlineData(NotificationKind.Problem)]
+    [InlineData(NotificationKind.HelpCall)]
     public void EveryKindCanBeTurnedOnAndOffForEveryWay(NotificationKind kind)
     {
         foreach (var way in NotificationFilters.Ways)
@@ -143,7 +144,8 @@ public class NotificationFiltersTests
             .With(NotificationWay.PopUp, NotificationKind.Joined, true)
             .With(NotificationWay.Sound, NotificationKind.ChangedAvatar, true)
             .With(NotificationWay.Voice, NotificationKind.LogStopped, true)
-            .With(NotificationWay.Voice, NotificationKind.Problem, true);
+            .With(NotificationWay.Voice, NotificationKind.Problem, true)
+            .With(NotificationWay.Buzz, NotificationKind.HelpCall, true);
 
         Assert.Equal(filters, NotificationFilters.FromJson(filters.ToJson()));
         Assert.Equal(filters.GetHashCode(), NotificationFilters.FromJson(filters.ToJson()).GetHashCode());
@@ -165,7 +167,7 @@ public class NotificationFiltersTests
         // A file written by a newer client -- one that has learnt "18+ verified", say -- still
         // loads here, with the words this one understands.
         var json = System.Text.Json.Nodes.JsonNode.Parse("""
-            { "popUp": ["joined", "18+ verified"], "sound": [], "voice": [] }
+            { "popUp": ["joined", "18+ verified"], "sound": [], "voice": [], "buzz": [] }
             """);
 
         var filters = NotificationFilters.FromJson(json);
@@ -232,5 +234,103 @@ public class NotificationFiltersTests
         // Nothing else about the voice is touched.
         Assert.True(voice.On);
         Assert.Equal(42, voice.Volume);
+    }
+
+    [Fact]
+    public void TheFlaggedJoinTheHelpCallAndTheProblemBuzzByDefault()
+    {
+        var filters = NotificationFilters.Default;
+
+        Assert.True(filters.BuzzFor(NotificationKind.FlaggedJoin));
+        Assert.True(filters.BuzzFor(NotificationKind.Problem));
+        Assert.True(filters.BuzzFor(NotificationKind.HelpCall));
+
+        foreach (var kind in new[] { NotificationKind.Joined, NotificationKind.AlreadyThere, NotificationKind.Left, NotificationKind.ChangedAvatar, NotificationKind.LogStopped })
+            Assert.False(filters.BuzzFor(kind));
+    }
+
+    [Fact]
+    public void TheBuzzIsTheFourthWayAndHasItsOwnWords()
+    {
+        Assert.Equal(
+            [NotificationWay.PopUp, NotificationWay.Sound, NotificationWay.Voice, NotificationWay.Buzz],
+            NotificationFilters.Ways);
+        Assert.Equal("Buzz", NotificationFilters.Label(NotificationWay.Buzz));
+        Assert.Equal("buzz", NotificationFilters.Field(NotificationWay.Buzz));
+    }
+
+    [Fact]
+    public void TheHelpCallIsARowWithItsOwnWordAndLabel()
+    {
+        Assert.Contains(NotificationKind.HelpCall, NotificationFilters.Kinds);
+        Assert.Equal("help call", NotificationFilters.Word(NotificationKind.HelpCall));
+        Assert.Equal("Help call", NotificationFilters.Label(NotificationKind.HelpCall));
+        Assert.Equal(NotificationKind.HelpCall, NotificationFilters.KindFor("Help Call"));
+    }
+
+    [Fact]
+    public void TheJsonHasOneColumnPerWayAndTheBuzzColumnSaysItsWords()
+    {
+        var json = NotificationFilters.Default.ToJson();
+
+        Assert.Equal(["popUp", "sound", "voice", "buzz"], json.Select(pair => pair.Key));
+        Assert.Equal(
+            ["flagged join", "problem", "help call"],
+            json["buzz"]!.AsArray().Select(node => node!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void TurningOneBuzzTickOffLeavesTheOtherWaysAlone()
+    {
+        var filters = NotificationFilters.Default.With(NotificationWay.Buzz, NotificationKind.Problem, false);
+
+        Assert.False(filters.BuzzFor(NotificationKind.Problem));
+        Assert.True(filters.BuzzFor(NotificationKind.FlaggedJoin));
+        Assert.True(filters.PopUpShows(NotificationKind.Problem));
+        Assert.True(filters.SoundPlays(NotificationKind.Problem));
+        Assert.True(filters.VoiceSays(NotificationKind.Problem));
+    }
+
+    [Fact]
+    public void AnOldFileWithNoBuzzColumnTakesTheBuzzDefaultAndKeepsShowingHelpCalls()
+    {
+        // Written before the buzz and the help-call row existed: a help call showed a card then,
+        // whatever the pop-up column said, so the card keeps showing.
+        var json = System.Text.Json.Nodes.JsonNode.Parse("""
+            { "popUp": ["flagged join"], "sound": ["problem"], "voice": ["joined"] }
+            """);
+
+        var filters = NotificationFilters.FromJson(json);
+
+        Assert.Equal(NotificationFilters.Default.For(NotificationWay.Buzz), filters.For(NotificationWay.Buzz));
+        Assert.True(filters.PopUpShows(NotificationKind.FlaggedJoin));
+        Assert.True(filters.PopUpShows(NotificationKind.HelpCall));
+        Assert.False(filters.PopUpShows(NotificationKind.Problem));
+        Assert.True(filters.SoundPlays(NotificationKind.Problem));
+        Assert.False(filters.SoundPlays(NotificationKind.FlaggedJoin));
+    }
+
+    [Fact]
+    public void AFileWithABuzzColumnIsTakenAsItIs()
+    {
+        // A moderator who took the help-call pop-up off after the buzz existed keeps it off.
+        var json = System.Text.Json.Nodes.JsonNode.Parse("""
+            { "popUp": ["problem"], "sound": [], "voice": [], "buzz": ["joined"] }
+            """);
+
+        var filters = NotificationFilters.FromJson(json);
+
+        Assert.False(filters.PopUpShows(NotificationKind.HelpCall));
+        Assert.Equal([NotificationKind.Joined], filters.For(NotificationWay.Buzz));
+    }
+
+    [Fact]
+    public void TheBuzzColumnOfAnOlderVoiceOnlyFileIsTheDefault()
+    {
+        var older = new VoiceSettings(On: true, Joins: false, Leaves: false, FlaggedJoins: false);
+
+        var filters = NotificationFilters.FromJson(null, older);
+
+        Assert.Equal(NotificationFilters.Default.For(NotificationWay.Buzz), filters.For(NotificationWay.Buzz));
     }
 }
