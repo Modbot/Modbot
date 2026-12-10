@@ -1,4 +1,5 @@
 using Modbot.Companion.App.Listening;
+using Modbot.Companion.Clips;
 using Modbot.Companion.Dictation;
 using Modbot.Companion.Listening;
 using SherpaOnnx;
@@ -39,7 +40,7 @@ namespace Modbot.Companion.App.Dictation;
 /// <see cref="DictationModel"/> gives, when a recording is written out. Nothing else on the
 /// disk.</para>
 /// </remarks>
-internal sealed class DictationListening : IDictationRecorder, IDictationRecognizer, IDisposable
+internal sealed class DictationListening : IDictationRecorder, IDictationRecognizer, IClipRecognizer, IDisposable
 {
     /// <summary>How much sound Windows collects before handing it over. A fifth of a second.</summary>
     private const int BufferMilliseconds = 200;
@@ -143,6 +144,18 @@ internal sealed class DictationListening : IDictationRecorder, IDictationRecogni
     {
         ArgumentNullException.ThrowIfNull(samples);
 
+        using var engine = Open();
+        return engine.Recognize(samples);
+    }
+
+    /// <summary>
+    /// The engine loaded once, for writing out the speech in a whole saved clip a piece at a time.
+    /// It uses no microphone. The caller lets go of it.
+    /// </summary>
+    public IClipEngine Open() => new Engine(this);
+
+    private OfflineRecognizerConfig Configure()
+    {
         var config = new OfflineRecognizerConfig();
         config.ModelConfig.Moonshine.Preprocessor = _model.PathOf(_folder, DictationModel.PreprocessorFile);
         config.ModelConfig.Moonshine.Encoder = _model.PathOf(_folder, DictationModel.EncoderFile);
@@ -152,14 +165,31 @@ internal sealed class DictationListening : IDictationRecorder, IDictationRecogni
         config.ModelConfig.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
         config.ModelConfig.Provider = "cpu";
         config.ModelConfig.Debug = 0;
+        return config;
+    }
 
-        using var recognizer = new OfflineRecognizer(config);
-        using var stream = recognizer.CreateStream();
+    private sealed class Engine : IClipEngine
+    {
+        private readonly int _sampleRate;
+        private readonly OfflineRecognizer _recognizer;
 
-        stream.AcceptWaveform(_model.SampleRate, samples);
-        recognizer.Decode(stream);
+        public Engine(DictationListening owner)
+        {
+            _sampleRate = owner._model.SampleRate;
+            _recognizer = new OfflineRecognizer(owner.Configure());
+        }
 
-        return stream.Result.Text?.Trim() ?? string.Empty;
+        public string Recognize(float[] samples)
+        {
+            using var stream = _recognizer.CreateStream();
+
+            stream.AcceptWaveform(_sampleRate, samples);
+            _recognizer.Decode(stream);
+
+            return stream.Result.Text?.Trim() ?? string.Empty;
+        }
+
+        public void Dispose() => _recognizer.Dispose();
     }
 
     public void Dispose() => Close();
