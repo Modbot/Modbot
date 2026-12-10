@@ -33,7 +33,7 @@ namespace Modbot.UiBoard;
 internal static partial class Surfaces
 {
     /// <summary>How tall the main window is made for the whole Alerts tile: the page, with little left under it.</summary>
-    private const double AlertsPageHeight = 1830;
+    private const double AlertsPageHeight = 2000;
 
     /// <summary>How tall the main window is made for the whole Settings tile: the page, with little left under it.</summary>
     private const double SettingsPageHeight = 1480;
@@ -389,6 +389,16 @@ internal static partial class Surfaces
         SoundIs("nofile", SoundPath("bell.wav"), $"There is no file at {SoundPath("bell.wav")}.");
         SoundIs("notwav", SoundPath("bell.mp3"), "bell.mp3 is not a WAV file.");
         SoundIs("toobig", SoundPath("long-song.wav"), "long-song.wav is too big to use as a sound.");
+
+        // The Buzz card (MainWindow.Notifications.cs): the strength slider at each end. Medium is the made-up snapshot's own.
+        void BuzzIs(string position, int strength)
+            => OnWholePage($"companion-alerts/buzz/{position}", "Alerts", AlertsPageHeight, s => s with
+            {
+                Notifications = NotificationSettings.Default with { BuzzStrength = strength },
+            });
+
+        BuzzIs("none", 0);
+        BuzzIs("full", NotificationSettings.MaxBuzzStrength);
 
         // The Pop-ups card's pill, which says how the headset's pop-ups stand (MainWindow.SteamVrStatus.cs StatePill). The states are the
         // words Program.cs DescribeNotifyOverlay gives; the sentence under the switch shows only for Could not start, and is the

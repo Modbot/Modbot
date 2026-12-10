@@ -617,6 +617,7 @@ internal sealed partial class CompanionHost : IOverlayListener
 
     private bool _voiceTicking;
     private NotificationSound? _bleep;
+    private Buzzer? _buzzer;
     private IClassicDesktopStyleApplicationLifetime? _desktop;
     private string _settingsPath = string.Empty;
 
@@ -1045,6 +1046,12 @@ internal sealed partial class CompanionHost : IOverlayListener
         };
 
         StartBleep();
+
+        _buzzer = new Buzzer(
+            OpenVrSession.Shared.Buzz,
+            () => _state!.Settings.Notifications,
+            () => _state!.Settings.NotificationFilters,
+            _clock);
     }
 
     /// <summary>
@@ -1091,6 +1098,9 @@ internal sealed partial class CompanionHost : IOverlayListener
     /// sound is switched on.
     /// </summary>
     private void TestBleep(Tune tune) => _bleep?.Play(tune);
+
+    /// <summary>The Buzz card's Try button: one buzz at the chosen strength.</summary>
+    private void TryBuzz() => _buzzer?.Try();
 
     /// <summary>
     /// The Tell me about card's filter list changed: which kinds of event raise a notification, by
@@ -2123,6 +2133,7 @@ internal sealed partial class CompanionHost : IOverlayListener
             return;
 
         _bleep?.Ask(NotificationKind.Problem, serverId);
+        _buzzer?.Ask(NotificationKind.Problem);
         _voice?.Announcer.Problem($"{serverId} rejected this device. Modbot has stopped reporting to it.");
     }
 
@@ -2138,6 +2149,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         // screen, and one sound however many times the alert is noticed.
         // Asked about by id, the way a plain join is, so the sound can tell they are one person.
         _bleep?.Ask(NotificationKind.FlaggedJoin, alert.SubjectId);
+        _buzzer?.Ask(NotificationKind.FlaggedJoin);
 
         if (alert.IsCrash)
         {
@@ -2152,6 +2164,13 @@ internal sealed partial class CompanionHost : IOverlayListener
     }
 
     void IOverlayListener.TokenRejected(string label) => AnnounceTokenRejected(label);
+
+    void IOverlayListener.HelpCalled(string placedBy)
+    {
+        _bleep?.Ask(NotificationKind.HelpCall, placedBy);
+        _buzzer?.Ask(NotificationKind.HelpCall);
+        _voice?.Announcer.HelpCall(placedBy);
+    }
 
     // The placing finishes on whatever thread the server answered on; the recorder and the window
     // belong to the window's own.
@@ -2292,7 +2311,11 @@ internal sealed partial class CompanionHost : IOverlayListener
             notices: _notices = new EventNotifier(
                 () => observer.ModeratorId,
                 (popUp, kind) => _popUps?.Show(popUp, kind),
-                (kind, about) => _bleep?.Ask(kind, about),
+                (kind, about) =>
+                {
+                    _bleep?.Ask(kind, about);
+                    _buzzer?.Ask(kind);
+                },
                 clock: _clock,
                 ownIds: () => observer.OwnIds,
                 // A made-up person from the Debug page's test events carries the rank and 18+
@@ -5111,6 +5134,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 SetNotifications = SetNotifications,
                 SetNotificationFilters = SetNotificationFilters,
                 TestBleep = TestBleep,
+                TryBuzz = TryBuzz,
                 ClosedToTray = ClosedToTray,
                 SetCloseToTray = SetCloseToTray,
                 SetDebugPage = SetDebugPage,

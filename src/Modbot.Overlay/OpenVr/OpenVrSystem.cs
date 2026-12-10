@@ -240,6 +240,9 @@ internal sealed unsafe class OpenVrSystem
         return card == 0 ? null : (long)card;
     }
 
+    /// <summary>A buzz in both controllers; false when there is no SteamVR Input or it did not know the action.</summary>
+    public bool Buzz(BuzzPulse pulse) => _input?.Buzz(pulse.Seconds, pulse.Frequency, pulse.Amplitude) == true;
+
     /// <param name="gripTake">How far the grip has to be squeezed to take hold of a panel, from the Grip sensitivity setting.</param>
     public OverlayTracking Read(float gripTake)
     {

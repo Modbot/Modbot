@@ -199,6 +199,17 @@ public sealed class VoiceAnnouncer : IObservationSink
         _queue.Add(AnnouncementKind.Problem, sentence);
     }
 
+    /// <summary>Another moderator asked for help: "Rin asked for help".</summary>
+    /// <param name="placedBy">The moderator who asked.</param>
+    public void HelpCall(string placedBy)
+    {
+        var settings = _settings();
+        if (!settings.On || Paused || !Says(settings, NotificationKind.HelpCall))
+            return;
+
+        _queue.Add(AnnouncementKind.Problem, $"{_names.Spoken(placedBy)} asked for help");
+    }
+
     /// <summary>The Test button: one line, whether or not the voice is on.</summary>
     public void Test() => _queue.Add(AnnouncementKind.Test, TestLine);
 

@@ -26,15 +26,25 @@ namespace Modbot.Companion.Sounds;
 /// A file that has gone missing or cannot be read plays the built-in sound and says so on the
 /// Alerts page.
 /// </param>
+/// <param name="BuzzStrength">
+/// 0 to 100, how hard the controller buzzes for the kinds ticked in the Buzz column. Medium by
+/// default; one strength for all kinds.
+/// </param>
 public sealed record NotificationSettings(
     bool Bleep = true,
     int Volume = NotificationSettings.DefaultVolume,
     int TrayNoticesShown = 0,
-    string? Sound = null)
+    string? Sound = null,
+    int BuzzStrength = NotificationSettings.DefaultBuzzStrength)
 {
     public const int DefaultVolume = 70;
 
     public const int MaxVolume = 100;
+
+    /// <summary>A medium buzz.</summary>
+    public const int DefaultBuzzStrength = 50;
+
+    public const int MaxBuzzStrength = 100;
 
     /// <summary>
     /// How many times the tray notice is shown before it stops for good.
@@ -49,6 +59,9 @@ public sealed record NotificationSettings(
 
     /// <summary>Keeps a volume from the file, or from a slider, inside 0 to 100.</summary>
     public static int ClampVolume(int volume) => Math.Clamp(volume, 0, MaxVolume);
+
+    /// <summary>Keeps a buzz strength from the file, or from a slider, inside 0 to 100.</summary>
+    public static int ClampBuzzStrength(int strength) => Math.Clamp(strength, 0, MaxBuzzStrength);
 
     /// <summary>The volume as the gain applied to the sound: 0.0 to 1.0.</summary>
     public float Gain => ClampVolume(Volume) / (float)MaxVolume;

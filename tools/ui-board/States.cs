@@ -244,6 +244,13 @@ internal static class States
             new("toobig", "Too big"),
         ],
         Card: "Sound"),
+        new("buzz", "Buzz strength", "Buzz",
+        [
+            new("medium", "Medium"),
+            new("none", "Nothing"),
+            new("full", "Full"),
+        ],
+        Card: "Buzz"),
         new("popups", "Headset pop-ups", "Pop-ups",
         [
             new("attached", "Attached"),
