@@ -449,7 +449,7 @@ test('case and extra spaces do not matter, and nothing typed matches everything'
 
 test('the page list holds what the sidebar and the phone grid show, in NAV order', () => {
   const ids = listedPages(person('ViewAnalytics', 'ViewProfile', 'ViewAuditLog')).map((item) => item.id)
-  assert.deepEqual(ids, ['now', 'stats', 'people', 'bans', 'appeals', 'flags', 'audit', 'terms-and-rules', 'analytics-group', 'analytics-server', 'bluesky'])
+  assert.deepEqual(ids, ['now', 'stats', 'people', 'bans', 'appeals', 'flags', 'audit', 'points', 'terms-and-rules', 'analytics-group', 'analytics-server', 'bluesky'])
 })
 
 test('the page list leaves out pages that are part of another and pages this person may not open', () => {
