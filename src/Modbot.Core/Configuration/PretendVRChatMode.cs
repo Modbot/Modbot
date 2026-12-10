@@ -124,6 +124,26 @@ public sealed class PretendVRChatMode
         return _outcome;
     }
 
+    /// <summary>
+    /// Keeps VRChat off because the database turned out, after the migrations, to be one set up with
+    /// pretend VRChat. Startup needs this when the variable is unset and the first read of the
+    /// database failed, so it answered "not marked" without knowing.
+    /// </summary>
+    /// <remarks>Does nothing when pretend VRChat is on, or already locked. Startup only, before anything is used.</remarks>
+    /// <exception cref="InvalidOperationException">Called before startup decided.</exception>
+    public void LockBecauseMarked()
+    {
+        if (!_decided)
+            throw new InvalidOperationException(
+                "Pretend VRChat was locked before startup decided it. Call PretendVRChatMode.Decide first.");
+
+        if (_outcome is PretendVRChatOutcome.On or PretendVRChatOutcome.Locked)
+            return;
+
+        _outcome = PretendVRChatOutcome.Locked;
+        _address = null;
+    }
+
     /// <summary>The whole decision, with nothing read from the machine.</summary>
     /// <param name="requested">The value of the variable, or null when it is not set.</param>
     public static PretendVRChatOutcome Decide(

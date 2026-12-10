@@ -157,6 +157,63 @@ public class PretendVRChatModeTests
     }
 
     [Fact]
+    public void FindingTheMarkerAfterTheMigrationsLocksAnOffMode()
+    {
+        // The variable was unset and the first read of the database failed, so startup said Off.
+        var pretend = new PretendVRChatMode();
+        pretend.Decide(hostIsLocal: true, false, databaseIsMarkedPretend: false);
+
+        pretend.LockBecauseMarked();
+
+        Assert.True(pretend.IsLocked);
+        Assert.False(pretend.IsOn);
+    }
+
+    [Fact]
+    public void FindingTheMarkerAfterTheMigrationsLocksARejectedAddress()
+    {
+        var pretend = Requested("https://api.vrchat.cloud");
+        pretend.Decide(hostIsLocal: true, false, databaseIsMarkedPretend: false);
+
+        pretend.LockBecauseMarked();
+
+        Assert.True(pretend.IsLocked);
+    }
+
+    [Fact]
+    public void FindingTheMarkerLeavesAnOnModeOn()
+    {
+        var pretend = Requested();
+        pretend.Decide(hostIsLocal: true, false, databaseIsMarkedPretend: false);
+
+        pretend.LockBecauseMarked();
+
+        Assert.True(pretend.IsOn);
+    }
+
+    [Fact]
+    public void LockingBeforeStartupDecidedThrows()
+    {
+        Assert.Throws<InvalidOperationException>(() => new PretendVRChatMode().LockBecauseMarked());
+    }
+
+    [Fact]
+    public async Task WithTheVariableUnsetAnUnreachableDatabaseIsTriedOnceAndReadsAsNotMarked()
+    {
+        // Nothing listens on port 1. Startup must not wait or throw: the migrator reports it.
+        var pretend = new PretendVRChatMode();
+
+        var explanation = await PretendVRChatStartup.DecideAsync(
+            pretend,
+            HostPlatform.SelfHosted,
+            "Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=2",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(PretendVRChatOutcome.Off, pretend.Outcome);
+        Assert.Equal("Pretend VRChat is off.", explanation);
+    }
+
+    [Fact]
     public void TheEnvironmentCarriesTheVariable()
     {
         var environment = ModbotEnvironment.Read(new Dictionary<string, string?>

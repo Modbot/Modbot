@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Modbot.Core.Data;
 using Npgsql;
@@ -12,12 +13,16 @@ namespace Modbot.Core.Configuration;
 /// <see cref="DecideAsync"/> runs once, before the container is built, for the same reason as
 /// <c>DemoStartup</c>: what the host registers depends on the answer. It reads the database
 /// directly rather than through Entity Framework because the migrations have not run yet, and a
-/// table or column that is not there yet means "no". Unlike demo mode it reads even when the variable
-/// is not set, because a marked database that starts without the variable must keep VRChat off.
+/// table or column that is not there yet means "no".
 /// </para>
 /// <para>
-/// A database that cannot be reached for a minute throws, as demo mode does, rather than answering
-/// "no marker": a wrong "no" would let a pretend database talk to the real VRChat.
+/// With the variable set it waits for a database that is not up yet and throws after a minute, as
+/// demo mode does, rather than answering "no marker": a wrong "no" would let a pretend database
+/// talk to the real VRChat. With the variable unset, Modbot must start exactly as it did before, so
+/// the database is tried once and a failure is taken as "unknown" (not marked); the migrator then
+/// reports an unreachable database in its own words. A marked database that starts without the
+/// variable is still caught: <see cref="SettleAsync"/> reads the marker again after the migrations
+/// and locks the mode.
 /// </para>
 /// </remarks>
 public static class PretendVRChatStartup
@@ -50,7 +55,11 @@ public static class PretendVRChatStartup
         ArgumentNullException.ThrowIfNull(pretend);
         ArgumentNullException.ThrowIfNull(platform);
 
-        var (hasAccount, marked) = await ReadAsync(connectionString, ct);
+        var variableSet = !string.IsNullOrWhiteSpace(pretend.Requested);
+
+        var (hasAccount, marked) = variableSet
+            ? await ReadAsync(connectionString, retry: true, ct)
+            : await TryReadOnceAsync(connectionString, ct);
 
         pretend.Decide(
             hostIsLocal: platform == HostPlatform.SelfHosted,
@@ -61,19 +70,32 @@ public static class PretendVRChatStartup
     }
 
     /// <summary>
-    /// Marks the database as one set up with pretend VRChat, when pretend VRChat is on.
+    /// Marks the database as one set up with pretend VRChat when pretend VRChat is on, and when it
+    /// is not, locks the mode if the database turns out to carry the marker.
     /// </summary>
-    /// <remarks>Called after the migrations, which add the column, and before the first request.</remarks>
-    public static async Task MarkAsync(IServiceProvider services, CancellationToken ct = default)
+    /// <remarks>
+    /// Called after the migrations, which add the column and prove the database is reachable, and
+    /// before the first request. The lock matters only when <see cref="DecideAsync"/> could not read
+    /// the database. It reads without creating the settings row, so a database that never held one
+    /// is left as it was.
+    /// </remarks>
+    public static async Task SettleAsync(IServiceProvider services, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(services);
 
         using var scope = services.CreateScope();
 
-        if (!scope.ServiceProvider.GetRequiredService<PretendVRChatMode>().IsOn)
-            return;
-
+        var pretend = scope.ServiceProvider.GetRequiredService<PretendVRChatMode>();
         var db = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+
+        if (!pretend.IsOn)
+        {
+            if (await db.Settings.AsNoTracking().AnyAsync(s => s.PretendVRChat, ct))
+                pretend.LockBecauseMarked();
+
+            return;
+        }
+
         var settings = await db.GetSettingsAsync(ct);
 
         if (settings.PretendVRChat)
@@ -87,10 +109,10 @@ public static class PretendVRChatStartup
     /// Whether the database holds a VRChat account or a sign-in, and whether it carries the marker.
     /// </summary>
     private static async Task<(bool HasAccount, bool Marked)> ReadAsync(
-        string connectionString, CancellationToken ct)
+        string connectionString, bool retry, CancellationToken ct)
     {
         await using var connection = new NpgsqlConnection(connectionString);
-        await OpenAsync(connection, ct);
+        await OpenAsync(connection, retry, ct);
 
         var hasAccount = false;
         var marked = false;
@@ -135,8 +157,25 @@ public static class PretendVRChatStartup
         return (hasAccount, marked);
     }
 
-    /// <summary>Opens the connection, waiting for a database that is not up yet (as <c>DemoStartup</c> does).</summary>
-    private static async Task OpenAsync(NpgsqlConnection connection, CancellationToken ct)
+    /// <summary>One try, and any failure reads as "no account, not marked": the answer when the variable is unset.</summary>
+    private static async Task<(bool HasAccount, bool Marked)> TryReadOnceAsync(
+        string connectionString, CancellationToken ct)
+    {
+        try
+        {
+            return await ReadAsync(connectionString, retry: false, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return (false, false);
+        }
+    }
+
+    /// <summary>
+    /// Opens the connection. With <paramref name="retry"/> it waits for a database that is not up
+    /// yet (as <c>DemoStartup</c> does).
+    /// </summary>
+    private static async Task OpenAsync(NpgsqlConnection connection, bool retry, CancellationToken ct)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -145,7 +184,7 @@ public static class PretendVRChatStartup
                 await connection.OpenAsync(ct);
                 return;
             }
-            catch (NpgsqlException) when (attempt < 30)
+            catch (NpgsqlException) when (retry && attempt < 30)
             {
                 await Task.Delay(TimeSpan.FromSeconds(2), ct);
             }
