@@ -5,7 +5,7 @@ using Modbot.Companion.Voice;
 
 namespace Modbot.Companion.Presentation;
 
-/// <summary>One of the three ways the companion has of telling a moderator something.</summary>
+/// <summary>One of the four ways the companion has of telling a moderator something.</summary>
 /// <remarks>
 /// Each keeps its own on switch and its own volume elsewhere; this only says which kinds of event
 /// it is allowed to raise. A way that is switched off tells nobody anything, whatever its list
@@ -21,6 +21,9 @@ public enum NotificationWay
 
     /// <summary>The spoken line.</summary>
     Voice,
+
+    /// <summary>A short buzz in the controller.</summary>
+    Buzz,
 }
 
 /// <summary>
@@ -51,11 +54,12 @@ public sealed class NotificationFilters : IEquatable<NotificationFilters>
         NotificationKind.FlaggedJoin,
         NotificationKind.LogStopped,
         NotificationKind.Problem,
+        NotificationKind.HelpCall,
     ];
 
-    /// <summary>The three ways, in the order the card's columns run.</summary>
+    /// <summary>The four ways, in the order the card's columns run.</summary>
     public static IReadOnlyList<NotificationWay> Ways { get; } =
-        [NotificationWay.PopUp, NotificationWay.Sound, NotificationWay.Voice];
+        [NotificationWay.PopUp, NotificationWay.Sound, NotificationWay.Voice, NotificationWay.Buzz];
 
     public const string PopUpField = "popUp";
 
@@ -63,14 +67,18 @@ public sealed class NotificationFilters : IEquatable<NotificationFilters>
 
     public const string VoiceField = "voice";
 
+    public const string BuzzField = "buzz";
+
     private readonly HashSet<NotificationKind> _popUp;
     private readonly HashSet<NotificationKind> _sound;
     private readonly HashSet<NotificationKind> _voice;
+    private readonly HashSet<NotificationKind> _buzz;
 
     public NotificationFilters(
         IEnumerable<NotificationKind> popUp,
         IEnumerable<NotificationKind> sound,
-        IEnumerable<NotificationKind> voice)
+        IEnumerable<NotificationKind> voice,
+        IEnumerable<NotificationKind>? buzz = null)
     {
         ArgumentNullException.ThrowIfNull(popUp);
         ArgumentNullException.ThrowIfNull(sound);
@@ -79,21 +87,25 @@ public sealed class NotificationFilters : IEquatable<NotificationFilters>
         _popUp = Keep(popUp);
         _sound = Keep(sound);
         _voice = Keep(voice);
+        _buzz = Keep(buzz ?? []);
     }
 
     /// <summary>
-    /// What the companion did before filters existed: the voice said joins and leaves, all three
-    /// ways raised a flagged join and a problem, and nothing else was ever raised at all.
+    /// What the companion did before filters existed: the voice said joins and leaves, the sound
+    /// and the pop-ups raised a flagged join and a problem (the pop-ups a help call too), and
+    /// nothing else was ever raised at all. The buzz is new and raises a flagged join, a help call
+    /// and a problem.
     /// </summary>
     public static NotificationFilters Default { get; } = new(
-        popUp: [NotificationKind.FlaggedJoin, NotificationKind.Problem],
+        popUp: [NotificationKind.FlaggedJoin, NotificationKind.Problem, NotificationKind.HelpCall],
         sound: [NotificationKind.FlaggedJoin, NotificationKind.Problem],
-        voice: [NotificationKind.Joined, NotificationKind.Left, NotificationKind.FlaggedJoin, NotificationKind.Problem]);
+        voice: [NotificationKind.Joined, NotificationKind.Left, NotificationKind.FlaggedJoin, NotificationKind.Problem],
+        buzz: [NotificationKind.FlaggedJoin, NotificationKind.Problem, NotificationKind.HelpCall]);
 
     /// <summary>Everything ticked, everywhere. Not a default; it is here for a test to name.</summary>
-    public static NotificationFilters Everything { get; } = new(Kinds, Kinds, Kinds);
+    public static NotificationFilters Everything { get; } = new(Kinds, Kinds, Kinds, Kinds);
 
-    /// <summary>Nothing ticked anywhere. The three on switches still decide whether a way runs at all.</summary>
+    /// <summary>Nothing ticked anywhere. The on switches still decide whether a way runs at all.</summary>
     public static NotificationFilters Nothing { get; } = new([], [], []);
 
     /// <summary>Whether a card is drawn for this kind.</summary>
@@ -105,6 +117,9 @@ public sealed class NotificationFilters : IEquatable<NotificationFilters>
     /// <summary>Whether the voice says this kind.</summary>
     public bool VoiceSays(NotificationKind kind) => Wants(NotificationWay.Voice, kind);
 
+    /// <summary>Whether the controller buzzes for this kind.</summary>
+    public bool BuzzFor(NotificationKind kind) => Wants(NotificationWay.Buzz, kind);
+
     /// <summary>Whether one way raises one kind. The Test button is never filtered.</summary>
     public bool Wants(NotificationWay way, NotificationKind kind)
         => kind is NotificationKind.Test || For(way).Contains(kind);
@@ -114,6 +129,7 @@ public sealed class NotificationFilters : IEquatable<NotificationFilters>
     {
         NotificationWay.PopUp => _popUp,
         NotificationWay.Sound => _sound,
+        NotificationWay.Buzz => _buzz,
         _ => _voice,
     };
 
@@ -128,9 +144,10 @@ public sealed class NotificationFilters : IEquatable<NotificationFilters>
 
         return way switch
         {
-            NotificationWay.PopUp => new NotificationFilters(kinds, _sound, _voice),
-            NotificationWay.Sound => new NotificationFilters(_popUp, kinds, _voice),
-            _ => new NotificationFilters(_popUp, _sound, kinds),
+            NotificationWay.PopUp => new NotificationFilters(kinds, _sound, _voice, _buzz),
+            NotificationWay.Sound => new NotificationFilters(_popUp, kinds, _voice, _buzz),
+            NotificationWay.Buzz => new NotificationFilters(_popUp, _sound, _voice, kinds),
+            _ => new NotificationFilters(_popUp, _sound, kinds, _buzz),
         };
     }
 
@@ -158,6 +175,7 @@ public sealed class NotificationFilters : IEquatable<NotificationFilters>
         NotificationKind.FlaggedJoin => "flagged join",
         NotificationKind.LogStopped => "log stopped",
         NotificationKind.Problem => "problem",
+        NotificationKind.HelpCall => "help call",
         _ => "test",
     };
 
@@ -175,6 +193,7 @@ public sealed class NotificationFilters : IEquatable<NotificationFilters>
         NotificationKind.FlaggedJoin => "Flagged join",
         NotificationKind.LogStopped => "Log stopped",
         NotificationKind.Problem => "Problem",
+        NotificationKind.HelpCall => "Help call",
         _ => "Test",
     };
 
@@ -183,6 +202,7 @@ public sealed class NotificationFilters : IEquatable<NotificationFilters>
     {
         NotificationWay.PopUp => "Pop-up",
         NotificationWay.Sound => "Sound",
+        NotificationWay.Buzz => "Buzz",
         _ => "Voice",
     };
 
@@ -191,6 +211,7 @@ public sealed class NotificationFilters : IEquatable<NotificationFilters>
     {
         NotificationWay.PopUp => PopUpField,
         NotificationWay.Sound => SoundField,
+        NotificationWay.Buzz => BuzzField,
         _ => VoiceField,
     };
 
@@ -226,10 +247,17 @@ public sealed class NotificationFilters : IEquatable<NotificationFilters>
         if (node is not JsonObject json)
             return fallback;
 
+        // A file with no buzz column was written before the help call and the buzz existed. A help
+        // call showed a card then, whatever the pop-up column said, so it still does.
+        var popUp = Column(json, NotificationWay.PopUp, fallback);
+        if (json[BuzzField] is null)
+            popUp = popUp.Append(NotificationKind.HelpCall);
+
         return new NotificationFilters(
-            Column(json, NotificationWay.PopUp, fallback),
+            popUp,
             Column(json, NotificationWay.Sound, fallback),
-            Column(json, NotificationWay.Voice, fallback));
+            Column(json, NotificationWay.Voice, fallback),
+            Column(json, NotificationWay.Buzz, fallback));
     }
 
     /// <summary>
@@ -248,7 +276,7 @@ public sealed class NotificationFilters : IEquatable<NotificationFilters>
         if (voice.FlaggedJoins)
             spoken.Add(NotificationKind.FlaggedJoin);
 
-        return new NotificationFilters(Default.For(NotificationWay.PopUp), Default.For(NotificationWay.Sound), spoken);
+        return new NotificationFilters(Default.For(NotificationWay.PopUp), Default.For(NotificationWay.Sound), spoken, Default.For(NotificationWay.Buzz));
     }
 
     /// <summary>The voice's three switches as this Voice column now reads, so the file says one thing.</summary>

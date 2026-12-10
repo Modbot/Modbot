@@ -32,6 +32,7 @@ public class BleepRuleTests
     [InlineData(NotificationKind.FlaggedJoin, Tune.Alert)]
     [InlineData(NotificationKind.LogStopped, Tune.Urgent)]
     [InlineData(NotificationKind.Problem, Tune.Urgent)]
+    [InlineData(NotificationKind.HelpCall, Tune.Chime)]
     public void EachKindGetsItsOwnSound(NotificationKind kind, Tune tune)
     {
         Assert.Equal(tune, Rule().Ask(kind, "Rin"));

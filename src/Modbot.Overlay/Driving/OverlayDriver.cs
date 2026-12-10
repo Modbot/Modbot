@@ -44,6 +44,14 @@ public interface IOverlayListener
     /// The moderator's own Ask for help was taken by the server. A teammate's never reaches this.
     /// </summary>
     void HelpAsked();
+
+    /// <summary>
+    /// Another moderator's Ask for help became a card here. Told once per ask, with the name of
+    /// the moderator who placed it.
+    /// </summary>
+    void HelpCalled(string placedBy)
+    {
+    }
 }
 
 /// <summary>
@@ -2037,7 +2045,15 @@ public sealed class OverlayDriver : IDisposable
 
             var info = headsUp.SubjectId is { } subject ? InfoOf(subject) : null;
 
-            _popUps?.Show(PopUp.HeadsUp(headsUp.Id, kind, headsUp.PlacedBy, headsUp.About, headsUp.Text, info));
+            var card = PopUp.HeadsUp(headsUp.Id, kind, headsUp.PlacedBy, headsUp.About, headsUp.Text, info);
+            if (kind is not HeadsUpKind.AskForHelp)
+            {
+                _popUps?.Show(card);
+                continue;
+            }
+
+            _popUps?.Show(card, NotificationKind.HelpCall);
+            _listener?.HelpCalled(headsUp.PlacedBy);
         }
     }
 

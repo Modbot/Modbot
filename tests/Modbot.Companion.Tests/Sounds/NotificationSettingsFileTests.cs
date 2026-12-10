@@ -200,4 +200,62 @@ public class NotificationSettingsFileTests : IDisposable
         Assert.Equal(1f, new NotificationSettings(Volume: 100).Gain);
         Assert.Equal(1f, new NotificationSettings(Volume: 400).Gain);
     }
+
+    [Fact]
+    public void TheBuzzIsMediumByDefault()
+    {
+        Assert.Equal(50, NotificationSettings.DefaultBuzzStrength);
+        Assert.Equal(NotificationSettings.DefaultBuzzStrength, NotificationSettings.Default.BuzzStrength);
+        Assert.Equal(NotificationSettings.DefaultBuzzStrength, Load().BuzzStrength);
+    }
+
+    [Fact]
+    public void ReadsTheBuzzStrength()
+    {
+        Write("""{ "notifications": { "buzzStrength": 80 } }""");
+
+        Assert.Equal(80, Load().BuzzStrength);
+    }
+
+    [Fact]
+    public void AnOlderObjectWithNoBuzzStrengthTakesTheDefault()
+    {
+        Write("""{ "notifications": { "bleep": false, "volume": 35, "trayNoticesShown": 2 } }""");
+
+        Assert.Equal(NotificationSettings.DefaultBuzzStrength, Load().BuzzStrength);
+    }
+
+    [Theory]
+    [InlineData(150, 100)]
+    [InlineData(-5, 0)]
+    [InlineData(0, 0)]
+    [InlineData(100, 100)]
+    public void BuzzStrengthIsKeptInsideTheSlider(int written, int read)
+    {
+        Write($$"""{ "notifications": { "buzzStrength": {{written}} } }""");
+
+        Assert.Equal(read, Load().BuzzStrength);
+        Assert.Equal(read, NotificationSettings.ClampBuzzStrength(written));
+    }
+
+    [Fact]
+    public void AWrongShapeBuzzStrengthFallsBackToTheDefaultsRatherThanFailing()
+    {
+        Write("""{ "notifications": { "buzzStrength": "hard" } }""");
+
+        Assert.Equal(NotificationSettings.Default, Load());
+    }
+
+    [Fact]
+    public void SavingWritesTheBuzzStrengthAndKeepsTheOtherFields()
+    {
+        Assert.True(CompanionSettings.SaveNotifications(
+            Path_, new NotificationSettings(Volume: 20, BuzzStrength: 130)));
+
+        var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path_))!["notifications"]!;
+
+        Assert.Equal(100, json["buzzStrength"]!.GetValue<int>());
+        Assert.Equal(20, json["volume"]!.GetValue<int>());
+        Assert.Equal(100, Load().BuzzStrength);
+    }
 }

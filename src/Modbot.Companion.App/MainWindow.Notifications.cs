@@ -28,6 +28,8 @@ public sealed partial class MainWindow
     // a button in the middle of being pressed twice.
     internal const string SoundCardTitle = "Sound";
 
+    internal const string BuzzCardTitle = "Buzz";
+
     private const string RestartCaption = "Restart";
 
     private readonly CheckBox _bleepOn = new();
@@ -39,6 +41,8 @@ public sealed partial class MainWindow
     /// </summary>
     private readonly IReadOnlyList<(Tune Tune, Button Button)> _bleepTests =
         [.. Tunes.All.Select(tune => (tune, Ui.Button(Tunes.Name(tune))))];
+    private readonly SliderRow _buzzStrength = new(0, NotificationSettings.MaxBuzzStrength, 1, v => $"{(int)v}", buttonStep: 5);
+    private readonly Button _buzzTry = Ui.Button("Try");
     private readonly TextBox _bleepFileBox = Ui.Input();
     private readonly Button _bleepFileSave = Ui.Button("Save");
     private readonly Button _bleepFileReset = Ui.Button("Use Modbot's sound");
@@ -61,6 +65,9 @@ public sealed partial class MainWindow
 
         foreach (var (tune, button) in _bleepTests)
             button.Click += (_, _) => _actions.TestBleep(tune);
+
+        _buzzStrength.Slider.ValueChanged += (_, _) => NotificationsChanged();
+        _buzzTry.Click += (_, _) => _actions.TryBuzz();
 
         _bleepFileProblem.Foreground = Ui.T.DangerBrush;
         _bleepFileBox.FontFamily = Ui.Mono;
@@ -88,6 +95,7 @@ public sealed partial class MainWindow
         {
             Bleep = _bleepOn.IsChecked == true,
             Volume = (int)_bleepVolume.Slider.Value,
+            BuzzStrength = (int)_buzzStrength.Slider.Value,
         });
     }
 
@@ -97,6 +105,7 @@ public sealed partial class MainWindow
         _bleepOn.IsChecked = notifications.Bleep;
 
         _bleepVolume.Follow(NotificationSettings.ClampVolume(notifications.Volume));
+        _buzzStrength.Follow(NotificationSettings.ClampBuzzStrength(notifications.BuzzStrength));
 
         foreach (var (_, button) in _bleepTests)
             button.IsEnabled = _snapshot.VoiceOrNone.HasOutput;
@@ -150,6 +159,22 @@ public sealed partial class MainWindow
                 }),
                 _bleepFileProblem,
                 Ui.Field("Test", tests),
+            },
+        };
+    }
+
+    /// <summary>The Buzz card: how hard, and a Try button. Which kinds buzz is the Tell me about card's.</summary>
+    private Control BuzzCard()
+    {
+        DetachFromParent(_buzzTry);
+
+        return new StackPanel
+        {
+            Spacing = 12,
+            Children =
+            {
+                _buzzStrength.Build("Strength"),
+                Ui.Field("Test", _buzzTry),
             },
         };
     }

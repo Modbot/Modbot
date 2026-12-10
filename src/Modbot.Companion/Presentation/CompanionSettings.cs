@@ -1087,7 +1087,8 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             notifications.Bleep ?? true,
             NotificationSettings.ClampVolume(notifications.Volume ?? NotificationSettings.DefaultVolume),
             Math.Clamp(notifications.TrayNoticesShown ?? 0, 0, NotificationSettings.TrayNoticesToShow),
-            string.IsNullOrWhiteSpace(notifications.Sound) ? null : notifications.Sound.Trim());
+            string.IsNullOrWhiteSpace(notifications.Sound) ? null : notifications.Sound.Trim(),
+            NotificationSettings.ClampBuzzStrength(notifications.BuzzStrength ?? NotificationSettings.DefaultBuzzStrength));
 
     /// <summary>
     /// Writes the whole <c>notifications</c> object, keeping every other field in the file. The
@@ -1102,6 +1103,7 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
             ["bleep"] = notifications.Bleep,
             ["volume"] = NotificationSettings.ClampVolume(notifications.Volume),
             ["trayNoticesShown"] = Math.Clamp(notifications.TrayNoticesShown, 0, NotificationSettings.TrayNoticesToShow),
+            ["buzzStrength"] = NotificationSettings.ClampBuzzStrength(notifications.BuzzStrength),
         };
 
         // Left out when there is none, so the file says nothing rather than saying "" — the same
@@ -1288,7 +1290,8 @@ public sealed record CompanionSettings(Uri PairingPage, bool CheckForUpdates = t
         [property: JsonPropertyName("bleep")] bool? Bleep,
         [property: JsonPropertyName("volume")] int? Volume,
         [property: JsonPropertyName("trayNoticesShown")] int? TrayNoticesShown,
-        [property: JsonPropertyName("sound")] string? Sound);
+        [property: JsonPropertyName("sound")] string? Sound,
+        [property: JsonPropertyName("buzzStrength")] int? BuzzStrength = null);
 
     private sealed record ClipsShape(
         [property: JsonPropertyName("on")] bool? On,

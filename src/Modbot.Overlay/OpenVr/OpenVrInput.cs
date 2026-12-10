@@ -41,7 +41,9 @@ internal sealed unsafe class OpenVrInput
     private const int GetDigitalActionData = 5;
     private const int GetAnalogActionData = 6;
     private const int GetPoseActionDataRelativeToNow = 7;
+    private const int TriggerHapticVibrationAction = 23;
 
+    private const string BuzzName = "/actions/modbot/out/buzz";
     private const string ActionSetName = "/actions/modbot";
     private const string GrabName = "/actions/modbot/in/grab";
     private const string GripName = "/actions/modbot/in/grip";
@@ -74,6 +76,9 @@ internal sealed unsafe class OpenVrInput
     private ulong _hand;
     private ulong _left;
     private ulong _right;
+
+    // Zero when SteamVR did not know the buzz action; the rest of the input works without it.
+    private ulong _buzz;
 
     private OpenVrInput(nint table)
     {
@@ -115,8 +120,28 @@ internal sealed unsafe class OpenVrInput
             return null;
         }
 
+        // Optional: an older manifest on disk has no buzz, and the grab and the click still work.
+        _ = input.Handle(GetActionHandle, BuzzName, out input._buzz);
+
         reason = "";
         return input;
+    }
+
+    /// <summary>
+    /// A buzz in both controllers, now, for <paramref name="seconds"/>.
+    /// </summary>
+    /// <remarks>
+    /// Not restricted to one device: the binding files send the action to the left and the right
+    /// hand alike. Does nothing when SteamVR did not know the action.
+    /// </remarks>
+    /// <returns>Whether SteamVR took the call.</returns>
+    public bool Buzz(float seconds, float frequency, float amplitude)
+    {
+        if (_buzz == 0)
+            return false;
+
+        return ((delegate* unmanaged[Stdcall]<ulong, float, float, float, float, ulong, int>)Slot(TriggerHapticVibrationAction))(
+            _buzz, 0f, seconds, frequency, amplitude, 0) == 0;
     }
 
     /// <summary>

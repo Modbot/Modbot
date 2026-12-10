@@ -11,7 +11,7 @@ namespace Modbot.Companion.App;
 /// per way of being told.
 /// </summary>
 /// <remarks>
-/// <para>The three ways keep their own on switches and volumes elsewhere — the Pop-ups card for
+/// <para>The four ways keep their own on switches and volumes elsewhere — the Pop-ups card for
 /// the pop-ups, the Sound card for the sound, the Voice card for the voice. This card only says which kinds each one is allowed to raise, and a way that is off
 /// tells nobody anything whatever its column says (notification filters design 2026-09-19).</para>
 /// <para>Built once, like the cards either side of it: a box rebuilt every second under the
@@ -52,12 +52,12 @@ public sealed partial class MainWindow
             box.IsChecked = filters.Wants(way, kind);
     }
 
-    /// <summary>The card: a heading row of the three ways, then one row per kind.</summary>
+    /// <summary>The card: a heading row of the four ways, then one row per kind.</summary>
     private Control NotificationFiltersCard()
     {
         var grid = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("*,72,72,72"),
+            ColumnDefinitions = new ColumnDefinitions("*,72,72,72,72"),
             RowSpacing = 6,
         };
 

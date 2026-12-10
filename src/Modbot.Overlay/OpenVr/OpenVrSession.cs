@@ -238,6 +238,20 @@ public sealed class OpenVrSession
     }
 
     /// <summary>
+    /// A short buzz in both controllers at this strength (0 to 100). Does nothing when SteamVR is
+    /// not attached or has no buzz action. Any thread.
+    /// </summary>
+    /// <returns>Whether SteamVR took the buzz.</returns>
+    public bool Buzz(int strength)
+    {
+        OpenVrSystem? system;
+        lock (_gate)
+            system = _table == 0 ? null : _system;
+
+        return system?.Buzz(BuzzPulse.For(strength)) ?? false;
+    }
+
+    /// <summary>
     /// Windows' id for the graphics card the headset is on, or null when SteamVR is not attached
     /// or does not say.
     /// </summary>

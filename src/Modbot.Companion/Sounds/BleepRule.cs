@@ -29,6 +29,9 @@ public enum NotificationKind
     /// <summary>Something about the companion itself: a server that rejected this device, so reporting has stopped.</summary>
     Problem,
 
+    /// <summary>Another moderator asked for help, and the card for it is on the overlay.</summary>
+    HelpCall,
+
     /// <summary>The Test button on the Sound card. Never filtered: a person pressed it.</summary>
     Test,
 }

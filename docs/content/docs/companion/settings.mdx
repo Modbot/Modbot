@@ -14,7 +14,7 @@ The client's **Settings** page is in four sections:
 
 While the page is open, the sidebar lists the sections under **Settings**; click one to scroll to it.
 
-What you are told about is on the [**Alerts** page](/companion/alerts), with the cards [**Tell me about**](#tell-me-about), [**Pop-ups**](#pop-ups-card), [**Sound**](#notification-sound) and [**Voice**](#voice). The settings of the overlays are on the [**Overlay** page](#overlay-page); those of their pop-ups are on the [**Pop-ups** card](#pop-ups-card). The [VRChat log folder](#vrchat-log-folder) is set on the **VRChat log** page. The rest is set in the client's settings file or in environment variables on your PC.
+What you are told about is on the [**Alerts** page](/companion/alerts), with the cards [**Tell me about**](#tell-me-about), [**Pop-ups**](#pop-ups-card), [**Sound**](#notification-sound), [**Buzz**](#buzz) and [**Voice**](#voice). The settings of the overlays are on the [**Overlay** page](#overlay-page); those of their pop-ups are on the [**Pop-ups** card](#pop-ups-card). The [VRChat log folder](#vrchat-log-folder) is set on the **VRChat log** page. The rest is set in the client's settings file or in environment variables on your PC.
 
 Nothing on this page is sent to any server. These settings decide what the client does on your PC.
 
@@ -38,8 +38,9 @@ What it says is the **Voice** column of [Tell me about](#tell-me-about):
 | **Flagged join** | *Flagged user Rin joined*. | Your group's server, when it raises the same alert the [overlay](/companion/overlay) shows as a card. Only for the instance the overlay is showing. |
 | **Log stopped** | *VRChat's log stopped while you were in this world*. | The client, when VRChat stops writing and it can no longer see who is there. |
 | **Problem** | *Cat Lounge rejected this device. Modbot has stopped reporting to it.* | The client, when a paired server rejects its token and reporting has stopped. |
+| **Help call** | *Rin asked for help*. | Another moderator's [Ask for help](/companion/heads-ups) in the instance the overlay is showing. |
 
-A fresh client says joins, leaves, flagged joins and problems, and keeps quiet about the rest.
+A fresh client says joins, leaves, flagged joins and problems, and keeps quiet about the rest, help calls included.
 
 It never announces you. It says nothing while reporting to any server is paused, and drops
 anything it did not get to within a few seconds rather than reading out old news. Lines never
@@ -294,9 +295,11 @@ the file:
 | `notifications.volume` | `70` | The sound's own volume, 0 to 100, separate from the voice's. |
 | `notifications.trayNoticesShown` | `0` | How many times you have been told the client is still in the tray. It stops after three. |
 | `notifications.sound` | absent | A `.wav` file of your own to play instead of all five of Modbot's sounds. Absent means Modbot's own. See [Notification sound](#notification-sound). |
-| `notificationFilters.popUp` | `["flagged join", "problem"]` | Which kinds raise a notification, in the headset and on a monitor alike. See [Tell me about](#tell-me-about). |
+| `notifications.buzzStrength` | `50` | How hard the controllers buzz, 0 to 100. See [Buzz](#buzz). |
+| `notificationFilters.popUp` | `["flagged join", "problem", "help call"]` | Which kinds raise a notification, in the headset and on a monitor alike. See [Tell me about](#tell-me-about). |
 | `notificationFilters.sound` | `["flagged join", "problem"]` | Which kinds play the sound. |
 | `notificationFilters.voice` | `["joined", "left", "flagged join", "problem"]` | Which kinds the voice says. |
+| `notificationFilters.buzz` | `["flagged join", "problem", "help call"]` | Which kinds buzz the controllers. See [Buzz](#buzz). |
 | `voice.on` | `false` | The **On** switch on the **Voice** card. See [Voice](#voice). |
 | `voice.joins` | `true` | Kept in step with `notificationFilters.voice`, which is what the voice reads. Clients before 2026-09-19 used this. |
 | `voice.leaves` | `true` | The same, for `left`. |
@@ -659,7 +662,7 @@ file in the download whose origin anybody has to check.
 
 | Sound | Plays when |
 |---|---|
-| **Chime** — one soft note | Somebody joined, left, was already there, or changed avatar, if you have ticked those in **Tell me about**. Also when a clip is saved because you said "Modbot, clip that" and the voice is off. |
+| **Chime** — one soft note | Somebody joined, left, was already there, changed avatar, or asked for help, if you have ticked those in **Tell me about**. Also when a clip is saved because you said "Modbot, clip that" and the voice is off. |
 | **Alert** — two notes, rising | Your group's server flagged somebody who has just arrived. |
 | **Alert twice** — the same, twice | More than one different flagged person arrived within ten seconds. |
 | **Urgent** — three notes, climbing | A paired server rejected this device so reporting has stopped, or VRChat's log stopped growing so the client can no longer see who is in the instance. |
@@ -697,30 +700,65 @@ empty, or press **Use Modbot's sound**, to go back.
 The file is read once and then held, so forty sounds in an evening is one read. It is never copied
 anywhere and no server is told it exists.
 
+## Buzz
+
+The **Buzz** card is on the [**Alerts** page](/companion/alerts), after the **Sound** card.
+
+A short buzz in your hands when something needs you, for the moments the chime is lost in a loud
+instance and a pop-up is behind someone's head. It is a quarter of a second, low and firm, in both
+controllers at once. Which kinds buzz is the **Buzz** column of [Tell me about](#tell-me-about).
+
+| On the card | What it does |
+|---|---|
+| **Strength** | How hard the controllers buzz, 0 to 100. 50 by default. At 0 nothing buzzes. One strength for every kind. |
+| **Try** | One buzz at that strength, whatever is ticked. |
+
+A **Flagged join**, a **Help call** and a **Problem** buzz on a fresh client. A buzz that comes within
+a second of the last one is dropped rather than queued, so the same alert noticed twice, or a crowd
+walking in, is one buzz and not ten.
+
+**It needs a headset and controllers.** Nothing buzzes on a monitor, and a controller that SteamVR
+does not know about has nothing to buzz. The buzz is a SteamVR *action*, so SteamVR has to accept
+the binding for it.
+
+**Accept the new binding in SteamVR.** The buzz is a new SteamVR *action*, and SteamVR sends it to
+your controllers only through a binding. The first time you run a client that has the buzz, open
+Modbot's controller bindings in SteamVR and accept the default, which sends the buzz to both hands.
+If **Try** does nothing in a headset, that binding is the first thing to check.
+
+```json
+"notifications": {
+  "buzzStrength": 50
+}
+```
+
+Nothing about a buzz is sent to any server.
+
 ## Tell me about
 
 The **Tell me about** card on the [**Alerts** page](/companion/alerts) is one row per kind of event and one tick per
-way of being told: a pop-up, the [notification sound](#notification-sound), and the
-[voice](#voice).
+way of being told: a pop-up, the [notification sound](#notification-sound), the
+[voice](#voice), and a [buzz](#buzz) in the controllers.
 
 **Pop-up** covers both notification overlays — the one in the headset and the
 [one in a corner of your screen](#desktop-pop-ups) — because they are the same
 choice made once. Each has its own switch, so you can have either, both or neither.
 
-| Kind | Pop-up | Sound | Voice | What it is |
-|---|---|---|---|---|
-| **Joined** | | | ✓ | Somebody joined an instance you are in. |
-| **Already there** | | | | Somebody was already in an instance when you arrived. |
-| **Left** | | | ✓ | Somebody left an instance you are in. |
-| **Changed avatar** | | | | Somebody in an instance you are in changed avatar. |
-| **Flagged join** | ✓ | ✓ | ✓ | Your group's server raised a flagged-join alert for the instance the overlay is showing. |
-| **Log stopped** | | | | VRChat stopped writing to its log, so the client can no longer see who is there. |
-| **Problem** | ✓ | ✓ | ✓ | A paired server rejected this device, or cannot be reached. |
+| Kind | Pop-up | Sound | Voice | Buzz | What it is |
+|---|---|---|---|---|---|
+| **Joined** | | | ✓ | | Somebody joined an instance you are in. |
+| **Already there** | | | | | Somebody was already in an instance when you arrived. |
+| **Left** | | | ✓ | | Somebody left an instance you are in. |
+| **Changed avatar** | | | | | Somebody in an instance you are in changed avatar. |
+| **Flagged join** | ✓ | ✓ | ✓ | ✓ | Your group's server raised a flagged-join alert for the instance the overlay is showing. |
+| **Log stopped** | | | | | VRChat stopped writing to its log, so the client can no longer see who is there. |
+| **Problem** | ✓ | ✓ | ✓ | ✓ | A paired server rejected this device, or cannot be reached. |
+| **Help call** | ✓ | | | ✓ | Another moderator used [Ask for help](/companion/heads-ups) in the instance the overlay is showing. |
 
-The ticks above are what a fresh client does. Every kind except **Flagged join** and **Problem**
-comes from the client's own reading of VRChat's log — the same events the **Audit Log** page lists,
-under the same names. **Flagged join** comes from your group's server, and **Problem** from the
-client itself. With more than one VRChat running, the kinds read from the log come from
+The ticks above are what a fresh client does. Every kind except **Flagged join**, **Problem** and
+**Help call** comes from the client's own reading of VRChat's log — the same events the **Audit Log**
+page lists, under the same names. **Flagged join** comes from your group's server, **Help call**
+from a teammate's heads-up, and **Problem** from the client itself. With more than one VRChat running, the kinds read from the log come from
 [every instance](/companion/overlay#one-tab-for-each-instance).
 
 A flagged person joining is told once. Where **Flagged join** is ticked for a way, that way shows,
@@ -728,20 +766,24 @@ plays or says the flagged one only, and drops the plain **Joined** for the same 
 gone yet. Where **Flagged join** is not ticked, the plain **Joined** still comes.
 
 Each way keeps its own switch and its own volume: turning a kind on here does nothing while the
-sound is off, the voice is off, or both notification overlays are off. Your own arrivals and
+sound is off, the voice is off, or both notification overlays are off. The buzz has no switch: leave
+its column empty, or set its strength to 0, to turn it off. Your own arrivals and
 departures are never announced, whatever is ticked.
 
 The card writes the `notificationFilters` object:
 
 ```json
 "notificationFilters": {
-  "popUp": ["flagged join", "problem"],
+  "popUp": ["flagged join", "problem", "help call"],
   "sound": ["flagged join", "problem"],
-  "voice": ["joined", "left", "flagged join", "problem"]
+  "voice": ["joined", "left", "flagged join", "problem"],
+  "buzz": ["flagged join", "problem", "help call"]
 }
 ```
 
-A word the client does not know is ignored rather than breaking the file.
+A word the client does not know is ignored rather than breaking the file. A file with no `buzz`
+column was written before the buzz and **Help call** existed: it gets the default buzz column, and
+**Help call** is added to its `popUp` column, because help calls showed a card then.
 
 Filtering on **who** arrived — everybody who is not age verified, say, or everybody who is 18+
 verified — is not possible. These ticks choose kinds of event, not people. Your group's server

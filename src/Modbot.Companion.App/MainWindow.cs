@@ -1510,6 +1510,7 @@ public sealed partial class MainWindow : Window
         // The card is built first, which makes the pill its header takes.
         _body.Children.Add(Ui.Card(PopUpsCard(), PopUpsCardTitle, _notifyPill));
         _body.Children.Add(Ui.Card(NotificationsCard(), SoundCardTitle, HeaderSwitch(_bleepOn)));
+        _body.Children.Add(Ui.Card(BuzzCard(), BuzzCardTitle));
         _body.Children.Add(Ui.Card(VoiceSettingsCard(), "Voice", HeaderSwitch(_voiceOn)));
     }
 
@@ -1971,9 +1972,12 @@ public sealed record MainWindowActions(
     /// <summary>Plays one of the five sounds, whether or not the sound is switched on.</summary>
     public Action<Tune> TestBleep { get; init; } = _ => { };
 
+    /// <summary>The Buzz card's Try button: one buzz at the chosen strength.</summary>
+    public Action TryBuzz { get; init; } = () => { };
+
     /// <summary>
     /// The Tell me about card's filter list changed: which kinds of event raise a notification, by
-    /// each of the three ways.
+    /// each of the four ways.
     /// </summary>
     public Action<NotificationFilters> SetNotificationFilters { get; init; } = _ => { };
 
