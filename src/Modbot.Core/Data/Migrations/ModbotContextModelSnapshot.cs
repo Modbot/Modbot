@@ -10735,6 +10735,10 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("presence_fact_retention_days");
 
+                    b.Property<bool>("PretendVRChat")
+                        .HasColumnType("boolean")
+                        .HasColumnName("pretend_vrchat");
+
                     b.Property<string>("ProxyPasswordEncrypted")
                         .HasColumnType("text")
                         .HasColumnName("proxy_password_encrypted");
