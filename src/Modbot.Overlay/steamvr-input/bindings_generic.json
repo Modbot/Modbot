@@ -8,6 +8,10 @@
         { "output": "/actions/modbot/in/hand", "path": "/user/hand/left/pose/raw" },
         { "output": "/actions/modbot/in/hand", "path": "/user/hand/right/pose/raw" }
       ],
+      "haptics": [
+        { "output": "/actions/modbot/out/buzz", "path": "/user/hand/left/output/haptic" },
+        { "output": "/actions/modbot/out/buzz", "path": "/user/hand/right/output/haptic" }
+      ],
       "sources": [
         {
           "path": "/user/hand/left/input/grip",

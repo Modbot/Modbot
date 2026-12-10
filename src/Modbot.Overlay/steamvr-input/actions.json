@@ -5,7 +5,8 @@
     { "name": "/actions/modbot/in/click", "type": "boolean", "requirement": "suggested" },
     { "name": "/actions/modbot/in/scroll", "type": "vector2", "requirement": "suggested" },
     { "name": "/actions/modbot/in/aim", "type": "pose", "requirement": "suggested" },
-    { "name": "/actions/modbot/in/hand", "type": "pose", "requirement": "suggested" }
+    { "name": "/actions/modbot/in/hand", "type": "pose", "requirement": "suggested" },
+    { "name": "/actions/modbot/out/buzz", "type": "vibration", "requirement": "suggested" }
   ],
   "action_sets": [
     { "name": "/actions/modbot", "usage": "leftright" }
@@ -26,7 +27,8 @@
       "/actions/modbot/in/click": "Click",
       "/actions/modbot/in/scroll": "Scroll",
       "/actions/modbot/in/aim": "Point",
-      "/actions/modbot/in/hand": "Hand position"
+      "/actions/modbot/in/hand": "Hand position",
+      "/actions/modbot/out/buzz": "Buzz"
     }
   ]
 }
