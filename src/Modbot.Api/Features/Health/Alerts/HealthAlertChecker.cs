@@ -89,6 +89,7 @@ public sealed class HealthAlertChecker
     private readonly StorageEstimator? _storage;
     private readonly DatabaseLogSink? _logStore;
     private readonly ModbotCloudAddress? _cloud;
+    private readonly PretendVRChatMode? _pretend;
 
     public HealthAlertChecker(
         ModbotContext db,
@@ -99,7 +100,8 @@ public sealed class HealthAlertChecker
         Modbot.AI.Usage.AiSpendReport? aiSpend = null,
         StorageEstimator? storage = null,
         DatabaseLogSink? logStore = null,
-        ModbotCloudAddress? cloud = null)
+        ModbotCloudAddress? cloud = null,
+        PretendVRChatMode? pretend = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(clock);
@@ -114,6 +116,7 @@ public sealed class HealthAlertChecker
         _storage = storage;
         _logStore = logStore;
         _cloud = cloud;
+        _pretend = pretend;
     }
 
     public async Task<HealthAlertRun> RunOnceAsync(CancellationToken ct = default)
@@ -238,7 +241,7 @@ public sealed class HealthAlertChecker
 
         if (wanted.Contains(HealthChecks.VRChat) && _gate is not null)
         {
-            var (gate, _) = await GateHealthReader.ReadAsync(_gate, ct);
+            var (gate, _) = await GateHealthReader.ReadAsync(_gate, ct, _pretend);
 
             var stuck = gate.Status == GateStatus.NeedsOperator
                         || (gate.Status == GateStatus.WaitingOnPurpose

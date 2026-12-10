@@ -47,9 +47,11 @@ public static class SyncHealthEndpoints
 
         health.MapGet("/gate", async (
                 [FromServices] IVRChatGate gate,
+                // Optional: only the host that decides it registers it.
+                [FromServices] Modbot.Core.Configuration.PretendVRChatMode? pretend,
                 CancellationToken ct) =>
             {
-                var (health, _) = await GateHealthReader.ReadAsync(gate, ct);
+                var (health, _) = await GateHealthReader.ReadAsync(gate, ct, pretend);
                 return Results.Ok(health);
             })
             .WithName("GetGateHealth")
@@ -86,9 +88,10 @@ public static class SyncHealthEndpoints
                 // Optional for the same reason: a test host has no log store and no Cloud address.
                 [FromServices] Modbot.Core.Logging.Store.DatabaseLogSink? logStore,
                 [FromServices] Modbot.Core.Configuration.ModbotCloudAddress? cloudAddress,
+                [FromServices] Modbot.Core.Configuration.PretendVRChatMode? pretend,
                 CancellationToken ct) =>
             {
-                var (health, buckets) = await GateHealthReader.ReadAsync(gate, ct);
+                var (health, buckets) = await GateHealthReader.ReadAsync(gate, ct, pretend);
 
                 var settings = await db.Settings.AsNoTracking()
                     .FirstOrDefaultAsync(s => s.Id == 1, ct);

@@ -60,6 +60,10 @@ public enum GateStatus
 /// <param name="LastSignedInAt">When Modbot last signed in to VRChat with the password.</param>
 /// <param name="SignInsInLastHour">Requests counted against the sign-in limit in the last hour.</param>
 /// <param name="SignInLimit">The most Modbot sends in any rolling hour.</param>
+/// <param name="Pretend">
+/// True while pretend VRChat is on. The web app shows an orange bar on every page for as long as
+/// it is.
+/// </param>
 public sealed record GateHealth(
     string State,
     GateStatus Status,
@@ -70,7 +74,8 @@ public sealed record GateHealth(
     SignInWaitHealth? SignInWait = null,
     DateTimeOffset? LastSignedInAt = null,
     int SignInsInLastHour = 0,
-    int SignInLimit = 0);
+    int SignInLimit = 0,
+    bool Pretend = false);
 
 /// <summary>A wait before Modbot signs in to VRChat again (spec 4.1.2).</summary>
 /// <param name="Reason">

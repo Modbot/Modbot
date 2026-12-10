@@ -1,3 +1,4 @@
+using Modbot.Core.Configuration;
 using Modbot.VRChat;
 using Modbot.VRChat.RateLimiting;
 using Modbot.VRChat.Session;
@@ -16,7 +17,8 @@ public static class GateHealthReader
 {
     public static async Task<(GateHealth Gate, IReadOnlyList<BucketHealth> Buckets)> ReadAsync(
         IVRChatGate gate,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        PretendVRChatMode? pretend = null)
     {
         ArgumentNullException.ThrowIfNull(gate);
 
@@ -64,7 +66,28 @@ public static class GateHealthReader
             signIn = null;
         }
 
-        return (Describe(signIn?.State ?? gate.State, buckets, signIn), buckets);
+        return (WithPretend(Describe(signIn?.State ?? gate.State, buckets, signIn), pretend), buckets);
+    }
+
+    /// <summary>
+    /// Says so while pretend VRChat is on, and says why while a pretend database is kept off VRChat.
+    /// </summary>
+    private static GateHealth WithPretend(GateHealth health, PretendVRChatMode? pretend)
+    {
+        if (pretend is null)
+            return health;
+
+        if (pretend.IsLocked)
+        {
+            return health with
+            {
+                State = nameof(VRChatSessionState.Unconfigured),
+                Status = GateStatus.NeedsOperator,
+                Headline = PretendVRChatMode.LockedMessage,
+            };
+        }
+
+        return pretend.IsOn ? health with { Pretend = true } : health;
     }
 
     /// <summary>Every lane's waiting count and cold-stop state, stopped lanes first.</summary>

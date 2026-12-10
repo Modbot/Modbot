@@ -36,6 +36,13 @@ namespace Modbot.Core.Configuration;
 /// database somebody can edit would not give.
 /// </para>
 /// <para>
+/// <c>MODBOT_PRETEND_VRCHAT</c> is the same kind of exception, for the same reason: it points the
+/// local test stack at a pretend VRChat, and the point of the switch is that a real deployment can
+/// never turn it on by accident, which a row in the database somebody can edit would not give
+/// (pretend VRChat plan, "The guard"). <see cref="PretendVRChatMode"/> is the only thing that
+/// decides whether it is on. Optional; unset, Modbot runs as it always did.
+/// </para>
+/// <para>
 /// <c>MODBOT_SETUP_CODE</c> is needed before there is anybody to sign in as (first-run setup code
 /// design): it fixes the code the setup wizard asks for until the first account exists, for an
 /// operator who deploys somewhere the console is awkward to read. Optional; unset, a random code
@@ -107,6 +114,13 @@ public sealed class ModbotEnvironment
     public int? DemoResetHours { get; init; }
 
     /// <summary>
+    /// <c>MODBOT_PRETEND_VRCHAT</c>: the address of a pretend VRChat, or null when unset. Asks for
+    /// pretend VRChat; it is not granted here. <see cref="PretendVRChatMode"/> is the only thing
+    /// that decides whether it is on.
+    /// </summary>
+    public string? PretendVRChat { get; init; }
+
+    /// <summary>
     /// <c>MODBOT_SETUP_CODE</c>: the code the setup wizard asks for until the first account exists.
     /// Null when unset, which means a random one each time Modbot starts without an account.
     /// </summary>
@@ -142,6 +156,7 @@ public sealed class ModbotEnvironment
             CloudDisabled = Truthy(Get(CloudDisabledVariable)),
             MyUrl = Address(Get(MyUrlVariable)) ?? DefaultMyUrl,
             Demo = Truthy(Get(DemoMode.Variable)),
+            PretendVRChat = Blank(Get(PretendVRChatMode.Variable)),
             SetupCode = Blank(Get(SetupCodeVariable)),
             CorsOrigins = Origins(Get(CorsOriginsVariable)),
 

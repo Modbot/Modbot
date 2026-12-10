@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { BottomBar, Footer, NavSheet, Sidebar, Topbar } from '@/components/Chrome'
 import { CommandPalette, type PaletteAction } from '@/components/CommandPalette'
 import { ShortcutSheet } from '@/components/ShortcutSheet'
+import { PretendBar } from '@/components/PretendBar'
 import { SignInWaitBanner } from '@/components/SignInWaitBanner'
 import { WaitingAlertsBanner } from '@/components/WaitingAlertsBanner'
 import { SubjectPopup } from '@/components/subject/SubjectPopup'
@@ -708,6 +709,7 @@ function Shell({
       <main className="relative flex min-w-0 flex-col overflow-auto pb-[calc(3.25rem+env(safe-area-inset-bottom))] desk:lg:pb-0 headset:pb-[calc(var(--control-h)+1.5rem+env(safe-area-inset-bottom))]">
         {/* Above everything, for everyone signed in, on every page (foundation spec 4.1.2). */}
         <SignInWaitBanner />
+        <PretendBar />
         {/* A critical notification that reached this person on no channel (foundation 4.5.3). */}
         <WaitingAlertsBanner />
         <Topbar

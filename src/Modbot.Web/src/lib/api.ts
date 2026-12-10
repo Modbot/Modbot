@@ -3233,6 +3233,8 @@ export type GateHealth = {
   lastSignedInAt: string | null
   signInsInLastHour: number
   signInLimit: number
+  /** True while pretend VRChat is on. */
+  pretend: boolean
 }
 
 export type SignInWait = {
