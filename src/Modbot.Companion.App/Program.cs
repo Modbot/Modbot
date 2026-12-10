@@ -1544,6 +1544,9 @@ internal sealed partial class CompanionHost : IOverlayListener
             tell.ModeratorId, tell.ModeratorName, tell.WorldId, tell.InstanceId, tell.GroupId,
             tell.SavedAt, found.Hash, found.Bytes);
 
+        // Kept so the text written out for this clip later can be sent with the same fingerprint.
+        _clipReports[path] = clip;
+
         // Put on the UI thread by name rather than trusted to come back there: the connections
         // and their buffers belong to the reading loop, which the window's timer runs on that
         // thread, and the line above may have finished on a worker.

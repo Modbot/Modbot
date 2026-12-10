@@ -76,7 +76,8 @@ public static class CompanionClipTextEndpoints
         var clip = await new SavedClips(db).FindByHashAsync(
             hash, worldId, instanceId, device.IssuedToUserId, now - EventsHandler.MaxBackdate, ct);
 
-        if (clip is null)
+        // A clip whose bytes were destroyed keeps no words either.
+        if (clip is null || await db.EvidenceBlobs.AnyAsync(b => b.Hash == clip.Hash && b.DestroyedAt != null, ct))
         {
             return Results.Json(
                 new CompanionError(ClipUnknown, "No clip with that fingerprint was reported by this device's owner."),

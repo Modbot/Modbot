@@ -658,7 +658,12 @@ public class CompanionSourceGuardTests
         // minute, with the device token), and one tells each paired server how the companion is doing
         // (HttpCompanionHealthClient.cs, added 2026-12-06: one POST of the health report about once a
         // minute, to the paired server only, with the device token, nothing while paused or in a test
-        // copy, and one last note when Send health to the server is turned off). Nothing else reaches the network.
+        // copy, and one last note when Send health to the server is turned off), and one sends what was
+        // said in a clip the moderator saved, written out on their PC (ClipTexts.cs, added 2026-12-08: one
+        // POST of the words per saved clip, with the clip's fingerprint and where it was saved, to the
+        // paired server whose group owns the instance only, with the device token, only while Tell the
+        // group's Modbot when I save a clip is ticked, never the clip or any sound of it). Nothing else
+        // reaches the network.
         //
         // The ninth is a download and nothing else, and so is the twelfth. The thirteenth and the
         // fourteenth send text and never a sound. Nothing a microphone hears reaches the network
@@ -684,6 +689,7 @@ public class CompanionSourceGuardTests
 
         Assert.Equal(
             [
+                "ClipTexts.cs",
                 "CloudCredits.cs",
                 "DictationDownload.cs",
                 "HeadsUps.cs",

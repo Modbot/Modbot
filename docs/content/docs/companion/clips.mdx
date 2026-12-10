@@ -391,10 +391,12 @@ Each line starts with where in the clip it was said:
 - **It waits until VRChat is closed**, or Clips is off. While the last few minutes are being recorded
   nothing is written out, so the game keeps the processor. Clips still waiting when the companion
   closes are not written out later.
-- **Nothing leaves your PC.** The sound is turned into text on your own processor and the file is
-  written next to the clip. It is not uploaded, to Modbot Cloud or to anyone else, and it is not
-  attached to a case: search the folder, or use Windows search, and attach a clip yourself as
-  before.
+- **Nothing goes to an outside service.** The sound is turned into text on your own processor and the
+  file is written next to the clip. It is never sent to Modbot Cloud or to anyone else. The one
+  place it can go is your group's own Modbot, and only if you ticked
+  [**Tell the group's Modbot when I save a clip**](#telling-your-group-a-clip-exists): then the
+  words, and only the words, are sent there, to show on the clip's case file. With that box off, the
+  text stays in the file on your PC, and you search the folder or use Windows search.
 - **A clip where nothing was said gets no text file.**
 - **It is deleted with its clip** when the folder's limit makes room.
 - The text is a guess at the words, and can be wrong, most of all on quiet or overlapping voices.
@@ -416,7 +418,8 @@ answer a clip request the server already sent to that device with a file. It can
 on its own, it cannot ask for a clip, and it cannot read anything that is attached.
 
 Until 1 October 2026 not even the fact that a clip existed left your PC. It still does not, unless
-you tick the box below.
+you tick the box below. Ticked, the [words of the clip](#the-words-of-the-clip), when they have been
+written out, go with it to your group's Modbot, and nowhere else.
 
 ## Telling your group a clip exists
 
@@ -460,6 +463,19 @@ What your group gets from it:
 
 The companion's **Audit Log** page shows the line it sent, the same as every other event. Pausing a
 server stops this too: a paused server hears nothing.
+
+### The words of the clip
+
+With the same box ticked, and once the companion has [written out what was said](#what-was-said-as-text)
+in the clip, it sends those words to your group's Modbot as well: the clip's fingerprint, the world
+and the instance, and the text. Nothing else: not the clip, not a second of its sound, not the text
+file's name or where it is on your PC. They go once, a failed send is not tried again, and nothing is
+sent for a clip with no text.
+
+Your group's Modbot keeps the words only for a clip your companion told it about, under that clip's
+fingerprint. A case file that holds the clip shows them under it to people who may see evidence, and
+the list of case files can be narrowed to those whose clips have a word in them. The words are deleted
+when the clip's file is destroyed. A clip with no text on your PC has none there either.
 
 ## Attaching a clip you saved yourself to a ban, a kick or a case
 

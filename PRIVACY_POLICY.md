@@ -85,7 +85,10 @@ It depends on what the group has set up. At most:
   each time you saved a clip in one of the group's instances, when and where, the clip's
   fingerprint (its SHA-256 and size), and which device and Modbot account it came from. Never the
   clip itself. Other moderators see it, with your Modbot username, in the audit log and listed as
-  "Clip saved on your PC" on the case files of people who were in that instance.
+  "Clip saved on your PC" on the case files of people who were in that instance. Once your PC has
+  written out what was said in that clip as text, that text is sent too, and kept with the clip's
+  fingerprint: moderators who may see evidence read it under the clip on a case file that holds the
+  clip and can search case files by it. It is deleted when the clip's file is destroyed.
 - If you moderate with the Windows client and ticked **Send clips for my actions automatically**:
   when the server asks your client for a clip of a ban, kick or warning you made, the clip itself
   (see below), and whether it arrived or why not.
@@ -584,7 +587,9 @@ Settings page (one last note says so, then nothing), and **Pause reporting** sen
 then nothing. It never goes to Modbot Cloud. One more event goes only to that server
 and never to Modbot Cloud, and only if the moderator ticked **Tell the group's Modbot when I save a
 clip**: that they saved a clip in the group's instance, when, and the file's SHA-256 and size. It
-lets the server recognise the clip if they later attach it to a case in a browser. Two more events
+lets the server recognise the clip if they later attach it to a case in a browser. Once the client
+has written out what was said in that clip as text, on that PC, it sends that text to the same server
+under the same box, and to nobody else: the words only, never the clip or any of its sound. Two more events
 go only to that server, and never to Modbot Cloud: that the moderator went away or came back, with
 the time. They come from VRChat's own away value (headset off), which the client reads over OSC on
 that PC's own loopback address, and which it listens for whether or not Talk is on. The clip, its
@@ -626,6 +631,14 @@ overlay or a notification, is in the clip**. **The recording never leaves that P
 to us, not to Modbot Cloud. A saved clip is a file in a folder on their own PC (by default a *Modbot
 Clips* folder inside Videos), and if it becomes evidence on a case it is because they chose that
 file in a browser, the same as any other attachment, **or because of the one exception below**.
+
+**What was said in a saved clip is written out as text on that PC.** After a clip is saved, and only
+once VRChat is closed or Clips is off, the client turns the clip's sound into text with the speech
+model it downloaded for Dictate, on that PC's own processor, and writes a text file beside the clip.
+Nothing is handed to an outside service for that. If the person also ticked **Tell the group's Modbot
+when I save a clip**, the text, and not the clip or any of its sound, is sent to the Modbot server
+they paired with, and only that server (never Modbot Cloud), where it is kept under the clip's
+fingerprint for the case files that hold the clip and deleted when the clip's file is destroyed.
 
 **The one exception, since 24 October 2026: a clip the Modbot server asked for.** If the person using
 that PC also ticks **Send clips for my actions automatically**, which is off by default, the

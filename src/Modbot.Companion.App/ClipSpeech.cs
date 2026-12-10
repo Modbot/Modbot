@@ -21,7 +21,8 @@ namespace Modbot.Companion.App;
 /// <para><strong>What leaves the machine: nothing.</strong> The clip's sound is decoded in memory
 /// by Windows, handed to the speech engine as numbers and dropped; the engine runs on this
 /// processor. This file opens no socket and has no upload path to reach, and the text it writes
-/// is a file on this PC like the clip itself. The speech model is the one Dictate downloaded; this
+/// is a file on this PC like the clip itself. (What the host does with the text afterwards is in
+/// <c>CompanionHost.ClipSpeech.cs</c>.) The speech model is the one Dictate downloaded; this
 /// never fetches it.</para>
 /// <para><strong>When.</strong> Only after a clip is saved, and not while the last few minutes are
 /// being recorded (<see cref="ClipTranscriptQueue"/> decides when), on a thread of its own.</para>
