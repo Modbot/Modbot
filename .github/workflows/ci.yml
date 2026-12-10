@@ -20,6 +20,80 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Whether the .NET side (the build, the OpenAPI check and every test suite) has to run at all.
+  # A push whose changed files are all documentation or web-app files that no .NET test reads
+  # skips it: the web jobs below still run. Anything else, a manual run, a push with no usable
+  # "before" commit, or any step here going wrong means the full run. The rules are in
+  # .github/scripts/changed-areas.py (it lists the few docs and web files the .NET tests do read,
+  # and those still run everything).
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      dotnet: ${{ steps.areas.outputs.dotnet }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Which parts changed
+        id: areas
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          dotnet=true
+          if [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            if git fetch --no-tags --depth=1 origin "$BEFORE" \
+              && git diff --name-only --no-renames "$BEFORE" "$AFTER" > "$RUNNER_TEMP/changed.txt"; then
+              dotnet="$(python3 .github/scripts/changed-areas.py < "$RUNNER_TEMP/changed.txt")" || dotnet=true
+            else
+              echo "Could not list the changed files, so everything runs."
+            fi
+          else
+            echo "Not a push with an earlier commit to compare with, so everything runs."
+          fi
+          case "$dotnet" in
+            true|false) ;;
+            *) dotnet=true ;;
+          esac
+          echo "dotnet=$dotnet" >> "$GITHUB_OUTPUT"
+          echo "The .NET build and tests run: $dotnet" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The OpenAPI document on its own: building Modbot.Server rewrites docs/openapi/modbot.json from
+  # the endpoints themselves. The docs site is built from the committed copy, so a change here
+  # means an endpoint changed and the document was not rebuilt and committed with it. It used to
+  # be a step of the `other` job below, after the build of the whole solution; this builds only
+  # the server and what it references, so a stale document is reported in a few minutes and not
+  # after the slow suites have been started.
+  openapi:
+    needs: [changes]
+    if: needs.changes.outputs.dotnet == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', 'Directory.Build.props', '**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      - name: Build the server
+        run: dotnet build src/Modbot.Server --configuration Release
+
+      - name: Check the OpenAPI document is current
+        run: |
+          if ! git diff --exit-code -- docs/openapi/modbot.json; then
+            echo "::error file=docs/openapi/modbot.json::The OpenAPI document is out of date. Build Modbot.Server and commit docs/openapi/modbot.json."
+            exit 1
+          fi
+
   # The .NET build and every test suite, split over parallel jobs. The Api suite alone took 71 of
   # the roughly 90 minutes of the run of 2026-10-06 (2195 tests, four classes at a time on a
   # four-processor runner, so every test was slowed by the others), and nothing else in the run
@@ -27,19 +101,23 @@ jobs:
   # own, beside one job for every other suite:
   #
   #   other        every suite except Api, in the order the old single job ran them. This is the
-  #                job that builds the whole solution and checks the OpenAPI document, so it is
-  #                also the compile check of everything.
+  #                job that builds the whole solution, so it is also the compile check of
+  #                everything. (The OpenAPI document is checked by the `openapi` job above.)
   #   api-1..api-3 the Api test classes listed for that shard in .github/test-shards/api.json.
   #   api-4        every Api test class not listed for api-1 to api-3, so a new test class that
   #                nobody has put in the file still runs, in this shard.
   #
   # The shards build only the Api test project and what it references. Each shard starts its own
   # PostgreSQL container (the Api test classes already have one database each and share nothing, so
-  # a shard needs nothing from another).
+  # a shard needs nothing from another). The PostgreSQL image is kept in the cache between runs
+  # (see "Cache the PostgreSQL image" below), so a shard loads it from disk and does not pull it
+  # from Docker Hub.
   #
   # A job named `build` (below) gathers the result, because the repository's required check may
   # name `build`: it was this job's name before the split.
   tests:
+    needs: [changes]
+    if: needs.changes.outputs.dotnet == 'true'
     runs-on: ubuntu-latest
     # A hung suite is stopped by its own time limit below and still reported; this is the last
     # resort. The whole job, build and reporting included.
@@ -66,6 +144,43 @@ jobs:
           restore-keys: |
             nuget-${{ runner.os }}-
 
+      # The test databases run in a PostgreSQL container that Testcontainers pulls the first time a
+      # suite asks for it. The image is saved with `docker save` into the cache and loaded again on
+      # the next run: no pull from Docker Hub, which also keeps a busy hour on Docker Hub (or its
+      # pull limit) from failing a shard. The image name is read from the one place the tests set
+      # it (tests/Modbot.TestSupport/PostgresContainer.cs). The key carries the week, so the
+      # moving `16-alpine` tag is fetched fresh at least once a week.
+      - name: Name the PostgreSQL image
+        id: pg
+        run: |
+          image="$(grep -oP 'Image = "\K[^"]+' tests/Modbot.TestSupport/PostgresContainer.cs || true)"
+          if [ -z "$image" ]; then
+            echo "::warning::The PostgreSQL image name was not found in PostgresContainer.cs; using postgres:16-alpine for the cache."
+            image="postgres:16-alpine"
+          fi
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the PostgreSQL image
+        id: pg-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/docker-images
+          key: docker-${{ runner.os }}-${{ steps.pg.outputs.image }}-${{ steps.pg.outputs.week }}
+
+      - name: Load the PostgreSQL image
+        env:
+          IMAGE: ${{ steps.pg.outputs.image }}
+          CACHE_HIT: ${{ steps.pg-cache.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" = "true" ] && [ -f ~/docker-images/postgres.tar ]; then
+            docker load --input ~/docker-images/postgres.tar
+          else
+            docker pull "$IMAGE"
+            mkdir -p ~/docker-images
+            docker save "$IMAGE" --output ~/docker-images/postgres.tar
+          fi
+
       - name: Restore
         if: matrix.name == 'other'
         run: dotnet restore
@@ -82,17 +197,6 @@ jobs:
       - name: Build the Api tests
         if: matrix.name != 'other'
         run: dotnet build tests/Modbot.Api.Tests --no-restore --configuration Release
-
-      # Building Modbot.Server rewrites docs/openapi/modbot.json from the endpoints themselves. The
-      # docs site is built from the committed copy, so a change here means an endpoint changed and
-      # the document was not rebuilt and committed with it.
-      - name: Check the OpenAPI document is current
-        if: matrix.name == 'other'
-        run: |
-          if ! git diff --exit-code -- docs/openapi/modbot.json; then
-            echo "::error file=docs/openapi/modbot.json::The OpenAPI document is out of date. Build Modbot.Server and commit docs/openapi/modbot.json."
-            exit 1
-          fi
 
       # `dotnet test` does not drive Microsoft.Testing.Platform v2 on SDK 10.0.400 -- it
       # reports zero tests and exits 5. Run each suite directly instead. Docker is present
@@ -287,18 +391,38 @@ jobs:
   # `if: always()` is what makes it run (and fail) when a test job failed, rather than being
   # skipped, and a skipped job would let a required check pass. `needs.tests.result` is `success`
   # only when every entry of the matrix succeeded.
+  #
+  # The `tests` and `openapi` jobs are skipped on purpose when `changes` says only docs or web
+  # files changed. That is the one case where `skipped` counts as a pass here, and only when the
+  # `changes` job itself succeeded and said `false`: a skip for any other reason (a failed
+  # `changes` job, a cancelled run) still fails this check.
   build:
-    needs: [tests]
+    needs: [changes, tests, openapi]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Every build and test job passed
         env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          DOTNET: ${{ needs.changes.outputs.dotnet }}
           TESTS_RESULT: ${{ needs.tests.result }}
+          OPENAPI_RESULT: ${{ needs.openapi.result }}
         run: |
+          echo "changes: $CHANGES_RESULT (the .NET side runs: $DOTNET)"
           echo "tests (every matrix job): $TESTS_RESULT"
-          if [ "$TESTS_RESULT" != "success" ]; then
-            echo "::error::The build and test jobs did not all succeed (result: $TESTS_RESULT). See the tests jobs above."
+          echo "openapi: $OPENAPI_RESULT"
+          if [ "$CHANGES_RESULT" != "success" ]; then
+            echo "::error::The job that decides what to run did not succeed (result: $CHANGES_RESULT)."
+            exit 1
+          fi
+          if [ "$DOTNET" = "false" ]; then
+            if [ "$TESTS_RESULT" != "skipped" ] || [ "$OPENAPI_RESULT" != "skipped" ]; then
+              echo "::error::Only docs or web files changed, so the .NET jobs should have been skipped (tests: $TESTS_RESULT, openapi: $OPENAPI_RESULT)."
+              exit 1
+            fi
+            echo "Only docs or web files changed; the .NET build and tests were skipped on purpose."
+          elif [ "$TESTS_RESULT" != "success" ] || [ "$OPENAPI_RESULT" != "success" ]; then
+            echo "::error::The build and test jobs did not all succeed (tests: $TESTS_RESULT, openapi: $OPENAPI_RESULT). See the jobs above."
             exit 1
           fi
 
