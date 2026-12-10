@@ -1301,6 +1301,15 @@ internal sealed partial class CompanionHost : IOverlayListener
                 _clipAskedAt = null;
                 AnswerOutLoud(true);
 
+                // After the answer, so the moderator is never kept waiting on it: the words of the
+                // clip are written out as text beside it, on this PC.
+                if (_state is { } state)
+                {
+                    WriteOutClipSpeech(
+                        ClipsFolder.Check(ClipsFolder.Resolve(state.Settings.Clips.Folder, fallback: _directory)).Path,
+                        now);
+                }
+
                 if (_clipToTell is { } tell)
                 {
                     _clipToTell = null;

@@ -96,7 +96,7 @@ internal sealed class WindowsClipSound : IClipSound
     {
         using var buffer = sample.ConvertToContiguousBuffer();
 
-        var pointer = buffer.Lock(out _, out var length);
+        buffer.Lock(out var pointer, out _, out var length);
 
         try
         {
