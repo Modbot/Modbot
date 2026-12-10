@@ -224,6 +224,109 @@ public class MemberMilestoneCounterTests(PostgresFixture db)
     }
 
     [Fact]
+    public async Task AttendingAnEvent_EarnsTheSettingsPoints_WithAReasonThatNamesTheEvent()
+    {
+        await using var services = await TestServices.CreateAsync(db, Ct);
+        await services.ConfigureAsync(s => s.PointsPerEvent = 3, Ct);
+
+        await CountedAttendanceAsync(services, "usr_a", "usr_b");
+
+        await using var context = services.Database.NewContext();
+        var counter = new MemberMilestoneCounter(context, services.Clock);
+
+        Assert.Equal(2, await counter.AwardPointsAsync(Ct));
+
+        var rows = await context.MemberPoints.AsNoTracking().OrderBy(p => p.UserId).ToListAsync(Ct);
+        Assert.Equal(["usr_a", "usr_b"], rows.Select(r => r.UserId));
+        Assert.All(rows, r =>
+        {
+            Assert.Equal(3, r.Points);
+            Assert.Equal("Came to Movie night", r.Reason);
+            Assert.Equal(services.Clock.UtcNow, r.AwardedAt);
+        });
+    }
+
+    [Fact]
+    public async Task TheSameAttendance_IsAwardedOnce_ByASecondPassAndByASecondCopyOfModbot()
+    {
+        await using var services = await TestServices.CreateAsync(db, Ct);
+
+        await CountedAttendanceAsync(services, "usr_a");
+
+        await using var first = services.Database.NewContext();
+        await using var second = services.Database.NewContext();
+
+        Assert.Equal(1, await new MemberMilestoneCounter(first, services.Clock).AwardPointsAsync(Ct));
+        Assert.Equal(0, await new MemberMilestoneCounter(first, services.Clock).AwardPointsAsync(Ct));
+        Assert.Equal(0, await new MemberMilestoneCounter(second, services.Clock).AwardPointsAsync(Ct));
+
+        await using var context = services.Database.NewContext();
+        Assert.Equal(1, await context.MemberPoints.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task ChangingThePointsPerEvent_LeavesTheAwardsAlreadyMade()
+    {
+        await using var services = await TestServices.CreateAsync(db, Ct);
+
+        await CountedAttendanceAsync(services, "usr_a");
+
+        await using (var context = services.Database.NewContext())
+            await new MemberMilestoneCounter(context, services.Clock).AwardPointsAsync(Ct);
+
+        await services.ConfigureAsync(s => s.PointsPerEvent = 7, Ct);
+
+        await using (var context = services.Database.NewContext())
+            Assert.Equal(0, await new MemberMilestoneCounter(context, services.Clock).AwardPointsAsync(Ct));
+
+        await using var check = services.Database.NewContext();
+        var row = await check.MemberPoints.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal(1, row.Points);
+    }
+
+    [Fact]
+    public async Task AttendanceCountedBeforeThePointsExisted_IsAwardedWhenTheyRun()
+    {
+        await using var services = await TestServices.CreateAsync(db, Ct);
+
+        await CountedAttendanceAsync(services, "usr_a", "usr_b");
+
+        await using var context = services.Database.NewContext();
+        Assert.Equal(0, await context.MemberPoints.CountAsync(Ct));
+
+        await new MemberMilestoneCounter(context, services.Clock).RunOnceAsync(Ct);
+
+        Assert.Equal(2, await context.MemberPoints.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task ADateNobodyCameTo_EarnsNothing()
+    {
+        await using var services = await TestServices.CreateAsync(db, Ct);
+
+        await CountedAttendanceAsync(services);
+
+        await using var context = services.Database.NewContext();
+        Assert.Equal(0, await new MemberMilestoneCounter(context, services.Clock).AwardPointsAsync(Ct));
+        Assert.Equal(0, await context.MemberPoints.CountAsync(Ct));
+    }
+
+    /// <summary>An event whose instance has closed, with the people given seen there, and the date counted.</summary>
+    private static async Task CountedAttendanceAsync(TestServices services, params string[] userIds)
+    {
+        var instanceId = await OpenedAsync(services);
+
+        foreach (var userId in userIds)
+            await ArrivedAsync(services, userId, services.Clock.UtcNow, inEvent: true);
+
+        services.Clock.Advance(TimeSpan.FromMinutes(30));
+        await CloseAsync(services, instanceId);
+
+        await using var context = services.Database.NewContext();
+        await new MemberMilestoneCounter(context, services.Clock).CountDatesAsync(Ct);
+    }
+
+    [Fact]
     public async Task ADateWhoseInstanceRowIsGone_IsMarkedCounted_SoItDoesNotTakeAPlaceInEveryPass()
     {
         await using var services = await TestServices.CreateAsync(db, Ct);

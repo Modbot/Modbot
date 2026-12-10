@@ -332,12 +332,17 @@ public sealed class UserPurger : IUserPurger
                 ct,
                 new NpgsqlParameter("subject", subjectId));
 
-            // The member milestones name a VRChat account: the dates of events they came to, and their
-            // last visit with the marks for what was posted. A post already in Discord stays there.
+            // The member milestones name a VRChat account: the dates of events they came to, the points
+            // given for them, and their last visit with the marks for what was posted. A post already in Discord stays there.
             if (platform == FactPlatform.VRChat)
             {
                 await ExecuteAsync(
                     "DELETE FROM event_attendee WHERE user_id = @subject",
+                    ct,
+                    new NpgsqlParameter("subject", subjectId));
+
+                await ExecuteAsync(
+                    "DELETE FROM member_point WHERE user_id = @subject",
                     ct,
                     new NpgsqlParameter("subject", subjectId));
 

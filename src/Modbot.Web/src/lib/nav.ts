@@ -123,6 +123,8 @@ export const NAV = [
   { id: 'votes', label: 'Votes', group: 'Community', needs: 'ViewPosts', words: ['poll', 'vote', 'question'] },
   // Ko-fi and Patreon supporters, the roles each tier gives and who is still to be matched (batch 4). After Votes. No `g` letter.
   { id: 'supporters', label: 'Supporters', group: 'Community', needs: 'ManageSettings', words: ['ko-fi', 'kofi', 'patreon', 'tiers', 'donate'] },
+  // Points people earn for coming to events, everybody's totals. After Supporters. Needs See profiles. No `g` letter.
+  { id: 'points', label: 'Points', group: 'Community', needs: 'ViewProfile', words: ['attendance', 'regulars', 'events', 'tally'] },
   // Saved lists of people, each a name and the giveaway rules, and who is in each now (lists
   // design). After Giveaways, whose rules they are. Needs See members and See profiles both: a
   // list's rules can ask about bans, flags and 18+ verification, so who is in "banned twice" is
@@ -266,6 +268,7 @@ export const GO_TO_KEYS: Record<PageId, string> = {
   'marketing-failed': '',
   votes: '',
   supporters: '',
+  points: '',
   giveaways: 'p',
   lists: 'u',
   availability: 'z',

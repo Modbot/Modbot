@@ -6847,6 +6847,40 @@ namespace Modbot.Core.Data.Migrations
                     b.ToTable("member_milestone", (string)null);
                 });
 
+            modelBuilder.Entity("Modbot.Core.Data.Entities.MemberPoint", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<DateTimeOffset>("OccurrenceStartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurrence_starts_at");
+
+                    b.Property<DateTimeOffset>("AwardedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("awarded_at");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("integer")
+                        .HasColumnName("points");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("reason");
+
+                    b.HasKey("UserId", "EventId", "OccurrenceStartsAt")
+                        .HasName("pk_member_point");
+
+                    b.ToTable("member_point", (string)null);
+                });
+
             modelBuilder.Entity("Modbot.Core.Data.Entities.MemberProfile", b =>
                 {
                     b.Property<string>("DiscordUserId")
@@ -10686,6 +10720,12 @@ namespace Modbot.Core.Data.Migrations
                     b.Property<string>("PatreonWebhookSecretEncrypted")
                         .HasColumnType("text")
                         .HasColumnName("patreon_webhook_secret_encrypted");
+
+                    b.Property<int>("PointsPerEvent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("points_per_event");
 
                     b.Property<bool>("PostsPaused")
                         .HasColumnType("boolean")
