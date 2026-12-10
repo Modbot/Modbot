@@ -185,6 +185,30 @@ public class ClipLibraryTests
         Assert.False(File.Exists(oldest));
     }
 
+    [Fact]
+    public void TheWordsWrittenOutOfAClipGoWithItAndSomebodyElsesNotesStay()
+    {
+        // The words written out of a clip are of no use without it, and only Modbot's own file is
+        // ever deleted: a moderator's notes.txt in the same folder is not Modbot's.
+        var folder = Scratch();
+        var oldest = Write(folder, "oldest" + ClipLibrary.ClipExtension, 400);
+        var newest = Write(folder, "newest" + ClipLibrary.ClipExtension, 400);
+        var oldestWords = Write(folder, "oldest" + ClipSpeech.TextEnding, 20);
+        var newestWords = Write(folder, "newest" + ClipSpeech.TextEnding, 20);
+        var notes = Write(folder, "notes.txt", 10);
+
+        File.SetLastWriteTimeUtc(oldest, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(newest, new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        Assert.Equal(1, new ClipLibrary(new FakeClock()).MakeRoom(folder, limitBytes: 500));
+
+        Assert.False(File.Exists(oldest));
+        Assert.False(File.Exists(oldestWords));
+        Assert.True(File.Exists(newest));
+        Assert.True(File.Exists(newestWords));
+        Assert.True(File.Exists(notes));
+    }
+
     /// <summary>The moment the worked example in the clips design spec is named after.</summary>
     private static ClipLibrary At(int hour = 18, int minute = 2, int second = 29)
         => new(new FakeClock(new DateTimeOffset(
