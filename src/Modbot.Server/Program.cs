@@ -176,6 +176,26 @@ try
     else
         Log.Information("{Explanation}", await DemoStartup.DecideAsync(demo, connectionString));
 
+    // Whether this is the local test stack talking to a pretend VRChat, decided the same way and for
+    // the same reason: what is registered below depends on it, and on what is already in the
+    // database. Unlike the demo it reads the database even with the variable unset, because a
+    // database set up with pretend VRChat must keep VRChat off when the variable is missing.
+    var pretend = BuildTimeDocument.IsRunning ? new PretendVRChatMode() : PretendVRChatMode.From(env);
+
+    if (BuildTimeDocument.IsRunning)
+    {
+        pretend.Decide(hostIsLocal: true, databaseHasRealVRChatSignIn: false, databaseIsMarkedPretend: false);
+    }
+    else
+    {
+        var explanation = await PretendVRChatStartup.DecideAsync(pretend, platform, connectionString);
+
+        if (pretend.WasTurnedAway)
+            Log.Error("{Explanation}", explanation);
+        else
+            Log.Information("{Explanation}", explanation);
+    }
+
     var builder = WebApplication.CreateBuilder(args);
 
     // Serilog takes over the logging for everything ASP.NET Core and Entity Framework write, and
@@ -201,6 +221,9 @@ try
     // for itself whether this is a demo.
     builder.Services.AddSingleton(demo);
     builder.Services.AddSingleton<DemoState>();
+
+    // Likewise whether pretend VRChat is on: nothing else works it out for itself.
+    builder.Services.AddSingleton(pretend);
 
     // What startup worked out about its surroundings, so the settings page reports what this
     // process is actually doing rather than re-deriving it and possibly disagreeing with it.
@@ -355,6 +378,17 @@ try
         builder.Services.AddSingleton<IVRChatGate>(new DemoVRChatGate(clock));
     else
         builder.Services.AddModbotVRChatSync();
+
+    // Pretend VRChat on, or a pretend database started without it: the gate refuses everything, so
+    // nothing can reach the real VRChat. When it is on there is no pretend client yet, so refusing
+    // is all it can do for now. Not a demo (which has its own gate above); with the variable unset
+    // and no marker, neither branch runs and the gate is the one registered above.
+    if (!demo.IsOn && (pretend.IsOn || pretend.IsLocked))
+    {
+        builder.Services.AddSingleton<IVRChatGate>(new DemoVRChatGate(
+            clock,
+            pretend.IsOn ? PretendVRChatMode.NoClientYetMessage : PretendVRChatMode.LockedMessage));
+    }
 
     // Evidence storage (evidence design §6). AddModbotEvidence resolves its options at
     // registration, which is before migrations have run and therefore before there is a Settings
@@ -515,6 +549,10 @@ try
         // The table exists now, so the queued startup lines can be written and everything after
         // this goes straight in. Before this point the sink queues and writes nothing.
         databaseLog?.Start(connectionString);
+
+        // The marker that keeps this database off the real VRChat from now on, written before the
+        // first request and so before anything can sign in.
+        await PretendVRChatStartup.MarkAsync(app.Services);
 
         // The demo's group, people, instances and team, written before the first request so nobody
         // ever sees an empty demo. The year of history behind it is written afterwards, by

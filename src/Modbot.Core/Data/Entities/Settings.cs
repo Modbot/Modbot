@@ -30,6 +30,17 @@ public class Settings
     /// </remarks>
     public bool DemoData { get; set; }
 
+    /// <summary>
+    /// True when this database was set up with pretend VRChat, so its group and account are made up.
+    /// </summary>
+    /// <remarks>
+    /// Written once, at startup, when <see cref="Configuration.PretendVRChatMode"/> turns pretend
+    /// VRChat on, and never cleared by Modbot: only a reset of the database removes it. While it is
+    /// set and pretend VRChat is not on, the VRChat gate stays off, so a pretend group id can never
+    /// reach the real VRChat.
+    /// </remarks>
+    public bool PretendVRChat { get; set; }
+
     // --- VRChat account (spec 2.3) ---
     public string? VRChatUsername { get; set; }
     public string? VRChatPasswordEncrypted { get; set; }

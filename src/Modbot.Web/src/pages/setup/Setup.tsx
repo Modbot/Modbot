@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { EmptyRow } from '@/components/PanelGrid'
+import { PretendBar } from '@/components/PretendBar'
 import { SignInWaitBanner } from '@/components/SignInWaitBanner'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -197,6 +198,7 @@ function Shell({
       {/* The same banner as the app shell (foundation spec 4.1.2). It stays empty until somebody is
           signed in, because the health it reads needs a session. */}
       <SignInWaitBanner />
+      <PretendBar />
       <div className="grid flex-1 place-items-center p-6">
         <div className="w-full min-w-0 max-w-[520px]">
           <Brand subtitle={groupName} />

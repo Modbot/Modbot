@@ -34,11 +34,18 @@ public sealed class DemoVRChatGate : IVRChatGate
     public const string Message = "VRChat is off in the demo.";
 
     private readonly IModbotClock _clock;
+    private readonly string _message;
 
-    public DemoVRChatGate(IModbotClock clock)
+    /// <param name="clock">The clock the status is stamped with.</param>
+    /// <param name="message">
+    /// What every refusal says. The demo's own by default; pretend VRChat borrows this gate, with a
+    /// message of its own, wherever it must keep VRChat off.
+    /// </param>
+    public DemoVRChatGate(IModbotClock clock, string message = Message)
     {
         ArgumentNullException.ThrowIfNull(clock);
         _clock = clock;
+        _message = message;
     }
 
     /// <summary>
@@ -51,10 +58,10 @@ public sealed class DemoVRChatGate : IVRChatGate
         Func<IVRChat, CancellationToken, Task<ApiResponse<T>>> call,
         VRChatCallPriority priority = VRChatCallPriority.Background,
         CancellationToken ct = default)
-        => Task.FromResult(VRChatResult<T>.Failure(0, Message, kind: VRChatFailureKind.NotConfigured));
+        => Task.FromResult(VRChatResult<T>.Failure(0, _message, kind: VRChatFailureKind.NotConfigured));
 
     public Task<VRChatResult<CurrentUserLoginResponse>> SignInAsync(CancellationToken ct = default)
-        => Task.FromResult(VRChatResult<CurrentUserLoginResponse>.Failure(0, Message, kind: VRChatFailureKind.NotConfigured));
+        => Task.FromResult(VRChatResult<CurrentUserLoginResponse>.Failure(0, _message, kind: VRChatFailureKind.NotConfigured));
 
     public Task<SignInStatus> DescribeSignInAsync(CancellationToken ct = default)
         => Task.FromResult(new SignInStatus(
@@ -71,7 +78,7 @@ public sealed class DemoVRChatGate : IVRChatGate
         VRChatCallPriority priority = VRChatCallPriority.Interactive,
         CancellationToken ct = default)
         => Task.FromResult(VRChatResult<Modbot.VRChat.Proxy.VRChatProxyResponse>.Failure(
-            0, Message, kind: VRChatFailureKind.NotConfigured));
+            0, _message, kind: VRChatFailureKind.NotConfigured));
 
     /// <summary>
     /// A demo fetches no pictures either, which is what makes its file cache serve what it was
@@ -80,7 +87,7 @@ public sealed class DemoVRChatGate : IVRChatGate
     public Task<Modbot.VRChat.Files.VRChatFileResult> FetchFileAsync(
         Uri url, CancellationToken ct = default)
         => Task.FromResult(Modbot.VRChat.Files.VRChatFileResult.Problems(
-            Modbot.VRChat.Files.VRChatFileOutcome.NoSession, Message));
+            Modbot.VRChat.Files.VRChatFileOutcome.NoSession, _message));
 }
 
 /// <summary>Sends no email, and says so.</summary>
