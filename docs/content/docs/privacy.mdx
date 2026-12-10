@@ -435,7 +435,10 @@ wherever you choose to store them. These pages describe what is kept and how it 
   the written words are sent, to the Modbot server they paired with, the same as if they had typed
   them into [Chat](/ai/chat). A recording stops by itself after 60 seconds. The first tap makes the
   companion download its speech model (Moonshine base), about 251 MB, from GitHub once; nothing about the person
-  goes with that request.
+  goes with that request. Once that model is on the PC, the companion also uses it after a
+  [clip](/companion/clips#the-words-in-a-clip) is saved, to write the words in the clip's sound into
+  a text file beside the clip, on that PC. That text is not sent anywhere and the companion never
+  downloads the model for it.
 - [Crash details](/companion/install#crash-details): **Copy crash details** puts the instance, who
   was in it with their avatars' names, and VRChat's own log lines from the last ten minutes on that
   person's clipboard, for a report they write to VRChat themselves. Nothing is sent, and the

@@ -361,8 +361,29 @@ Video is large, so three things bound it:
 3. **The newest clip is never deleted to make room.** A limit smaller than one clip will not delete
    the thing you just saved.
 
-Only `.mp4` files the companion wrote are ever counted or deleted. Your own videos sitting in the
-same folder are not Modbot's to touch.
+Only `.mp4` files the companion wrote, and the text file beside each one (below), are ever deleted;
+only the `.mp4` files are counted. Your own videos and notes sitting in the same folder are not
+Modbot's to touch.
+
+## The words in a clip
+
+After a clip is saved, the companion writes out what was said in its sound as text, in a file beside
+the clip with the same name and `.speech.txt` at the end. Each line is where in the clip the words
+start, a tab, then the words:
+
+```
+0:00	you are being very rude
+0:28	i am going to report you
+```
+
+- **It happens after the save**, never while recording, and one clip at a time at a low priority,
+  so VRChat is not slowed.
+- **It needs the Dictate speech model already on your PC.** The companion never downloads it for
+  this; tapping [Dictate](/companion/dictate) once does. Without it, no file is made.
+- **A clip with no speech gets no file.**
+- **Nothing is sent anywhere.** The sound is read from the clip on your PC, turned into text on your
+  PC and dropped. The text file is a file on your PC like the clip.
+- **It goes with its clip** when the oldest clips are deleted to keep the folder inside its limit.
 
 ## What leaves your PC
 

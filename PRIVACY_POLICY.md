@@ -703,7 +703,10 @@ text on that PC by a speech model, held in memory only until the words are writt
 dropped. It is never written to a file and never sent to us, Modbot Cloud or anyone else. The written
 words are sent to the Modbot server that PC is paired with, as a message to AI Chat, the same as if
 they had been typed, and are kept the way any other message to AI Chat is kept. The first tap
-downloads the speech model from GitHub, about 251 MB, once.
+downloads the speech model from GitHub, about 251 MB, once. Once that model is on the PC, the client
+also uses it after a clip is saved, to write the words in the clip's sound into a text file beside the
+clip, on that PC. That text is never sent to us, Modbot Cloud or anyone else, and the client never
+downloads the model for it.
 
 **How to turn the backup off — on that PC, by the person using it.** Your server cannot do it for
 them. Either:
