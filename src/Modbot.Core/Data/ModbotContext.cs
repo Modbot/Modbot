@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Modbot.Core.Calendar;
 using Modbot.Core.Data.Entities;
+using Npgsql;
 
 namespace Modbot.Core.Data;
 
@@ -571,7 +572,18 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
 
         settings = new Settings { Id = 1 };
         Settings.Add(settings);
-        await SaveChangesAsync(ct);
+
+        try
+        {
+            await SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Another caller made the row between our read and our write (two parts starting on an empty
+            // database); theirs is the row, so drop ours and read it.
+            Entry(settings).State = EntityState.Detached;
+            return await Settings.FirstAsync(s => s.Id == 1, ct);
+        }
 
         return settings;
     }
