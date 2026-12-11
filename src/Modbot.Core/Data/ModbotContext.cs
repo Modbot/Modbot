@@ -329,6 +329,9 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
     /// <summary>The roles on each role menu.</summary>
     public DbSet<DiscordRoleMenuRole> DiscordRoleMenuRoles => Set<DiscordRoleMenuRole>();
 
+    /// <summary>The event alerts members can switch on from the sign-up page, each one a Discord role.</summary>
+    public DbSet<EventAlertOption> EventAlertOptions => Set<EventAlertOption>();
+
     /// <summary>The Discord server's invite links and its vanity link, with the use count Modbot last accounted for.</summary>
     public DbSet<DiscordInviteLink> DiscordInviteLinks => Set<DiscordInviteLink>();
 
@@ -2516,6 +2519,19 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             entity.Property(e => e.Emoji).HasMaxLength(DiscordRoleMenuLimits.MostEmojiLength);
 
             entity.HasIndex(e => new { e.MenuId, e.Position }).HasDatabaseName("ix_discord_role_menu_role_order");
+        });
+
+        builder.Entity<EventAlertOption>(entity =>
+        {
+            entity.ToTable("event_alert_option");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Name).HasMaxLength(EventAlertLimits.MostNameLength);
+            entity.Property(e => e.RoleId).HasColumnType("text");
+
+            // A member's switch names the alert by its role; the page lists them in order.
+            entity.HasIndex(e => e.RoleId).IsUnique().HasDatabaseName("ux_event_alert_option_role");
+            entity.HasIndex(e => e.Position).HasDatabaseName("ix_event_alert_option_order");
         });
 
         builder.Entity<DiscordInviteLink>(entity =>
