@@ -131,10 +131,10 @@ internal sealed unsafe class OpenVrSystem
     private const int RoleRightHand = 2;
 
     // Slots in VR_IVRSystem_FnTable for IVRSystem_026, counted in headers/openvr_capi.h.
-    private const int GetDeviceToAbsoluteTrackingPose = 12;
-    private const int GetTrackedDeviceIndexForControllerRole = 18;
-    private const int GetControllerState = 37;
-    private const int GetOutputDevice = 9;
+    internal const int GetDeviceToAbsoluteTrackingPose = 12;
+    internal const int GetTrackedDeviceIndexForControllerRole = 18;
+    internal const int GetControllerState = 37;
+    internal const int GetOutputDevice = 9;
 
     /// <summary><c>TextureType_DirectX</c>: asks <c>GetOutputDevice</c> for a Direct3D card's id.</summary>
     private const int TextureTypeDirectX = 0;
@@ -171,9 +171,9 @@ internal sealed unsafe class OpenVrSystem
     }
 
     /// <summary>The system interface of the SteamVR this process is initialised against, or null.</summary>
-    public static OpenVrSystem? Open()
+    internal static OpenVrSystem? Open(IOpenVrApi api)
     {
-        var table = OpenVrInterop.GetGenericInterface(InterfaceVersion, out var error);
+        var table = api.GetGenericInterface(InterfaceVersion, out var error);
         if (table == 0 || error != VrInitError.None)
             return null;
 
@@ -183,7 +183,7 @@ internal sealed unsafe class OpenVrSystem
         string? reason;
         try
         {
-            input = OpenVrInput.Open(OpenVrInput.ManifestPath, out var why);
+            input = OpenVrInput.Open(api, OpenVrInput.ManifestPath, out var why);
             reason = why;
         }
         catch (Exception ex)

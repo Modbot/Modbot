@@ -5139,6 +5139,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 SetSharedOverlay = SetSharedOverlay,
                 SetOverlayButtonShortcut = SetOverlayButtonShortcut,
                 PutOverlayBack = PutOverlayBack,
+                RunSelfTest = RunSelfTestAsync,
                 SetOverlayPushSpeed = SetOverlayPushSpeed,
                 SetOverlayGripSensitivity = SetOverlayGripSensitivity,
                 SetNotifications = SetNotifications,
@@ -5437,6 +5438,33 @@ internal sealed partial class CompanionHost : IOverlayListener
     {
         AttachOverlay();
         Render();
+    }
+
+    /// <summary>True while the self-test runs; there is one test panel, so one run at a time.</summary>
+    private bool _selfTesting;
+
+    /// <summary>
+    /// <strong>Test the panel</strong>, from the Overlay page and the Debug page, and the test remote's
+    /// <c>self-test</c>: one run of the self-test on the real SteamVR, UI thread only.
+    /// </summary>
+    private async Task<SelfTestReport> RunSelfTestAsync(Action<SelfTestProgress>? progress)
+    {
+        if (_selfTesting)
+            throw new RemoteRefusal("The test is already running.");
+
+        _selfTesting = true;
+        try
+        {
+            var test = OverlaySelfTest.ForThisPc(_clock);
+            if (progress is not null)
+                test.Progress += progress;
+
+            return await test.RunAsync();
+        }
+        finally
+        {
+            _selfTesting = false;
+        }
     }
 
     /// <summary>Opens, or brings back, the window that shows the overlay's last frame.</summary>

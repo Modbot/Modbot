@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="OpenVr\Header\openvr_capi.h" CopyToOutputDirectory="PreserveNewest" />
     <!-- Linked rather than copied. The whole point of the end-to-end test is that the overlay is
          driven by the log VRChat actually wrote, and a second copy of a fixture is a second copy
          that can quietly drift from the first. -->

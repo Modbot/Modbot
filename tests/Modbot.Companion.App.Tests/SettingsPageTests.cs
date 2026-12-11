@@ -12,6 +12,11 @@ using Modbot.Companion.Ingest;
 using Modbot.Companion.Listening;
 using Modbot.Companion.Overlay;
 using Modbot.Companion.Presentation;
+using SelfTestOutcome = Modbot.Overlay.SelfTestOutcome;
+using SelfTestProgress = Modbot.Overlay.SelfTestProgress;
+using SelfTestReport = Modbot.Overlay.SelfTestReport;
+using SelfTestRow = Modbot.Overlay.SelfTestRow;
+using SelfTestRowOutcome = Modbot.Overlay.SelfTestRowOutcome;
 
 namespace Modbot.Companion.App.Tests;
 
@@ -71,7 +76,7 @@ public sealed class SettingsPageTests
             LogFolder = "C:\\VRChat",
         };
 
-        public MainWindowActions Actions { get; }
+        public MainWindowActions Actions { get; set; }
 
         public Harness()
         {
@@ -1415,6 +1420,93 @@ public sealed class SettingsPageTests
     }
 
     [Fact]
+    public void TestThePanelWaitsForSteamVrThenShowsEachLineAndTheResult()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            IReadOnlyList<string> during = [];
+            harness.Actions = harness.Actions with
+            {
+                RunSelfTest = progress =>
+                {
+                    progress(new SelfTestProgress([new SelfTestRow("Panel shown", SelfTestRowOutcome.Passed)], "Squeeze a grip"));
+                    during = Words(harness.Card("Headset"));
+
+                    return Task.FromResult(new SelfTestReport(
+                        SelfTestOutcome.Passed,
+                        [
+                            new SelfTestRow("Panel shown", SelfTestRowOutcome.Passed),
+                            new SelfTestRow("Your grip", SelfTestRowOutcome.Skipped, "No squeeze in 20 seconds"),
+                        ]));
+                },
+            };
+            harness.OpenWithPanels("Overlay");
+
+            Assert.False(SelfTestButton(harness.Card("Headset")).IsEnabled);
+
+            harness.ChangeElsewhere(n => n with { Overlay = n.OverlayOrNone with { Attached = true, State = "attached" } });
+            var button = SelfTestButton(harness.Card("Headset"));
+            Assert.True(button.IsEnabled);
+
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Contains("Panel shown", during);
+            Assert.Contains("Passed", during);
+            Assert.Contains("Squeeze a grip", during);
+            Assert.DoesNotContain("Test result", during);
+
+            var shown = Words(harness.Card("Headset"));
+            Assert.Contains("Your grip", shown);
+            Assert.Contains("Skipped", shown);
+            Assert.Contains("No squeeze in 20 seconds", shown);
+            Assert.Contains("Test result", shown);
+            Assert.DoesNotContain("Squeeze a grip", shown);
+            Assert.True(button.IsEnabled);
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
+    public void TheDebugPageHasATestPanelCardThatShowsAFailure()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var harness = new Harness();
+            harness.Actions = harness.Actions with
+            {
+                RunSelfTest = _ => Task.FromResult(new SelfTestReport(
+                    SelfTestOutcome.Failed,
+                    [new SelfTestRow("Your tap", SelfTestRowOutcome.Failed, "The row did not move")])),
+            };
+            harness.Open();
+            harness.ChangeElsewhere(n => n with
+            {
+                DebugPage = true,
+                Overlay = n.OverlayOrNone with { Attached = true, State = "attached" },
+            });
+            harness.Press("Debug");
+
+            Assert.Contains("Test panel", harness.CardTitles());
+
+            var card = harness.Card("Test panel");
+            var button = SelfTestButton(card);
+            Assert.True(button.IsEnabled);
+
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            var shown = Words(harness.Card("Test panel"));
+            Assert.Contains("Your tap", shown);
+            Assert.Contains("Failed", shown);
+            Assert.Contains("The row did not move", shown);
+            Assert.Contains("Test result", shown);
+            Assert.Empty(harness.Writes);
+        });
+    }
+
+    [Fact]
     public void TheOffsetIsUnderHeadsetPlacementAndFollowsTheCarriedPanel()
     {
         AvaloniaTestHost.Run(() =>
@@ -1777,6 +1869,11 @@ public sealed class SettingsPageTests
         .GetLogicalDescendants()
         .OfType<Button>()
         .Single(b => (b.Content as TextBlock)?.Text == "Look for SteamVR now");
+
+    private static Button SelfTestButton(Control card) => card
+        .GetLogicalDescendants()
+        .OfType<Button>()
+        .Single(b => (b.Content as TextBlock)?.Text == MainWindow.SelfTestButtonLabel);
 
     private static Control[] OverlayCards(Harness harness)
         => [.. OverlayCardTitles.Select(harness.Card)];

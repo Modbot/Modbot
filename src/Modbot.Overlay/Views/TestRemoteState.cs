@@ -213,6 +213,25 @@ public static class TestRemoteState
         };
     }
 
+    /// <summary>The self-test's report: the whole run's outcome and one entry per line.</summary>
+    public static JsonObject SelfTest(SelfTestReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+
+        var rows = new JsonArray();
+        foreach (var row in report.Rows)
+        {
+            rows.Add(new JsonObject
+            {
+                ["name"] = row.Name,
+                ["outcome"] = Word(row.Outcome.ToString()),
+                ["reason"] = row.Reason,
+            });
+        }
+
+        return new JsonObject { ["outcome"] = Word(report.Outcome.ToString()), ["rows"] = rows };
+    }
+
     private static string? Hand(Hand? hand) => hand switch
     {
         Interaction.Hand.Left => "left",

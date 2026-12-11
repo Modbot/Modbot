@@ -102,6 +102,7 @@ public sealed partial class MainWindow
             _offsetText.Text = OffsetText(placement);
 
         FillHeadsetStatus();
+        FillSelfTestButton();
     }
 
     /// <summary>The headset panel's status right now: the pill, and what is wrong while something is.</summary>
