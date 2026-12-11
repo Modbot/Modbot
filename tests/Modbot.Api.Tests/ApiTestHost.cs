@@ -10,6 +10,7 @@ using Modbot.Api;
 using Modbot.Api.Auth;
 using Modbot.Api.Conventions;
 using Modbot.Api.Features.Companion;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Security;
@@ -101,6 +102,7 @@ public sealed class ApiTestHost : IAsyncDisposable
         app.UseQueryAliases();
         app.UseOldApiPaths();
         app.UseApiCors();
+        app.UseOutsideBodyCaps();
         app.UseAuthentication();
         app.UseAuthorization();
 

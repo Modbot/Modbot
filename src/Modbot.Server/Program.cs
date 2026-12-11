@@ -14,6 +14,7 @@ using Modbot.Core.Email;
 using Modbot.Demo;
 using Modbot.Api.Features.Companion;
 using Modbot.Api.Features.Evidence;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Core.Logging;
 using Modbot.Core.Logging.Store;
 using Modbot.Core.Machine;
@@ -193,6 +194,12 @@ try
     builder.Services.AddSerilog(Log.Logger);
 
     builder.WebHost.UseUrls($"http://0.0.0.0:{env.Port}");
+
+    // Every request may carry 1 MiB and no more, unless its endpoint raises the cap for itself
+    // (uploads and imports do). The server's own default is 30 MB, far more than anything a
+    // stranger needs to send. The addresses open without a sign-in have tighter caps, set from
+    // OutsideAccessList by UseOutsideBodyCaps below.
+    builder.WebHost.ConfigureKestrel(server => server.Limits.MaxRequestBodySize = OutsideBodyCaps.HostDefault);
 
     builder.Services.AddSingleton(env);
     builder.Services.AddSingleton<IModbotClock>(clock);
@@ -570,6 +577,10 @@ try
     // Other web addresses allowed to call the API with a key, when MODBOT_CORS_ORIGINS names any
     // (API conventions design §6). After routing, before sign-in, so a preflight is answered here.
     app.UseApiCors();
+
+    // The size caps of the addresses that answer without a sign-in. After routing, which is what
+    // tells it which address this is, and before sign-in, so an oversize body is turned away first.
+    app.UseOutsideBodyCaps();
 
     app.UseAuthentication();
     app.UseAuthorization();
