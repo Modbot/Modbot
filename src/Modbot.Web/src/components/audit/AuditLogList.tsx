@@ -241,6 +241,20 @@ export function AuditLogList({
     return new Set(filters.types.filter((t) => t.shows.includes(show)).map((t) => t.value))
   }, [query.show, filters])
 
+  // A live event does not say what caused it, so while a cause filter is on the server decides:
+  // the count is what a read back shows above the top row that the list does not hold yet.
+  const topIds = useRef<Set<number>>(new Set())
+  useEffect(() => {
+    topIds.current = new Set(pages[0]?.entries.map((entry) => entry.id))
+  }, [pages])
+  const countNew = useCallback(() => {
+    api
+      .audit(query)
+      .then((page) => setPending(page.entries.filter((entry) => !topIds.current.has(entry.id)).length))
+      .catch(() => undefined)
+  }, [query])
+  const causeFiltered = Boolean(query.causedBy?.length || query.rule?.length)
+
   useLiveStream(
     useCallback(
       (event: LiveEvent) => {
@@ -249,14 +263,17 @@ export function AuditLogList({
         if (shown && !shown.has(event.type)) return
 
         if (scrollerOf(listRef.current).scrollTop > AT_TOP_PX) {
-          setPending((n) => n + 1)
+          if (causeFiltered) {
+            window.clearTimeout(settle.current)
+            settle.current = window.setTimeout(countNew, SETTLE_MS)
+          } else setPending((n) => n + 1)
           return
         }
 
         window.clearTimeout(settle.current)
         settle.current = window.setTimeout(prepend, SETTLE_MS)
       },
-      [query, prepend, concerns, shown],
+      [query, prepend, concerns, shown, causeFiltered, countNew],
     ),
   )
 
