@@ -3,6 +3,7 @@ using Modbot.Companion.Overlay;
 using Modbot.Overlay.Interaction;
 using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.Rendering;
+using Modbot.Overlay.Tests.OpenVr.StandIn;
 using Modbot.Overlay.Views;
 
 namespace Modbot.Overlay.Tests;
@@ -29,49 +30,9 @@ public class PanelsWaitForAHeadsetTests
 {
     private const int Size = 64;
 
-    /// <summary>A runtime whose answer the test sets, and which can close itself on a poll.</summary>
-    private sealed class ScriptedRuntime : IOverlayRuntime
-    {
-        public OverlayRuntimeStatus Answer { get; set; } = new(OverlayRuntimeState.NotStarted, Detail: "Not running.");
-
-        public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted, Detail: "Not looked yet.");
-
-        public int Submissions { get; private set; }
-
-        public bool CloseOnPoll { get; set; }
-
-        public OverlayRuntimeStatus Start() => Status = Answer;
-
-        public void Poll()
-        {
-            if (CloseOnPoll)
-                Status = Answer = new(OverlayRuntimeState.NotStarted, Detail: "Closed.");
-        }
-
-        public bool Submit(IOverlaySurface surface)
-        {
-            Submissions++;
-            return true;
-        }
-
-        public void Show()
-        {
-        }
-
-        public void Hide()
-        {
-        }
-
-        public OverlayTracking ReadTracking() => OverlayTracking.None;
-
-        public void Place(OverlayPlacement placement)
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-    }
+    /// <summary>A runtime that says no headset is running until the test sets another answer.</summary>
+    private static StandInOverlayRuntime NotRunning()
+        => new() { Answer = new(OverlayRuntimeState.NotStarted, Detail: "Not running.") };
 
     /// <summary>A surface that counts how many were ever made and how many are still alive.</summary>
     private sealed class CountedSurface : IOverlaySurface
@@ -139,10 +100,10 @@ public class PanelsWaitForAHeadsetTests
         CountedRenderer.Forget();
     }
 
-    private static OverlayHost Panel(ScriptedRuntime runtime)
+    private static OverlayHost Panel(StandInOverlayRuntime runtime)
         => new(runtime, Size, () => new CountedRenderer(), () => new CountedSurface());
 
-    private static NotificationHost PopUps(ScriptedRuntime runtime)
+    private static NotificationHost PopUps(StandInOverlayRuntime runtime)
         => new(runtime, () => new CountedRenderer(), () => new CountedSurface());
 
     private static OverlayScreen Roster(string name) => new(
@@ -162,7 +123,7 @@ public class PanelsWaitForAHeadsetTests
         AvaloniaTestHost.Run(() =>
         {
             Forget();
-            var runtime = new ScriptedRuntime();
+            var runtime = NotRunning();
             using var host = Panel(runtime);
 
             // The switch is on and the drive loop is pushing screens at it. On a PC with no
@@ -186,7 +147,7 @@ public class PanelsWaitForAHeadsetTests
         AvaloniaTestHost.Run(() =>
         {
             Forget();
-            var runtime = new ScriptedRuntime();
+            var runtime = NotRunning();
             using var host = Panel(runtime);
 
             host.Start();
@@ -214,7 +175,7 @@ public class PanelsWaitForAHeadsetTests
         AvaloniaTestHost.Run(() =>
         {
             Forget();
-            var runtime = new ScriptedRuntime { Answer = new(OverlayRuntimeState.Running, Detail: "Attached.") };
+            var runtime = new StandInOverlayRuntime { Answer = new(OverlayRuntimeState.Running, Detail: "Attached.") };
             using var host = Panel(runtime);
 
             host.Start();
@@ -252,7 +213,7 @@ public class PanelsWaitForAHeadsetTests
         AvaloniaTestHost.Run(() =>
         {
             Forget();
-            var runtime = new ScriptedRuntime();
+            var runtime = NotRunning();
             using var host = Panel(runtime);
 
             host.Update(Roster("Rin"));
@@ -278,7 +239,7 @@ public class PanelsWaitForAHeadsetTests
         AvaloniaTestHost.Run(() =>
         {
             Forget();
-            var runtime = new ScriptedRuntime();
+            var runtime = NotRunning();
             using var host = new OverlayHost(runtime, new CountedSurface(), new CountedRenderer());
 
             // Nothing was deferred, so nothing may be let go: the surface belongs to whoever
@@ -299,7 +260,7 @@ public class PanelsWaitForAHeadsetTests
         AvaloniaTestHost.Run(() =>
         {
             Forget();
-            var runtime = new ScriptedRuntime();
+            var runtime = NotRunning();
             using var host = PopUps(runtime);
 
             host.Start();
@@ -320,7 +281,7 @@ public class PanelsWaitForAHeadsetTests
         AvaloniaTestHost.Run(() =>
         {
             Forget();
-            var runtime = new ScriptedRuntime();
+            var runtime = NotRunning();
             using var host = PopUps(runtime);
 
             host.Start();
@@ -343,7 +304,7 @@ public class PanelsWaitForAHeadsetTests
         AvaloniaTestHost.Run(() =>
         {
             Forget();
-            var runtime = new ScriptedRuntime { Answer = new(OverlayRuntimeState.Running, Detail: "Attached.") };
+            var runtime = new StandInOverlayRuntime { Answer = new(OverlayRuntimeState.Running, Detail: "Attached.") };
             using var host = PopUps(runtime);
 
             host.Start();

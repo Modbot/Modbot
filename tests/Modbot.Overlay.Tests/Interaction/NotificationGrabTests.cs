@@ -4,6 +4,7 @@ using Modbot.Overlay.Interaction;
 using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.OpenXr;
 using Modbot.Overlay.Rendering;
+using Modbot.Overlay.Tests.OpenVr.StandIn;
 using Modbot.Overlay.Views;
 
 namespace Modbot.Overlay.Tests.Interaction;
@@ -35,43 +36,6 @@ public class NotificationGrabTests
         }
     }
 
-    private sealed class AttachedRuntime : IOverlayRuntime, IControllerKind
-    {
-        public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted);
-
-        public OverlayTracking Tracking { get; set; } = OverlayTracking.None;
-
-        public ControllerProfile? Controller { get; set; }
-
-        public OverlayRuntimeStatus Start() => Status = new(OverlayRuntimeState.Running, Detail: "Attached to a test.");
-
-        public void Poll()
-        {
-        }
-
-        public bool Submit(IOverlaySurface surface) => true;
-
-        public void Show()
-        {
-        }
-
-        public void Hide()
-        {
-        }
-
-        public OverlayTracking ReadTracking() => Tracking;
-
-        public ControllerProfile? ControllerOf(Hand hand) => Controller;
-
-        public void Place(OverlayPlacement placement)
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-    }
-
     private static NotificationScreen OneCard()
         => new([new PopUp("a1", "Cat Lounge", "Somebody", null, PopUpTone.Flagged)]);
 
@@ -84,9 +48,9 @@ public class NotificationGrabTests
     private static HandState Pointing(OverlayPlacement placement, float across, float down, bool grab = false)
         => Hands.Hand(Hands.AimingAt(Vector3.Zero, PointOn(placement, across, down)), grab: grab);
 
-    private static (NotificationHost Host, AttachedRuntime Runtime) Build(NotificationScreen screen, OverlayPlacement? placement = null)
+    private static (NotificationHost Host, StandInOverlayRuntime Runtime) Build(NotificationScreen screen, OverlayPlacement? placement = null)
     {
-        var runtime = new AttachedRuntime();
+        var runtime = new StandInOverlayRuntime();
         var host = new NotificationHost(
             runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size), placement ?? NotifyOverlaySettings.Default.ToPlacement());
         runtime.Start();

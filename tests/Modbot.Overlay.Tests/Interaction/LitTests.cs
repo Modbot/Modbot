@@ -7,6 +7,7 @@ using Modbot.Companion.Overlay;
 using Modbot.Overlay.Interaction;
 using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.Rendering;
+using Modbot.Overlay.Tests.OpenVr.StandIn;
 using Modbot.Overlay.Views;
 
 namespace Modbot.Overlay.Tests.Interaction;
@@ -197,39 +198,6 @@ public class LitMainPanelTests
         }
     }
 
-    private sealed class AttachedRuntime : IOverlayRuntime
-    {
-        public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted);
-
-        public OverlayTracking Tracking { get; set; } = OverlayTracking.None;
-
-        public OverlayRuntimeStatus Start() => Status = new(OverlayRuntimeState.Running, Detail: "Attached to a test.");
-
-        public void Poll()
-        {
-        }
-
-        public bool Submit(IOverlaySurface surface) => true;
-
-        public void Show()
-        {
-        }
-
-        public void Hide()
-        {
-        }
-
-        public OverlayTracking ReadTracking() => Tracking;
-
-        public void Place(OverlayPlacement placement)
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-    }
-
     private static OverlayScreen Roster() => new(
         "Cat Lounge",
         new Cached<InstanceContext>(
@@ -238,9 +206,9 @@ public class LitMainPanelTests
             TimeSpan.Zero),
         Freshness.Fresh);
 
-    private static (OverlayHost Host, AttachedRuntime Runtime) Build(bool editMode = true)
+    private static (OverlayHost Host, StandInOverlayRuntime Runtime) Build(bool editMode = true)
     {
-        var runtime = new AttachedRuntime();
+        var runtime = new StandInOverlayRuntime();
         var host = new OverlayHost(runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size));
         runtime.Start();
         host.Start();
@@ -276,7 +244,7 @@ public class LitMainPanelTests
     private static (float Across, float Down) Middle(OverlayHost host, Func<OverlayTarget?, bool> wanted)
         => Hits(host, wanted)[0];
 
-    private static void Point(OverlayHost host, AttachedRuntime runtime, (float Across, float Down) spot, double ms)
+    private static void Point(OverlayHost host, StandInOverlayRuntime runtime, (float Across, float Down) spot, double ms)
     {
         runtime.Tracking = Hands.RightOnly(Hands.Hand(Hands.AimingAt(Vector3.Zero, PointOn(host.Placement, spot.Across, spot.Down))));
         host.PollInput(TimeSpan.FromMilliseconds(ms));
@@ -457,39 +425,6 @@ public class LitPopUpPanelTests
         }
     }
 
-    private sealed class AttachedRuntime : IOverlayRuntime
-    {
-        public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted);
-
-        public OverlayTracking Tracking { get; set; } = OverlayTracking.None;
-
-        public OverlayRuntimeStatus Start() => Status = new(OverlayRuntimeState.Running, Detail: "Attached to a test.");
-
-        public void Poll()
-        {
-        }
-
-        public bool Submit(IOverlaySurface surface) => true;
-
-        public void Show()
-        {
-        }
-
-        public void Hide()
-        {
-        }
-
-        public OverlayTracking ReadTracking() => Tracking;
-
-        public void Place(OverlayPlacement placement)
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-    }
-
     private static (float Across, float Down) Middle(NotificationHost host, Func<OverlayTarget?, bool> wanted)
     {
         var hits = new List<(float Across, float Down)>();
@@ -507,7 +442,7 @@ public class LitPopUpPanelTests
         return (hits.Average(h => h.Across), hits.Average(h => h.Down));
     }
 
-    private static void Point(NotificationHost host, AttachedRuntime runtime, (float Across, float Down) spot, double ms)
+    private static void Point(NotificationHost host, StandInOverlayRuntime runtime, (float Across, float Down) spot, double ms)
     {
         var placement = host.Placement;
         var at = new Vector3(
@@ -524,7 +459,7 @@ public class LitPopUpPanelTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             using var host = new NotificationHost(
                 runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size), NotifyOverlaySettings.Default.ToPlacement());
             runtime.Start();
@@ -578,39 +513,6 @@ public class LitButtonTests
         }
     }
 
-    private sealed class AttachedRuntime : IOverlayRuntime
-    {
-        public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted);
-
-        public OverlayTracking Tracking { get; set; } = OverlayTracking.None;
-
-        public OverlayRuntimeStatus Start() => Status = new(OverlayRuntimeState.Running, Detail: "Attached to a test.");
-
-        public void Poll()
-        {
-        }
-
-        public bool Submit(IOverlaySurface surface) => true;
-
-        public void Show()
-        {
-        }
-
-        public void Hide()
-        {
-        }
-
-        public OverlayTracking ReadTracking() => Tracking;
-
-        public void Place(OverlayPlacement placement)
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-    }
-
     private static Pose Aim(ButtonHost host)
     {
         var centre = host.Placement.Offset;
@@ -622,7 +524,7 @@ public class LitButtonTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             using var host = new ButtonHost(runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size), ButtonPlace.Corner);
             runtime.Start();
             host.Start();
