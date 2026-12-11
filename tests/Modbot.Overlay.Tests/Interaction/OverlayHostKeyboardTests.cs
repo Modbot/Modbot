@@ -3,6 +3,7 @@ using Modbot.Companion.Overlay;
 using Modbot.Overlay.Interaction;
 using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.Rendering;
+using Modbot.Overlay.Tests.OpenVr.StandIn;
 using Modbot.Overlay.Views;
 
 namespace Modbot.Overlay.Tests.Interaction;
@@ -36,41 +37,8 @@ public class OverlayHostKeyboardTests
         }
     }
 
-    /// <summary>Attached, with a keyboard a test can type on, or without one.</summary>
-    private class AttachedRuntime : IOverlayRuntime
-    {
-        public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted);
-
-        public OverlayTracking Tracking { get; set; } = OverlayTracking.None;
-
-        public OverlayRuntimeStatus Start() => Status = new(OverlayRuntimeState.Running, Detail: "Attached to a test.");
-
-        public void Poll()
-        {
-        }
-
-        public bool Submit(IOverlaySurface surface) => true;
-
-        public void Show()
-        {
-        }
-
-        public void Hide()
-        {
-        }
-
-        public OverlayTracking ReadTracking() => Tracking;
-
-        public void Place(OverlayPlacement placement)
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-    }
-
-    private sealed class TypingRuntime : AttachedRuntime, IOverlayKeyboard
+    /// <summary>Attached, with a keyboard a test can type on.</summary>
+    private sealed class TypingRuntime : StandInOverlayRuntime, IOverlayKeyboard
     {
         public List<string> Shown { get; } = [];
 
@@ -109,7 +77,7 @@ public class OverlayHostKeyboardTests
         Freshness.Fresh,
         RosterFilters: filters);
 
-    private static OverlayHost Build(AttachedRuntime runtime, OverlayScreen screen)
+    private static OverlayHost Build(StandInOverlayRuntime runtime, OverlayScreen screen)
     {
         var host = new OverlayHost(runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size));
         runtime.Start();
@@ -214,7 +182,7 @@ public class OverlayHostKeyboardTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             var host = Build(runtime, Roster(new ListFilters(Shown: true)));
 
             Assert.False(host.CanType);
@@ -231,7 +199,7 @@ public class OverlayHostKeyboardTests
         // has to say so, keyboard or not.
         AvaloniaTestHost.Run(() =>
         {
-            var host = Build(new AttachedRuntime(), Roster(new ListFilters(Name: "ri", Shown: true)));
+            var host = Build(new StandInOverlayRuntime(), Roster(new ListFilters(Name: "ri", Shown: true)));
 
             Assert.True(Has(host, t => t is OverlayTarget.Filter { Part: FilterPart.Name }));
         });
@@ -278,7 +246,7 @@ public class OverlayHostKeyboardTests
             : ((left + right) / 2, (top + bottom) / 2);
     }
 
-    private static void Tap(OverlayHost host, AttachedRuntime runtime, (float Across, float Down) at)
+    private static void Tap(OverlayHost host, StandInOverlayRuntime runtime, (float Across, float Down) at)
     {
         runtime.Tracking = Hands.RightOnly(Hands.Hand(AimAtPanel(at.Across, at.Down)));
         host.PollInput(TimeSpan.Zero);

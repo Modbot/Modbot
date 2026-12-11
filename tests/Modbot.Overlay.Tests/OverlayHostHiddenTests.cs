@@ -1,9 +1,8 @@
 using System.Numerics;
 using Modbot.Companion.Overlay;
-using Modbot.Overlay.Interaction;
-using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.Rendering;
 using Modbot.Overlay.Tests.Interaction;
+using Modbot.Overlay.Tests.OpenVr.StandIn;
 
 namespace Modbot.Overlay.Tests;
 
@@ -34,57 +33,9 @@ public class OverlayHostHiddenTests
         }
     }
 
-    /// <summary>
-    /// Attached like SteamVR: starting it shows the overlay, as creating an overlay does, and the
-    /// runtime remembers whether it is currently showing.
-    /// </summary>
-    private sealed class AttachedRuntime : IOverlayRuntime
+    private static (OverlayHost Host, StandInOverlayRuntime Runtime) Build()
     {
-        public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted);
-
-        public OverlayTracking Tracking { get; set; } = OverlayTracking.None;
-
-        public bool IsShowing { get; private set; }
-
-        public int ReadsOfTracking { get; private set; }
-
-        public OverlayRuntimeStatus Start()
-        {
-            IsShowing = true;
-            return Status = new(OverlayRuntimeState.Running, Detail: "Attached to a test.");
-        }
-
-        /// <summary>The VR runtime going away: the next Start creates the overlay afresh.</summary>
-        public void Detach() => Status = new(OverlayRuntimeState.NotStarted);
-
-        public void Poll()
-        {
-        }
-
-        public bool Submit(IOverlaySurface surface) => true;
-
-        public void Show() => IsShowing = true;
-
-        public void Hide() => IsShowing = false;
-
-        public OverlayTracking ReadTracking()
-        {
-            ReadsOfTracking++;
-            return Tracking;
-        }
-
-        public void Place(OverlayPlacement placement)
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-    }
-
-    private static (OverlayHost Host, AttachedRuntime Runtime) Build()
-    {
-        var runtime = new AttachedRuntime();
+        var runtime = new StandInOverlayRuntime();
         var host = new OverlayHost(runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size));
         host.Start();
         return (host, runtime);

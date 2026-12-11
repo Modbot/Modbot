@@ -1,8 +1,8 @@
 using System.Numerics;
 using Modbot.Companion.Overlay;
 using Modbot.Overlay.Interaction;
-using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.Rendering;
+using Modbot.Overlay.Tests.OpenVr.StandIn;
 using Modbot.Overlay.Views;
 
 namespace Modbot.Overlay.Tests.Interaction;
@@ -35,42 +35,9 @@ public class OverlayHostAnchorTests
         }
     }
 
-    private sealed class AttachedRuntime : IOverlayRuntime
+    private static (OverlayHost Host, StandInOverlayRuntime Runtime) Build()
     {
-        public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted);
-
-        public OverlayTracking Tracking { get; set; } = OverlayTracking.None;
-
-        public OverlayPlacement? Placed { get; private set; }
-
-        public OverlayRuntimeStatus Start() => Status = new(OverlayRuntimeState.Running, Detail: "Attached to a test.");
-
-        public void Poll()
-        {
-        }
-
-        public bool Submit(IOverlaySurface surface) => true;
-
-        public void Show()
-        {
-        }
-
-        public void Hide()
-        {
-        }
-
-        public OverlayTracking ReadTracking() => Tracking;
-
-        public void Place(OverlayPlacement placement) => Placed = placement;
-
-        public void Dispose()
-        {
-        }
-    }
-
-    private static (OverlayHost Host, AttachedRuntime Runtime) Build()
-    {
-        var runtime = new AttachedRuntime();
+        var runtime = new StandInOverlayRuntime();
         var host = new OverlayHost(runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size));
         runtime.Start();
         host.Start();
@@ -97,7 +64,7 @@ public class OverlayHostAnchorTests
             Assert.Equal(OverlayPlacement.WristOffset, host.Placement.Offset);
             Assert.Equal(OverlayPlacement.WristWidth, host.Placement.Width);
             Assert.True(host.OnWrist);
-            Assert.Equal(host.Placement, runtime.Placed);
+            Assert.Equal(host.Placement, runtime.LastPlaced);
         });
     }
 

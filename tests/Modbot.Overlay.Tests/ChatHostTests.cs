@@ -10,6 +10,7 @@ using Modbot.Overlay.Interaction;
 using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.Rendering;
 using Modbot.Overlay.Tests.Interaction;
+using Modbot.Overlay.Tests.OpenVr.StandIn;
 using Modbot.Overlay.Views;
 
 namespace Modbot.Overlay.Tests;
@@ -41,42 +42,8 @@ public class ChatHostTests
         }
     }
 
-    /// <summary>Attached, with whatever tracking a test sets.</summary>
-    private class AttachedRuntime : IOverlayRuntime
-    {
-        public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted);
-
-        public OverlayTracking Tracking { get; set; } = OverlayTracking.None;
-
-        public OverlayRuntimeStatus Start() => Status = new(OverlayRuntimeState.Running, Detail: "Attached to a test.");
-
-        public void Poll()
-        {
-        }
-
-        public bool Submit(IOverlaySurface surface) => true;
-
-        public void Show()
-        {
-        }
-
-        public void Hide()
-        {
-        }
-
-        public OverlayTracking ReadTracking() => Tracking;
-
-        public void Place(OverlayPlacement placement)
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-    }
-
     /// <summary>Attached, with a keyboard that remembers what it was shown with and hands out what a test types.</summary>
-    private sealed class TypingRuntime : AttachedRuntime, IOverlayKeyboard
+    private sealed class TypingRuntime : StandInOverlayRuntime, IOverlayKeyboard
     {
         public List<(string Text, int Longest)> Shown { get; } = [];
 
@@ -119,10 +86,10 @@ public class ChatHostTests
         return (host, runtime, sent);
     }
 
-    private static void PressBox(ChatHost host, AttachedRuntime runtime, double at)
+    private static void PressBox(ChatHost host, StandInOverlayRuntime runtime, double at)
         => Press(host, runtime, Find(host, t => t is OverlayTarget.ChatBox)!.Value, at);
 
-    private static void PressSend(ChatHost host, AttachedRuntime runtime, double at)
+    private static void PressSend(ChatHost host, StandInOverlayRuntime runtime, double at)
         => Press(host, runtime, Find(host, t => t is OverlayTarget.ChatSend)!.Value, at);
 
     /// <summary>Taps the box, then has the keyboard say Done with <paramref name="words"/>.</summary>
@@ -133,9 +100,9 @@ public class ChatHostTests
         host.Poll();
     }
 
-    private static (ChatHost Host, AttachedRuntime Runtime) Build(ChatScreen? screen = null)
+    private static (ChatHost Host, StandInOverlayRuntime Runtime) Build(ChatScreen? screen = null)
     {
-        var runtime = new AttachedRuntime();
+        var runtime = new StandInOverlayRuntime();
         var host = new ChatHost(runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size));
         runtime.Start();
         host.Start();
@@ -163,7 +130,7 @@ public class ChatHostTests
     }
 
     /// <summary>Points at a spot on the panel, then clicks it.</summary>
-    private static void Press(ChatHost host, AttachedRuntime runtime, (float Across, float Down) spot, double at)
+    private static void Press(ChatHost host, StandInOverlayRuntime runtime, (float Across, float Down) spot, double at)
     {
         var centre = host.Placement.Offset;
         var side = host.Placement.Side;
@@ -184,7 +151,7 @@ public class ChatHostTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             using var host = new ChatHost(runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size));
 
             Assert.True(host.Hidden);

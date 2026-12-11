@@ -1,9 +1,9 @@
 using System.Numerics;
 using Modbot.Companion.Overlay;
 using Modbot.Overlay.Interaction;
-using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.OpenXr;
 using Modbot.Overlay.Rendering;
+using Modbot.Overlay.Tests.OpenVr.StandIn;
 using Modbot.Overlay.Views;
 
 namespace Modbot.Overlay.Tests.Interaction;
@@ -37,44 +37,6 @@ public class ControlHintsHostTests
         }
     }
 
-    /// <summary>Attached, with whatever tracking and controller a test sets.</summary>
-    private sealed class AttachedRuntime : IOverlayRuntime, IControllerKind
-    {
-        public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted);
-
-        public OverlayTracking Tracking { get; set; } = OverlayTracking.None;
-
-        public ControllerProfile? Controller { get; set; }
-
-        public OverlayRuntimeStatus Start() => Status = new(OverlayRuntimeState.Running, Detail: "Attached to a test.");
-
-        public void Poll()
-        {
-        }
-
-        public bool Submit(IOverlaySurface surface) => true;
-
-        public void Show()
-        {
-        }
-
-        public void Hide()
-        {
-        }
-
-        public OverlayTracking ReadTracking() => Tracking;
-
-        public ControllerProfile? ControllerOf(Hand hand) => Controller;
-
-        public void Place(OverlayPlacement placement)
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-    }
-
     private static OverlayScreen Roster() => new(
         "Cat Lounge",
         new Cached<InstanceContext>(
@@ -83,9 +45,9 @@ public class ControlHintsHostTests
             TimeSpan.Zero),
         Freshness.Fresh);
 
-    private static (OverlayHost Host, AttachedRuntime Runtime) Build(OverlayPlacement? placement = null)
+    private static (OverlayHost Host, StandInOverlayRuntime Runtime) Build(OverlayPlacement? placement = null)
     {
-        var runtime = new AttachedRuntime();
+        var runtime = new StandInOverlayRuntime();
         var host = new OverlayHost(runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size), placement);
         runtime.Start();
         host.Start();
