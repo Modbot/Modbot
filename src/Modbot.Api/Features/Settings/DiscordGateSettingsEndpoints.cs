@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Modbot.Api.Auth;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Core.Captcha;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
@@ -148,6 +149,7 @@ public static class DiscordGateSettingsEndpoints
             .Produces<DiscordGateSettingsResponse>()
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status409Conflict)
             .RequiresFlag(ModbotPermissions.ManageSettings);
 
         return app;
@@ -208,6 +210,10 @@ public static class DiscordGateSettingsEndpoints
         {
             return Results.BadRequest(new { error = "The captcha is not set up." });
         }
+
+        var captchaOnAfter = mode == DiscordGateModes.On && needsCaptcha;
+        if (OutsideAccessWarning.Require(settings, OutsideAccessWarning.CaptchaOn(settings), captchaOnAfter) is { } refused)
+            return refused;
 
         foreach (var picked in new[] { role, lockRole }.OfType<string>())
         {

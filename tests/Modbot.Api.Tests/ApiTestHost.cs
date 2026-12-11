@@ -321,6 +321,22 @@ public sealed class ApiTestHost : IAsyncDisposable
     }
 
     /// <summary>
+    /// Marks the outside access warning accepted, for a test that turns a warned switch on but is
+    /// not about the warning itself (outside exposure plan, Part 2). Call it after
+    /// <see cref="ResetDeploymentAsync"/>, which clears it with the rest of the settings.
+    /// </summary>
+    public static async Task AcceptOutsideAccessAsync(PostgresFixture db, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+
+        await using var context = db.NewContext();
+        var settings = await context.GetSettingsAsync(ct);
+        settings.OutsideAccessAcceptedAt = DateTimeOffset.UnixEpoch;
+        settings.OutsideAccessWarningVersion = OutsideAccessWarning.Version;
+        await context.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
     /// Empties the email queue and puts the daily email limit back to its default. Every test's
     /// fake clock starts at the same instant, so one test's sends would count against the next
     /// test's limit.

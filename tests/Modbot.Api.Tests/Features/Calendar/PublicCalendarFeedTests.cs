@@ -38,6 +38,8 @@ public class PublicCalendarFeedTests(PostgresFixture db)
         settings.PublicAddress = Address;
         await stored.SaveChangesAsync(Ct);
 
+        await ApiTestHost.AcceptOutsideAccessAsync(db, Ct);
+
         return host;
     }
 
