@@ -63,6 +63,9 @@ public sealed class AutomaticRoleGiver
     // Set after a VRChat call fails; the giver lives for one pass.
     private bool _vrchatStopped;
 
+    // The group's role names from the stored group info, to name a rule that has no name of its own.
+    private IReadOnlyDictionary<string, string> _vrchatRoleNames = new Dictionary<string, string>();
+
     public AutomaticRoleGiver(
         ModbotContext db,
         IModbotClock clock,
@@ -136,6 +139,10 @@ public sealed class AutomaticRoleGiver
         var vrchatIds = accounts.Where(a => a.VRChatUserId is { Length: > 0 }).Select(a => a.VRChatUserId!).Distinct().ToList();
         var vrchatRoles = await _gatherer.VRChatRolesAsync(settings.ManagedGroupId, vrchatIds, ct);
         var groupInfo = GroupInfoSnapshot.Parse(settings.GroupInfoSnapshot);
+        _vrchatRoleNames = (groupInfo?.Roles ?? [])
+            .Where(r => r.Name is { Length: > 0 })
+            .GroupBy(r => r.Id, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Name!, StringComparer.Ordinal);
 
         var openByKey = openGrants.ToDictionary(g => (g.ModbotUserId, new RolePair(g.Kind, g.RoleId)));
         var discordRoleNames = await DiscordRoleNamesAsync(settings.DiscordGuildId, pairsByUser, ct);
@@ -308,6 +315,9 @@ public sealed class AutomaticRoleGiver
         };
         data[pair.Kind == AutomaticRoleKind.VRChat ? "vrchatUserId" : "discordUserId"] = targetId;
 
+        var roleNameForCause = (pair.Kind == AutomaticRoleKind.VRChat ? _vrchatRoleNames : roleNames)
+            .GetValueOrDefault(pair.RoleId) ?? pair.RoleId;
+
         await _partitions.EnsureForAsync(now, ct);
         await _facts.WriteAsync(
             new FactRecord
@@ -318,7 +328,15 @@ public sealed class AutomaticRoleGiver
                 SubjectId = userId.ToString(),
                 Source = FactSource.Modbot,
                 Data = data,
+                CausedBy = [new CauseRef(CauseFeatures.AutomaticRoles, ruleId.ToString(), CauseName(ruleName, roleNameForCause))],
             },
             ct);
     }
+
+    /// <summary>
+    /// What the rule is called in the audit log: its own name, else "Rule for" the role it manages.
+    /// A rule that was deleted has no name left, so a take for it is named the second way too.
+    /// </summary>
+    public static string CauseName(string? ruleName, string roleName) =>
+        string.IsNullOrWhiteSpace(ruleName) ? $"Rule for {roleName}" : ruleName;
 }

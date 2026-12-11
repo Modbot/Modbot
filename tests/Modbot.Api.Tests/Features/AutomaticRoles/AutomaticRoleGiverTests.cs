@@ -193,7 +193,94 @@ public class AutomaticRoleGiverTests
         return await db.Events.CountAsync(e => e.Type == type && e.SubjectId == scene.Moderator.Id.ToString(), ct);
     }
 
+    /// <summary>The one cause row of the one fact of this type about the scene's moderator.</summary>
+    private async Task<FactCause> CauseAsync(Scene scene, string type, CancellationToken ct)
+    {
+        await using var db = _db.NewContext();
+        var fact = await db.Events.SingleAsync(e => e.Type == type && e.SubjectId == scene.Moderator.Id.ToString(), ct);
+        return await db.FactCauses.SingleAsync(c => c.FactId == fact.Id && c.OccurredAt == fact.OccurredAt, ct);
+    }
+
     private static readonly DateTimeOffset LongAgo = Noon.AddHours(-3);
+
+    [Fact]
+    public void ARuleWithNoNameIsCalledRuleForItsRole()
+    {
+        Assert.Equal("Quiet day", AutomaticRoleGiver.CauseName("Quiet day", "Moderators"));
+        Assert.Equal("Rule for Moderators", AutomaticRoleGiver.CauseName(null, "Moderators"));
+        Assert.Equal("Rule for Moderators", AutomaticRoleGiver.CauseName("  ", "Moderators"));
+    }
+
+    [Fact]
+    public async Task AGiveNamesItsRuleInTheAuditLog()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scene = await StartAsync(ct);
+        await SetRolesAsync(scene, holds: false, ct);
+
+        await RunAsync(scene, LongAgo, ct);
+
+        var cause = await CauseAsync(scene, FactType.AutomaticRoleGiven, ct);
+        Assert.Equal(CauseFeatures.AutomaticRoles, cause.Feature);
+        Assert.Equal(scene.Rule.Id.ToString(), cause.RuleId);
+        Assert.Equal("Quiet day", cause.RuleName);
+    }
+
+    [Fact]
+    public async Task ARuleWithNoNameIsNamedAfterItsRole()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scene = await StartAsync(ct);
+        await SetRolesAsync(scene, holds: false, ct);
+        await using (var db = _db.NewContext())
+        {
+            await db.AutomaticRoles.Where(r => r.Id == scene.Rule.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.Name, (string?)null), ct);
+        }
+
+        await RunAsync(scene, LongAgo, ct);
+
+        // No group info is stored in this scene, so the role has no name to read and its id stands in.
+        var cause = await CauseAsync(scene, FactType.AutomaticRoleGiven, ct);
+        Assert.Equal(scene.Rule.Id.ToString(), cause.RuleId);
+        Assert.Equal($"Rule for {scene.Role}", cause.RuleName);
+    }
+
+    [Fact]
+    public async Task ATakeNamesTheRuleThatGaveTheRole()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scene = await StartAsync(ct);
+        await SetRolesAsync(scene, holds: true, ct);
+        await OpenGrantAsync(scene, Noon.AddHours(-2), ct);
+        await BanAsync(scene, ct);
+
+        await RunAsync(scene, LongAgo, ct);
+
+        var cause = await CauseAsync(scene, FactType.AutomaticRoleTaken, ct);
+        Assert.Equal(CauseFeatures.AutomaticRoles, cause.Feature);
+        Assert.Equal(scene.Rule.Id.ToString(), cause.RuleId);
+        Assert.Equal("Quiet day", cause.RuleName);
+    }
+
+    [Fact]
+    public async Task ATakeForARuleThatWasDeletedKeepsTheRuleIdAndFallsBackToTheRoleName()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scene = await StartAsync(ct);
+        await SetRolesAsync(scene, holds: true, ct);
+        await OpenGrantAsync(scene, Noon.AddHours(-2), ct);
+        await using (var db = _db.NewContext())
+        {
+            await db.AutomaticRoles.Where(r => r.Id == scene.Rule.Id).ExecuteDeleteAsync(ct);
+        }
+
+        await RunAsync(scene, LongAgo, ct);
+
+        Assert.Equal([("take", scene.Moderator.VRChatUserId!, scene.Role)], scene.VRChat.Attempts);
+        var cause = await CauseAsync(scene, FactType.AutomaticRoleTaken, ct);
+        Assert.Equal(scene.Rule.Id.ToString(), cause.RuleId);
+        Assert.Equal($"Rule for {scene.Role}", cause.RuleName);
+    }
 
     [Fact]
     public async Task GivesTheRoleWhenTheRuleHolds()
