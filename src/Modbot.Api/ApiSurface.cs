@@ -30,6 +30,7 @@ using Modbot.Api.Features.DiscordInvites;
 using Modbot.Api.Features.DiscordSnapshots;
 using Modbot.Api.Features.Supporters;
 using Modbot.Api.Features.DiscordRoleMenus;
+using Modbot.Api.Features.AlertSignUp;
 using Modbot.Api.Features.Chat;
 using Modbot.Api.Features.Mcp;
 using Modbot.Api.Features.DiscordRoutes;
@@ -704,6 +705,10 @@ public static class ApiSurface
 
         // Messages with buttons or a drop-down list that give people roles.
         app.MapDiscordRoleMenus();
+
+        // The page where members switch event alerts on and off, each alert a Discord role.
+        app.MapAlertSignUpSettings();
+        app.MapAlertSignUpPage();
         app.MapDiscordInvites();
         app.MapDiscordSnapshots();
 
