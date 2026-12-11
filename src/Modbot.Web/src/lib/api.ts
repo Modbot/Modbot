@@ -143,6 +143,15 @@ export type DiscordCodeStatus = {
 /** Settings → Host & Database → Public address. */
 export type ServerSettings = { showOwnerEmail: boolean }
 
+/** GET /api/settings/outside-risk: the outside access warning and the features it covers. */
+export type OutsideRisk = {
+  accepted: boolean
+  acceptedAt: string | null
+  version: number
+  on: string[]
+  covers: string[]
+}
+
 /**
  * The signed-in account.
  *
@@ -5468,7 +5477,66 @@ function isDiagnosis(body: unknown): body is ConnectionDiagnosis {
   )
 }
 
+/** The server's refusal when a warned switch is turned on before the outside access warning is accepted. */
+export const OUTSIDE_RISK_REFUSAL = 'Accept the outside access warning first.'
+
+/**
+ * Shows the outside access warning for `feature` (null when the refused request names none) and
+ * resolves true once `accept` has gone through, false on Cancel. Set by OutsideRiskHost.
+ */
+type OutsideRiskAsker = (feature: string | null, accept: () => Promise<unknown>) => Promise<boolean>
+
+let askOutsideRisk: OutsideRiskAsker | null = null
+
+export function setOutsideRiskAsker(asker: OutsideRiskAsker | null) {
+  askOutsideRisk = asker
+}
+
+const SETUP_INTEGRATIONS = '/api/onboarding/integrations'
+
+/** The warning's name for the feature a refused request was turning on, as the server's list names it. */
+function outsideFeature(path: string, init?: RequestInit): string | null {
+  if (path === '/api/mcp/settings') return 'MCP server'
+  if (path === '/api/settings/vrchat-proxy') return 'VRChat proxy'
+  if (path === '/api/calendar/public-feed') return 'Public calendar feed'
+  if (path === '/api/settings/discord-gate') return 'Join gate with captcha'
+  if (path === '/api/settings/discord-linking') return 'Discord account link page'
+  if (path === '/api/settings/bluesky/sign-in') return 'Bluesky sign-in'
+  if (path === '/api/settings/public-address' || path === SETUP_INTEGRATIONS) return 'Public address'
+  if (path === '/api/companion-devices/pairing-code') return 'Pairing a companion'
+  if (path === '/api/settings/supporters' && typeof init?.body === 'string') {
+    const body = JSON.parse(init.body) as { kofiOn?: boolean; patreonOn?: boolean }
+    return body.kofiOn ? 'Ko-fi' : body.patreonOn ? 'Patreon' : null
+  }
+  return null
+}
+
+/**
+ * Sends a request. A switch-on the server refuses for want of the outside access warning opens the
+ * warning instead; accepting it sends the request once more. The setup wizard has no account to
+ * accept with yet, so there the acceptance rides on the resent request itself.
+ */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  try {
+    return await send<T>(path, init)
+  } catch (e) {
+    if (!(e instanceof ApiError && e.status === 409 && e.message === OUTSIDE_RISK_REFUSAL) || !askOutsideRisk) throw e
+
+    const setup = path === SETUP_INTEGRATIONS && typeof init?.body === 'string'
+    const accepted = await askOutsideRisk(
+      outsideFeature(path, init),
+      setup ? () => Promise.resolve() : () => send<OutsideRisk>('/api/settings/outside-risk', { method: 'PUT', body: JSON.stringify({ accepted: true }) }),
+    )
+    if (!accepted) throw e
+
+    const again = setup && typeof init?.body === 'string'
+      ? { ...init, body: JSON.stringify({ ...(JSON.parse(init.body) as object), acceptOutsideAccess: true }) }
+      : init
+    return send<T>(path, again)
+  }
+}
+
+async function send<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
 
   try {
@@ -5622,6 +5690,10 @@ export const api = {
 
   setServerSettings: (showOwnerEmail: boolean) =>
     put<ServerSettings>('/api/settings/server', { showOwnerEmail }),
+
+  outsideRisk: () => request<OutsideRisk>('/api/settings/outside-risk'),
+
+  setOutsideRisk: (accepted: boolean) => put<OutsideRisk>('/api/settings/outside-risk', { accepted }),
 
   verifyVRChat: (body: { username: string; password: string; totpSecret: string | null }) =>
     post<{ displayName: string | null; userId: string | null; verifiedAt: string }>(

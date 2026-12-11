@@ -555,6 +555,7 @@ public class McpTests
         Assert.Equal(["ViewProfile", "UseAiChat"], keyPermissions);
         Assert.NotEmpty(before.GetProperty("tools").EnumerateArray());
 
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         var after = await ApiTestHost.BodyOf(await host.SendJsonAsync(HttpMethod.Put, "/api/mcp/settings", new { enabled = true }, operatorCookie, Ct), Ct);
         Assert.True(after.GetProperty("enabled").GetBoolean());
         Assert.Equal(HttpStatusCode.OK, (await host.Client.GetAsync("/.well-known/oauth-authorization-server", Ct)).StatusCode);

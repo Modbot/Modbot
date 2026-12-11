@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { EmptyRow } from '@/components/PanelGrid'
+import { OutsideRiskBar } from '@/components/OutsideRiskDialog'
 import { Input } from '@/components/ui/input'
 import { DataSection } from '@/components/settings/DataSection'
 import { AutomaticRolesSection } from '@/components/settings/automaticRoles/AutomaticRolesSection'
@@ -155,6 +156,7 @@ export function Settings({ me }: { me: CurrentUser }) {
           <ChevronLeft className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           {listed.find((t) => t.value === shown)?.label}
         </button>
+        <OutsideRiskBar />
         <Panel tab={shown} me={me} status={status} statusError={statusError} refresh={refresh} />
       </div>
     </div>
