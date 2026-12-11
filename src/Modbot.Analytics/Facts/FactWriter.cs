@@ -415,6 +415,19 @@ public sealed class FactWriter : IFactWriter
             }
         }
 
+        // VRChat's or Discord's own entry for a role change takes the cause of the Modbot fact behind
+        // it, in whichever order the two arrive, and a ban takes the cause of its follower. Same
+        // trade as above: only the copied rows are lost on a failure, and the review run finds them.
+        try
+        {
+            await FactCauser.CauseAsync(_db, entity, _clock.UtcNow, ct);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            foreach (var entry in _db.ChangeTracker.Entries<FactCause>().ToList())
+                entry.State = EntityState.Detached;
+        }
+
         _db.Entry(entity).State = EntityState.Detached;
         _signal?.Pulse();
 
