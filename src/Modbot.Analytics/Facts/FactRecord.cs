@@ -56,7 +56,20 @@ public sealed record FactRecord
     /// setting changed and by whom, and for secret-bearing fields nothing more.
     /// </remarks>
     public JsonObject? Data { get; init; }
+
+    /// <summary>
+    /// The automatic features, and their rules, that caused this fact. Null or empty for a fact
+    /// nobody's rule caused. Written beside the fact, never part of it, and never for a client
+    /// report that turns out to be a duplicate.
+    /// </summary>
+    public IReadOnlyList<CauseRef>? CausedBy { get; init; }
 }
+
+/// <summary>One feature and one of its rules, as a writer says why it did something.</summary>
+/// <param name="Feature">A key from <see cref="CauseFeatures"/>.</param>
+/// <param name="RuleId">The rule's id; empty when the feature has no rule.</param>
+/// <param name="RuleName">The rule's name as it is now, kept so a deleted rule can still be named.</param>
+public readonly record struct CauseRef(string Feature, string RuleId, string RuleName);
 
 /// <param name="Id">
 /// The fact this report belongs to -- the surviving one when it was a duplicate, so a client can

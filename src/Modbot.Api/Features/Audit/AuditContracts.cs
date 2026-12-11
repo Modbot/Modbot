@@ -140,6 +140,12 @@ public sealed record AuditClip(string Status, string Label, string? Detail = nul
 /// How the clip asked for with this fact's action went. Null when this fact has no clip request.
 /// A linked fact carries its own.
 /// </param>
+/// <param name="CausedBy">
+/// The automatic features, and their rules, that caused this entry: Modbot's own record of an
+/// automatic act, and VRChat's or Discord's own entry for the same act. A list because AutoMod can
+/// have several rules ask for one action. Empty when nothing is known to have caused it, which is
+/// never a guess: an entry with no evidence behind it says nothing.
+/// </param>
 public sealed record AuditEntry(
     long Id,
     DateTimeOffset OccurredAt,
@@ -170,7 +176,32 @@ public sealed record AuditEntry(
     IReadOnlyList<AuditReporter>? ReportedBy = null,
     Guid? CaseFileId = null,
     Guid? ReviewId = null,
-    AuditClip? Clip = null);
+    AuditClip? Clip = null,
+    IReadOnlyList<AuditCause>? CausedBy = null);
+
+/// <summary>
+/// One automatic feature, and one of its rules, that caused an entry.
+/// </summary>
+/// <param name="Feature">The feature's key, as sent back in <c>causedBy</c>. Never renamed.</param>
+/// <param name="FeatureLabel">The words a person reads for the feature.</param>
+/// <param name="RuleId">
+/// The rule's id, as sent back in <c>rule</c>. Opaque text, empty when the feature has no rule.
+/// </param>
+/// <param name="RuleName">
+/// What the rule is called now, or the name saved with the entry when the rule is gone. Empty when
+/// the feature has no rule.
+/// </param>
+/// <param name="RuleDeleted">True when the rule no longer exists, so <c>ruleName</c> is the saved one.</param>
+public sealed record AuditCause(string Feature, string FeatureLabel, string RuleId, string RuleName, bool RuleDeleted);
+
+/// <param name="Id">The rule's id, as sent back in <c>rule</c>.</param>
+/// <param name="Name">What the rule is called now.</param>
+public sealed record AuditCauseRule(string Id, string Name);
+
+/// <param name="Feature">The feature's key, as sent back in <c>causedBy</c>.</param>
+/// <param name="Label">The words a person reads for it.</param>
+/// <param name="Rules">Its rules as they stand now. Empty for a feature that has no rules.</param>
+public sealed record AuditCauseOption(string Feature, string Label, IReadOnlyList<AuditCauseRule> Rules);
 
 /// <summary>
 /// What else happened around one entry: the same moderator's actions, and the same person's facts.
@@ -231,12 +262,17 @@ public sealed record AuditTypeOption(string Value, string Label, AuditCategory C
 /// </param>
 /// <param name="CanViewModeration">Whether this caller holds <c>ViewAuditLog</c>.</param>
 /// <param name="CanViewOperational">Whether this caller holds <c>ViewOperationalLog</c>.</param>
+/// <param name="Causes">
+/// The automatic features that have caused an entry, each with its rules as they stand now. Empty for
+/// a caller who may not read the moderation log, which is where those entries are.
+/// </param>
 public sealed record AuditFilters(
     IReadOnlyList<AuditTypeOption> Types,
     IReadOnlyList<string> Sources,
     IReadOnlyList<AuditActor> Actors,
     bool CanViewModeration,
-    bool CanViewOperational);
+    bool CanViewOperational,
+    IReadOnlyList<AuditCauseOption> Causes);
 
 /// <param name="Id">Opaque. Never parsed, never validated (spec 3.1.1).</param>
 /// <param name="Name">Last display name recorded alongside this id, if any.</param>

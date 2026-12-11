@@ -11,12 +11,13 @@ import { FilterBar } from '@/components/filters/FilterBar'
 import { FactSentence } from '@/components/factSentence'
 import { FactTime, SourceBadge } from '@/components/facts'
 import { formatDay, sourceLabel } from '@/lib/format'
-import { isFiltered, type FilterChip, type FilterOption, type FilterProperty } from '@/lib/filters'
+import { chipFor, isFiltered, type FilterChip, type FilterOption, type FilterProperty } from '@/lib/filters'
 import { useListSelection } from '@/lib/listSelection'
 import { auditMatches } from '@/lib/liveRules'
 import type { LiveEvent } from '@/lib/liveStream'
 import { auditQueryFrom } from '@/lib/pageFilters'
-import { api, ApiError, type AuditEntry, type AuditFilters, type AuditPage } from '@/lib/api'
+import { api, ApiError, type AuditCause, type AuditEntry, type AuditFilters, type AuditPage } from '@/lib/api'
+import { causeWords, rowCauses, ruleOptions, withCause } from '@/lib/auditCauses'
 import { useShortcuts } from '@/lib/shortcuts'
 import { openAccount, openDiscordPerson, openInstance, openPerson } from '@/lib/subject'
 import { useLiveStream } from '@/lib/useLiveStream'
@@ -349,6 +350,15 @@ export function AuditLogList({
     return { people: known(people, 'subject'), worlds: known(worlds, 'world') }
   }, [entries, picked, chips])
 
+  // A click on a row's cause narrows the list to that feature and rule, keeping the other filters.
+  const setCause = useCallback((cause: AuditCause) => onChange(withCause(chips, cause)), [chips, onChange])
+
+  // The Rule filter is offered once a feature is picked, or when a rule is already chosen.
+  const rules = useMemo(
+    () => (chipFor(all, 'causedBy') || chipFor(all, 'rule') ? ruleOptions(filters?.causes ?? [], entries, all) : null),
+    [filters, entries, all],
+  )
+
   const properties = useMemo<FilterProperty[]>(
     () =>
       (
@@ -385,6 +395,19 @@ export function AuditLogList({
             options: (filters?.actors ?? []).map((a) => ({ value: a.id, label: a.name ?? a.id, count: a.actions })),
             placeholder: 'Name or id',
           },
+          ...(filters?.causes.length || chipFor(all, 'causedBy')
+            ? [
+                {
+                  id: 'causedBy',
+                  label: 'Caused by',
+                  kind: 'choice',
+                  options: (filters?.causes ?? []).map((c) => ({ value: c.feature, label: c.label })),
+                } satisfies FilterProperty,
+              ]
+            : []),
+          ...(rules
+            ? [{ id: 'rule', label: 'Rule', kind: 'choice', negatable: false, options: rules } satisfies FilterProperty]
+            : []),
           {
             id: 'subject',
             label: 'About',
@@ -422,7 +445,7 @@ export function AuditLogList({
       )
         // A pinned property is not on offer: a second chip for it could only disagree with the pin.
         .filter((p) => !fixed.some((c) => c.property === p.id)),
-    [filters, names, remember, fixed, showFilter],
+    [filters, names, remember, fixed, showFilter, rules, all],
   )
 
   if (error) {
@@ -473,6 +496,7 @@ export function AuditLogList({
                       marked={!grouped && isNamed(first, factId)}
                       open={open}
                       onToggle={() => toggle(group)}
+                      onCause={setCause}
                     />
                     {grouped &&
                       open &&
@@ -486,6 +510,7 @@ export function AuditLogList({
                           marked={isNamed(row, factId)}
                           open={isEventOpen(row)}
                           onToggle={() => toggleEvent(row)}
+                          onCause={setCause}
                         />
                       ))}
                   </Fragment>
@@ -516,6 +541,7 @@ export function AuditLogList({
                   marked={!grouped && isNamed(first, factId)}
                   open={open}
                   onToggle={() => toggle(group)}
+                  onCause={setCause}
                   {...rowProps(i)}
                 />
                 {grouped &&
@@ -530,6 +556,7 @@ export function AuditLogList({
                       marked={isNamed(row, factId)}
                       open={isEventOpen(row)}
                       onToggle={() => toggleEvent(row)}
+                      onCause={setCause}
                     />
                   ))}
               </Fragment>
@@ -641,11 +668,13 @@ const CLIP_VARIANT = {
  * What happened, as a sentence, how many events a group of them stands for, how many facts it
  * stands for when it is one decision of several, and how an action's clip went.
  */
-function Sentence({ row, count }: { row: FactRow; count?: number }) {
+function Sentence({ row, count, onCause }: { row: FactRow; count?: number; onCause: (cause: AuditCause) => void }) {
   const { entry } = row
   // A group stands for several actions, so one action's clip says nothing about it. Each event
   // inside the opened group shows its own.
   const clip = count === undefined ? rowClip(row) : null
+  // The same goes for what caused it: each event inside the opened group shows its own.
+  const causes = count === undefined ? rowCauses(row) : []
 
   return (
     <>
@@ -669,6 +698,14 @@ function Sentence({ row, count }: { row: FactRow; count?: number }) {
           {clip.detail && ` · ${clip.detail}`}
         </Badge>
       )}
+      {/* A rule's name is text the owner typed: rendered as text, like every name on the page. */}
+      {causes.map((cause) => (
+        <Badge key={`${cause.feature}\n${cause.ruleId}`} asChild variant="outline" className="ml-2 max-w-full align-middle">
+          <button type="button" onClick={() => onCause(cause)} className="cursor-pointer hover:bg-muted">
+            <span className="truncate">{causeWords(cause)}</span>
+          </button>
+        </Badge>
+      ))}
     </>
   )
 }
@@ -686,6 +723,7 @@ function NarrowFact({
   marked,
   open,
   onToggle,
+  onCause,
 }: {
   row: FactRow
   /** The sources to badge: the row's own, or every source in a group. */
@@ -699,13 +737,15 @@ function NarrowFact({
   marked: boolean
   open: boolean
   onToggle: () => void
+  /** A click on what caused the row. */
+  onCause: (cause: AuditCause) => void
 }) {
   const row = useBroughtIntoView<HTMLLIElement>(marked)
 
   return (
     <NarrowRow
       ref={row}
-      main={<Sentence row={{ entry, also }} count={count} />}
+      main={<Sentence row={{ entry, also }} count={count} onCause={onCause} />}
       facts={[
         <span key="sources" className="inline-flex gap-1">
           {sources.map((source) => (
@@ -756,6 +796,7 @@ function Row({
   marked,
   open,
   onToggle,
+  onCause,
   ...rowAttributes
 }: {
   row: FactRow
@@ -770,6 +811,8 @@ function Row({
   marked: boolean
   open: boolean
   onToggle: () => void
+  /** A click on what caused the row. */
+  onCause: (cause: AuditCause) => void
   'data-row-index'?: number
   'data-selected'?: boolean | undefined
   'aria-selected'?: boolean
@@ -817,7 +860,7 @@ function Row({
           </div>
         </Td>
         <Td className="max-w-3xl min-w-[20rem] whitespace-normal" title={entry.type}>
-          <Sentence row={{ entry, also }} count={count} />
+          <Sentence row={{ entry, also }} count={count} onCause={onCause} />
         </Td>
       </Tr>
       {/* No line of its own above: the detail belongs to the row over it. The next row's line

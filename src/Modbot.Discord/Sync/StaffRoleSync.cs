@@ -301,7 +301,10 @@ public sealed class StaffRoleSync
         if (change.ByHand)
             data["byHand"] = true;
 
-        await WriteAsync(FactType.UserRolesChanged, FactPlatform.Modbot, user.Id.ToString(), data, ct).ConfigureAwait(false);
+        await WriteAsync(
+                RuleCauses.StaffRole(change.MappingId, change.DiscordRoleName, change.DiscordRoleId, change.RoleName),
+                FactType.UserRolesChanged, FactPlatform.Modbot, user.Id.ToString(), data, ct)
+            .ConfigureAwait(false);
         await transaction.CommitAsync(ct).ConfigureAwait(false);
 
         return (true, null);
@@ -366,6 +369,8 @@ public sealed class StaffRoleSync
         if (outcome.NotInServer)
             return (false, null);
 
+        var cause = RuleCauses.StaffRole(mappingId, change.DiscordRoleName, discordRoleId, change.RoleName);
+
         var data = new JsonObject
         {
             ["mappingId"] = mappingId.ToString(),
@@ -389,7 +394,7 @@ public sealed class StaffRoleSync
 
             await AgreeAsync(mappingId, userId, discordUserId, give, ct).ConfigureAwait(false);
             await SetProblemAsync(mappingId, null, refusedAt: null, ct).ConfigureAwait(false);
-            await WriteAsync(give ? FactType.CopiedRoleGiven : FactType.CopiedRoleTaken, FactPlatform.Discord, discordUserId, data, ct).ConfigureAwait(false);
+            await WriteAsync(cause, give ? FactType.CopiedRoleGiven : FactType.CopiedRoleTaken, FactPlatform.Discord, discordUserId, data, ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             return (true, null);
         }
@@ -403,7 +408,7 @@ public sealed class StaffRoleSync
         await SetProblemAsync(mappingId, sentence, _clock.UtcNow, ct).ConfigureAwait(false);
 
         data["error"] = error;
-        await WriteAsync(FactType.CopyFailed, FactPlatform.Discord, discordUserId, data, ct).ConfigureAwait(false);
+        await WriteAsync(cause, FactType.CopyFailed, FactPlatform.Discord, discordUserId, data, ct).ConfigureAwait(false);
 
         return (false, sentence);
     }
@@ -549,7 +554,7 @@ public sealed class StaffRoleSync
 
         // Said once when it stops, not every minute while it waits.
         if (first)
-            await WriteAsync(FactType.StaffRolesHeld, FactPlatform.Modbot, Subject, new JsonObject { ["accounts"] = losing }, ct).ConfigureAwait(false);
+            await WriteAsync(RuleCauses.StaffRolesFeature, FactType.StaffRolesHeld, FactPlatform.Modbot, Subject, new JsonObject { ["accounts"] = losing }, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -604,6 +609,7 @@ public sealed class StaffRoleSync
             await _db.SaveChangesAsync(ct).ConfigureAwait(false);
 
             await WriteAsync(
+                    RuleCauses.StaffRolesFeature,
                     FactType.StaffRolesNoMemberUpdates,
                     FactPlatform.Modbot,
                     Subject,
@@ -651,7 +657,8 @@ public sealed class StaffRoleSync
     private static string Stopped(int losing)
         => $"Stopped: this would take roles from {losing} accounts at once.";
 
-    private async Task WriteAsync(string type, FactPlatform platform, string subjectId, JsonObject data, CancellationToken ct)
+    private async Task WriteAsync(
+        CauseRef cause, string type, FactPlatform platform, string subjectId, JsonObject data, CancellationToken ct)
     {
         var now = _clock.UtcNow;
         await _partitions.EnsureForAsync(now, ct).ConfigureAwait(false);
@@ -664,6 +671,7 @@ public sealed class StaffRoleSync
             SubjectId = subjectId,
             Source = FactSource.Modbot,
             Data = data,
+            CausedBy = [cause],
         }, ct).ConfigureAwait(false);
     }
 }

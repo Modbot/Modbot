@@ -251,6 +251,7 @@ public sealed class ReadSurfaceTestHost : IAsyncDisposable
     public async Task ResetAsync(CancellationToken ct)
     {
         await using var context = _db.NewContext();
+        await context.Database.ExecuteSqlRawAsync("DELETE FROM modbot_fact_cause", ct);
         await context.Database.ExecuteSqlRawAsync("DELETE FROM modbot_event", ct);
         await context.Database.ExecuteSqlRawAsync("DELETE FROM discord_message", ct);
         await context.VRChatUsers.ExecuteDeleteAsync(ct);
