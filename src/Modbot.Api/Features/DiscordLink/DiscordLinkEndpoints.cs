@@ -67,6 +67,13 @@ public static class DiscordLinkEndpoints
 {
     public const string PagePath = "/link";
 
+    /// <summary>The other member page that signs in here: where members switch event alerts on and off.</summary>
+    public const string AlertsPage = "alerts";
+
+    public const string AlertsPagePath = "/alerts";
+
+    private static string PathOf(string? page) => page == AlertsPage ? AlertsPagePath : PagePath;
+
     public static IEndpointRouteBuilder MapDiscordLink(this IEndpointRouteBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -94,6 +101,7 @@ public static class DiscordLinkEndpoints
             .Produces<LinkPageStatus>();
 
         group.MapGet("/sign-in", async (
+                [FromQuery] string? page,
                 [FromServices] ModbotContext db,
                 [FromServices] ISecretProtector protector,
                 [FromServices] LinkCookies cookies,
@@ -101,11 +109,14 @@ public static class DiscordLinkEndpoints
                 HttpContext http,
                 CancellationToken ct) =>
             {
+                // Only the one known page is kept; anything else is the link page.
+                var from = page == AlertsPage ? AlertsPage : null;
+
                 var client = await ClientAsync(db, protector, ct);
                 if (client is null)
-                    return Results.Redirect(PagePath + "?error=not-set-up");
+                    return Results.Redirect(PathOf(from) + "?error=not-set-up");
 
-                var attempt = new SignInAttempt(DiscordOAuth.NewRandomValue(), DiscordOAuth.NewRandomValue(), clock.UtcNow);
+                var attempt = new SignInAttempt(DiscordOAuth.NewRandomValue(), DiscordOAuth.NewRandomValue(), clock.UtcNow, Page: from);
                 cookies.WriteSignIn(http.Response, attempt);
 
                 return Results.Redirect(
@@ -138,7 +149,7 @@ public static class DiscordLinkEndpoints
                 // added in Discord's Developer Portal. An attempt started from an account page goes
                 // back there (DiscordConnectEndpoints).
                 Func<string, string> back = attempt?.AccountId is null
-                    ? problem => PagePath + "?error=" + problem
+                    ? problem => PathOf(attempt?.Page) + "?error=" + problem
                     : DiscordConnectEndpoints.Back;
 
                 if (!string.IsNullOrEmpty(error))
@@ -178,7 +189,7 @@ public static class DiscordLinkEndpoints
                 }
 
                 cookies.WriteSession(http.Response, new LinkSession(now, identity.UserId, identity.Username));
-                return Results.Redirect(PagePath);
+                return Results.Redirect(PathOf(attempt.Page));
             })
             .WithName("FinishDiscordSignIn")
             .WithSummary("Finish Discord sign-in")

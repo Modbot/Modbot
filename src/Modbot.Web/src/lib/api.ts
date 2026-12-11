@@ -338,6 +338,18 @@ export type LinkPageStatus = {
 
 export type LinkPageCheckResult = { linked: boolean; message: string; status: LinkPageStatus }
 
+/** The alert sign-up page: one Discord role per alert. No Modbot account involved. */
+export type AlertsPageStatus = {
+  available: boolean
+  serverName: string | null
+  discord: { userId: string; username: string } | null
+  alerts: { roleId: string; name: string; on: boolean }[]
+}
+
+export type AlertSignUpAlert = { name: string; roleId: string }
+
+export type AlertSignUpSettings = { alerts: AlertSignUpAlert[]; mostAlerts: number; mostNameLength: number }
+
 /** A VRChat person's Discord side, as the person popup shows it. */
 export type DiscordLinkView = {
   id: string
@@ -5713,6 +5725,21 @@ export const api = {
   linkUnlink: () => post<LinkPageStatus>('/api/discord-link/unlink'),
 
   linkSignOut: () => post<void>('/api/discord-link/sign-out'),
+
+  // ── Event alerts: the member page and the staff list ───────────────────────────────────
+
+  alertsPage: () => request<AlertsPageStatus>('/api/discord-link/alerts'),
+
+  /** A full page navigation: the browser goes to Discord and comes back to /alerts. */
+  alertsSignInUrl: '/api/discord-link/sign-in?page=alerts',
+
+  setAlert: (roleId: string, on: boolean) =>
+    put<AlertsPageStatus>(`/api/discord-link/alerts/${encodeURIComponent(roleId)}`, { on }),
+
+  alertSignUp: () => request<AlertSignUpSettings>('/api/settings/alert-sign-up'),
+
+  saveAlertSignUp: (alerts: AlertSignUpAlert[]) =>
+    put<AlertSignUpSettings>('/api/settings/alert-sign-up', { alerts }),
 
   // ── The join gate's captcha page ──────────────────────────────────────────────────────
   captchaTicket: (ticket: string) => post<CaptchaPageView>('/api/captcha/ticket', { ticket }),
