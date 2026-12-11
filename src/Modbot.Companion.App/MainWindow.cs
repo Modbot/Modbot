@@ -1717,7 +1717,8 @@ public sealed partial class MainWindow : Window
                 Ui.Field("Fixed to", anchors),
                 _widthSlider.Build("Width"),
                 _curveSlider.Build("Curve"),
-                reset,
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { reset, SelfTestButton() } },
+                SelfTestLines(),
             },
         };
 
@@ -1787,6 +1788,14 @@ public sealed partial class MainWindow : Window
         samples.Children.Add(live);
 
         _body.Children.Add(Ui.Card(samples, "Sample screens"));
+
+        _body.Children.Add(Ui.Card(
+            new StackPanel
+            {
+                Spacing = 12,
+                Children = { SelfTestButton(), SelfTestLines() },
+            },
+            "Test panel"));
 
         _body.Children.Add(Ui.Card(TestEventsCard(), "Test events"));
     }
@@ -1893,6 +1902,13 @@ public sealed record MainWindowActions(
     /// and put straight ahead with nothing that could hide it.
     /// </summary>
     public Action PutOverlayBack { get; init; } = () => { };
+
+    /// <summary>
+    /// The <strong>Test the panel</strong> button, on the Headset card and the Debug page: runs the
+    /// self-test, telling the window each line as it is done. Added the same way.
+    /// </summary>
+    public Func<Action<SelfTestProgress>, Task<SelfTestReport>> RunSelfTest { get; init; } =
+        _ => Task.FromResult(new SelfTestReport(SelfTestOutcome.CouldNotRun, []));
 
     /// <summary>The Shared card's Edit mode switch: whether the lock and the hand show on the panels.</summary>
     public Action<bool> SetOverlayEditMode { get; init; } = _ => { };

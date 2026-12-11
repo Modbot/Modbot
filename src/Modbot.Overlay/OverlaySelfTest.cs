@@ -99,6 +99,19 @@ public sealed class OverlaySelfTest
         _delay = delay ?? Task.Delay;
     }
 
+    /// <summary>
+    /// The self-test as the button and the test remote run it: on the real SteamVR, drawing the way the
+    /// main panel does, with a test panel of its own.
+    /// </summary>
+    public static OverlaySelfTest ForThisPc(IModbotClock clock, int resolution = OverlayHost.DefaultResolution)
+        => new(
+            OpenVrOverlayRuntime.ForSelfTest(),
+            OperatingSystem.IsWindows()
+                ? D3D11OverlaySurface.Create(resolution, resolution)
+                : new MemoryOverlaySurface(resolution, resolution),
+            new AvaloniaFrameRenderer(resolution, resolution),
+            clock);
+
     /// <summary>The lines of a report, in the order they are done.</summary>
     public static IReadOnlyList<string> RowNames { get; } =
     [

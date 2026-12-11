@@ -45,6 +45,9 @@ public abstract record RemoteCommand
     /// <summary>The made-up hand lets the panel go.</summary>
     public sealed record ReleasePanel : RemoteCommand;
 
+    /// <summary>The <strong>Test the panel</strong> button: the self-test, with every line's outcome.</summary>
+    public sealed record SelfTest : RemoteCommand;
+
     /// <summary>Does nothing for a while, so a script can wait for a card or a redraw.</summary>
     public sealed record Wait(int Milliseconds) : RemoteCommand;
 }
@@ -63,7 +66,7 @@ public static class RemoteCommands
 
     /// <summary>The command words, for the help line in an error.</summary>
     public const string Known =
-        "state, press, slide, tap-panel, scroll-panel, put-back, event, run, clear-cards, grab-panel, move-panel, release-panel, wait";
+        "state, press, slide, tap-panel, scroll-panel, put-back, event, run, clear-cards, grab-panel, move-panel, release-panel, self-test, wait";
 
     public static RemoteParse Parse(string? line)
     {
@@ -88,6 +91,7 @@ public static class RemoteCommands
             "grab-panel" => None(rest, new RemoteCommand.GrabPanel()),
             "move-panel" => MovePanel(rest),
             "release-panel" => None(rest, new RemoteCommand.ReleasePanel()),
+            "self-test" => None(rest, new RemoteCommand.SelfTest()),
             "wait" => Wait(rest),
             _ => Fail($"Unknown command \"{words[0]}\". Commands: {Known}"),
         };

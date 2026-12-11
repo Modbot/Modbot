@@ -153,6 +153,9 @@ internal sealed partial class CompanionHost
                 return PanelNow(host);
             }
 
+            case RemoteCommand.SelfTest:
+                return TestRemoteState.SelfTest(await RunSelfTestAsync(progress: null));
+
             default:
                 throw new RemoteRefusal("That command is not carried out here.");
         }
