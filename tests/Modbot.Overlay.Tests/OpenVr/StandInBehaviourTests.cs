@@ -124,10 +124,10 @@ public class StandInBehaviourTests
 
             GrabAndCarry(rig);
 
-            // Carried: the panel is held, and SteamVR has it fixed in the room where the hand took it.
+            // Carried: the panel is held on the hand, which is not one of SteamVR's devices here, so SteamVR
+            // has it waiting on the headset until it is let go.
             Assert.Equal(Hand.Right, rig.Host.Holding);
-            Assert.Equal(StandInAnchor.Room, rig.Transform.Anchor);
-            AssertMatrix(MatrixFor(rig.Host.Placement), StandInSteamVr.Flat(rig.Transform.Matrix));
+            Assert.Equal(StandInAnchor.Device, rig.Transform.Anchor);
 
             rig.Made.Release();
             rig.PollUntilDone();
