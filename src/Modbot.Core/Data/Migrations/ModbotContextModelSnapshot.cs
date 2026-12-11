@@ -4815,6 +4815,40 @@ namespace Modbot.Core.Data.Migrations
                     b.ToTable("event_alert_member", (string)null);
                 });
 
+            modelBuilder.Entity("Modbot.Core.Data.Entities.EventAlertOption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("RoleId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("role_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_event_alert_option");
+
+                    b.HasIndex("Position")
+                        .HasDatabaseName("ix_event_alert_option_order");
+
+                    b.HasIndex("RoleId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_event_alert_option_role");
+
+                    b.ToTable("event_alert_option", (string)null);
+                });
+
             modelBuilder.Entity("Modbot.Core.Data.Entities.EventAlertSignup", b =>
                 {
                     b.Property<Guid>("Id")
