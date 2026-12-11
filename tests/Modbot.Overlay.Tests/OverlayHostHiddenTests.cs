@@ -1,7 +1,5 @@
 using System.Numerics;
 using Modbot.Companion.Overlay;
-using Modbot.Overlay.Interaction;
-using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.Rendering;
 using Modbot.Overlay.Tests.Interaction;
 using Modbot.Overlay.Tests.OpenVr.StandIn;

@@ -1,11 +1,9 @@
 using System.Numerics;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Modbot.Companion.Overlay;
 using Modbot.Overlay.Interaction;
-using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.Rendering;
 using Modbot.Overlay.Tests.OpenVr.StandIn;
 using Modbot.Overlay.Views;
