@@ -601,6 +601,7 @@ public static class ApiSurface
         app.MapFalseLeaveRepair();
         app.MapSyncSettings();
         app.MapPublicAddressSettings();
+        Features.OutsideAccess.OutsideAccessWarningEndpoints.MapOutsideRisk(app);
         app.MapServerSettings();
         app.MapPublicInstancesSettings();
         app.MapVRChatPictureSettings();
