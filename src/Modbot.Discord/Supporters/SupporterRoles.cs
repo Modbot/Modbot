@@ -1,5 +1,7 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Modbot.Analytics.Facts;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Discord;
@@ -61,8 +63,18 @@ public sealed record SupporterPass(int Given, int Taken, int Thanked, int Left, 
 /// <see cref="MaxThanksPerPass"/> messages a pass, one pass a minute. After a refusal a supporter is
 /// left alone for <see cref="TryAgainAfter"/>.
 /// </para>
+/// <para>
+/// <strong>Each role change that went through is written to the audit log</strong>, with the supporter's
+/// tier as its cause. A refused change writes nothing, and neither does the owner's skipped role, since
+/// no call is made for it.
+/// </para>
 /// </remarks>
-public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChatModerationActions vrchat)
+public sealed class SupporterRoles(
+    ModbotContext db,
+    IModbotClock clock,
+    IVRChatModerationActions vrchat,
+    IFactWriter facts,
+    EventPartitionMaintainer partitions)
 {
     public const int MaxChangesPerPass = 20;
 
@@ -141,7 +153,7 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
             // still recorded from before their account was cleared is let go of, so it is not left stuck.
             if (supporter.DiscordUserId is null)
             {
-                await LetGoOfRolesWithoutAccountAsync(supporter, ownerId, now, tally, ct).ConfigureAwait(false);
+                await LetGoOfRolesWithoutAccountAsync(supporter, ownerId, tiers, now, tally, ct).ConfigureAwait(false);
                 await db.SaveChangesAsync(ct).ConfigureAwait(false);
                 continue;
             }
@@ -243,10 +255,10 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
                 var notInServer = false;
 
                 if (discordOutOfStep)
-                    (problem, notInServer) = await ChangeDiscordAsync(gateway, guildId, supporter, wantDiscord, heldDiscord, roles, tally, ct).ConfigureAwait(false);
+                    (problem, notInServer) = await ChangeDiscordAsync(gateway, guildId, supporter, wantDiscord, heldDiscord, roles, tiers, tally, ct).ConfigureAwait(false);
 
                 if (vrchatOutOfStep && problem is null)
-                    problem = await ChangeVRChatAsync(supporter, wantVRChat, wantUser, heldVRChat, tally, ct).ConfigureAwait(false);
+                    problem = await ChangeVRChatAsync(supporter, wantVRChat, wantUser, heldVRChat, tiers, tally, ct).ConfigureAwait(false);
 
                 supporter.Problem = Clip(problem);
                 supporter.TryAgainAt = problem is null && !notInServer ? null : now + TryAgainAfter;
@@ -282,7 +294,12 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
     /// group owner's account cannot be taken back, so that record is cleared without asking.
     /// </summary>
     private async Task LetGoOfRolesWithoutAccountAsync(
-        Supporter supporter, string? ownerId, DateTimeOffset now, Tally tally, CancellationToken ct)
+        Supporter supporter,
+        string? ownerId,
+        IReadOnlyDictionary<Guid, SupporterTier> tiers,
+        DateTimeOffset now,
+        Tally tally,
+        CancellationToken ct)
     {
         supporter.GivenDiscordRoleId = null;
         supporter.GivenDiscordUserId = null;
@@ -323,6 +340,12 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
             supporter.GivenVRChatUserId = null;
             supporter.Problem = null;
             supporter.TryAgainAt = null;
+
+            // No Discord account is left to name, so the VRChat account the role came off is the subject.
+            await WriteFactAsync(
+                    FactType.SupporterRoleTaken, FactPlatform.VRChat, user, "VRChat", role, null,
+                    TierOf(tiers, supporter, role), user, ct)
+                .ConfigureAwait(false);
         }
         else
         {
@@ -343,6 +366,7 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
         string? want,
         bool alreadyHeld,
         IReadOnlyDictionary<string, DiscordRole> roles,
+        IReadOnlyDictionary<Guid, SupporterTier> tiers,
         Tally tally,
         CancellationToken ct)
     {
@@ -360,7 +384,14 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
                 return (outcome.Error ?? "Discord refused to take the role away.", false);
 
             if (outcome.Done)
+            {
                 tally.Taken++;
+
+                await WriteFactAsync(
+                        FactType.SupporterRoleTaken, FactPlatform.Discord, holder, "Discord", given,
+                        roles.GetValueOrDefault(given)?.Name, TierOf(tiers, supporter, given), null, ct)
+                    .ConfigureAwait(false);
+            }
 
             supporter.GivenDiscordRoleId = null;
             supporter.GivenDiscordUserId = null;
@@ -379,6 +410,11 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
                 supporter.GivenDiscordRoleId = want;
                 supporter.GivenDiscordUserId = userId;
                 tally.Given++;
+
+                await WriteFactAsync(
+                        FactType.SupporterRoleGiven, FactPlatform.Discord, userId, "Discord", want,
+                        role?.Name, TierOf(tiers, supporter, want), null, ct)
+                    .ConfigureAwait(false);
             }
             else if (outcome.NotInServer)
             {
@@ -395,7 +431,13 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
 
     /// <summary>The same for the group role, on the VRChat account linked to the supporter's Discord account.</summary>
     private async Task<string?> ChangeVRChatAsync(
-        Supporter supporter, string? wantRole, string? wantUser, bool alreadyHeld, Tally tally, CancellationToken ct)
+        Supporter supporter,
+        string? wantRole,
+        string? wantUser,
+        bool alreadyHeld,
+        IReadOnlyDictionary<Guid, SupporterTier> tiers,
+        Tally tally,
+        CancellationToken ct)
     {
         var wantNothing = wantUser is null || wantRole is null;
 
@@ -411,6 +453,11 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
             tally.Taken++;
             supporter.GivenVRChatRoleId = null;
             supporter.GivenVRChatUserId = null;
+
+            await WriteFactAsync(
+                    FactType.SupporterRoleTaken, FactPlatform.Discord, supporter.DiscordUserId!, "VRChat", givenRole,
+                    null, TierOf(tiers, supporter, givenRole), givenUser, ct)
+                .ConfigureAwait(false);
         }
         else if (supporter.GivenVRChatRoleId is null != supporter.GivenVRChatUserId is null)
         {
@@ -429,9 +476,73 @@ public sealed class SupporterRoles(ModbotContext db, IModbotClock clock, IVRChat
             supporter.GivenVRChatRoleId = wantRole;
             supporter.GivenVRChatUserId = wantUser;
             tally.Given++;
+
+            await WriteFactAsync(
+                    FactType.SupporterRoleGiven, FactPlatform.Discord, supporter.DiscordUserId!, "VRChat", wantRole!,
+                    null, TierOf(tiers, supporter, wantRole!), wantUser, ct)
+                .ConfigureAwait(false);
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The tier a role belongs to: the supporter's own when it holds the role, else the one that does,
+    /// else the supporter's own (its role may have been changed since), else none.
+    /// </summary>
+    private static SupporterTier? TierOf(IReadOnlyDictionary<Guid, SupporterTier> tiers, Supporter supporter, string roleId)
+    {
+        var own = supporter.TierId is { } id ? tiers.GetValueOrDefault(id) : null;
+
+        if (own is not null && (own.DiscordRoleId == roleId || own.VRChatRoleId == roleId))
+            return own;
+
+        return tiers.Values.FirstOrDefault(t => t.DiscordRoleId == roleId || t.VRChatRoleId == roleId) ?? own;
+    }
+
+    /// <summary>
+    /// Writes down a role change that went through. The role's name is only the one already stored
+    /// for a Discord role; a VRChat role has its id only.
+    /// </summary>
+    private async Task WriteFactAsync(
+        string type,
+        FactPlatform subjectPlatform,
+        string subjectId,
+        string platform,
+        string roleId,
+        string? roleName,
+        SupporterTier? tier,
+        string? vrchatUserId,
+        CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        await partitions.EnsureForAsync(now, ct).ConfigureAwait(false);
+
+        var data = new JsonObject
+        {
+            ["platform"] = platform,
+            ["roleId"] = roleId,
+        };
+
+        if (roleName is not null)
+            data["roleName"] = roleName;
+
+        if (tier is not null)
+            data["tierId"] = tier.Id.ToString();
+
+        if (vrchatUserId is not null)
+            data["vrchatUserId"] = vrchatUserId;
+
+        await facts.WriteAsync(new FactRecord
+        {
+            Type = type,
+            OccurredAt = now,
+            SubjectPlatform = subjectPlatform,
+            SubjectId = subjectId,
+            Source = FactSource.Modbot,
+            Data = data,
+            CausedBy = [RuleCauses.Supporter(tier)],
+        }, ct).ConfigureAwait(false);
     }
 
     /// <summary>Whether the person already holds the group role, as the group's member list last said.</summary>

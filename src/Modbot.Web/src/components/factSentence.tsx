@@ -2071,6 +2071,20 @@ const SENTENCES: Record<string, Sentence> = {
     </>
   ),
 
+  // A Discord or VRChat group role a supporter's tier gave or took. A VRChat role has no name in the fact, only an id.
+  'modbot.supporter.role.give': (p) => (
+    <>
+      Modbot gave {p.subject} {named(p.text('roleName'), `${p.text('platform') ?? 'Discord'} role`)} as a supporter.
+    </>
+  ),
+
+  'modbot.supporter.role.take': (p) => (
+    <>
+      Modbot took {named(p.text('roleName'), `${p.text('platform') ?? 'Discord'} role`)} away from {p.subject} as a
+      supporter.
+    </>
+  ),
+
   // A VRChat or Discord role an automatic role rule gave or took. The reason is the rule's own
   // short phrase ("Companion not running"). A VRChat role has no name in the fact, only an id.
   'modbot.automatic.role.give': (p) => (

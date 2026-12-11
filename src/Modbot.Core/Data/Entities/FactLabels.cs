@@ -262,6 +262,8 @@ public static class FactLabels
         [FactType.ListRoleGiven] = "Discord role given for a list",
         [FactType.ListRoleTaken] = "Discord role taken away for a list",
         [FactType.ListRoleStopped] = "Role from a list stopped",
+        [FactType.SupporterRoleGiven] = "Role given to a supporter",
+        [FactType.SupporterRoleTaken] = "Role taken away from a supporter",
         [FactType.AutomaticRoleGiven] = "Role given automatically",
         [FactType.AutomaticRoleTaken] = "Role taken away automatically",
         [FactType.RoleMenuRoleGiven] = "Discord role given from a role menu",

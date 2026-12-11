@@ -41,6 +41,12 @@ public static class RuleCauses
     public static CauseRef ListRole(Guid pairingId, string listName, string roleName)
         => new(CauseFeatures.ListRoles, pairingId.ToString(), $"{listName} gives {roleName}");
 
+    /// <summary>A supporter tier, named by the tier's own name. No tier known (it was deleted) names the feature only.</summary>
+    public static CauseRef Supporter(SupporterTier? tier)
+        => tier is null
+            ? new CauseRef(CauseFeatures.Supporters, string.Empty, string.Empty)
+            : new CauseRef(CauseFeatures.Supporters, tier.Id.ToString(), tier.Name);
+
     /// <summary>The linked and 18+ roles: a setting, not a rule, so the feature only.</summary>
     public static CauseRef LinkedAccounts { get; } = new(CauseFeatures.LinkedRoles, string.Empty, string.Empty);
 

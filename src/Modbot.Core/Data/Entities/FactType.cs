@@ -1010,6 +1010,22 @@ public static class FactType
     /// <summary>A Discord role this pairing gave was taken away, because they are no longer in the list.</summary>
     public const string ListRoleTaken = "modbot.list.role.take";
 
+    // ── Supporter roles ────────────────────────────────────────────────────────────────────
+    //
+    // Modbot gave or took a Discord role or a VRChat group role because of a supporter's tier. The
+    // subject is the supporter's Discord account (the VRChat account's id, on the VRChat platform,
+    // for a role taken from an account whose Discord link came off); there is no actor, because
+    // nobody pressed anything at that moment. The payload names the platform, the role by id and,
+    // for a Discord role, its stored name, the tier, and the VRChat account for a VRChat role --
+    // never a display name. Written only after the call succeeded. Moderation retention: a role
+    // change is membership history.
+
+    /// <summary>Given the Discord or VRChat group role of their supporter tier.</summary>
+    public const string SupporterRoleGiven = "modbot.supporter.role.give";
+
+    /// <summary>The Discord or VRChat group role Modbot gave a supporter was taken away, because the payment did not come or the tier changed.</summary>
+    public const string SupporterRoleTaken = "modbot.supporter.role.take";
+
     // ── Automatic roles ────────────────────────────────────────────────────────────────────
     //
     // Modbot gave or took a VRChat or Discord role because an automatic role rule said so. The

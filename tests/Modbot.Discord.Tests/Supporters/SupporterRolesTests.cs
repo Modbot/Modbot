@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Modbot.Core.Data.Entities;
@@ -442,6 +443,156 @@ public class SupporterRolesTests
         Assert.Null((await ReadAsync(setup)).Problem);
     }
 
+    // ── The audit log ──────────────────────────────────────────────────────────────────────
+
+    private static JsonElement Payload(ModbotEvent fact) => JsonDocument.Parse(fact.Data).RootElement;
+
+    private static async Task<Guid> TierIdAsync(Setup setup)
+    {
+        await using var db = setup.Services.Database.NewContext();
+        return await db.SupporterTiers.AsNoTracking().Select(t => t.Id).SingleAsync(Ct);
+    }
+
+    private static async Task<IReadOnlyList<ModbotEvent>> RoleFactsAsync(Setup setup)
+    {
+        var given = await setup.Services.FactsOfTypeAsync(FactType.SupporterRoleGiven, Ct);
+        var taken = await setup.Services.FactsOfTypeAsync(FactType.SupporterRoleTaken, Ct);
+        return [.. given, .. taken];
+    }
+
+    [Fact]
+    public async Task AGiveOnEachPlatformIsWritten_WithTheTierAsItsCause()
+    {
+        await using var setup = await SetUpAsync();
+
+        await PassAsync(setup.Services, new FakeGateway());
+
+        var tierId = await TierIdAsync(setup);
+        var facts = await setup.Services.FactsOfTypeAsync(FactType.SupporterRoleGiven, Ct);
+        Assert.Equal(2, facts.Count);
+
+        var discord = Assert.Single(facts, f => Payload(f).GetProperty("platform").GetString() == "Discord");
+        Assert.Equal(FactPlatform.Discord, discord.SubjectPlatform);
+        Assert.Equal(Member, discord.SubjectId);
+        Assert.Null(discord.ActorId);
+        var discordData = Payload(discord);
+        Assert.Equal(SyncSetUp.DiscordRole, discordData.GetProperty("roleId").GetString());
+        Assert.Equal("Staff", discordData.GetProperty("roleName").GetString());
+        Assert.Equal(tierId.ToString(), discordData.GetProperty("tierId").GetString());
+        Assert.False(discordData.TryGetProperty("vrchatUserId", out _));
+
+        var vrchat = Assert.Single(facts, f => Payload(f).GetProperty("platform").GetString() == "VRChat");
+        Assert.Equal(FactPlatform.Discord, vrchat.SubjectPlatform);
+        Assert.Equal(Member, vrchat.SubjectId);
+        var vrchatData = Payload(vrchat);
+        Assert.Equal(SyncSetUp.GroupRole, vrchatData.GetProperty("roleId").GetString());
+        Assert.Equal(VRChatUser, vrchatData.GetProperty("vrchatUserId").GetString());
+        Assert.Equal(tierId.ToString(), vrchatData.GetProperty("tierId").GetString());
+
+        var causes = await setup.Services.CausesOfTypeAsync(FactType.SupporterRoleGiven, Ct);
+        Assert.Equal(2, causes.Count);
+        Assert.All(causes, c =>
+        {
+            Assert.Equal(CauseFeatures.Supporters, c.Feature);
+            Assert.Equal(tierId.ToString(), c.RuleId);
+            Assert.Equal("Gold", c.RuleName);
+        });
+    }
+
+    [Fact]
+    public async Task ATakeOnEachPlatformIsWritten_WithTheTierAsItsCause()
+    {
+        await using var setup = await SetUpAsync();
+        var gateway = new FakeGateway();
+        await PassAsync(setup.Services, gateway);
+
+        var through = SupporterRules.PaidThrough(setup.Services.Clock.UtcNow.AddDays(-1));
+        setup.Services.Clock.UtcNow = through.AddDays(3);
+        await PassAsync(setup.Services, gateway);
+
+        var tierId = await TierIdAsync(setup);
+        var facts = await setup.Services.FactsOfTypeAsync(FactType.SupporterRoleTaken, Ct);
+        Assert.Equal(2, facts.Count);
+        Assert.All(facts, f => Assert.Equal(Member, f.SubjectId));
+
+        var discordData = Payload(Assert.Single(facts, f => Payload(f).GetProperty("platform").GetString() == "Discord"));
+        Assert.Equal(SyncSetUp.DiscordRole, discordData.GetProperty("roleId").GetString());
+
+        var vrchatData = Payload(Assert.Single(facts, f => Payload(f).GetProperty("platform").GetString() == "VRChat"));
+        Assert.Equal(SyncSetUp.GroupRole, vrchatData.GetProperty("roleId").GetString());
+        Assert.Equal(VRChatUser, vrchatData.GetProperty("vrchatUserId").GetString());
+
+        var causes = await setup.Services.CausesOfTypeAsync(FactType.SupporterRoleTaken, Ct);
+        Assert.Equal(2, causes.Count);
+        Assert.All(causes, c =>
+        {
+            Assert.Equal(CauseFeatures.Supporters, c.Feature);
+            Assert.Equal(tierId.ToString(), c.RuleId);
+            Assert.Equal("Gold", c.RuleName);
+        });
+    }
+
+    [Fact]
+    public async Task ATakeForASupporterWithNoDiscordAccountIsWrittenOnTheVRChatAccount()
+    {
+        await using var setup = await SetUpAsync();
+        var gateway = new FakeGateway();
+        await PassAsync(setup.Services, gateway);
+
+        await using (var db = setup.Services.Database.NewContext())
+        {
+            await db.Supporters.ExecuteUpdateAsync(u => u.SetProperty(s => s.DiscordUserId, (string?)null), Ct);
+        }
+
+        await PassAsync(setup.Services, gateway);
+
+        var fact = Assert.Single(await setup.Services.FactsOfTypeAsync(FactType.SupporterRoleTaken, Ct));
+        Assert.Equal(FactPlatform.VRChat, fact.SubjectPlatform);
+        Assert.Equal(VRChatUser, fact.SubjectId);
+        Assert.Equal("VRChat", Payload(fact).GetProperty("platform").GetString());
+        Assert.Equal("Gold", Assert.Single(await setup.Services.CausesOfTypeAsync(FactType.SupporterRoleTaken, Ct)).RuleName);
+    }
+
+    [Fact]
+    public async Task ARefusedDiscordCallWritesNothing()
+    {
+        await using var setup = await SetUpAsync();
+        var gateway = new FakeGateway { RoleError = "Missing Permissions" };
+
+        await PassAsync(setup.Services, gateway);
+
+        Assert.Empty(await RoleFactsAsync(setup));
+    }
+
+    [Fact]
+    public async Task ARefusedVRChatCallWritesNothing_AndTheDiscordRoleStillIs()
+    {
+        await using var setup = await SetUpAsync();
+        setup.Services.VRChat.Error = "Not allowed";
+
+        await PassAsync(setup.Services, new FakeGateway());
+
+        var fact = Assert.Single(await RoleFactsAsync(setup));
+        Assert.Equal(FactType.SupporterRoleGiven, fact.Type);
+        Assert.Equal("Discord", Payload(fact).GetProperty("platform").GetString());
+    }
+
+    [Fact]
+    public async Task ARefusedTakeWritesNothing()
+    {
+        await using var setup = await SetUpAsync();
+        var gateway = new FakeGateway();
+        await PassAsync(setup.Services, gateway);
+
+        setup.Services.VRChat.Error = "Not allowed";
+        gateway.RoleError = "Missing Permissions";
+        var through = SupporterRules.PaidThrough(setup.Services.Clock.UtcNow.AddDays(-1));
+        setup.Services.Clock.UtcNow = through.AddDays(3);
+        await PassAsync(setup.Services, gateway);
+
+        Assert.Empty(await setup.Services.FactsOfTypeAsync(FactType.SupporterRoleTaken, Ct));
+    }
+
     // ── The group owner's group roles are left alone ───────────────────────────────────────
 
     /// <summary>The group info Modbot has stored, naming <paramref name="ownerId"/> as the owner.</summary>
@@ -473,6 +624,18 @@ public class SupporterRolesTests
         Assert.Null(supporter.GivenVRChatUserId);
         Assert.Null(supporter.Problem);
         Assert.Null(supporter.TryAgainAt);
+    }
+
+    [Fact]
+    public async Task TheOwnerIsSkipped_SoNoVRChatRowIsWritten()
+    {
+        await using var setup = await SetUpAsync();
+        await StoreOwnerAsync(setup.Services, VRChatUser);
+
+        await PassAsync(setup.Services, new FakeGateway());
+
+        var fact = Assert.Single(await RoleFactsAsync(setup));
+        Assert.Equal("Discord", Payload(fact).GetProperty("platform").GetString());
     }
 
     [Fact]
