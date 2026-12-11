@@ -32,7 +32,7 @@ public static class KofiWebhookEndpoint
     public const string Path = "/api/supporters/kofi";
 
     /// <summary>The most bytes of a message read. A payment message is a few hundred.</summary>
-    private const long MostBytes = 64 * 1024;
+    internal const long MostBytes = 64 * 1024;
 
     public static IEndpointRouteBuilder MapKofiWebhook(this IEndpointRouteBuilder app)
     {

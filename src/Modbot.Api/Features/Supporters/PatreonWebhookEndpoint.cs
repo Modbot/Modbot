@@ -32,7 +32,7 @@ public static class PatreonWebhookEndpoint
     public const string Path = "/api/supporters/patreon";
 
     /// <summary>The most bytes of a message read. A membership message with its tiers is a few thousand.</summary>
-    private const int MostBytes = 256 * 1024;
+    internal const int MostBytes = 256 * 1024;
 
     public static IEndpointRouteBuilder MapPatreonWebhook(this IEndpointRouteBuilder app)
     {

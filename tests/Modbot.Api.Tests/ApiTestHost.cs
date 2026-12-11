@@ -145,14 +145,17 @@ public sealed class ApiTestHost : IAsyncDisposable
     /// parameter is read from the body instead. Nothing here opens a connection, so the string
     /// the context is given is never used.
     /// </remarks>
-    public static IReadOnlyList<RouteEndpoint> MappedRoutes()
+    public static IReadOnlyList<RouteEndpoint> MappedRoutes(bool companion = false)
     {
         var builder = WebApplication.CreateSlimBuilder();
 
-        Register(builder, "Host=none;Database=none", new FakeClock(), new FakeVRChatGate(), configure: null, companion: false);
+        Register(builder, "Host=none;Database=none", new FakeClock(), new FakeVRChatGate(), configure: null, companion);
 
         var app = builder.Build();
         app.MapModbotApi();
+
+        if (companion)
+            app.MapClientApi();
 
         return [.. ((IEndpointRouteBuilder)app).DataSources
             .SelectMany(source => source.Endpoints)
