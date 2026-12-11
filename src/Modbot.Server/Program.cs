@@ -234,6 +234,9 @@ try
         return AesGcmSecretProtector.CreateAsync(db).GetAwaiter().GetResult();
     });
 
+    // One answer for five seconds, so asking /health/ready in a loop is not a database check per ask.
+    builder.Services.AddSingleton<DatabaseHealthCache>();
+
     builder.Services.AddHealthChecks()
         .AddCheck<DatabaseHealthCheck>(
             DatabaseHealthCheck.Name,
