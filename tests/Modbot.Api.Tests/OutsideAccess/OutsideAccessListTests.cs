@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
 using Modbot.Api.Features.OutsideAccess;
 
 namespace Modbot.Api.Tests.OutsideAccess;
@@ -95,6 +97,107 @@ public class OutsideAccessListTests
         var capped = OutsideAccessList.Routes.Where(route => route.BodyCap is not null);
 
         Assert.All(capped, route => Assert.NotEqual("GET", route.Method));
+    }
+
+    [Fact]
+    public void EveryGroupHasAtLeastOneLimitThatIsCountedForEveryRequest()
+    {
+        // A wrong-tries limit is counted where a try is known to be wrong, so a group with only that
+        // could be flooded with requests that are never counted.
+        foreach (var group in OutsideAccessList.Groups)
+        {
+            Assert.True(
+                group.Limits.Any(limit => limit.Kind != OutsideLimitKind.WrongTries),
+                $"{group.Key} has no limit that counts every request.");
+        }
+    }
+
+    [Fact]
+    public void EveryAnonymousRouteResolvesToItsGroup_ThroughTheMiddlewaresOwnLookup()
+    {
+        var wrong = new List<string>();
+
+        var anonymous = ApiTestHost.MappedRoutes(companion: true)
+            .Where(route => route.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            .ToList();
+
+        Assert.True(anonymous.Count > 50, $"Only {anonymous.Count} anonymous routes were found, so the walk is not seeing the API.");
+
+        foreach (var route in anonymous)
+        {
+            foreach (var key in Keys(route))
+            {
+                var method = key[..key.IndexOf(' ')];
+                var group = OutsideLimits.GroupOf(ContextFor(route, method, "/sample"));
+                var expected = OutsideAccessList.Groups.SingleOrDefault(g => g.Routes.Any(r => r.Key == key));
+
+                if (group is null || expected is null || group.Key != expected.Key)
+                    wrong.Add($"{key}: resolves to {group?.Key ?? "nothing"}, listed under {expected?.Key ?? "nothing"}");
+            }
+        }
+
+        Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
+    }
+
+    [Fact]
+    public void EveryRouteTheHostServes_ResolvesToItsGroup()
+    {
+        var wrong = new List<string>();
+
+        foreach (var group in OutsideAccessList.Groups)
+        {
+            foreach (var route in group.Routes.Where(route => route.Owner == OutsideRouteOwner.Host))
+            {
+                var context = new DefaultHttpContext();
+                context.Request.Method = route.Method;
+
+                // The static files have no endpoint of their own: a request that matched none is the app.
+                if (route.Pattern == "wwwroot files")
+                {
+                    context.Request.Path = "/assets/app.js";
+                }
+                else
+                {
+                    context.Request.Path = route.Pattern.Contains('{') ? "/sample" : route.Pattern;
+                    context.SetEndpoint(new RouteEndpoint(
+                        _ => Task.CompletedTask, RoutePatternFactory.Parse(route.Pattern), 0, EndpointMetadataCollection.Empty, "test"));
+                }
+
+                var found = OutsideLimits.GroupOf(context);
+
+                if (found?.Key != group.Key)
+                    wrong.Add($"{route.Key}: resolves to {found?.Key ?? "nothing"}, listed under {group.Key}");
+            }
+        }
+
+        Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
+    }
+
+    [Fact]
+    public void ARequestThatMatchedNoEndpoint_IsCountedAsTheApp_AndANonListedEndpointIsNotCounted()
+    {
+        var none = new DefaultHttpContext();
+        none.Request.Method = "GET";
+        none.Request.Path = "/favicon.ico";
+
+        Assert.Equal("the-app", OutsideLimits.GroupOf(none)?.Key);
+
+        var unlisted = new DefaultHttpContext();
+        unlisted.Request.Method = "GET";
+        unlisted.Request.Path = "/api/not-listed";
+        unlisted.SetEndpoint(new RouteEndpoint(
+            _ => Task.CompletedTask, RoutePatternFactory.Parse("/api/not-listed"), 0, EndpointMetadataCollection.Empty, "test"));
+
+        Assert.Null(OutsideLimits.GroupOf(unlisted));
+    }
+
+    private static DefaultHttpContext ContextFor(RouteEndpoint route, string method, string path)
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = method;
+        context.Request.Path = path;
+        context.SetEndpoint(route);
+        return context;
     }
 
     private static IEnumerable<string> Keys(RouteEndpoint route)
