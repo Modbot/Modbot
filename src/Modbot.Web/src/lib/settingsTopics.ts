@@ -128,6 +128,7 @@ export const TOPICS = [
       'Member milestones',
       'Welcome steps',
       'Role menus',
+      'Alert sign-up',
       'Tickets',
       'Role and ban sync',
       { title: 'Modbot roles from Discord', needs: ['ManageRoles', 'ManageUsers'] },
