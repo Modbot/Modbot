@@ -106,9 +106,10 @@ public class FactCauseTests : FactTestBase
     }
 
     /// <summary>
-    /// A NUL character is text PostgreSQL refuses outright, so this is a cause insert that really
-    /// fails in the database.
+    /// A rule id too long for the table's key is a cause insert that really fails in the database.
     /// </summary>
+    private static readonly string TooLongToIndex = string.Concat(Enumerable.Range(0, 400).Select(_ => Guid.NewGuid().ToString("N")));
+
     [Fact]
     public async Task AFailedCauseInsert_StillLeavesTheFactWritten()
     {
@@ -117,7 +118,7 @@ public class FactCauseTests : FactTestBase
 
         await using var context = Db.NewContext();
         var result = await NewWriter(context, new FakeClock(Now)).WriteAsync(
-            Caused(subject, [new CauseRef(CauseFeatures.AutoMod, "rule-a", "bad\0name")]),
+            Caused(subject, [new CauseRef(CauseFeatures.AutoMod, TooLongToIndex, "Slurs")]),
             ct);
 
         Assert.Empty(await CausesAsync(result.Id));
