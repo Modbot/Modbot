@@ -17,6 +17,7 @@ import { MilestonesCard } from './MilestonesCard'
 import { BirthdaysCard } from './BirthdaysCard'
 import { GalleryPicturesCard } from './GalleryPicturesCard'
 import { MessageLogCard } from './MessageLogCard'
+import { AlertSignUpCard } from './AlertSignUpCard'
 import { JoinGateCard } from './JoinGateCard'
 import { LinkingCard } from './LinkingCard'
 import { ListRolesCard } from './ListRolesCard'
@@ -77,6 +78,7 @@ export function DiscordSection({
           <MilestonesCard />
           <WelcomeCard />
           <RoleMenusCard />
+          <AlertSignUpCard />
           <TicketsCard />
           <SyncCard />
           {can(me, 'ManageRoles') && can(me, 'ManageUsers') && <StaffRolesCard />}
