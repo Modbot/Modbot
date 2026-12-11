@@ -28818,7 +28818,7 @@
           "Case files"
         ],
         "summary": "List case files",
-        "description": "Case files, newest first -- everyone's, or one person's. Withdrawn case files are left out unless includeWithdrawn is true. Nothing is ever deleted, so a withdrawn one is still there to read; it just no longer counts as the write-up of its ban.\n\nNeeds the `ViewProfile` permission.",
+        "description": "Case files, newest first -- everyone's, or one person's. Withdrawn case files are left out unless includeWithdrawn is true. Nothing is ever deleted, so a withdrawn one is still there to read; it just no longer counts as the write-up of its ban. `text` keeps only the case files that hold a clip whose written-out speech contains it, in any letter case; without ViewEvidence it finds nothing.\n\nNeeds the `ViewProfile` permission.",
         "operationId": "ListCaseFiles",
         "parameters": [
           {
@@ -28834,6 +28834,13 @@
             "in": "query",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -57428,6 +57435,12 @@
             ]
           },
           "worldName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
             "type": [
               "null",
               "string"

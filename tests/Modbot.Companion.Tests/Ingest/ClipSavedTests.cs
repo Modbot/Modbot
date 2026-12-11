@@ -112,6 +112,21 @@ public sealed class ClipSavedTests : IDisposable
     }
 
     [Fact]
+    public void TheTextOfAClipGoesOnlyWhereTheClipsOwnReportWent()
+    {
+        var journal = new SentJournal(Path.Combine(_directory, "sent.jsonl"), _clock);
+        var connection = Connection(journal);
+
+        Assert.False(connection.MayTellAboutClip(Clip("grp_dogs")));
+        Assert.True(connection.MayTellAboutClip(Clip()));
+
+        connection.IsPaused = true;
+
+        Assert.False(connection.MayTellAboutClip(Clip()));
+        Assert.Contains(journal.Recent(), e => e.Kind == JournalEntryKind.Withheld && e.Summary.Contains("text of a saved clip", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void TheEventsPageNamesASavedClip()
     {
         var mapper = new PresenceEventMapper(new LogTimestampConverter(Utc), new ServerClock(_clock));

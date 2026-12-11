@@ -220,13 +220,18 @@ public sealed record EvidenceCommitRequest(string? ExpectedHash = null, string? 
 /// The username of the Modbot account the reporting device was paired to: whose PC saved it.
 /// </param>
 /// <param name="WorldName">The world's name, when Modbot has read the world's page.</param>
+/// <param name="Text">
+/// What was said in the clip, written out on the saving moderator's PC and sent by their companion.
+/// Null when none came, and once the clip's bytes are destroyed. Hostile text; display only.
+/// </param>
 public sealed record EvidenceClipView(
     DateTimeOffset SavedAt,
     string? WorldId,
     string? InstanceId,
     string? SavedById,
     string? SavedBy,
-    string? WorldName = null);
+    string? WorldName = null,
+    string? Text = null);
 
 /// <param name="ContentType">Modbot's determination from the bytes. Never the client's claim.</param>
 public sealed record EvidenceCommitResponse(

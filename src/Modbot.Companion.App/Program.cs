@@ -1255,6 +1255,8 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (_clipTest is not null)
             _ = CrashGuard.RunAsync("testing a clip", () => _clipTest.RunIfDueAsync(keeping, _clipTestStop.Token));
 
+        WriteOutClipSpeech(wanted);
+
         _clipSettingsFeed.Set(new ClipSettingsReport(
             settings.On, keeping, settings.Minutes, settings.SendForActions, settings.DiscordSound,
             _clipTest?.Passed == true));
@@ -1300,6 +1302,10 @@ internal sealed partial class CompanionHost : IOverlayListener
                 _clipSave = new ClipSave(_clock.UtcNow, true);
                 _clipAskedAt = null;
                 AnswerOutLoud(true);
+
+                // Its speech is written out later, when the recorder is not keeping the last few minutes.
+                if (_clipFolderAsked is { } savedInto)
+                    _clipTranscripts.Add(Path.Combine(savedInto, now));
 
                 if (_clipToTell is { } tell)
                 {
@@ -1448,6 +1454,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _clipSavedBefore = _recorder.LastSaved;
         _clipProblemBefore = _recorder.LastProblem;
         _clipAskedAt = _clock.UtcNow;
+        _clipFolderAsked = folder.Path;
         _clipSave = null;
 
         _recorder.AskToSave(Path.Combine(folder.Path, name));
@@ -1536,6 +1543,9 @@ internal sealed partial class CompanionHost : IOverlayListener
         var clip = new ClipReport(
             tell.ModeratorId, tell.ModeratorName, tell.WorldId, tell.InstanceId, tell.GroupId,
             tell.SavedAt, found.Hash, found.Bytes);
+
+        // Kept so the text written out for this clip later can be sent with the same fingerprint.
+        _clipReports[path] = clip;
 
         // Put on the UI thread by name rather than trusted to come back there: the connections
         // and their buffers belong to the reading loop, which the window's timer runs on that

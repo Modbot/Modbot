@@ -417,6 +417,15 @@ wherever you choose to store them. These pages describe what is kept and how it 
   because Windows is asked for one named program's sound rather than for what the speakers are
   playing, and the route that would hand over the speakers is banned everywhere in the client. **No
   microphone is opened for a clip.**
+
+  **What was said in a saved clip can be written out as a text file next to it.** After a clip is
+  saved, and only once VRChat is closed or Clips is off, the companion turns the clip's sound into
+  text with the speech model Dictate downloaded, on that person's own PC, and writes a `.txt` file
+  with the clip's name beside it. It never downloads the model for this and sends nothing to an
+  outside service. Only if that person ticked **Tell the group's Modbot when I save a clip**, the
+  words, and not the clip or any of its sound, are also sent to their group's own Modbot, which keeps
+  them under the clip's fingerprint to show on a case file that holds the clip, to people who may see
+  evidence, and to search case files by. They are deleted with the clip's file when that is destroyed.
 - [Listening](/companion/listening): the companion can open that person's microphone while VRChat is
   running so that saying **"Modbot, clip that"** saves a clip, and for a moment when they press
   [Check my setup](/companion/setup). It is **off unless that person

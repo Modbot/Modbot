@@ -103,6 +103,17 @@ nothing is attached. The audit log's **Evidence attached** entry says it was a c
 The same three rules as any other upload apply: **Upload evidence**, your own case file or **Ban**,
 and a case file that has not been withdrawn.
 
+### What was said in a clip
+
+When the moderator's PC has written out what was said in a clip as text, it sends the words too (the
+clip itself is not sent). Once the case file holds the clip, the words show under it, for people who
+may see evidence. They are the PC's guess at the words, and can be wrong. They are deleted when the
+clip's file is destroyed.
+
+To find case files by what was said, ask the case file list for a word: `GET /api/cases?text=ban`
+keeps the case files that hold a clip whose words contain it, in any letter case. It finds nothing for
+a person who may not see evidence.
+
 ### Clips Modbot asked the companion for
 
 When a moderator's companion has **Send clips for my actions automatically** ticked, Modbot can ask

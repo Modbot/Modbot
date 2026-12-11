@@ -268,6 +268,36 @@ public sealed class ServerConnection : IIngestTarget
     }
 
     /// <summary>
+    /// Whether the written-out speech of a clip saved in <paramref name="clip"/>'s instance may be
+    /// sent to this server: the instance is this server's group's, and reporting to it is not paused
+    /// or stopped.
+    /// </summary>
+    /// <remarks>
+    /// The caller checks that the moderator ticked <strong>Tell the group's Modbot when I save a
+    /// clip</strong>. The same two rules as <see cref="AcceptClipSaved"/>, so the text only ever goes
+    /// where the clip's own report went.
+    /// </remarks>
+    public bool MayTellAboutClip(ClipReport clip)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+
+        if (!string.Equals(clip.GroupId, ManagedGroupId, StringComparison.Ordinal))
+            return false;
+
+        if (_paused || State is ConnectionState.Stopped)
+        {
+            _journal?.RecordWithheld(
+                serverId: Name,
+                reason: _paused
+                    ? "The text of a saved clip was not sent — reporting is paused."
+                    : "The text of a saved clip was not sent — this pairing has stopped; the server rejected its token.");
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Whether an event changes who is in an instance -- and so is worth sending within seconds rather
     /// than at the next thirty-second batch.
     /// </summary>

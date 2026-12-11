@@ -481,6 +481,22 @@ public static class CompanionApi
             .Produces<CompanionError>(StatusCodes.Status404NotFound)
             .AllowAnonymous();
 
+        // The text of a saved clip, written out on the PC, kept under the clip's fingerprint for the
+        // case file that holds the clip (clips design spec section 6).
+        companion.MapPost("/clip-texts", Modbot.Api.Features.Companion.ClipTexts.CompanionClipTextEndpoints.SaveAsync)
+            .WithName("SendClientClipText")
+            .WithSummary("Send the text of a saved clip")
+            .WithDescription(
+                "What was said in a clip the device's owner saved, kept under the clip's SHA-256 so a "
+                + "case file that holds the clip shows it. Refused with 404 when the owner never reported "
+                + "a clip with that hash in that world and instance, and with 413 when the text is too long.")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<CompanionError>(StatusCodes.Status400BadRequest)
+            .Produces<CompanionError>(StatusCodes.Status401Unauthorized)
+            .Produces<CompanionError>(StatusCodes.Status404NotFound)
+            .Produces<CompanionError>(StatusCodes.Status413PayloadTooLarge)
+            .AllowAnonymous();
+
         // The staff side of pairing: a signed-in moderator generating a code, seeing which of
         // their devices are reporting, and revoking one. Cookie-authenticated as a person, because
         // a device token must never be able to mint another device token.

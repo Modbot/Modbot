@@ -4349,6 +4349,8 @@ export type EvidenceClip = {
   savedById: string | null
   savedBy: string | null
   worldName: string | null
+  /** What was said in the clip, written out on the saving moderator's PC. Null when none came. Hostile text; display only. */
+  text?: string | null
 }
 
 /**
@@ -7038,11 +7040,15 @@ export const api = {
   discordMemberProfile: (id: string) =>
     request<{ lines: MemberProfileLine[]; findable: boolean }>(`/api/discord/members/${encodeURIComponent(id)}/profile`),
 
-  /** Case files, newest first. `userId` narrows to one person; the id goes in the query (spec 3.1.1). */
-  cases: (query: { userId?: string; includeWithdrawn?: boolean; offset?: number; limit?: number } = {}) => {
+  /**
+   * Case files, newest first. `userId` narrows to one person; the id goes in the query (spec 3.1.1).
+   * `text` keeps those holding a clip whose written-out speech contains it; without ViewEvidence it finds none.
+   */
+  cases: (query: { userId?: string; includeWithdrawn?: boolean; text?: string; offset?: number; limit?: number } = {}) => {
     const q = new URLSearchParams()
     if (query.userId) q.set('userId', query.userId)
     if (query.includeWithdrawn) q.set('includeWithdrawn', 'true')
+    if (query.text) q.set('text', query.text)
     if (query.offset) q.set('offset', String(query.offset))
     if (query.limit) q.set('limit', String(query.limit))
     const search = q.toString()

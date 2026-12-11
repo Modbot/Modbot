@@ -102,6 +102,9 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
     public DbSet<CompanionErrorRecord> CompanionErrors => Set<CompanionErrorRecord>();
     public DbSet<EvidenceBlob> EvidenceBlobs => Set<EvidenceBlob>();
 
+    /// <summary>What was said in a saved clip, sent by the companion that saved it, found by the clip's hash.</summary>
+    public DbSet<EvidenceClipText> EvidenceClipTexts => Set<EvidenceClipText>();
+
     /// <summary>Which case files hold which evidence files, and which have been taken off.</summary>
     public DbSet<EvidenceAttachment> EvidenceAttachments => Set<EvidenceAttachment>();
 
@@ -1043,6 +1046,18 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             entity.Property(e => e.ClipInstanceId).HasMaxLength(256);
             entity.Property(e => e.ClipSavedById).HasMaxLength(128);
             entity.Property(e => e.ClipSavedByName).HasMaxLength(128);
+        });
+
+        builder.Entity<EvidenceClipText>(entity =>
+        {
+            entity.ToTable("modbot_evidence_clip_text");
+
+            // One per clip, found by the clip's hash. Resending replaces the words.
+            entity.HasKey(e => e.Hash);
+            entity.Property(e => e.Hash).HasMaxLength(64);
+
+            // The most the server takes, kept as a column limit too.
+            entity.Property(e => e.Text).HasMaxLength(EvidenceClipText.MostCharacters);
         });
 
         builder.Entity<EvidenceAttachment>(entity =>
