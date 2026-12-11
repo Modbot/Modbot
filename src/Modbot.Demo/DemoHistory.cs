@@ -193,16 +193,23 @@ public sealed class DemoHistory
 
                 var by = plan.Staff[DemoPlan.Spread(person.UserId, plan.Staff.Count)];
 
+                // Every fourth one was Modbot's own doing, by an automatic rule, so the audit log has
+                // entries that name their rule next to the ones a moderator did by hand.
+                var byRule = DemoPlan.Spread(person.UserId + ":" + role, 4) == 0;
+
                 yield return new FactRecord
                 {
                     Type = FactType.RoleGranted,
                     OccurredAt = granted,
                     SubjectPlatform = FactPlatform.VRChat,
                     SubjectId = person.UserId,
-                    ActorPlatform = FactPlatform.VRChat,
-                    ActorId = by.UserId,
+                    ActorPlatform = byRule ? null : FactPlatform.VRChat,
+                    ActorId = byRule ? null : by.UserId,
                     Source = FactSource.AuditLog,
-                    Data = Held(person.GroupRoles, by.GroupRoles, [], new JsonObject { ["role"] = role }),
+                    Data = Held(person.GroupRoles, byRule ? [] : by.GroupRoles, [], new JsonObject { ["role"] = role }),
+                    CausedBy = byRule
+                        ? [new CauseRef(CauseFeatures.AutomaticRoles, DemoPlan.Fixed(5000), "Roles for long-time members")]
+                        : null,
                 };
             }
         }
