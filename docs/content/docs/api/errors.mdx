@@ -112,7 +112,8 @@ staff account, for example.
 
 ### `too-large`
 
-`413`. The upload or body is larger than Modbot accepts.
+`413`. The upload or body is larger than Modbot accepts. A body over 1 MiB is refused unless the
+endpoint takes uploads, and what answers without a sign-in has a smaller cap of its own.
 
 ### `wrong-content-type`
 
@@ -124,7 +125,9 @@ staff account, for example.
 
 ### `too-many-requests`
 
-`429`. One of Modbot's own limits: one group invite every thirty seconds, for example. A
+`429`. One of Modbot's own limits: one group invite every thirty seconds, for example, or one
+visitor asking too often for something that answers without a sign-in (see
+[What answers without a sign-in](/self-hosting/outside-access)). A
 `Retry-After` header says how many seconds to wait when Modbot knows.
 
 ### `vrchat-rate-limited`
