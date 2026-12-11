@@ -272,6 +272,10 @@ These appear in the audit log and can be sent to [event channels](/discord/event
 | **Hold on new joiners lifted** | A moderator lifted the hold. |
 | **Discord invites paused** | A moderator, or a join spike, paused the server's invites. |
 
+What the bot did by itself carries a **Caused by** chip: **Join gate · Steps done** for a pass and
+**Join gate · Time limit** for a removal after the minutes. A moderator letting somebody in has no
+chip, because the entry names who did it.
+
 For each person at the gate Modbot keeps their Discord id and name, when they joined, when they
 agreed, how long has counted against them, when they were warned, and how it ended. With the
 captcha step on it also keeps when they passed it, how many tries they made, and for their current

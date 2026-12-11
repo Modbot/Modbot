@@ -175,6 +175,25 @@ twice.
 If you filter to a kind of entry that is usually shown inside another, such as **Kicked from an
 instance**, those entries appear as rows of their own.
 
+### Caused by
+
+When Modbot acts on its own, the entry carries a small chip with the feature and the rule that did
+it, such as **Automatic roles · Moderators need clips**. The features are AutoMod, Automatic roles,
+Role sync, Staff roles, Roles from lists, Supporters, Join gate, Linked accounts, Role menus and
+Copied bans. Click the chip to filter the log to that feature and rule. Open the row and **Caused
+by** and **Rule** sit in the list of facts.
+
+The chip shows the rule's current name. If the rule has been deleted, it shows the name saved with
+the entry and **(deleted)** after it. Filtering uses the rule itself, so renaming a rule never
+breaks a saved filter.
+
+VRChat's and Discord's own entries for a role change carry the chip too, when Modbot can tie them
+to its own action: the same person, the same role and the same direction, within ten minutes. If it
+cannot prove the link, the entry has no chip. A change a person made by hand never gets one.
+
+Older entries get their chip from what Modbot saved with them. A role change from before this
+existed and with nothing behind it shows no chip.
+
 The sources:
 
 | Source | Meaning |
@@ -203,6 +222,8 @@ before records carried their own source are still there. Add **Sync** back by ed
 |---|---|
 | **Source** | Any of the sources below. |
 | **Type** | The entry types you are allowed to see. |
+| **Caused by** | One or more of the automatic features. |
+| **Rule** | One rule of the feature you picked, deleted rules included. |
 | **Log** | **Moderation** or **Operational**. |
 | **Done by** | One person, from the people who did the most in the last 90 days (with their count), or an id you type. |
 | **About** | One id, for example a VRChat user id. |
