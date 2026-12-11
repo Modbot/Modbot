@@ -214,6 +214,7 @@ public sealed class LinkedDiscordBans : ILinkedDiscordBans
             SubjectId = discordUserId,
             Source = FactSource.Modbot,
             Data = data,
+            CausedBy = [RuleCauses.BanCopy],
         }, ct).ConfigureAwait(false);
     }
 }

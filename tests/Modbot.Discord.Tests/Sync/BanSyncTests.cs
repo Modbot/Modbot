@@ -101,6 +101,11 @@ public class BanSyncTests
         Assert.Equal(Discord, userId);
 
         Assert.Single(await services.FactsOfTypeAsync(FactType.CopiedBan, Ct));
+
+        var cause = Assert.Single(await services.CausesOfTypeAsync(FactType.CopiedBan, Ct));
+        Assert.Equal(CauseFeatures.BanCopy, cause.Feature);
+        Assert.Equal(string.Empty, cause.RuleId);
+        Assert.Equal(string.Empty, cause.RuleName);
     }
 
     [Fact]

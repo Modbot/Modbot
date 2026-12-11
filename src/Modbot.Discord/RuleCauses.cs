@@ -54,6 +54,18 @@ public static class RuleCauses
     public static CauseRef RoleMenu(Guid menuId, string menuName)
         => new(CauseFeatures.RoleMenus, menuId.ToString(), menuName);
 
+    /// <summary>The join gate's time limit: the warning halfway and the removal after the minutes. A gate step has no row, so its id is a fixed key.</summary>
+    public static CauseRef JoinGateTimeLimit { get; } = new(CauseFeatures.JoinGate, "time-limit", "Time limit");
+
+    /// <summary>The join gate's steps, all done: the member role is given.</summary>
+    public static CauseRef JoinGateStepsDone { get; } = new(CauseFeatures.JoinGate, "steps-done", "Steps done");
+
+    /// <summary>The join gate as a whole, for a fact that no one step caused (somebody let in through Discord itself).</summary>
+    public static CauseRef JoinGateFeature { get; } = new(CauseFeatures.JoinGate, string.Empty, string.Empty);
+
+    /// <summary>A ban or unban copied from one place to the other: a setting, not a rule, so the feature only.</summary>
+    public static CauseRef BanCopy { get; } = new(CauseFeatures.BanCopy, string.Empty, string.Empty);
+
     private static string Named(string? name, string? id)
         => !string.IsNullOrWhiteSpace(name) ? name : id ?? string.Empty;
 }

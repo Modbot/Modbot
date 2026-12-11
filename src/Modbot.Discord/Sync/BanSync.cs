@@ -694,6 +694,7 @@ public sealed class BanSync
             SubjectId = subjectId,
             Source = FactSource.Modbot,
             Data = data,
+            CausedBy = [RuleCauses.BanCopy],
         }, ct).ConfigureAwait(false);
     }
 

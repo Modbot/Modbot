@@ -73,6 +73,12 @@ public class LinkedDiscordBansTests
         // It names the fact that recorded the ban in VRChat, so the two read as one action.
         Assert.Equal(42, JsonDocument.Parse(fact.Data ?? "{}").RootElement.GetProperty("causedBy").GetInt64());
         Assert.Equal(42, record.CausedByFactId);
+
+        // The copy names its feature and no rule: a copy has no rule behind it.
+        var cause = Assert.Single(await services.CausesOfTypeAsync(FactType.CopiedBan, Ct));
+        Assert.Equal(CauseFeatures.BanCopy, cause.Feature);
+        Assert.Equal(string.Empty, cause.RuleId);
+        Assert.Equal(string.Empty, cause.RuleName);
     }
 
     [Fact]

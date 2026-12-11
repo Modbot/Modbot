@@ -432,7 +432,7 @@ public sealed class JoinGate
                     {
                         entry.WarnedAt = now;
                         entry.Problem = null;
-                        await RecordAsync(FactType.DiscordGateWarned, entry.DiscordUserId, null, new JsonObject { ["via"] = warning.Via }, ct)
+                        await RecordAsync(FactType.DiscordGateWarned, entry.DiscordUserId, null, new JsonObject { ["via"] = warning.Via }, ct, cause: RuleCauses.JoinGateTimeLimit)
                             .ConfigureAwait(false);
                         warned++;
                     }
@@ -503,7 +503,7 @@ public sealed class JoinGate
                 {
                     ["by"] = "gate",
                     ["minutes"] = entry.MinutesCounted,
-                }, ct).ConfigureAwait(false);
+                }, ct, cause: RuleCauses.JoinGateTimeLimit).ConfigureAwait(false);
                 removed++;
             }
             else if (outcome.NotAllowed)
@@ -1227,7 +1227,7 @@ public sealed class JoinGate
         {
             ["by"] = "discord",
             ["watchOnly"] = entry.WatchOnly,
-        }, ct).ConfigureAwait(false);
+        }, ct, cause: RuleCauses.JoinGateFeature).ConfigureAwait(false);
     }
 
     private async Task PassedAsync(GateSettings settings, DiscordGateEntry entry, CancellationToken ct)
@@ -1237,7 +1237,7 @@ public sealed class JoinGate
         {
             ["roleId"] = settings.MemberRoleId,
             ["steps"] = Steps(settings),
-        }, ct).ConfigureAwait(false);
+        }, ct, cause: RuleCauses.JoinGateStepsDone).ConfigureAwait(false);
     }
 
     public static string WelcomeText(string? serverName)
@@ -1523,7 +1523,8 @@ public sealed class JoinGate
             .ConfigureAwait(false);
     }
 
-    private async Task RecordAsync(string type, string subjectId, Guid? actor, JsonObject data, CancellationToken ct, bool onServer = false)
+    /// <param name="cause">The gate step behind the fact. Ignored when a person is the actor: their click, not the gate's rule, did it.</param>
+    private async Task RecordAsync(string type, string subjectId, Guid? actor, JsonObject data, CancellationToken ct, bool onServer = false, CauseRef? cause = null)
     {
         var now = _clock.UtcNow;
         await _partitions.EnsureForAsync(now, ct).ConfigureAwait(false);
@@ -1541,6 +1542,7 @@ public sealed class JoinGate
                 ActorId = actor?.ToString(),
                 Source = actor is null ? FactSource.Modbot : FactSource.Manual,
                 Data = data,
+                CausedBy = actor is null && cause is { } c ? [c] : null,
             }, ct)
             .ConfigureAwait(false);
     }
