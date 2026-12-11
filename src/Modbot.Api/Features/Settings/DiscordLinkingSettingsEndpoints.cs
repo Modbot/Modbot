@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Modbot.Api.Auth;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Core.Configuration;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
@@ -117,6 +118,20 @@ public static class DiscordLinkingSettingsEndpoints
                 var newSecret = Blank(body.ClientSecret);
                 var secretBefore = settings.DiscordOAuthClientSecretEncrypted;
 
+                // Asked before the secret below is written to the stored row.
+                var secretKept = !body.RemoveClientSecret
+                                 && string.Equals(settings.DiscordOAuthClientId, clientId, StringComparison.Ordinal)
+                                 && secretBefore is not null;
+                var linkPageOnAfter = !string.IsNullOrWhiteSpace(clientId) && (newSecret is not null || secretKept);
+
+                if (OutsideAccessWarning.Require(
+                        settings,
+                        OutsideAccessWarning.LinkPageOn(settings.DiscordOAuthClientId, secretBefore),
+                        linkPageOnAfter) is { } refused)
+                {
+                    return refused;
+                }
+
                 if (newSecret is not null)
                     settings.DiscordOAuthClientSecretEncrypted = protector.Protect(newSecret);
                 else if (body.RemoveClientSecret || !string.Equals(settings.DiscordOAuthClientId, clientId, StringComparison.Ordinal))
@@ -158,6 +173,7 @@ public static class DiscordLinkingSettingsEndpoints
             .Produces<DiscordLinkingSettingsResponse>()
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status409Conflict)
             .RequiresFlag(ModbotPermissions.ManageSettings);
 
         return app;
