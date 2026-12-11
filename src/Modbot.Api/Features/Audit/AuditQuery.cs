@@ -19,6 +19,14 @@ namespace Modbot.Api.Features.Audit;
 /// One person's whole history across every account they have: facts about any of them and facts
 /// any of them did (see <see cref="PersonTimeline"/>).
 /// </param>
+/// <param name="CausedBy">
+/// Only entries caused by one of these features (keys, already checked against <see cref="CauseFeatures"/>).
+/// Null or empty for every entry.
+/// </param>
+/// <param name="Rules">
+/// Only entries caused by one of these rules (ids). With <paramref name="CausedBy"/> the one cause
+/// has to be both, so a rule id is never read as another feature's. Null or empty for every entry.
+/// </param>
 public sealed record AuditRequest(
     IReadOnlyList<string> Types,
     IReadOnlyList<FactSource> Sources,
@@ -36,7 +44,9 @@ public sealed record AuditRequest(
     bool? HasActor = null,
     string? Text = null,
     string? Account = null,
-    PersonIds? Person = null);
+    PersonIds? Person = null,
+    IReadOnlyList<string>? CausedBy = null,
+    IReadOnlyList<string>? Rules = null);
 
 /// <summary>
 /// Reads the merged timeline out of the fact log.
@@ -253,7 +263,7 @@ public sealed class AuditQuery(ModbotContext db, ModbotPermissions held = Modbot
             .ToListAsync(ct);
 
         if (links.Count == 0)
-            return await AuditRecords.AttachAsync(db, await AuditNaming.ResolveAsync(db, rows.Select(Project).ToList(), ct), held, ct);
+            return await NamedAsync(rows.Select(Project).ToList(), ct);
 
         var linkedIds = links.Select(l => l.FactId).ToList();
         var earliest = links.Min(l => l.OccurredAt);
@@ -268,7 +278,7 @@ public sealed class AuditQuery(ModbotContext db, ModbotPermissions held = Modbot
         var mainOf = links.ToDictionary(l => l.FactId, l => l.MainFactId);
 
         var all = rows.Select(Project).Concat(linkedRows.Select(Project)).ToList();
-        var named = await AuditRecords.AttachAsync(db, await AuditNaming.ResolveAsync(db, all, ct), held, ct);
+        var named = await NamedAsync(all, ct);
 
         var byMain = named
             .Skip(rows.Count)
@@ -280,6 +290,15 @@ public sealed class AuditQuery(ModbotContext db, ModbotPermissions held = Modbot
             .Select(e => byMain.TryGetValue(e.Id, out var linked) ? e with { Linked = linked } : e)
             .ToList();
     }
+
+    /// <summary>
+    /// The whole page's names, links to records and causes, each in a fixed number of queries.
+    /// </summary>
+    private async Task<IReadOnlyList<AuditEntry>> NamedAsync(List<AuditEntry> entries, CancellationToken ct)
+        => await AuditCauses.AttachAsync(
+            db,
+            await AuditRecords.AttachAsync(db, await AuditNaming.ResolveAsync(db, entries, ct), held, ct),
+            ct);
 
     /// <summary>
     /// Where this caller's timeline actually starts, and whether it is still moving.
@@ -406,15 +425,29 @@ public sealed class AuditQuery(ModbotContext db, ModbotPermissions held = Modbot
         // hiding a row because of something the filters just excluded would look like a bug.
         var sources = request.Sources.ToList();
 
+        // The cause filter: one cause row that is both a wanted feature and a wanted rule. Applied to
+        // the main fact of a decision the same way sources are, so filtering by a feature shows a ban
+        // that took its cause from its follower and still hides the follower inside it.
+        var features = (request.CausedBy ?? []).ToList();
+        var rules = (request.Rules ?? []).ToList();
+        var byCause = features.Count > 0 || rules.Count > 0;
+        var matching = db.FactCauses.Where(c =>
+            (features.Count == 0 || features.Contains(c.Feature))
+            && (rules.Count == 0 || rules.Contains(c.RuleId)));
+
         query = query.Where(e => !db.LinkedFacts.Any(l =>
             l.FactId == e.Id
             && db.Events.Any(m => m.Id == l.MainFactId
                                && m.OccurredAt == l.MainOccurredAt
                                && types.Contains(m.Type)
-                               && (sources.Count == 0 || sources.Contains(m.Source)))));
+                               && (sources.Count == 0 || sources.Contains(m.Source))
+                               && (!byCause || matching.Any(c => c.FactId == m.Id && c.OccurredAt == m.OccurredAt)))));
 
         if (request.Sources.Count > 0)
             query = query.Where(e => request.Sources.Contains(e.Source));
+
+        if (byCause)
+            query = query.Where(e => matching.Any(c => c.FactId == e.Id && c.OccurredAt == e.OccurredAt));
 
         if (!string.IsNullOrWhiteSpace(request.WorldId))
             query = query.Where(e => e.WorldId == request.WorldId);
@@ -555,6 +588,7 @@ public sealed class AuditQuery(ModbotContext db, ModbotPermissions held = Modbot
             ModbotInstanceId: null,
             InstanceName: null,
             AuditJson.Text(data, "description"),
-            data);
+            data,
+            CausedBy: []);
     }
 }
