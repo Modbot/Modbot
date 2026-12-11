@@ -21314,7 +21314,7 @@
           "Audit"
         ],
         "summary": "List audit log",
-        "description": "The merged fact timeline: who did what to whom, and when. One log, discriminated by source (spec 5.9). ViewAuditLog covers moderation and membership history; ViewOperationalLog covers Modbot's own record — logins, settings changes, sync failures. The two are separate permissions and the filter is applied server-side on every query: asking for a type you cannot see omits it rather than refusing the request.\n\nFacts carry occurredAt and, when the time is an inference rather than a statement, occurredBefore. `precision` says which, so a window is never rendered as an instant.\n\n`account` is one Modbot account's whole history: facts about it — sign-ins, role changes, its password being reset — and facts it did, including every kick and ban pressed in Modbot. Both halves at once, because the log records the first against the subject and the second against the actor, and either alone is half the story. It narrows what you may already see: a caller with only ViewAuditLog gets the account's moderation actions, one with only ViewOperationalLog gets its sign-ins and role changes.\n\n`person` is one person's whole history across every account Modbot can tie to the one named: facts about any of them and facts any of them did. `personPlatform` says which platform the id is on: `VRChat` (the default), `Discord`, or `Modbot` for a Modbot account id. Accounts are tied the way GET /api/people/lookup ties them, with your permissions: the linked Discord account needs ViewProfile and the Modbot account needs ViewOperationalLog or ManageUsers, and without them only the account you named is read.\n\n`show` narrows to `moderation` (bans, kicks, warnings, turned-down requests, notes, case files, AutoMod and copied bans), `presence` (arrivals, leaves and avatars a companion saw) or `discord` (Discord's own log and every copy between the two platforms). Leave it out, or send `everything`, for all of it. `GET /api/audit/filters` lists which of the three each type is in.\n\n`notType` leaves out the types it names, and can be combined with `type`.\n\n`world` and `instance` narrow to one world or one VRChat instance number; `category` to Moderation or Operational; `precision` to Exact or Window; `hasActor` to facts somebody is named for, or not; `q` finds a word in the payload, the subject id or the actor id.\n\nPaged by keyset. Send the returned `next` back as beforeOccurredAt + beforeId; both are required.",
+        "description": "The merged fact timeline: who did what to whom, and when. One log, discriminated by source (spec 5.9). ViewAuditLog covers moderation and membership history; ViewOperationalLog covers Modbot's own record — logins, settings changes, sync failures. The two are separate permissions and the filter is applied server-side on every query: asking for a type you cannot see omits it rather than refusing the request.\n\nFacts carry occurredAt and, when the time is an inference rather than a statement, occurredBefore. `precision` says which, so a window is never rendered as an instant.\n\n`account` is one Modbot account's whole history: facts about it — sign-ins, role changes, its password being reset — and facts it did, including every kick and ban pressed in Modbot. Both halves at once, because the log records the first against the subject and the second against the actor, and either alone is half the story. It narrows what you may already see: a caller with only ViewAuditLog gets the account's moderation actions, one with only ViewOperationalLog gets its sign-ins and role changes.\n\n`person` is one person's whole history across every account Modbot can tie to the one named: facts about any of them and facts any of them did. `personPlatform` says which platform the id is on: `VRChat` (the default), `Discord`, or `Modbot` for a Modbot account id. Accounts are tied the way GET /api/people/lookup ties them, with your permissions: the linked Discord account needs ViewProfile and the Modbot account needs ViewOperationalLog or ManageUsers, and without them only the account you named is read.\n\n`show` narrows to `moderation` (bans, kicks, warnings, turned-down requests, notes, case files, AutoMod and copied bans), `presence` (arrivals, leaves and avatars a companion saw) or `discord` (Discord's own log and every copy between the two platforms). Leave it out, or send `everything`, for all of it. `GET /api/audit/filters` lists which of the three each type is in.\n\n`notType` leaves out the types it names, and can be combined with `type`.\n\n`causedBy` (feature keys) and `rule` (rule ids) narrow to entries an automatic feature caused, including VRChat's and Discord's own entries for the same act; both can be repeated, and together the one cause must be both. A feature key this build does not know is left out. `GET /api/audit/filters` lists the features and their rules.\n\n`world` and `instance` narrow to one world or one VRChat instance number; `category` to Moderation or Operational; `precision` to Exact or Window; `hasActor` to facts somebody is named for, or not; `q` finds a word in the payload, the subject id or the actor id.\n\nPaged by keyset. Send the returned `next` back as beforeOccurredAt + beforeId; both are required.",
         "operationId": "GetAuditLog",
         "parameters": [
           {
@@ -21339,6 +21339,26 @@
           },
           {
             "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "causedBy",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "rule",
             "in": "query",
             "schema": {
               "type": "array",
@@ -45097,6 +45117,70 @@
           "Operational"
         ]
       },
+      "AuditCause": {
+        "required": [
+          "feature",
+          "featureLabel",
+          "ruleId",
+          "ruleName",
+          "ruleDeleted"
+        ],
+        "type": "object",
+        "properties": {
+          "feature": {
+            "type": "string"
+          },
+          "featureLabel": {
+            "type": "string"
+          },
+          "ruleId": {
+            "type": "string"
+          },
+          "ruleName": {
+            "type": "string"
+          },
+          "ruleDeleted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AuditCauseOption": {
+        "required": [
+          "feature",
+          "label",
+          "rules"
+        ],
+        "type": "object",
+        "properties": {
+          "feature": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditCauseRule"
+            }
+          }
+        }
+      },
+      "AuditCauseRule": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "AuditClip": {
         "required": [
           "status",
@@ -45368,6 +45452,15 @@
                 "$ref": "#/components/schemas/AuditClip"
               }
             ]
+          },
+          "causedBy": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AuditCause"
+            }
           }
         }
       },
@@ -45377,7 +45470,8 @@
           "sources",
           "actors",
           "canViewModeration",
-          "canViewOperational"
+          "canViewOperational",
+          "causes"
         ],
         "type": "object",
         "properties": {
@@ -45404,6 +45498,12 @@
           },
           "canViewOperational": {
             "type": "boolean"
+          },
+          "causes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditCauseOption"
+            }
           }
         }
       },
