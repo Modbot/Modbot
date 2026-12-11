@@ -247,6 +247,7 @@ public sealed class LinkedRoles
                     ["vrchatUserId"] = link.VRChatUserId,
                     ["discordUsername"] = link.DiscordUsername,
                 },
+                CausedBy = [RuleCauses.LinkedAccounts],
             }, ct)
             .ConfigureAwait(false);
     }

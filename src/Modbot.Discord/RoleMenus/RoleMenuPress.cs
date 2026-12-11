@@ -184,6 +184,7 @@ public sealed class RoleMenuPress
             lines.Add(add ? $"You now have “{label}”." : $"Took “{label}” away from you.");
 
             await WriteAsync(
+                    RuleCauses.RoleMenu(menu.Id, menu.Name),
                     add ? FactType.RoleMenuRoleGiven : FactType.RoleMenuRoleTaken,
                     press.DiscordUserId,
                     new JsonObject
@@ -211,7 +212,7 @@ public sealed class RoleMenuPress
         return false;
     }
 
-    private async Task WriteAsync(string type, string subjectId, JsonObject data, CancellationToken ct)
+    private async Task WriteAsync(CauseRef cause, string type, string subjectId, JsonObject data, CancellationToken ct)
     {
         var now = _clock.UtcNow;
         await _partitions.EnsureForAsync(now, ct).ConfigureAwait(false);
@@ -224,6 +225,7 @@ public sealed class RoleMenuPress
             SubjectId = subjectId,
             Source = FactSource.Modbot,
             Data = data,
+            CausedBy = [cause],
         }, ct).ConfigureAwait(false);
     }
 }

@@ -443,6 +443,7 @@ public sealed class RoleSync
 
             await SetPairProblemAsync(pair.Id, null, ct).ConfigureAwait(false);
             await WriteAsync(
+                    pair,
                     give ? FactType.CopiedRoleGiven : FactType.CopiedRoleTaken,
                     toDiscord ? FactPlatform.Discord : FactPlatform.VRChat,
                     toDiscord ? discordUserId : vrchatUserId,
@@ -457,6 +458,7 @@ public sealed class RoleSync
 
             data["error"] = error;
             await WriteAsync(
+                    pair,
                     FactType.CopyFailed,
                     toDiscord ? FactPlatform.Discord : FactPlatform.VRChat,
                     toDiscord ? discordUserId : vrchatUserId,
@@ -587,7 +589,7 @@ public sealed class RoleSync
 
     private Task SayTheyDisagreeAsync(
         DiscordRolePair pair, string vrchatUserId, string discordUserId, bool inGroup, CancellationToken ct)
-        => WriteAsync(FactType.RolesDisagree, FactPlatform.VRChat, vrchatUserId, new JsonObject
+        => WriteAsync(pair, FactType.RolesDisagree, FactPlatform.VRChat, vrchatUserId, new JsonObject
         {
             ["pairId"] = pair.Id.ToString(),
             ["vrchatRoleId"] = pair.VRChatRoleId,
@@ -695,7 +697,8 @@ public sealed class RoleSync
         await _db.SaveChangesAsync(ct).ConfigureAwait(false);
     }
 
-    private async Task WriteAsync(string type, FactPlatform platform, string subjectId, JsonObject data, CancellationToken ct)
+    private async Task WriteAsync(
+        DiscordRolePair pair, string type, FactPlatform platform, string subjectId, JsonObject data, CancellationToken ct)
     {
         var now = _clock.UtcNow;
         await _partitions.EnsureForAsync(now, ct).ConfigureAwait(false);
@@ -708,6 +711,7 @@ public sealed class RoleSync
             SubjectId = subjectId,
             Source = FactSource.Modbot,
             Data = data,
+            CausedBy = [RuleCauses.RoleSync(pair)],
         }, ct).ConfigureAwait(false);
     }
 

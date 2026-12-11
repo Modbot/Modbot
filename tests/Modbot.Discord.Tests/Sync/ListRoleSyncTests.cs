@@ -206,6 +206,28 @@ public class ListRoleSyncTests
 
         var fact = Assert.Single(await services.FactsOfTypeAsync(FactType.ListRoleGiven, Ct));
         Assert.Equal("5001", fact.SubjectId);
+
+        var cause = Assert.Single(await services.CausesOfTypeAsync(FactType.ListRoleGiven, Ct));
+        Assert.Equal(CauseFeatures.ListRoles, cause.Feature);
+        Assert.Equal(setup.PairingId.ToString(), cause.RuleId);
+        Assert.Equal("Regulars gives Regular", cause.RuleName);
+    }
+
+    [Fact]
+    public async Task ATakeNamesThePairingToo()
+    {
+        await using var setup = await SetUpAsync();
+        var services = setup.Services;
+        await SyncSetUp.LinkAsync(services, "usr_in", "5001", inGroup: [], inServer: [], ct: Ct);
+        await PassAsync(services, new FakeGateway());
+        await LeaveGroupAsync(services, "usr_in");
+        await PassAsync(services, new FakeGateway());
+
+        var causes = await services.CausesOfTypeAsync(FactType.ListRoleTaken, Ct);
+        var cause = Assert.Single(causes);
+        Assert.Equal(CauseFeatures.ListRoles, cause.Feature);
+        Assert.Equal(setup.PairingId.ToString(), cause.RuleId);
+        Assert.Equal("Regulars gives Regular", cause.RuleName);
     }
 
     /// <summary>
@@ -679,6 +701,11 @@ public class ListRoleSyncTests
         Assert.Equal(1, second.Stopped);
         Assert.Empty(gateway.RoleChanges);
         Assert.Single(await services.FactsOfTypeAsync(FactType.ListRoleStopped, Ct));
+
+        var stoppedCause = Assert.Single(await services.CausesOfTypeAsync(FactType.ListRoleStopped, Ct));
+        Assert.Equal(CauseFeatures.ListRoles, stoppedCause.Feature);
+        Assert.Equal(pairingId.ToString(), stoppedCause.RuleId);
+        Assert.Equal("Regulars gives Regular", stoppedCause.RuleName);
 
         var stopped = await PairingAsync(services, pairingId);
         Assert.NotNull(stopped.StoppedAt);

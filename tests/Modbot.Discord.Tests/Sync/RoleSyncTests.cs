@@ -85,6 +85,66 @@ public class RoleSyncTests
         Assert.Single(await services.FactsOfTypeAsync(FactType.CopiedRoleTaken, Ct));
     }
 
+    /// <summary>A copy toward Discord and one toward VRChat both name the pair that asked for them.</summary>
+    [Theory]
+    [InlineData(RoleSyncDecides.VRChat)]
+    [InlineData(RoleSyncDecides.Discord)]
+    public async Task ACopyInEitherDirectionNamesThePair(string decides)
+    {
+        await using var services = await OnAsync(_db);
+        await SyncSetUp.PairAsync(services, decides, Ct);
+
+        if (decides == RoleSyncDecides.VRChat)
+            await SyncSetUp.LinkAsync(services, Person, Discord, inGroup: [SyncSetUp.GroupRole], inServer: [], ct: Ct);
+        else
+            await SyncSetUp.LinkAsync(services, Person, Discord, inGroup: [], inServer: [SyncSetUp.DiscordRole], ct: Ct);
+
+        var pass = await SyncSetUp.RolePassAsync(services, new FakeGateway(), apply: true, Ct);
+        Assert.Equal(1, pass.Given);
+
+        await using var db = services.Database.NewContext();
+        var pair = await db.DiscordRolePairs.AsNoTracking().SingleAsync(Ct);
+
+        var cause = Assert.Single(await services.CausesOfTypeAsync(FactType.CopiedRoleGiven, Ct));
+        Assert.Equal(CauseFeatures.RoleSync, cause.Feature);
+        Assert.Equal(pair.Id.ToString(), cause.RuleId);
+        Assert.Equal("Staff and Staff", cause.RuleName);
+    }
+
+    [Fact]
+    public async Task ATakeNamesThePair()
+    {
+        await using var services = await OnAsync(_db);
+        await SyncSetUp.PairAsync(services, RoleSyncDecides.VRChat, Ct);
+        await SyncSetUp.LinkAsync(services, Person, Discord, inGroup: [], inServer: [SyncSetUp.DiscordRole], ct: Ct);
+        await SyncSetUp.RolePassAsync(services, new FakeGateway(), apply: true, Ct);
+
+        await using var db = services.Database.NewContext();
+        var pair = await db.DiscordRolePairs.AsNoTracking().SingleAsync(Ct);
+
+        var cause = Assert.Single(await services.CausesOfTypeAsync(FactType.CopiedRoleTaken, Ct));
+        Assert.Equal(CauseFeatures.RoleSync, cause.Feature);
+        Assert.Equal(pair.Id.ToString(), cause.RuleId);
+        Assert.Equal("Staff and Staff", cause.RuleName);
+    }
+
+    [Fact]
+    public async Task ADisagreementNamesThePair()
+    {
+        await using var services = await OnAsync(_db);
+        await SyncSetUp.PairAsync(services, RoleSyncDecides.Nobody, Ct);
+        await SyncSetUp.LinkAsync(services, Person, Discord, inGroup: [SyncSetUp.GroupRole], inServer: [], ct: Ct);
+        await SyncSetUp.RolePassAsync(services, new FakeGateway(), apply: true, Ct);
+
+        await using var db = services.Database.NewContext();
+        var pair = await db.DiscordRolePairs.AsNoTracking().SingleAsync(Ct);
+
+        var cause = Assert.Single(await services.CausesOfTypeAsync(FactType.RolesDisagree, Ct));
+        Assert.Equal(CauseFeatures.RoleSync, cause.Feature);
+        Assert.Equal(pair.Id.ToString(), cause.RuleId);
+        Assert.Equal("Staff and Staff", cause.RuleName);
+    }
+
     [Fact]
     public async Task WhenNobodyDecidesNothingChangesAndTheDisagreementIsRecorded()
     {

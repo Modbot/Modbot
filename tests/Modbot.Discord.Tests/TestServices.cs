@@ -300,6 +300,14 @@ public sealed class TestServices : IAsyncDisposable
         return await db.Events.AsNoTracking().Where(e => e.Type == type).OrderBy(e => e.Id).ToListAsync(ct);
     }
 
+    /// <summary>The cause rows of every fact of this type, oldest fact first.</summary>
+    public async Task<IReadOnlyList<FactCause>> CausesOfTypeAsync(string type, CancellationToken ct)
+    {
+        await using var db = Database.NewContext();
+        var facts = db.Events.AsNoTracking().Where(e => e.Type == type).Select(e => e.Id);
+        return await db.FactCauses.AsNoTracking().Where(c => facts.Contains(c.FactId)).OrderBy(c => c.FactId).ToListAsync(ct);
+    }
+
     public async Task<long> NewestFactIdAsync(CancellationToken ct)
     {
         await using var db = Database.NewContext();
