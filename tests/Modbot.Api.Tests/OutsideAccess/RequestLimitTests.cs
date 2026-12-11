@@ -36,6 +36,24 @@ public class RequestLimitTests
     }
 
     [Fact]
+    public void Check_SaysWhatTakeWouldSay_WithoutCounting()
+    {
+        var (limit, _) = Start();
+
+        for (var i = 0; i < 10; i++)
+            Assert.True(limit.Check("g", "a", 2, Minute).Allowed);
+
+        Assert.True(limit.Take("g", "a", 2, Minute).Allowed);
+        Assert.True(limit.Check("g", "a", 2, Minute).Allowed);
+        Assert.True(limit.Take("g", "a", 2, Minute).Allowed);
+
+        var verdict = limit.Check("g", "a", 2, Minute);
+
+        Assert.False(verdict.Allowed);
+        Assert.Equal(Minute, verdict.RetryAfter);
+    }
+
+    [Fact]
     public void AllowedRequests_AnswerWithNoWait()
     {
         var (limit, _) = Start();

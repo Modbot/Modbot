@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Modbot.Api.Auth;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Core;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Time;
@@ -64,8 +65,14 @@ public sealed class DeviceAuthenticator
     {
         ArgumentNullException.ThrowIfNull(context);
 
+        // A visitor that has sent too many bad tokens is turned away until its window passes, before
+        // anything is looked up. The answer is a 429 with Retry-After, which the companion waits out;
+        // a 401 would tell it to stop for good.
+        if (WrongTries.Refused(context) is { Allowed: false } turnedAway)
+            return new DeviceAuthentication(null, OutsideLimits.RefusalOf(context, turnedAway.RetryAfter));
+
         if (ReadBearer(context) is not { Length: > 0 } token)
-            return new DeviceAuthentication(null, CompanionApiErrors.Unauthorised());
+            return Failed(context);
 
         var now = _clock.UtcNow;
 
@@ -74,7 +81,7 @@ public sealed class DeviceAuthenticator
         // person from a credential that no longer speaks for them.
         var standing = await DeviceStanding.ResolveWithOwnerAsync(DeviceTokens.Hash(token), _devices, _accounts, now, ct);
         if (standing is not { } resolved)
-            return new DeviceAuthentication(null, CompanionApiErrors.Unauthorised());
+            return Failed(context);
 
         var device = resolved.Device;
 
@@ -84,6 +91,14 @@ public sealed class DeviceAuthenticator
         await _devices.TouchAsync(device.Id, now, ReadClientVersion(context) ?? device.CompanionVersion, ct);
 
         return new DeviceAuthentication(device, null, resolved.Permissions);
+    }
+
+    /// <summary>A token that is missing or does not work: counted against the visitor, then refused as before.</summary>
+    private static DeviceAuthentication Failed(HttpContext context)
+    {
+        WrongTries.Record(context);
+
+        return new DeviceAuthentication(null, CompanionApiErrors.Unauthorised());
     }
 
     /// <summary>The bearer token on the request, or null. The live stream re-hashes it to check a device again.</summary>

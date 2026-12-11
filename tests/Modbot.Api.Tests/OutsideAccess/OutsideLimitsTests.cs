@@ -84,13 +84,38 @@ public class OutsideLimitsTests
     }
 
     [Fact]
+    public async Task TwentyBadDeviceTokens_AreAnswered401_ThenTheVisitorIsTurnedAwayWith429AndAWait()
+    {
+        await using var host = await ApiTestHost.StartAsync(_db, companion: true, outsideLimits: true);
+        const string path = "/api/v1/companion/standing";
+
+        for (var i = 1; i <= 20; i++)
+        {
+            using var bad = await Send(host, HttpMethod.Get, path, "not-a-device-token");
+            Assert.Equal(HttpStatusCode.Unauthorized, bad.StatusCode);
+        }
+
+        using var turnedAway = await Send(host, HttpMethod.Get, path, "not-a-device-token");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, turnedAway.StatusCode);
+        Assert.NotNull(turnedAway.Headers.RetryAfter);
+        Assert.Equal("too_many_requests", (await ApiTestHost.BodyOf(turnedAway, Ct)).GetProperty("code").GetString());
+
+        // The wait is a window, not a lockout: a minute later the visitor is looked at again.
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        using var again = await Send(host, HttpMethod.Get, path, "not-a-device-token");
+        Assert.Equal(HttpStatusCode.Unauthorized, again.StatusCode);
+    }
+
+    [Fact]
     public async Task KofiPosts_AreLimitedOnlyByTheTotalOf300AMinute()
     {
         await using var host = await ApiTestHost.StartAsync(_db, outsideLimits: true);
         var path = OutsideAccessList.Groups.Single(group => group.Key == "kofi-webhook").Routes.Single().Pattern;
 
-        // The switch is off, so each of these is answered 404 by the route itself. A wrong secret
-        // is not counted against the visitor in this step, so only the total can refuse.
+        // The switch is off, so each of these is answered 404 by the route itself, before any secret
+        // is checked. Nothing is counted as a wrong try, so only the total can refuse.
         await AssertNoneRefusedAsync(host, HttpMethod.Post, path, 300);
 
         using var refused = await Send(host, HttpMethod.Post, path);

@@ -71,6 +71,17 @@ public sealed class RequestLimit
     /// <param name="requests">The most requests allowed in <paramref name="window"/>.</param>
     /// <param name="window">How far back requests count.</param>
     public RequestLimitVerdict Take(string group, string who, int requests, TimeSpan window)
+        => Judge(group, who, requests, window, count: true);
+
+    /// <summary>
+    /// What <see cref="Take"/> would say, without counting this request. For a limit that only wrong
+    /// tries use up: the caller asks first, and counts a try with <see cref="Take"/> once it knows
+    /// the try was wrong.
+    /// </summary>
+    public RequestLimitVerdict Check(string group, string who, int requests, TimeSpan window)
+        => Judge(group, who, requests, window, count: false);
+
+    private RequestLimitVerdict Judge(string group, string who, int requests, TimeSpan window, bool count)
     {
         ArgumentNullException.ThrowIfNull(group);
         ArgumentNullException.ThrowIfNull(who);
@@ -87,8 +98,12 @@ public sealed class RequestLimit
 
             if (counter.Times.Count < requests)
             {
-                counter.Times.Enqueue(now);
-                counter.ForgetAt = now + window.Ticks;
+                if (count)
+                {
+                    counter.Times.Enqueue(now);
+                    counter.ForgetAt = now + window.Ticks;
+                }
+
                 verdict = new RequestLimitVerdict(true, TimeSpan.Zero, false);
             }
             else

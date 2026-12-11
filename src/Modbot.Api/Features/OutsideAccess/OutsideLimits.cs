@@ -30,9 +30,9 @@ namespace Modbot.Api.Features.OutsideAccess;
 /// filter on: the health checks, the API reference and the static files of the app.
 /// </para>
 /// <para>
-/// Two kinds of limit in the list are not counted here. <see cref="OutsideLimitKind.WrongTries"/> is
-/// counted by the code that knows a try was wrong (step 5); until then the Ko-fi and Patreon routes
-/// have only their total, and a good message is never refused for a visitor's earlier failures.
+/// <see cref="OutsideLimitKind.WrongTries"/> is not counted here: it is counted by the code that
+/// knows a try was wrong (<see cref="WrongTries"/>), and a good Ko-fi or Patreon message is never
+/// refused for a visitor's earlier failures.
 /// </para>
 /// </remarks>
 public static class OutsideLimits
@@ -156,7 +156,7 @@ public static class OutsideLimits
                 yield return $"everyone {context.Request.Method} {OutsideRoute.Normal(context.Request.Path.Value)}";
                 break;
 
-            // Wrong tries are counted where a try is known to be wrong (step 5).
+            // Wrong tries are counted where a try is known to be wrong (WrongTries).
             case OutsideLimitKind.WrongTries:
                 break;
         }
@@ -176,7 +176,7 @@ public static class OutsideLimits
         return ApiKeySecrets.LooksLikeKey(token) ? ApiKeySecrets.Hash(token!)[..16] : null;
     }
 
-    private static void LogRefusal(HttpContext context, OutsideGroup group, OutsideLimit limit, string visitor)
+    internal static void LogRefusal(HttpContext context, OutsideGroup group, OutsideLimit limit, string visitor)
     {
         var log = context.RequestServices.GetRequiredService<ILogger<RequestLimit>>();
 
@@ -195,6 +195,13 @@ public static class OutsideLimits
     }
 
     private static Task RefuseAsync(HttpContext context, TimeSpan retryAfter)
+        => RefusalOf(context, retryAfter).ExecuteAsync(context);
+
+    /// <summary>
+    /// The 429 answer in the shape the route's own errors have, with <c>Retry-After</c> set. For a
+    /// caller that decides a refusal itself (a wrong try over the limit).
+    /// </summary>
+    public static IResult RefusalOf(HttpContext context, TimeSpan retryAfter)
     {
         var seconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
         var sentence = $"Too many requests. Try again in {seconds} seconds.";
@@ -203,8 +210,14 @@ public static class OutsideLimits
 
         // The companion keeps its own error shape under /api/v1 (see Problems.Covers).
         if (context.Request.Path.StartsWithSegments("/api") && !Problems.Covers(context.Request.Path))
-            return CompanionApiErrors.TooManyRequests(sentence).ExecuteAsync(context);
+            return CompanionApiErrors.TooManyRequests(sentence);
 
-        return Problems.WriteAsync(context, StatusCodes.Status429TooManyRequests, sentence, Problems.TooManyRequests);
+        return new ProblemAnswer(sentence);
+    }
+
+    private sealed class ProblemAnswer(string sentence) : IResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext)
+            => Problems.WriteAsync(httpContext, StatusCodes.Status429TooManyRequests, sentence, Problems.TooManyRequests);
     }
 }

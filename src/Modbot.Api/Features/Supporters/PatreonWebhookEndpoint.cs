@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Core.Data;
 using Modbot.Core.Security;
 using Modbot.Core.Supporters;
@@ -89,7 +90,14 @@ public static class PatreonWebhookEndpoint
 
                 // The signature is checked on the bytes as they arrived, before any of them is read as JSON.
                 if (!PatreonRules.IsSignedBy(body, http.Request.Headers[PatreonRules.SignatureHeader].ToString(), secret))
-                    return Results.Unauthorized();
+                {
+                    // Only a wrong signature counts against the visitor; a good message never does.
+                    var tried = WrongTries.Record(http);
+
+                    return tried.Allowed
+                        ? Results.Unauthorized()
+                        : OutsideLimits.RefusalOf(http, tried.RetryAfter);
+                }
 
                 if (PatreonMessage.Parse(body) is not { } message)
                     return Results.BadRequest(new { error = "This is not a Patreon message." });
