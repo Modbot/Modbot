@@ -353,6 +353,15 @@ public class PairingTests
         var ct = TestContext.Current.CancellationToken;
         await using var host = await ApiTestHost.StartAsync(_db, companion: true);
 
+        // The first pairing code also needs the outside access warning accepted.
+        await using (var context = _db.NewContext())
+        {
+            var settings = await context.GetSettingsAsync(ct);
+            settings.OutsideAccessAcceptedAt = host.Clock.UtcNow;
+            settings.OutsideAccessWarningVersion = Modbot.Api.Features.OutsideAccess.OutsideAccessWarning.Version;
+            await context.SaveChangesAsync(ct);
+        }
+
         var (_, nothing) = await host.SignedInAsync(ModbotPermissions.None, ct);
         var (_, viewer) = await host.SignedInAsync(ModbotPermissions.ViewMembers, ct);
         var (_, pairer) = await host.SignedInAsync(ModbotPermissions.PairCompanion, ct);

@@ -25,6 +25,7 @@ public static class IntegrationsEndpoint
                 + OnboardingAccess.Rule)
             .Produces<IntegrationsResponse>()
             .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status409Conflict)
             .RequiresOnboardingAccess();
 
         return app;
