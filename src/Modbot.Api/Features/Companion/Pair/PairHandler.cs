@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
 using Modbot.Api.Features.Companion.Devices;
 using Modbot.Core.Data;
+using Modbot.Core.Net;
 using Modbot.Core.Time;
 using Modbot.Core.Users;
 using Modbot.VRChat.RateLimiting;
@@ -87,7 +88,7 @@ public static class PairHandler
         if (settings.ManagedGroupId is not { Length: > 0 } managedGroupId)
             return CompanionApiErrors.NotReady();
 
-        var address = context.Connection.RemoteIpAddress?.ToString();
+        var address = VisitorAddress.From(context)?.ToString();
 
         var wait = slowdown.WaitFor(address);
         if (wait > TimeSpan.Zero)

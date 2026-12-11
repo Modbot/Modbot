@@ -45,7 +45,8 @@ railway config plan     # preview what will be created
 railway config apply    # create it, after you confirm
 ```
 
-Railway creates the database and the service, and wires `DATABASE_URL` between them.
+Railway creates the database and the service, and wires `DATABASE_URL` between them. The file does
+not set `MODBOT_PROXY`: add it to the service as in the steps below.
 
 The repository has no `railway.json`. Railway has deprecated that format, so the configuration lives
 only in `railway.ts`.
@@ -76,6 +77,13 @@ DATABASE_URL=${{Postgres.DATABASE_URL}}
 ```
 
 Do not set `PORT`. Railway sets it.
+</Step>
+<Step>
+### Tell Modbot Railway is in front of it
+
+Add the variable `MODBOT_PROXY` and set it to `railway`. If you put Cloudflare in front of the
+Railway address, set it to `cloudflare` instead. Without it, every visitor looks like Railway's
+own address. See [Environment variables](/self-hosting/environment-variables).
 </Step>
 <Step>
 ### Set the health check

@@ -10,6 +10,11 @@
     <ProjectReference Include="..\Modbot.Shared\Modbot.Shared.csproj" />
   </ItemGroup>
 
+  <!-- VisitorAddress reads an HttpContext, and every project that references Core is a server. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
@@ -17,9 +22,6 @@
          PrivateAssets keeps it from flowing to downstream projects; nothing loads the factory type
          at runtime. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
-    <PackageReference Include="Microsoft.Extensions.Http" />
-    <PackageReference Include="Microsoft.Extensions.Identity.Core" />
     <PackageReference Include="NodaTime" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="Serilog" />

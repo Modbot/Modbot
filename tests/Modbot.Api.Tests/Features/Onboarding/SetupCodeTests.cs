@@ -3,8 +3,10 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Modbot.Api.Features.Onboarding;
 using Modbot.TestSupport;
+using Modbot.VRChat.RateLimiting;
 
 namespace Modbot.Api.Tests.Features.Onboarding;
 
@@ -80,6 +82,52 @@ public class SetupCodeTests
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal("Wrong setup code.", (await response.ReadJsonAsync(Ct)).GetProperty("error").GetString());
         Assert.Equal(0, await AccountsAsync());
+    }
+
+    private sealed class RecordingDelay : IDelayScheduler
+    {
+        public List<TimeSpan> Waits { get; } = [];
+
+        public Task DelayAsync(TimeSpan delay, CancellationToken ct = default)
+        {
+            Waits.Add(delay);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task WrongCodesAreSlowedLikeASignIn_ButTheRightCodeStillGetsIn()
+    {
+        // A slowdown, not a lockout: each wrong code doubles the wait before the next is looked at.
+        var delay = new RecordingDelay();
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await using var host = await ApiTestHost.StartAsync(_db, null, s => s.AddSingleton<IDelayScheduler>(delay));
+
+        for (var i = 0; i < 3; i++)
+        {
+            var wrong = await SendAsync(host, HttpMethod.Post, "/api/onboarding/administrator", Administrator, "AAAA-AAAA-AAAA");
+            Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
+        }
+
+        Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)], delay.Waits);
+
+        var right = await SendAsync(host, HttpMethod.Post, "/api/onboarding/administrator", Administrator, host.SetupCode);
+
+        Assert.Equal(HttpStatusCode.OK, right.StatusCode);
+        Assert.Equal(TimeSpan.FromSeconds(4), delay.Waits[^1]);
+    }
+
+    [Fact]
+    public async Task ARightCodeIsNeverSlowed()
+    {
+        var delay = new RecordingDelay();
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await using var host = await ApiTestHost.StartAsync(_db, null, s => s.AddSingleton<IDelayScheduler>(delay));
+
+        var right = await SendAsync(host, HttpMethod.Post, "/api/onboarding/administrator", Administrator, host.SetupCode);
+
+        Assert.Equal(HttpStatusCode.OK, right.StatusCode);
+        Assert.Empty(delay.Waits);
     }
 
     [Fact]

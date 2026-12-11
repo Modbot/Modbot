@@ -34,6 +34,8 @@ public static class CompanionApiErrors
 
     public const string NotConfigured = "not_configured";
 
+    public const string RequestsTooOften = "too_many_requests";
+
     /// <summary>
     /// <c>400</c>. The batch is wrong and will be wrong every time. The client halves it and drops
     /// only an event refused on its own; a retry loop on a permanent error is how an offline buffer
@@ -50,6 +52,15 @@ public static class CompanionApiErrors
         => Results.Json(
             new CompanionError(BatchTooLarge, message),
             statusCode: StatusCodes.Status413PayloadTooLarge);
+
+    /// <summary>
+    /// <c>429</c>. This visitor asked too often. The answer carries <c>Retry-After</c>; the client
+    /// waits that long and sends the same thing again, and keeps what it buffered meanwhile.
+    /// </summary>
+    public static IResult TooManyRequests(string message)
+        => Results.Json(
+            new CompanionError(RequestsTooOften, message),
+            statusCode: StatusCodes.Status429TooManyRequests);
 
     /// <summary>
     /// <c>401</c>. Terminal for this pairing: the client stops and tells the moderator rather than

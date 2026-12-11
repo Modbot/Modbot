@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Core.Data;
 using Modbot.Core.Security;
 using Modbot.Core.Supporters;
@@ -32,7 +33,7 @@ public static class KofiWebhookEndpoint
     public const string Path = "/api/supporters/kofi";
 
     /// <summary>The most bytes of a message read. A payment message is a few hundred.</summary>
-    private const long MostBytes = 64 * 1024;
+    internal const long MostBytes = 64 * 1024;
 
     public static IEndpointRouteBuilder MapKofiWebhook(this IEndpointRouteBuilder app)
     {
@@ -90,7 +91,14 @@ public static class KofiWebhookEndpoint
                     return Results.BadRequest(new { error = "This is not a Ko-fi message." });
 
                 if (!SupporterRules.SameSecret(payment.VerificationToken, stored))
-                    return Results.Unauthorized();
+                {
+                    // Only a wrong secret counts against the visitor; a good message never does.
+                    var tried = WrongTries.Record(http);
+
+                    return tried.Allowed
+                        ? Results.Unauthorized()
+                        : OutsideLimits.RefusalOf(http, tried.RetryAfter);
+                }
 
                 var outcome = await intake.TakeKofiAsync(payment, clock.UtcNow, ct);
 

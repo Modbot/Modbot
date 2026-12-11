@@ -134,6 +134,34 @@ public class McpTests
         Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
     }
 
+    [Fact]
+    public async Task Registration_IsRefusedWith429_WhenTooManyAppsAreWaitingForASignIn_AndWorksAgainWhenOneGoes()
+    {
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await TurnOnAsync();
+        await using var host = await ApiTestHost.StartAsync(_db);
+
+        await using (var db = _db.NewContext())
+        {
+            for (var i = 0; i < McpSecrets.MaxUnusedClients; i++)
+                db.McpClients.Add(new Core.Data.Entities.McpClient { Name = $"Waiting {i}", CreatedAt = host.Clock.UtcNow });
+
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var refused = await RegisterRawAsync(host, new { redirect_uris = new[] { Redirect }, client_name = "One too many", token_endpoint_auth_method = "none" });
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+        Assert.Equal("temporarily_unavailable", (await ApiTestHost.BodyOf(refused, Ct)).GetProperty("error").GetString());
+
+        await using (var db = _db.NewContext())
+            await db.McpClients.Where(c => c.Name == "Waiting 0").ExecuteDeleteAsync(Ct);
+
+        var allowed = await RegisterRawAsync(host, new { redirect_uris = new[] { Redirect }, client_name = "Room again", token_endpoint_auth_method = "none" });
+
+        Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
+    }
+
     // ── The sign-in flow ─────────────────────────────────────────────────────────────────────
 
     [Fact]

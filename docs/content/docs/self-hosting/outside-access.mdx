@@ -1,0 +1,85 @@
+---
+title: What answers without a sign-in
+description: Every page and call Modbot answers for someone who is not signed in, what protects each one, how often one visitor may ask, and how big a request may be.
+---
+
+Most of Modbot needs a sign-in. A few things cannot: the sign-in page itself, the links you send
+people, the feeds other programs read, the pages your Discord server's members open, and the
+calls the companion makes. This page lists all of them and what stops one visitor from flooding them.
+
+## The limits
+
+Each group has a limit on how often **one visitor** may ask, counted over the last minute (the
+Modbot sign-up for AI apps counts over the last hour). Past the limit Modbot answers
+`429 Too Many Requests` with a `Retry-After` header that says how many seconds to wait. Nobody is
+locked out for longer than that: once the oldest request falls out of the window, the visitor is
+answered again.
+
+The numbers are first guesses, set generously to stop floods rather than to ration normal use.
+
+| What | Per visitor | A request may be at most |
+|---|---|---|
+| Version, server info and demo | 120 a minute | 1 MiB |
+| Sign-in, sign-out, forgot password | 20 a minute, and wrong passwords still slow down | 16 KB |
+| Invite, reset and event links | 60 a minute | 16 KB |
+| Private calendar link | 30 a minute | none sent |
+| Public calendar feed | 30 a minute | none sent |
+| Companion pairing | 10 a minute, and wrong codes still slow down | 4 KB |
+| Companion, after pairing | 600 a minute; 20 bad tokens a minute, then turned away | per route: events 256 KB, chat 16 KB, feedback 64 KB, heads-ups 8 KB; clip uploads keep their own |
+| Live updates for programs | 60 a minute | none sent |
+| Join gate captcha page | 120 a minute, kept in memory only | 8 KB |
+| Discord account link page | 60 a minute | 4 KB |
+| AI apps: discovery pages | 60 a minute | none sent |
+| AI apps: sign-up | 10 an hour; at most 200 unused apps at once | 8 KB |
+| AI apps: sign-in | 30 a minute | 8 KB |
+| Setup wizard | 20 a minute, and wrong setup codes slow down | 16 KB |
+| VRChat proxy | no key: 20 a minute; with a key: 120 a minute for that key | 1 MiB |
+| Bluesky and Twitch sign-in | 20 a minute | none sent |
+| Ko-fi and Patreon messages | 10 wrong secrets a minute; 300 messages a minute in all | 64 KB |
+| Health checks and the API reference | 120 a minute | none sent |
+| The app itself (page and files) | 600 a minute | none sent |
+
+Everything else Modbot accepts has a body cap of **1 MiB** unless the feature raises its own
+(uploads do).
+
+A request whose body goes over its cap is answered `413 Payload Too Large`.
+
+## Wrong tries
+
+Some groups count only what a visitor gets wrong, so a legitimate sender is never in the way:
+
+- **Setup wizard.** A wrong setup code makes the visitor wait before the next one is looked at, 1
+  second, then 2, then 4, up to 20. The right code after the wait still works.
+- **Ko-fi and Patreon.** A message with the wrong secret counts against the visitor who sent it. After
+  10 a minute the answer is `429`. A message with the right secret is never counted and never refused
+  for what the visitor did before.
+- **Companion.** A request with a missing or unknown device token counts. After 20 a minute from one
+  visitor the answer is `429`. The companion waits the `Retry-After` it is given and tries again.
+
+## Which visitor is which
+
+Modbot tells visitors apart by the address they connect from. Behind a proxy that address is the
+proxy's, so every visitor would look like one. Set [`MODBOT_PROXY`](/self-hosting/environment-variables)
+to what sits in front of Modbot (`railway`, `cloudflare` or `one-proxy`). The default is `none`: the
+address of the connection, and no forwarded header is believed.
+
+A request with no address at all counts as one visitor, shared by all such requests.
+
+## What is logged
+
+A refusal is written to the application log once a minute per visitor and group:
+
+```text
+Refused a request to kofi-webhook: more than 10 in 1 minute(s) from 203.0.113.9
+```
+
+The captcha page promises that the address is not kept or passed on, so its refusals are logged with
+the group's name and no address. Refusals are not in the audit log.
+
+Counts are in memory. They are forgotten when Modbot restarts.
+
+## Adding something that answers without a sign-in
+
+A new page or call that answers without a sign-in is added to the list in the code
+(`OutsideAccessList`), with its limit and size cap, in the same change. A test walks every route of the
+app and fails when one that answers without a sign-in is not on the list.

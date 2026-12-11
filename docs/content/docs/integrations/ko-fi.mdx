@@ -120,6 +120,13 @@ Ko-fi or Patreon is on. A bot added earlier has to be added again from the new l
 
 A role the bot cannot give is marked in the picker, and a refusal is shown on the supporter's row.
 
+## How often Ko-fi may call
+
+A message with the wrong verification token counts against whoever sent it. After 10 a minute from one
+address Modbot answers `429`, and Modbot also stops taking more than 300 messages a minute in all. A message
+with the right token is never counted against anybody. See
+[What answers without a sign-in](/self-hosting/outside-access).
+
 ## What Modbot keeps
 
 For each supporter: the name they paid under, their tier, their Discord account, when they paid, which

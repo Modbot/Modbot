@@ -10,6 +10,7 @@ using Modbot.Api;
 using Modbot.Api.Auth;
 using Modbot.Api.Conventions;
 using Modbot.Api.Features.Companion;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Security;
@@ -80,11 +81,16 @@ public sealed class ApiTestHost : IAsyncDisposable
     /// Also map the companion's surface, pairing codes and paired devices included. The shipped
     /// host maps it beside the API (<c>MapClientApi</c>); most tests here have no use for it.
     /// </param>
+    /// <param name="outsideLimits">
+    /// Also count and refuse requests the way the shipped host does (<c>UseOutsideLimits</c>). Off
+    /// by default: a test that makes hundreds of requests from one address must not be refused.
+    /// </param>
     public static async Task<ApiTestHost> StartAsync(
         PostgresFixture db,
         FakeVRChatGate? gate = null,
         Action<IServiceCollection>? configure = null,
-        bool companion = false)
+        bool companion = false,
+        bool outsideLimits = false)
     {
         var clock = new FakeClock();
         gate ??= new FakeVRChatGate();
@@ -101,6 +107,11 @@ public sealed class ApiTestHost : IAsyncDisposable
         app.UseQueryAliases();
         app.UseOldApiPaths();
         app.UseApiCors();
+
+        if (outsideLimits)
+            app.UseOutsideLimits();
+
+        app.UseOutsideBodyCaps();
         app.UseAuthentication();
         app.UseAuthorization();
 
@@ -145,14 +156,17 @@ public sealed class ApiTestHost : IAsyncDisposable
     /// parameter is read from the body instead. Nothing here opens a connection, so the string
     /// the context is given is never used.
     /// </remarks>
-    public static IReadOnlyList<RouteEndpoint> MappedRoutes()
+    public static IReadOnlyList<RouteEndpoint> MappedRoutes(bool companion = false)
     {
         var builder = WebApplication.CreateSlimBuilder();
 
-        Register(builder, "Host=none;Database=none", new FakeClock(), new FakeVRChatGate(), configure: null, companion: false);
+        Register(builder, "Host=none;Database=none", new FakeClock(), new FakeVRChatGate(), configure: null, companion);
 
         var app = builder.Build();
         app.MapModbotApi();
+
+        if (companion)
+            app.MapClientApi();
 
         return [.. ((IEndpointRouteBuilder)app).DataSources
             .SelectMany(source => source.Endpoints)

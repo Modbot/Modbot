@@ -115,6 +115,9 @@ public static class ApiSurface
         services.AddScoped<DiscordOAuth>();
         services.AddSingleton<LinkCookies>();
         services.AddSingleton<LinkCheckLimit>();
+
+        // How often one visitor may ask for what answers without a sign-in (outside access list).
+        services.TryAddSingleton<Features.OutsideAccess.RequestLimit>();
         services.TryAddSingleton<DiscordLinkSignal>();
         services.AddHttpClient(DiscordOAuth.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(20));
 
@@ -244,6 +247,8 @@ public static class ApiSurface
         services.TryAddSingleton<Core.Configuration.DemoState>();
         services.TryAddSingleton(sp => Core.Configuration.DemoMode.From(
             sp.GetService<Core.Configuration.ModbotEnvironment>() ?? new Core.Configuration.ModbotEnvironment()));
+
+        services.TryAddSingleton<Features.Onboarding.SetupCodeSlowdown>();
 
         // What the setup wizard asks for until the first account exists: MODBOT_SETUP_CODE, or a
         // random one made once per process (first-run setup code design).
