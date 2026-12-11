@@ -5,8 +5,8 @@ namespace Modbot.Overlay;
 /// </summary>
 /// <remarks>
 /// They are separate overlays, not two states of one: separate settings, separate on/off
-/// switches, separate handles in the VR runtime, and one of them takes no input at all (two
-/// overlay modes design §1).
+/// switches, separate handles in the VR runtime (two overlay modes design §1). Every one of them
+/// can be grabbed, locked and made click-through.
 /// </remarks>
 public enum OverlayKind
 {
@@ -17,8 +17,8 @@ public enum OverlayKind
     Main,
 
     /// <summary>
-    /// The pop-ups, fixed to a corner of the view. Never pointed at, and shown even when the main
-    /// panel is switched off.
+    /// The pop-ups, fixed to a corner of the view. Pointed at and grabbed like the others, and
+    /// shown even when the main panel is switched off.
     /// </summary>
     Notification,
 
