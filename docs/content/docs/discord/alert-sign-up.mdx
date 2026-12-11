@@ -1,0 +1,76 @@
+---
+title: Alert sign-up
+description: A page where members switch event alerts on and off. Each alert is a Discord role, so switching one on gives the role and switching it off takes it away.
+---
+
+The alert sign-up page lets a member choose which event alerts they want. Each alert is one Discord
+role. Switching an alert on gives the member the role, so a ping to that role reaches them.
+Switching it off takes the role away.
+
+The page is at `/alerts` on your Modbot address. Members need no Modbot account, only the Discord
+account they use in your server.
+
+## Choose the alerts
+
+You need the **Change settings** permission. The bot should be set up first
+([Setting up the bot](/discord/bot-setup)), and so should [account linking](/discord/account-linking),
+because the page signs members in with the same Discord sign-in.
+
+Open **Settings → Discord** and find the **Alert sign-up** card. Press **Add alert**.
+
+| Setting | What it does |
+|---|---|
+| **Name** | What the member sees next to the switch. It starts as the role's name. Up to 80 characters, on one line. |
+| **Role** | The Discord role the alert gives. Each role can be on the page once. |
+
+You can add up to 25 alerts. The arrows on a row change its order, and the page shows them in that
+order. Press **Save**. Saving replaces the whole list, and shows as one change in the audit log.
+
+Make one role for each kind of alert you want to ping, for example one for each kind of event.
+
+## What a member sees
+
+A member opens the page and presses **Sign in with Discord**. Discord asks them to allow Modbot to
+read their name. Modbot reads it once and uses it only to know who is asking.
+
+The page then lists your alerts, each with a switch. Switching one changes the member's role in
+Discord straight away. The page shows nothing else about the member, and nothing about your Modbot.
+
+A member who is not in your Discord server is told so, and nothing changes. **Sign out** forgets the
+sign-in on that browser.
+
+## Pinging an alert
+
+Modbot gives and takes the role. Pinging it is up to you, as with any role: mention the role in a
+Discord message or event announcement. A role that cannot be mentioned does not ping its members,
+so make it mentionable in **Server Settings → Roles**, or let the bot mention all roles.
+
+## Roles that cannot be an alert
+
+The rules are the same as for [role menus](/discord/role-menus#roles-that-cannot-be-on-a-menu),
+because anybody who signs in can give themselves the role.
+
+| Role | Why |
+|---|---|
+| Any role with Administrator, Manage Server, Manage Roles, Manage Channels, Manage Webhooks, Ban Members, Kick Members, Mention Everyone or Manage Messages | The same permissions the [permission watch](/discord/permission-watch) reports. They are left out of the role list, and the server refuses them. |
+| `@everyone` | Everybody has it already. |
+| A role that belongs to a bot or an integration | Discord does not let the bot give it. |
+
+A role can gain one of those permissions after you put it on the page. Switching that alert on then
+fails, and you should take the alert off. Switching an alert off is never refused.
+
+## Taking an alert off the page
+
+Taking an alert off the page and saving stops members from switching it. It does **not** take the
+role from members who already hold it. They keep it until it is taken away in Discord.
+
+## What the bot needs
+
+In **Server Settings → Roles**, the bot's role needs **Manage Roles**, and it must sit **above** every
+role on the page. A role above the bot's own is marked **Bot cannot assign** in the role list. A
+member who switches it on is shown an error and nothing changes.
+
+## In the audit log
+
+Saving the list is recorded as a settings change, with the alerts before and after. A role given or
+taken carries the reason **Modbot: event alert** in Discord's own audit log.
