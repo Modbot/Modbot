@@ -1550,6 +1550,10 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             entity.HasIndex(e => new { e.FactId, e.OccurredAt })
                 .HasDatabaseName("ix_modbot_fact_cause_fact");
 
+            // Which Modbot facts are already paired with an entry.
+            entity.HasIndex(e => e.SourceFactId)
+                .HasDatabaseName("ix_modbot_fact_cause_source");
+
             // Deliberately no foreign key to modbot_event, for the reason LinkedFact gives: the
             // fact log is partitioned and retention drops whole partitions, which a constraint
             // would turn into a per-row cascade. Pruned with the facts, by occurred_at.

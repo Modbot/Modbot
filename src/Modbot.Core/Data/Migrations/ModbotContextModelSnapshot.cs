@@ -4972,8 +4972,15 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("rule_name");
 
+                    b.Property<long?>("SourceFactId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("source_fact_id");
+
                     b.HasKey("FactId", "OccurredAt", "Feature", "RuleId")
                         .HasName("pk_modbot_fact_cause");
+
+                    b.HasIndex("SourceFactId")
+                        .HasDatabaseName("ix_modbot_fact_cause_source");
 
                     b.HasIndex("FactId", "OccurredAt")
                         .HasDatabaseName("ix_modbot_fact_cause_fact");
@@ -9177,6 +9184,10 @@ namespace Modbot.Core.Data.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("integer")
                         .HasColumnName("id");
+
+                    b.Property<int>("CauseVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("cause_version");
 
                     b.Property<int>("LinkVersion")
                         .HasColumnType("integer")

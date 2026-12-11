@@ -40,4 +40,11 @@ public class FactCause
 
     /// <summary>When Modbot worked the cause out, from <c>IModbotClock</c>.</summary>
     public DateTimeOffset FoundAt { get; set; }
+
+    /// <summary>
+    /// The Modbot fact, or the follower of a ban, whose cause this row copies. Null for a fact's own
+    /// rows. A Modbot fact some row names here has been paired with one entry, so it is never paired
+    /// with a second.
+    /// </summary>
+    public long? SourceFactId { get; set; }
 }

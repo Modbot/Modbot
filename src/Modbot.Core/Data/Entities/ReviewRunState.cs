@@ -30,4 +30,10 @@ public class ReviewRunState
     /// history as well as to what arrives next.
     /// </remarks>
     public int LinkVersion { get; set; }
+
+    /// <summary>
+    /// Which version of the cause matching the log has been read under. Behind the current number,
+    /// the next run works out the causes of the whole log again, the way <see cref="LinkVersion"/> does.
+    /// </summary>
+    public int CauseVersion { get; set; }
 }
