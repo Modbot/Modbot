@@ -32,7 +32,7 @@ public class WrongTriesTests
         context.Request.Method = HttpMethods.Post;
         context.Request.Path = path;
         context.SetEndpoint(new RouteEndpoint(
-            _ => Task.CompletedTask, RoutePatternFactory.Parse(path), 0, EndpointMetadataCollection.Empty, path));
+            _ => Task.CompletedTask, RoutePatternFactory.Parse(path.Replace("/api/v1/", "/api/v{apiVersion:int}/", StringComparison.Ordinal)), 0, EndpointMetadataCollection.Empty, path));
 
         if (address is not null)
             context.Connection.RemoteIpAddress = IPAddress.Parse(address);

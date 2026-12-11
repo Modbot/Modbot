@@ -160,6 +160,10 @@ public class McpTests
         var allowed = await RegisterRawAsync(host, new { redirect_uris = new[] { Redirect }, client_name = "Room again", token_endpoint_auth_method = "none" });
 
         Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
+
+        // The 200 waiting apps would refuse every later test that registers one.
+        await using (var db = _db.NewContext())
+            await db.McpClients.ExecuteDeleteAsync(Ct);
     }
 
     // ── The sign-in flow ─────────────────────────────────────────────────────────────────────

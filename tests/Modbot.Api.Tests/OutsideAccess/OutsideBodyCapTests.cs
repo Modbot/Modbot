@@ -42,6 +42,15 @@ public class OutsideBodyCapTests
     [MemberData(nameof(CappedGroups))]
     public async Task ABodyOneByteOverTheCap_IsRefused_OnEveryCappedRouteOfTheGroup(string groupKey)
     {
+        // The AI apps' routes answer 404 before anything else while their switch is off, and the
+        // switch is whatever an earlier test left in the database.
+        await using (var db = _db.NewContext())
+        {
+            var settings = await db.GetSettingsAsync(Ct);
+            settings.McpServerEnabled = true;
+            await db.SaveChangesAsync(Ct);
+        }
+
         await using var host = await ApiTestHost.StartAsync(_db, companion: true);
         var group = OutsideAccessList.Groups.Single(g => g.Key == groupKey);
 
