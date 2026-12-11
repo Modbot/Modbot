@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Popover } from 'radix-ui'
 import { Check, ChevronDown, ListFilter, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -511,7 +511,7 @@ function ValueEditor({
   const words = typed.trim().toLowerCase()
   const matching = options.filter((o) => o.label.toLowerCase().includes(words) || o.value.toLowerCase().includes(words))
   const custom = property.freeText && typed.trim() && !options.some((o) => o.value === typed.trim()) ? typed.trim() : null
-  const rows: { value: string; label: string; count?: number | null; color?: string | null }[] = [
+  const rows: { value: string; label: string; count?: number | null; color?: string | null; group?: string | null }[] = [
     ...matching,
     ...(custom ? [{ value: custom, label: custom }] : []),
   ]
@@ -570,14 +570,21 @@ function ValueEditor({
         {rows.map((o, i) => {
           const on = values.includes(o.value)
           return (
-            <Row key={o.value} active={i === at} onClick={() => toggle(o.value)} onHover={() => setCursor(i)} role="menuitemcheckbox" checked={on}>
-              <span className={cn('flex size-4 shrink-0 items-center justify-center rounded-sm border border-(length:--hairline)', on && 'border-transparent bg-primary text-primary-foreground')}>
-                {on && <Check className="size-3" />}
-              </span>
-              {o.color && <span aria-hidden className="size-2 shrink-0" style={{ background: o.color }} />}
-              <span className="min-w-0 flex-1 truncate">{o.label}</span>
-              {typeof o.count === 'number' && <span className="font-mono text-muted-foreground">{o.count.toLocaleString()}</span>}
-            </Row>
+            <Fragment key={`${o.group ?? ''}\n${o.value}`}>
+              {o.group && o.group !== rows[i - 1]?.group && (
+                <div className="px-2 pt-1 text-muted-foreground" style={{ fontSize: 'var(--text-small)' }}>
+                  {o.group}
+                </div>
+              )}
+              <Row active={i === at} onClick={() => toggle(o.value)} onHover={() => setCursor(i)} role="menuitemcheckbox" checked={on}>
+                <span className={cn('flex size-4 shrink-0 items-center justify-center rounded-sm border border-(length:--hairline)', on && 'border-transparent bg-primary text-primary-foreground')}>
+                  {on && <Check className="size-3" />}
+                </span>
+                {o.color && <span aria-hidden className="size-2 shrink-0" style={{ background: o.color }} />}
+                <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                {typeof o.count === 'number' && <span className="font-mono text-muted-foreground">{o.count.toLocaleString()}</span>}
+              </Row>
+            </Fragment>
           )
         })}
       </div>

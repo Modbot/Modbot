@@ -1265,6 +1265,27 @@ export type AuditEntry = {
   reviewId?: string | null
   /** How the clip asked for with this fact's action went, when one has a clip request. A linked fact carries its own. */
   clip?: Pick<ClipRequestStatus, 'status' | 'label' | 'detail'> | null
+  /** The automatic features, and their rules, that caused this entry. Empty when nothing is known to have. */
+  causedBy?: AuditCause[] | null
+}
+
+/** One automatic feature, and one of its rules, that caused an entry. */
+export type AuditCause = {
+  /** The feature's key, as sent back in `causedBy`. */
+  feature: string
+  featureLabel: string
+  /** The rule's id, as sent back in `rule`. Empty when the feature has no rule. */
+  ruleId: string
+  /** What the rule is called now, or the name saved with the entry when it is gone. Empty when there is no rule. */
+  ruleName: string
+  ruleDeleted: boolean
+}
+
+/** An automatic feature that has caused an entry, with its rules as they stand now. */
+export type AuditCauseOption = {
+  feature: string
+  label: string
+  rules: { id: string; name: string }[]
 }
 
 /** The same moderator's entries and the same person's around one entry, newest first, the entry in its place. */
@@ -1346,6 +1367,7 @@ export type AuditFilters = {
   actors: AuditActor[]
   canViewModeration: boolean
   canViewOperational: boolean
+  causes: AuditCauseOption[]
 }
 
 // ── One person, whichever of their accounts a link named ────────────────────────────────
@@ -1441,6 +1463,10 @@ export type AuditRequest = {
   hasActor?: boolean
   /** A word or phrase to find in the payload, the subject id or the actor id. */
   q?: string
+  /** Only entries an automatic feature caused: the features' keys. */
+  causedBy?: string[]
+  /** Only entries these rules caused: the rules' ids. */
+  rule?: string[]
   limit?: number
   before?: AuditCursor | null
 }
@@ -6301,6 +6327,8 @@ export const api = {
     if (query.precision) q.set('precision', query.precision)
     if (query.hasActor !== undefined) q.set('hasActor', String(query.hasActor))
     if (query.q) q.set('q', query.q)
+    query.causedBy?.forEach((c) => q.append('causedBy', c))
+    query.rule?.forEach((r) => q.append('rule', r))
     if (query.limit) q.set('limit', String(query.limit))
     if (query.before) {
       q.set('beforeOccurredAt', query.before.occurredAt)

@@ -130,6 +130,28 @@ export function EntryDetail({ entry, around = true }: { entry: AuditEntry; aroun
               }
             />
           )}
+          {entry.causedBy && entry.causedBy.length > 0 && (
+            <>
+              <Row label="Caused by" value={[...new Set(entry.causedBy.map((cause) => cause.featureLabel))].join(', ')} />
+              {entry.causedBy.some((cause) => cause.ruleName) && (
+                <Row
+                  label="Rule"
+                  value={
+                    <ul>
+                      {entry.causedBy
+                        .filter((cause) => cause.ruleName)
+                        .map((cause) => (
+                          <li key={`${cause.feature}\n${cause.ruleId}`}>
+                            {cause.ruleName}
+                            {cause.ruleDeleted && ' (deleted)'}
+                          </li>
+                        ))}
+                    </ul>
+                  }
+                />
+              )}
+            </>
+          )}
           {entry.description && <Row label="Description" value={entry.description} />}
           <Row label="Entry id" mono value={entry.id} />
         </div>

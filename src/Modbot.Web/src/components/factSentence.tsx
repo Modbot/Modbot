@@ -2097,6 +2097,7 @@ const SENTENCES: Record<string, Sentence> = {
   'modbot.automatic.role.take': (p) => (
     <>
       Modbot took {named(p.text('roleName'), `${p.text('platform') ?? 'Discord'} role`)} from {p.subject}
+      {p.text('ruleName') ? <> ({p.text('ruleName')})</> : null}
       {p.text('reason') ? <>: {p.text('reason')}</> : null}.
     </>
   ),
