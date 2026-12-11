@@ -144,6 +144,8 @@ public static class OutsideAccessList
                 OutsideRoute.Post($"{CompanionPath}/feedback", 64 * Kb),
                 OutsideRoute.Get($"{CompanionPath}/standing"),
                 OutsideRoute.Post($"{CompanionPath}/problem-avatars"),
+                // 60,000 characters at up to 4 bytes each, with room for the rest of the message.
+                OutsideRoute.Post($"{CompanionPath}/clip-texts", 256 * Kb),
             ],
             Switch: PairingSwitch,
             Limits: [OutsideLimit.EachVisitor(600), OutsideLimit.WrongTries(20)],
@@ -192,6 +194,9 @@ public static class OutsideAccessList
                 OutsideRoute.Post($"{LinkPagePath}/check", 4 * Kb),
                 OutsideRoute.Post($"{LinkPagePath}/unlink", 4 * Kb),
                 OutsideRoute.Post($"{LinkPagePath}/sign-out", 4 * Kb),
+                // The alert sign-up page, on the same sign-in cookie as the link page.
+                OutsideRoute.Get($"{LinkPagePath}/alerts"),
+                OutsideRoute.Put($"{LinkPagePath}/alerts/{{roleId}}", 4 * Kb),
             ],
             Switch: Setting(
                 "Discord account link page",
