@@ -5481,10 +5481,10 @@ function isDiagnosis(body: unknown): body is ConnectionDiagnosis {
 export const OUTSIDE_RISK_REFUSAL = 'Accept the outside access warning first.'
 
 /**
- * Shows the outside access warning for `feature` (null when the refused request names none) and
+ * Shows the outside access warning for `features` (empty when the refused request names none) and
  * resolves true once `accept` has gone through, false on Cancel. Set by OutsideRiskHost.
  */
-type OutsideRiskAsker = (feature: string | null, accept: () => Promise<unknown>) => Promise<boolean>
+type OutsideRiskAsker = (features: string[], accept: () => Promise<unknown>) => Promise<boolean>
 
 let askOutsideRisk: OutsideRiskAsker | null = null
 
@@ -5494,21 +5494,25 @@ export function setOutsideRiskAsker(asker: OutsideRiskAsker | null) {
 
 const SETUP_INTEGRATIONS = '/api/onboarding/integrations'
 
-/** The warning's name for the feature a refused request was turning on, as the server's list names it. */
-function outsideFeature(path: string, init?: RequestInit): string | null {
-  if (path === '/api/mcp/settings') return 'MCP server'
-  if (path === '/api/settings/vrchat-proxy') return 'VRChat proxy'
-  if (path === '/api/calendar/public-feed') return 'Public calendar feed'
-  if (path === '/api/settings/discord-gate') return 'Join gate with captcha'
-  if (path === '/api/settings/discord-linking') return 'Discord account link page'
-  if (path === '/api/settings/bluesky/sign-in') return 'Bluesky sign-in'
-  if (path === '/api/settings/public-address' || path === SETUP_INTEGRATIONS) return 'Public address'
-  if (path === '/api/companion-devices/pairing-code') return 'Pairing a companion'
+/**
+ * The warning's names for the features a refused request leaves on, as the server's list names
+ * them. The supporters save carries both switches, so it names each one set; the host adds only
+ * those not already on, which is the one being turned on.
+ */
+function outsideFeatures(path: string, init?: RequestInit): string[] {
+  if (path === '/api/mcp/settings') return ['MCP server']
+  if (path === '/api/settings/vrchat-proxy') return ['VRChat proxy']
+  if (path === '/api/calendar/public-feed') return ['Public calendar feed']
+  if (path === '/api/settings/discord-gate') return ['Join gate with captcha']
+  if (path === '/api/settings/discord-linking') return ['Discord account link page']
+  if (path === '/api/settings/bluesky/sign-in') return ['Bluesky sign-in']
+  if (path === '/api/settings/public-address' || path === SETUP_INTEGRATIONS) return ['Public address']
+  if (path === '/api/companion-devices/pairing-code') return ['Pairing a companion']
   if (path === '/api/settings/supporters' && typeof init?.body === 'string') {
     const body = JSON.parse(init.body) as { kofiOn?: boolean; patreonOn?: boolean }
-    return body.kofiOn ? 'Ko-fi' : body.patreonOn ? 'Patreon' : null
+    return [...(body.kofiOn ? ['Ko-fi'] : []), ...(body.patreonOn ? ['Patreon'] : [])]
   }
-  return null
+  return []
 }
 
 /**
@@ -5524,7 +5528,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
     const setup = path === SETUP_INTEGRATIONS && typeof init?.body === 'string'
     const accepted = await askOutsideRisk(
-      outsideFeature(path, init),
+      outsideFeatures(path, init),
       setup ? () => Promise.resolve() : () => send<OutsideRisk>('/api/settings/outside-risk', { method: 'PUT', body: JSON.stringify({ accepted: true }) }),
     )
     if (!accepted) throw e

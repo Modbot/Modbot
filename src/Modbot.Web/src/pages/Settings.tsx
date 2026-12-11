@@ -156,7 +156,7 @@ export function Settings({ me }: { me: CurrentUser }) {
           <ChevronLeft className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           {listed.find((t) => t.value === shown)?.label}
         </button>
-        <OutsideRiskBar />
+        <OutsideRiskBar me={me} />
         <Panel tab={shown} me={me} status={status} statusError={statusError} refresh={refresh} />
       </div>
     </div>

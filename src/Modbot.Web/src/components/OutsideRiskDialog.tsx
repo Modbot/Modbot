@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFoot } from '@/components/ui/dialog'
 import { Outcome } from '@/components/settings/fields'
-import { api, ApiError, setOutsideRiskAsker, type OutsideRisk } from '@/lib/api'
+import { api, ApiError, setOutsideRiskAsker, type CurrentUser, type OutsideRisk } from '@/lib/api'
 
 /**
  * The outside access warning (outside exposure plan, Part 2). The wording is the owner's, word for
@@ -98,23 +98,38 @@ function OutsideRiskBody({
 
 type Asking = { covers: string[]; accept: () => Promise<unknown>; done: (accepted: boolean) => void }
 
+/** Told when the warning is accepted anywhere, so the bar in Settings goes without a reload. */
+const acceptedListeners = new Set<() => void>()
+
+function tellAccepted() {
+  acceptedListeners.forEach((listener) => listener())
+}
+
 /**
  * Mounted once at the root. Every request the server refuses for want of the warning (lib/api.ts,
  * `request`) asks through it, so each warned switch opens the warning and carries on once accepted.
+ * Refusals that arrive while the warning is already open share that one answer.
  */
 export function OutsideRiskHost() {
   const [asking, setAsking] = useState<Asking | null>(null)
 
   useEffect(() => {
-    setOutsideRiskAsker(async (feature, accept) => {
-      // The setup wizard has no account to read the warning with yet; it names only its own feature.
-      const on = await api
-        .outsideRisk()
-        .then((risk) => risk.on)
-        .catch(() => [] as string[])
-      const covers = feature === null || on.includes(feature) ? on : [...on, feature]
+    let pending: Promise<boolean> | null = null
 
-      return new Promise<boolean>((resolve) => setAsking({ covers, accept, done: resolve }))
+    setOutsideRiskAsker((features, accept) => {
+      pending ??= (async () => {
+        // The setup wizard has no account to read the warning with yet; it names only its own feature.
+        const on = await api
+          .outsideRisk()
+          .then((risk) => risk.on)
+          .catch(() => [] as string[])
+        const covers = [...on, ...features.filter((name) => !on.includes(name))]
+
+        return new Promise<boolean>((resolve) => setAsking({ covers, accept, done: resolve }))
+      })().finally(() => {
+        pending = null
+      })
+      return pending
     })
     return () => setOutsideRiskAsker(null)
   }, [])
@@ -122,6 +137,7 @@ export function OutsideRiskHost() {
   const close = (accepted: boolean) => {
     asking?.done(accepted)
     setAsking(null)
+    if (accepted) tellAccepted()
   }
 
   return (
@@ -138,17 +154,35 @@ export function OutsideRiskHost() {
 /**
  * "Outside access: not yet accepted" at the top of Settings while a warned feature is on and the
  * warning is not accepted. It opens the warning. Hidden from anyone who cannot read it.
+ *
+ * The first time an Administrator opens Settings with a warned feature on and the warning not
+ * accepted (the upgrade case), the warning opens by itself, once per account.
  */
-export function OutsideRiskBar() {
+export function OutsideRiskBar({ me }: { me: CurrentUser }) {
   const [risk, setRisk] = useState<OutsideRisk | null>(null)
   const [open, setOpen] = useState(false)
+  const admin = me.permissionNames.includes('Administrator')
 
   useEffect(() => {
-    api
-      .outsideRisk()
-      .then(setRisk)
-      .catch(() => setRisk(null))
-  }, [])
+    let live = true
+    const load = (first: boolean) =>
+      api
+        .outsideRisk()
+        .then((next) => {
+          if (!live) return
+          setRisk(next)
+          if (first && admin && !next.accepted && next.on.length > 0 && !shownBefore(me.id)) setOpen(true)
+        })
+        .catch(() => live && setRisk(null))
+
+    load(true)
+    const reload = () => void load(false)
+    acceptedListeners.add(reload)
+    return () => {
+      live = false
+      acceptedListeners.delete(reload)
+    }
+  }, [admin, me.id])
 
   if (risk === null || risk.accepted || risk.on.length === 0) return null
 
@@ -166,8 +200,26 @@ export function OutsideRiskBar() {
         covers={risk.on}
         accept={() => api.setOutsideRisk(true).then(setRisk)}
         onCancel={() => setOpen(false)}
-        onAccepted={() => setOpen(false)}
+        onAccepted={() => {
+          setOpen(false)
+          tellAccepted()
+        }}
       />
     </>
   )
+}
+
+/**
+ * Whether the warning has opened by itself for this account before, and marks it as opened.
+ * Bump the trailing number to open it once more for everyone.
+ */
+function shownBefore(userId: string): boolean {
+  const key = `modbot.outsideRisk.shown.${userId}.1`
+  try {
+    if (localStorage.getItem(key) !== null) return true
+    localStorage.setItem(key, '1')
+  } catch {
+    // No storage (private window): open it each time rather than never.
+  }
+  return false
 }

@@ -53,6 +53,31 @@ public class OutsideAccessWarningTests(PostgresFixture db)
     }
 
     [Fact]
+    public async Task AFeatureAlreadyOn_ShowsAsNotAccepted_AndSavingItAgainIsNotRefused()
+    {
+        await using var host = await FreshHostAsync();
+        var (_, admin) = await host.SignedInAsync(ModbotPermissions.Administrator, Ct);
+
+        // On from before the warning existed: the upgrade case.
+        await using (var context = db.NewContext())
+        {
+            var settings = await context.GetSettingsAsync(Ct);
+            settings.McpServerEnabled = true;
+            await context.SaveChangesAsync(Ct);
+        }
+
+        var read = await host.SendJsonAsync(HttpMethod.Get, Risk, null, admin, Ct);
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        var risk = await ApiTestHost.BodyOf(read, Ct);
+        Assert.False(risk.GetProperty("accepted").GetBoolean());
+        Assert.Contains("MCP server", risk.GetProperty("on").EnumerateArray().Select(n => n.GetString()));
+
+        var saved = await host.SendJsonAsync(HttpMethod.Put, "/api/mcp/settings", new { enabled = true }, admin, Ct);
+        Assert.True(saved.IsSuccessStatusCode, saved.StatusCode.ToString());
+        Assert.True((await ReadSettingsAsync(db)).McpServerEnabled);
+    }
+
+    [Fact]
     public async Task OnlyAnAdministrator_MayAcceptOrTakeBack()
     {
         await using var host = await FreshHostAsync();
