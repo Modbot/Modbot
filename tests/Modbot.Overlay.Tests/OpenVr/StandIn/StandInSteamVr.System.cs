@@ -18,10 +18,10 @@ namespace Modbot.Overlay.Tests.OpenVr.StandIn;
 /// </remarks>
 internal sealed unsafe partial class StandInSteamVr
 {
-    private const int GetOutputDeviceSlot = 9;
-    private const int GetDeviceToAbsoluteTrackingPoseSlot = 12;
-    private const int GetTrackedDeviceIndexForControllerRoleSlot = 18;
-    private const int GetControllerStateSlot = 37;
+    internal const int GetOutputDeviceSlot = 9;
+    internal const int GetDeviceToAbsoluteTrackingPoseSlot = 12;
+    internal const int GetTrackedDeviceIndexForControllerRoleSlot = 18;
+    internal const int GetControllerStateSlot = 37;
 
     private const uint HeadDevice = 0;
     private const uint NoDevice = 0xFFFFFFFF;
