@@ -125,7 +125,8 @@ also failed, and then the OpenXR detail is the one shown.
 
 ### 3.5 Testing
 
-No test starts a real runtime. What is tested: the fallback's choice for every pair of OpenVR
+No test starts a real OpenXR runtime. (OpenVR is now run against a stand-in for SteamVR: see
+`2026-12-05-overlay-self-test-design.md`.) What is tested: the fallback's choice for every pair of OpenVR
 and OpenXR answers; the format choice and the channel swap; the pending-buffer handoff
 (a Submit before Start is kept and uploaded on the first frame; two Submits before a frame
 upload once); the placement maths shared with §4. The real run is on a Linux machine with
@@ -251,8 +252,11 @@ clicked like a live one.
 `OverlayInteraction` is pure: hands in, placement and actions out, with tests for each rule
 in §4.3 (grab and release to world, release near the wrist to hand, resize bounds, double
 tap). Hit testing is tested through the real view on the offscreen Avalonia host, as the
-rendering tests already are. Runtime input reading is checked live, on SteamVR with the null
-driver plus a simulated controller where possible, and on WiVRn.
+rendering tests already are. On SteamVR, the real OpenVR runtime code (placement, tracking,
+grip reading, grab, lock, click-through, saved spot) now runs in tests against a stand-in for SteamVR,
+and the companion's **Test the panel** runs the same checks on a headset PC (see
+`2026-12-05-overlay-self-test-design.md`). Still checked live: the picture on screen, SteamVR's own
+controller bindings, and WiVRn.
 
 ## 5. Order
 

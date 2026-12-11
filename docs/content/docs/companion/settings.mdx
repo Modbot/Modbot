@@ -735,6 +735,8 @@ The page has:
 
 - **Show overlay window** opens a window showing the overlay's last drawn frame: the same
   picture SteamVR is handed, so you can see the panel without a headset.
+- **Test the panel** runs the same check as the button on the **Overlay** page: a test panel in the
+  headset, one line for each thing tried. See [Test the panel](/companion/overlay#test-the-panel).
 - **Show desktop button** shows the monitor's [bubble](/companion/overlay#the-bubble) on its own,
   so you can look at it without VRChat. Clicking it turns it purple and back, and opens nothing.
   Press **Show desktop button** again to close it. Nothing is saved. While the real bubble is
@@ -836,6 +838,7 @@ Each command prints one line of JSON with `"ok": true`, or `"ok": false` and an 
 | `event <kind> <name> [rank] [18+] [reason]` | One test event, as the Debug page's **Send** |
 | `run [name] [rank] [18+]` | The Debug page's **Send a run** |
 | `clear-cards` | Takes every pop-up down |
+| `self-test` | The [**Test the panel**](/companion/overlay#test-the-panel) run: one row for each line, then how the whole run ended |
 | `grab-panel`, `move-panel <x> <y> <z>`, `release-panel` | Holds the main panel, carries it to a place in front of your head (metres: right, up, back), and lets it go |
 | `wait <ms>` | Waits, up to a minute |
 

@@ -470,7 +470,7 @@ The **Grip sensitivity** slider under **Placement** on the **Overlay** page's **
 On SteamVR these controls can be changed in SteamVR's controller bindings, under Modbot.
 
 Where you leave the panel, its size and its curve are saved and used next time. Under
-**Placement**, the **Overlay** page's **Headset** card has **Fixed to**, **Offset**, **Width**, **Curve**, **Bring to me**, **Push speed** and **Grip sensitivity**. **Opacity** is on the [**Shared** card](/companion/settings#overlay-card): it makes
+**Placement**, the **Overlay** page's **Headset** card has **Fixed to**, **Offset**, **Width**, **Curve**, **Bring to me**, [**Test the panel**](#test-the-panel), **Push speed** and **Grip sensitivity**. **Opacity** is on the [**Shared** card](/companion/settings#overlay-card): it makes
 the backgrounds of the panels and pop-ups see-through and leaves the words solid.
 
 ### Bring to me
@@ -487,6 +487,32 @@ For when you cannot find the panel. **Bring to me** is under **Placement** on th
 
 Width, curve, the lock and click-through are all reset, not kept as they were. **Opacity** stays as
 you chose it.
+
+### Test the panel
+
+**Test the panel** is next to **Bring to me** on the **Headset** card of the **Overlay** page, and on the
+[Debug page](/companion/settings#debug-mode). It draws a small panel called **Test panel** straight ahead of
+you with made-up names on it, picks it up, moves it and puts it back, and shows one line for each thing it
+tried. It does not touch your real panels or your saved spots, and sends nothing to a server. The button
+cannot be pressed while the panel is not attached to SteamVR.
+
+| Line | Passed when |
+|---|---|
+| SteamVR found | the companion is attached to SteamVR |
+| Panel drawn | SteamVR accepted the picture and the panel is showing |
+| Panel placed | SteamVR took the panel's place without an error |
+| Controllers read | your head is tracked (hands are not needed) |
+| Picked up and moved | a made-up squeeze moved the panel and the new spot was saved |
+| Locked | with **Lock** on, the same move left the panel where it was |
+| Click-through | with the hand on, a tap went through the panel |
+| Two quick grips | an unlocked panel went back to its own spot |
+| Spot remembered | the saved spot read back the same |
+| Your grip | you squeezed a controller on the test panel when asked; it says which hand |
+| Put back | the test panel was taken down |
+
+A line that cannot run says **Skipped** and why. The whole run ends **Passed**, **Failed** or **Could not
+run** (for example when SteamVR closes in the middle). Passing shows the companion handed SteamVR the right
+calls; seeing the panel appear and move in the headset is the proof it was drawn.
 
 ### The bar under the panel
 
