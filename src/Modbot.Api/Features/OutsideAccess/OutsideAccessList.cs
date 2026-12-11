@@ -20,7 +20,7 @@ namespace Modbot.Api.Features.OutsideAccess;
 /// </para>
 /// <para>
 /// The numbers are the plan's Part 1 table. NOT MEASURED: no traffic figures exist, so they are
-/// generous floors meant to stop floods, not to ration normal use. Nothing here enforces them yet.
+/// generous floors meant to stop floods, not to ration normal use. <see cref="OutsideLimits"/> enforces them.
 /// </para>
 /// </remarks>
 public static class OutsideAccessList
@@ -106,7 +106,7 @@ public static class OutsideAccessList
             Limits: [OutsideLimit.EachVisitor(30)],
             Secrets: [],
             Kept: "404 when off; answers from a cache with an ETag.",
-            Extra: "Over the limit it answers from the cache without a database read."),
+            Extra: "Over the limit it is refused before any database read."),
 
         new(
             "companion-pairing",
@@ -178,7 +178,8 @@ public static class OutsideAccessList
             Limits: [OutsideLimit.EachVisitor(120)],
             Secrets: [Setting("Captcha secret key", nameof(SettingsRow.DiscordGateTurnstileSecretEncrypted))],
             Kept: "30 a minute per link and 600 a minute shared; 5 checks per link and 10 links an hour.",
-            Extra: "The visitor count is kept in memory only; refusals are logged without an address."),
+            Extra: "The visitor count is kept in memory only; refusals are logged without an address.",
+            LogsAddress: false),
 
         new(
             "discord-link-page",

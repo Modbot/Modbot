@@ -65,7 +65,7 @@ public enum OutsideLimitKind
     AllVisitors,
 }
 
-/// <summary>One limit: this many of a thing in this many minutes. Data only; the limiter is step 4.</summary>
+/// <summary>One limit: this many of a thing in this many minutes. Data only; <see cref="OutsideLimits"/> enforces it.</summary>
 public sealed record OutsideLimit(OutsideLimitKind Kind, int Requests, int Minutes)
 {
     public static OutsideLimit EachVisitor(int requests, int minutes = 1) => new(OutsideLimitKind.EachVisitor, requests, minutes);
@@ -97,6 +97,10 @@ public sealed record OutsideSetting(string Name, string Table, IReadOnlyList<str
 /// <param name="Secrets">The tokens and keys the group uses.</param>
 /// <param name="Kept">What already protects the group today and stays as it is.</param>
 /// <param name="Extra">What steps 3 to 5 add that does not fit a limit.</param>
+/// <param name="LogsAddress">
+/// False where the page promises the visitor's address is not kept or passed on (the captcha page):
+/// a refusal is logged with the group's name and nothing else.
+/// </param>
 public sealed record OutsideGroup(
     string Key,
     string Name,
@@ -105,4 +109,5 @@ public sealed record OutsideGroup(
     IReadOnlyList<OutsideLimit> Limits,
     IReadOnlyList<OutsideSetting> Secrets,
     string? Kept = null,
-    string? Extra = null);
+    string? Extra = null,
+    bool LogsAddress = true);

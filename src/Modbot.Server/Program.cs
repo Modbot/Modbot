@@ -578,6 +578,10 @@ try
     // (API conventions design §6). After routing, before sign-in, so a preflight is answered here.
     app.UseApiCors();
 
+    // How often one visitor may ask for the addresses that answer without a sign-in. Before the
+    // size caps and the files of the app, so a refused request costs as little as can be.
+    app.UseOutsideLimits();
+
     // The size caps of the addresses that answer without a sign-in. After routing, which is what
     // tells it which address this is, and before sign-in, so an oversize body is turned away first.
     app.UseOutsideBodyCaps();

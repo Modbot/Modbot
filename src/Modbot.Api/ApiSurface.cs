@@ -114,6 +114,9 @@ public static class ApiSurface
         services.AddScoped<DiscordOAuth>();
         services.AddSingleton<LinkCookies>();
         services.AddSingleton<LinkCheckLimit>();
+
+        // How often one visitor may ask for what answers without a sign-in (outside access list).
+        services.TryAddSingleton<Features.OutsideAccess.RequestLimit>();
         services.TryAddSingleton<DiscordLinkSignal>();
         services.AddHttpClient(DiscordOAuth.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(20));
 
