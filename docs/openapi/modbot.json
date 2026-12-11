@@ -6242,6 +6242,114 @@
         ]
       }
     },
+    "/api/settings/outside-risk": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Get the outside access warning",
+        "description": "Whether the warning is accepted, and which of the features it covers are on.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "GetOutsideRisk",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutsideRiskView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Accept or take back the outside access warning",
+        "description": "`accepted: true` accepts the warning, so the features it covers may be turned on. `accepted: false` takes it back and turns every one of them off: the MCP server, the VRChat proxy, the public calendar feed, Ko-fi, Patreon, the join gate's captcha, the Discord account link page and Bluesky sign-in, and clears a public address that is not a private one. Paired companions stay; new pairing codes are refused until it is accepted again.\n\nNeeds the `Administrator` permission.",
+        "operationId": "SetOutsideRisk",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutsideRiskUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutsideRiskView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
     "/api/settings/server": {
       "get": {
         "tags": [
@@ -66616,6 +66724,55 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OutOfStepRankView"
+            }
+          }
+        }
+      },
+      "OutsideRiskUpdate": {
+        "required": [
+          "accepted"
+        ],
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OutsideRiskView": {
+        "required": [
+          "accepted",
+          "acceptedAt",
+          "version",
+          "on",
+          "covers"
+        ],
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "acceptedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "covers": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         }
