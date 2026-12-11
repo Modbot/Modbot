@@ -268,6 +268,12 @@ public static class AuditVisibility
         [FactType.WebhookDeleted] = AuditCategory.Operational,
         [FactType.WebhookDisabled] = AuditCategory.Operational,
         [FactType.SettingsChanged] = AuditCategory.Operational,
+
+        // Shown to everyone who can read the audit log (outside access plan, part 2), not only to
+        // those who may read the operational log: the whole team should see when Modbot was opened
+        // to the internet, and by whom.
+        [FactType.OutsideAccessAccepted] = AuditCategory.Moderation,
+        [FactType.OutsideAccessWithdrawn] = AuditCategory.Moderation,
         [FactType.PlannedEventCreated] = AuditCategory.Operational,
         [FactType.PlannedEventChanged] = AuditCategory.Operational,
         [FactType.PlannedEventCancelled] = AuditCategory.Operational,

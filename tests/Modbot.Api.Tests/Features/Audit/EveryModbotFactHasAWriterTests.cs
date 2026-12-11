@@ -31,6 +31,10 @@ public class EveryModbotFactHasAWriterTests
         [nameof(FactType.WafBlocked)] = "nothing writes a fact when a request is blocked by Cloudflare",
         [nameof(FactType.MigrationApplied)] = "nothing writes a fact when a migration is applied",
         [nameof(FactType.PartitionCreated)] = "nothing writes a fact when a partition is created",
+
+        // The outside access service that accepts and takes back is the next step of the plan.
+        [nameof(FactType.OutsideAccessAccepted)] = "the outside access service does not exist yet",
+        [nameof(FactType.OutsideAccessWithdrawn)] = "the outside access service does not exist yet",
     };
 
     /// <summary>

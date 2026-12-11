@@ -168,6 +168,8 @@ public static class FactLabels
         [FactType.WebhookDeleted] = "Webhook deleted",
         [FactType.WebhookDisabled] = "Webhook turned off",
         [FactType.SettingsChanged] = "Settings changed",
+        [FactType.OutsideAccessAccepted] = "Opened Modbot to the internet",
+        [FactType.OutsideAccessWithdrawn] = "Took back outside access",
         [FactType.InstanceEndedOnItsOwn] = "Group instance ended on its own",
         [FactType.PlannedEventCreated] = "Event planned",
         [FactType.PlannedEventChanged] = "Planned event changed",

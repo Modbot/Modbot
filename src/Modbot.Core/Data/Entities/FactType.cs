@@ -601,6 +601,14 @@ public static class FactType
     public const string WebhookDisabled = "modbot.webhook.disable";
     public const string SettingsChanged = "modbot.settings.change";
 
+    // Outside access (the risk warning). No subject; the actor is the account that accepted or
+    // took back. The payload names the warning's version and the features it covers or turned off.
+    /// <summary>The owner accepted the warning, so features that open Modbot to the internet may be turned on.</summary>
+    public const string OutsideAccessAccepted = "modbot.outside-access.accept";
+
+    /// <summary>The owner took the acceptance back, and every feature it covered was turned off.</summary>
+    public const string OutsideAccessWithdrawn = "modbot.outside-access.withdraw";
+
     // ── Auto-invites (auto-invites design §9.1) ────────────────────────────────────────────
     //
     // The subject is the person invited, on the VRChat platform, so it lands in their history

@@ -8608,6 +8608,22 @@ namespace Modbot.Core.Data.Migrations
                     b.ToTable("other_instance_name", (string)null);
                 });
 
+            modelBuilder.Entity("Modbot.Core.Data.Entities.OutsideGroupUse", b =>
+                {
+                    b.Property<string>("GroupKey")
+                        .HasColumnType("text")
+                        .HasColumnName("group_key");
+
+                    b.Property<DateTimeOffset>("LastAnsweredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_answered_at");
+
+                    b.HasKey("GroupKey")
+                        .HasName("pk_outside_group_use");
+
+                    b.ToTable("outside_group_use", (string)null);
+                });
+
             modelBuilder.Entity("Modbot.Core.Data.Entities.Partner", b =>
                 {
                     b.Property<Guid>("Id")
@@ -10731,6 +10747,18 @@ namespace Modbot.Core.Data.Migrations
                     b.Property<bool>("OnboardingComplete")
                         .HasColumnType("boolean")
                         .HasColumnName("onboarding_complete");
+
+                    b.Property<DateTimeOffset?>("OutsideAccessAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("outside_access_accepted_at");
+
+                    b.Property<Guid?>("OutsideAccessAcceptedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("outside_access_accepted_by_user_id");
+
+                    b.Property<int?>("OutsideAccessWarningVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("outside_access_warning_version");
 
                     b.Property<string>("PatreonAccessTokenEncrypted")
                         .HasColumnType("text")

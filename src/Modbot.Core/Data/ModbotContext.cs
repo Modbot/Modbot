@@ -326,6 +326,9 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
     /// <summary>The one link reminder each Discord member is ever sent.</summary>
     public DbSet<DiscordLinkNudge> DiscordLinkNudges => Set<DiscordLinkNudge>();
 
+    /// <summary>When each group of things that answer without a sign-in last answered somebody.</summary>
+    public DbSet<OutsideGroupUse> OutsideGroupUses => Set<OutsideGroupUse>();
+
     /// <summary>Messages with buttons or a drop-down list that give people roles.</summary>
     public DbSet<DiscordRoleMenu> DiscordRoleMenus => Set<DiscordRoleMenu>();
 
@@ -2788,6 +2791,15 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             entity.HasKey(e => e.DiscordUserId);
             entity.Property(e => e.DiscordUserId).HasColumnType("text");
             entity.Property(e => e.State).HasMaxLength(16);
+        });
+
+        builder.Entity<OutsideGroupUse>(entity =>
+        {
+            entity.ToTable("outside_group_use");
+
+            // One row per group: the key is what lets the filter update it in place.
+            entity.HasKey(e => e.GroupKey);
+            entity.Property(e => e.GroupKey).HasColumnType("text");
         });
 
         builder.Entity<DiscordLinkCode>(entity =>
