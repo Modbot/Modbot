@@ -139,6 +139,18 @@ public abstract record OverlayTarget
     /// <remarks>Handled by the chat panel's own host, never by the drive loop.</remarks>
     public sealed record ChatSend : OverlayTarget;
 
+    /// <summary>Send, under a listening session's draft on a chat panel.</summary>
+    /// <remarks>Handled by the chat panel's own host, never by the drive loop.</remarks>
+    public sealed record DraftSend : OverlayTarget;
+
+    /// <summary>Change, under a listening session's draft on a chat panel.</summary>
+    /// <remarks>Handled by the chat panel's own host, never by the drive loop.</remarks>
+    public sealed record DraftChange : OverlayTarget;
+
+    /// <summary>Drop, under a listening session's draft on a chat panel.</summary>
+    /// <remarks>Handled by the chat panel's own host, never by the drive loop.</remarks>
+    public sealed record DraftDrop : OverlayTarget;
+
     /// <summary>The chat panel's messages: the list a drag or the right stick scrolls. A tap here does nothing.</summary>
     public sealed record ChatLog : OverlayTarget;
 

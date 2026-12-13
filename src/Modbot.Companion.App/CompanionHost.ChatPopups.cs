@@ -106,6 +106,10 @@ internal sealed partial class CompanionHost
             host.Closed += () => ClosePopup(popup);
             host.MicTapped += () => ToggleChatMic(panels);
             host.TextSent += text => _ = CrashGuard.RunAsync("asking AI Chat", () => panels.Input!.SendAsync(text));
+            host.DraftSendTapped += SendSessionDraft;
+            host.DraftDropTapped += DropSessionDraft;
+            host.DraftTyped += text => _session?.ReplaceText(text);
+            host.DraftChangeAsked += ShowSessionDraftWindow;
         }
 
         if (_desktopOverlay is { } overlay)
@@ -140,6 +144,9 @@ internal sealed partial class CompanionHost
             window.CloseTapped += () => ClosePopup(popup);
             window.MicTapped += () => ToggleChatMic(panels);
             window.TextSent += text => _ = CrashGuard.RunAsync("asking AI Chat", () => panels.Input!.SendAsync(text));
+            window.DraftSendTapped += SendSessionDraft;
+            window.DraftDropTapped += DropSessionDraft;
+            window.DraftChangeTapped += ShowSessionDraftWindow;
 
             window.SpotChanged += spot => DesktopChatSpotChanged(number, spot);
             window.SpotCleared += () => DesktopChatSpotCleared(number);
@@ -169,6 +176,9 @@ internal sealed partial class CompanionHost
             return;
         }
 
+        if (popup == _draftChat)
+            _draftChat = null;
+
         if (!_chatPanels.Remove(popup, out var panels))
             return;
 
@@ -195,7 +205,10 @@ internal sealed partial class CompanionHost
 
     /// <summary>What a chat's panels draw: its conversation, and its own microphone button while chat is on.</summary>
     private ChatScreen ScreenFor(ChatPanels panels)
-        => new(panels.Popup.Session.Lines, DictateAvailable && panels.Input is { } input ? ChatMicScreen.Of(input.Dictation) : null);
+        => new(
+            panels.Popup.Session.Lines,
+            DictateAvailable && panels.Input is { } input ? ChatMicScreen.Of(input.Dictation) : null,
+            panels.Popup == _draftChat && _session is { } session ? ChatDraftScreen.Of(session) : null);
 
     /// <summary>
     /// Attaches a chat's panel once the headset panel is up, and again after a VR runtime that closed

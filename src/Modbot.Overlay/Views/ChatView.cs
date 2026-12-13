@@ -4,6 +4,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Modbot.Companion.Chat;
+using Modbot.Companion.Listening;
 using Modbot.Overlay.Interaction;
 
 namespace Modbot.Overlay.Views;
@@ -50,6 +51,10 @@ public static class ChatView
         var t = look.Tokens;
         var rows = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 4) };
 
+        // Above whatever is asked in this chat afterwards, and scrolled with it, however long it is.
+        if (screen.Draft is { } draft)
+            rows.Children.Add(DraftCard(draft, t));
+
         foreach (var line in screen.Lines)
             rows.Children.Add(Row(line, frame, t));
 
@@ -82,14 +87,82 @@ public static class ChatView
         return list.Offset;
     }
 
+    private static Border DraftCard(ChatDraftScreen draft, DesignTokens t)
+    {
+        var heading = Words(draft.Heading, t.TextBrush, t);
+        heading.FontWeight = FontWeight.Bold;
+
+        var card = new StackPanel { Spacing = 6, Children = { heading } };
+        if (draft.Text.Length > 0)
+            card.Children.Add(Words(draft.Text, t.TextBrush, t));
+
+        return new Border
+        {
+            BorderBrush = t.TextDimBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(t.Density.Radius * 2),
+            Padding = new Thickness(10, 8),
+            Child = card,
+        };
+    }
+
+    /// <summary>What stays in sight under the draft: what failed, and Send, Change and Drop. Null for a screen with no draft.</summary>
+    public static Control? DraftBar(ChatScreen screen, OverlayLook look)
+    {
+        ArgumentNullException.ThrowIfNull(screen);
+        ArgumentNullException.ThrowIfNull(look);
+
+        if (screen.Draft is not { } draft)
+            return null;
+
+        var t = look.Tokens;
+        var bar = new StackPanel { Spacing = 6, Margin = new Thickness(0, 6, 0, 0) };
+
+        if (draft.Problem is { Length: > 0 } problem)
+            bar.Children.Add(Words(problem, look.VRChat.Text, t));
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+
+        if (draft.State is ListeningSessionState.Sending)
+            buttons.Children.Add(Words("Sending", look.VRChat.Subtext, t));
+        if (draft.CanDrop)
+            buttons.Children.Add(PanelButton("Drop", new OverlayTarget.DraftDrop(), primary: false, look));
+        if (draft.CanChange)
+            buttons.Children.Add(PanelButton("Change", new OverlayTarget.DraftChange(), primary: false, look));
+        if (draft.CanSend)
+            buttons.Children.Add(PanelButton("Send", new OverlayTarget.DraftSend(), primary: true, look));
+
+        bar.Children.Add(buttons);
+        return bar;
+    }
+
     /// <summary>
-    /// What goes under the messages on the headset panel, or null for a screen with no microphone, which
+    /// What goes under the messages on the headset panel: a draft's buttons while there is one, then the
+    /// text box and microphone. Null when there is neither.
+    /// </summary>
+    /// <param name="words">What is in the text box, or null where there is no keyboard to type with.</param>
+    public static Control? Foot(ChatScreen screen, int frame, OverlayLook look, string? words = null)
+    {
+        var typing = TypingFoot(screen, frame, look, words);
+
+        if (DraftBar(screen, look) is not { } draft)
+            return typing;
+
+        return typing is null ? draft : new StackPanel { Children = { draft, typing } };
+    }
+
+    /// <summary>
+    /// The text box and microphone, or null for a screen with no microphone, which
     /// is the rule that hides the desktop window's box too. With a keyboard it is the desktop's row: the
     /// text box, Send and the chat's microphone button. With none it is the microphone button across the
     /// panel's width.
     /// </summary>
-    /// <param name="words">What is in the text box, or null where there is no keyboard to type with.</param>
-    public static Control? Foot(ChatScreen screen, int frame, OverlayLook look, string? words = null)
+    private static Control? TypingFoot(ChatScreen screen, int frame, OverlayLook look, string? words)
     {
         ArgumentNullException.ThrowIfNull(screen);
         ArgumentNullException.ThrowIfNull(look);
@@ -161,20 +234,23 @@ public static class ChatView
     }
 
     private static Border SendButton(OverlayLook look)
+        => PanelButton("Send", new OverlayTarget.ChatSend(), primary: true, look);
+
+    private static Border PanelButton(string words, OverlayTarget target, bool primary, OverlayLook look)
     {
         var t = look.Tokens;
         var v = look.VRChat;
 
-        var label = Words("Send", v.SelectedText, t);
+        var label = Words(words, primary ? v.SelectedText : v.Text, t);
         label.TextWrapping = TextWrapping.NoWrap;
         label.FontWeight = FontWeight.SemiBold;
         label.VerticalAlignment = VerticalAlignment.Center;
 
         return new Border
         {
-            Tag = new OverlayTarget.ChatSend(),
-            Background = v.Selected,
-            BorderBrush = v.RaisedBrightEdge,
+            Tag = target,
+            Background = primary ? v.Selected : v.Button,
+            BorderBrush = primary ? v.RaisedBrightEdge : v.RaisedEdge,
             BorderThickness = new Thickness(VRChatLook.EdgeWidth),
             CornerRadius = new CornerRadius(t.Density.Radius * 2),
             Padding = new Thickness(10, 6),

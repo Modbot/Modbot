@@ -35,7 +35,12 @@ internal sealed class FeedbackDraftWindow : Window
     /// <param name="draft">What to show to begin with.</param>
     /// <param name="cancel">Called once when the person cancels or closes the window.</param>
     /// <param name="send">Called with the kind, title and details as they now read, when the person sends.</param>
-    public FeedbackDraftWindow(FeedbackDraft draft, Action cancel, Action<string?, string?, string?> send)
+    /// <param name="maxDetails">The most that can be typed into Details, or 0 for no limit.</param>
+    public FeedbackDraftWindow(
+        FeedbackDraft draft,
+        Action cancel,
+        Action<string?, string?, string?> send,
+        int maxDetails = FeedbackController.MaxDetails)
     {
         _cancel = cancel;
         _send = send;
@@ -68,7 +73,7 @@ internal sealed class FeedbackDraftWindow : Window
         _title.MaxLength = FeedbackController.MaxTitle;
         _title.Text = draft.Title;
 
-        _details.MaxLength = FeedbackController.MaxDetails;
+        _details.MaxLength = maxDetails;
         _details.Text = draft.Details;
         _details.AcceptsReturn = true;
         _details.TextWrapping = TextWrapping.Wrap;

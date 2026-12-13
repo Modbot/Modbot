@@ -1,7 +1,11 @@
 using Avalonia.Threading;
 using Modbot.Companion.App.Dictation;
+using Modbot.Companion.App.Feedback;
+using Modbot.Companion.Chat;
 using Modbot.Companion.Dictation;
+using Modbot.Companion.Feedback;
 using Modbot.Companion.Listening;
+using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.Views;
 using Serilog;
 
@@ -80,14 +84,161 @@ internal sealed partial class CompanionHost
         return true;
     }
 
+    /// <summary>The pop-up chat that carries the draft, or null.</summary>
+    private ChatPopup? _draftChat;
+
+    private ListeningSessionState _sessionWas;
+
+    /// <summary>The window the draft's words are changed in where the headset has no keyboard, or null.</summary>
+    private FeedbackDraftWindow? _sessionDraftWindow;
+
+    /// <summary>
+    /// Keeps a chat up for the draft while there is one: opened when the writing starts, brought up
+    /// again when a draft arrives, and gone with it unless something was asked there in the meantime.
+    /// </summary>
+    /// <param name="bringUp">Whether a chat that was closed or put away comes back.</param>
+    private void FollowDraftChat(ListeningSessionState state, bool bringUp)
+    {
+        if (state is not (ListeningSessionState.Writing or ListeningSessionState.Draft or ListeningSessionState.Sending))
+        {
+            if (_draftChat is not { } done)
+                return;
+
+            _draftChat = null;
+
+            if (done.Session.Lines.Count == 0)
+                ClosePopup(done);
+            else
+                ShowChat(done);
+
+            return;
+        }
+
+        if (_draftChat is { } open && _chatPanels.TryGetValue(open, out var panels))
+        {
+            if (bringUp)
+                ShowDraftChat(panels);
+            else
+                ShowChat(open);
+        }
+        else if (bringUp)
+        {
+            OpenDraftChat();
+        }
+    }
+
+    /// <summary>A new pop-up chat with nothing asked in it, carrying the draft.</summary>
+    private void OpenDraftChat()
+    {
+        // Nothing could show a chat: no window, and no headset attached. The draft still has to be seen.
+        if (_chatPopups is not { } popups || (_desktopOverlay is null && _overlayHost?.Status.State is not OverlayRuntimeState.Running))
+        {
+            ShowSessionDraftWindow();
+            return;
+        }
+
+        var popup = popups.Open();
+        popup.Session.Changed += () => Dispatcher.UIThread.Post(() => ShowChat(popup));
+        _draftChat = popup;
+
+        try
+        {
+            var panels = MakeChatPanels(popup);
+
+            // Not found when the panel could not start and there is no window: the chat was ended already.
+            if (popups.Find(popup.Number) == popup)
+                ShowDraftChat(panels);
+        }
+        catch (Exception ex)
+        {
+            LogSession("the draft could not be shown in a chat", ex);
+            popups.Close(popup.Number);
+        }
+    }
+
+    private void ShowDraftChat(ChatPanels panels)
+    {
+        try
+        {
+            var screen = ScreenFor(panels);
+            panels.Host?.Show(screen);
+            panels.Window?.Show(screen);
+        }
+        catch (Exception ex)
+        {
+            LogSession("the draft could not be shown in a chat", ex);
+        }
+    }
+
+    private void SendSessionDraft()
+    {
+        if (_session is { } session)
+            _ = CrashGuard.RunAsync("sending the listening draft", session.SendAsync);
+    }
+
+    private void DropSessionDraft() => _session?.Drop();
+
+    /// <summary>The draft's words in a window, to be changed and sent from there. Closing it leaves the draft as it was.</summary>
+    private void ShowSessionDraftWindow()
+    {
+        if (_session is not { State: ListeningSessionState.Draft, Draft: { } draft } session)
+            return;
+
+        if (_sessionDraftWindow is { } up)
+        {
+            up.Activate();
+            return;
+        }
+
+        var window = new FeedbackDraftWindow(
+            draft with { Kind = FeedbackKinds.Known(draft.Kind) ?? FeedbackKinds.Idea },
+            () => { },
+            (kind, title, details) =>
+            {
+                session.ReplaceText(details ?? "", title, kind);
+                SendSessionDraft();
+            },
+            maxDetails: 0);
+
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_sessionDraftWindow, window))
+                _sessionDraftWindow = null;
+        };
+
+        _sessionDraftWindow = window;
+
+        try
+        {
+            window.ShowProblem(session.Problem);
+            window.Show();
+            window.Activate();
+        }
+        catch (Exception ex)
+        {
+            _sessionDraftWindow = null;
+            LogSession("the draft window could not be shown", ex);
+        }
+    }
+
     /// <summary>Draws what the session is at now. On the window's thread.</summary>
     private void SessionChanged()
     {
         if (_session is not { } session)
             return;
 
+        var state = session.State;
+        var arrived = state != _sessionWas && state is ListeningSessionState.Writing or ListeningSessionState.Draft;
+        _sessionWas = state;
+
+        // A window on a draft that has moved on has nothing left to change.
+        if (state is not ListeningSessionState.Draft)
+            _sessionDraftWindow?.CloseFromHost();
+
+        FollowDraftChat(state, arrived);
+
         // Said only while nothing is going on; a draft has its own place for it.
-        var says = session.State is ListeningSessionState.Idle ? session.Problem : null;
+        var says = state is ListeningSessionState.Idle ? session.Problem : null;
 
         if (says != _sessionSays)
         {
@@ -126,6 +277,10 @@ internal sealed partial class CompanionHost
             WhatToDo.SendDraft when before is ListeningSessionState.Draft => "and is sending the draft",
             _ => null,
         };
+
+        // A draft whose chat was closed comes back with any of the phrases.
+        if (session.State is ListeningSessionState.Writing or ListeningSessionState.Draft && _draftChat is null)
+            FollowDraftChat(session.State, bringUp: true);
 
         _journal?.RecordNote(
             "this PC",

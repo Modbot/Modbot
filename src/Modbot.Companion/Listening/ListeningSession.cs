@@ -357,8 +357,11 @@ public sealed class ListeningSession
         Changed?.Invoke();
     }
 
-    /// <summary>Change: the draft's words are replaced by <paramref name="text"/>. Empty words are not taken.</summary>
-    public void ReplaceText(string text)
+    /// <summary>
+    /// Change: the draft's words are replaced by <paramref name="text"/>. Empty words are not taken. A
+    /// title or kind given with them replaces the draft's own.
+    /// </summary>
+    public void ReplaceText(string text, string? title = null, string? kind = null)
     {
         ArgumentNullException.ThrowIfNull(text);
 
@@ -367,7 +370,12 @@ public sealed class ListeningSession
             if (_state is not ListeningSessionState.Draft || _draft is null || string.IsNullOrWhiteSpace(text))
                 return;
 
-            _draft = _draft with { Details = text.Trim() };
+            _draft = _draft with
+            {
+                Details = text.Trim(),
+                Title = string.IsNullOrWhiteSpace(title) ? _draft.Title : title.Trim(),
+                Kind = FeedbackKinds.Known(kind) ?? _draft.Kind,
+            };
             _items = null;
             _problem = null;
         }
