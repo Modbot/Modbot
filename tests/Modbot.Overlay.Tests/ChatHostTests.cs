@@ -5,6 +5,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Modbot.Companion.Chat;
+using Modbot.Companion.Listening;
 using Modbot.Companion.Overlay;
 using Modbot.Overlay.Interaction;
 using Modbot.Overlay.OpenVr;
@@ -525,6 +526,78 @@ public class ChatHostTests
             var most = (double)list.GetType().GetProperty("MaxOffset")!.GetValue(list)!;
 
             Assert.True(most > 0, "An answer taller than the box scrolls.");
+        });
+    }
+
+    private static ChatScreen WithDraft(ListeningSessionState state, string text = "Someone asked for a quieter bell.")
+        => new([], Draft: new ChatDraftScreen(state, "A quieter bell", text));
+
+    [Fact]
+    public void ADraftHasSendChangeAndDrop()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime, _) = BuildTyping(WithDraft(ListeningSessionState.Draft));
+            using var chat = host;
+            var sends = 0;
+            var drops = 0;
+            host.DraftSendTapped += () => sends++;
+            host.DraftDropTapped += () => drops++;
+
+            Press(host, runtime, Find(host, t => t is OverlayTarget.DraftSend)!.Value, at: 0);
+            Press(host, runtime, Find(host, t => t is OverlayTarget.DraftDrop)!.Value, at: 2);
+
+            Assert.NotNull(Find(host, t => t is OverlayTarget.DraftChange));
+            Assert.Equal((1, 1), (sends, drops));
+        });
+    }
+
+    [Fact]
+    public void ChangePutsTheKeyboardUpOnTheDraftAndDoneReplacesIt()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, runtime, sent) = BuildTyping(WithDraft(ListeningSessionState.Draft));
+            using var chat = host;
+            var typed = new List<string>();
+            host.DraftTyped += typed.Add;
+
+            Press(host, runtime, Find(host, t => t is OverlayTarget.DraftChange)!.Value, at: 0);
+            runtime.Typed = "Make the bell quieter.";
+            host.Poll();
+
+            Assert.Equal([("Someone asked for a quieter bell.", ChatDraftScreen.LongestChange)], runtime.Shown);
+            Assert.Equal(["Make the bell quieter."], typed);
+            Assert.Empty(sent);
+        });
+    }
+
+    [Fact]
+    public void ChangeIsNotOfferedForADraftTooLongForTheKeyboard()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, _) = Build(WithDraft(ListeningSessionState.Draft, new string('a', ChatDraftScreen.LongestChange + 1)));
+            using var chat = host;
+
+            Assert.Null(Find(host, t => t is OverlayTarget.DraftChange));
+            Assert.NotNull(Find(host, t => t is OverlayTarget.DraftSend));
+        });
+    }
+
+    [Theory]
+    [InlineData(ListeningSessionState.Writing, true)]
+    [InlineData(ListeningSessionState.Sending, false)]
+    public void OnlyWhatCanBeDoneIsOffered(ListeningSessionState state, bool drop)
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, _) = Build(WithDraft(state));
+            using var chat = host;
+
+            Assert.Null(Find(host, t => t is OverlayTarget.DraftSend));
+            Assert.Null(Find(host, t => t is OverlayTarget.DraftChange));
+            Assert.Equal(drop, Find(host, t => t is OverlayTarget.DraftDrop) is not null);
         });
     }
 }
