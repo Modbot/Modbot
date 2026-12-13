@@ -97,6 +97,9 @@ public sealed class ChatHost : IDisposable
     // The keyboard is up on the draft's words, not the text box's.
     private bool _changingDraft;
 
+    /// <summary>The draft's words as they were when the keyboard opened on them.</summary>
+    private string? _changingFrom;
+
     /// <summary>A panel drawing into a surface that already exists, and starts drawing when shown.</summary>
     public ChatHost(
         IOverlayRuntime runtime,
@@ -466,6 +469,7 @@ public sealed class ChatHost : IDisposable
             if (draft.FitsKeyboard && keyboard.ShowKeyboard(draft.Text, ChatDraftScreen.LongestChange))
             {
                 _changingDraft = true;
+                _changingFrom = draft.Text;
                 _typing = false;
             }
         }
@@ -685,7 +689,10 @@ public sealed class ChatHost : IDisposable
         if (_changingDraft)
         {
             _changingDraft = false;
-            DraftTyped?.Invoke(typed);
+
+            // The keyboard can stay open past its draft; its words never go onto a newer one.
+            if (_drawn.Draft?.Text == _changingFrom)
+                DraftTyped?.Invoke(typed);
         }
         else if (_typing)
         {

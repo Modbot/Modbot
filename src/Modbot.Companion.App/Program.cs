@@ -1843,7 +1843,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         {
             _journal?.RecordNote(
                 "this PC",
-                $"Heard “{said}” and saved a clip. Nothing of what was said was recorded or sent.");
+                $"Heard “{said}” and saved a clip.{NothingKept()}");
 
             _clipAskedBySpeaking = true;
             SaveClip();
@@ -1867,6 +1867,10 @@ internal sealed partial class CompanionHost : IOverlayListener
         AnswerOutLoud(false, why);
         Render();
     }
+
+    /// <summary>What a journal line says about a spoken command's words; nothing while a session records them.</summary>
+    private string NothingKept()
+        => _session?.State is ListeningSessionState.Listening ? "" : " Nothing of what was said was recorded or sent.";
 
     /// <summary>
     /// Somebody asked for the panel in front of them to be put up or taken away.
@@ -1923,8 +1927,7 @@ internal sealed partial class CompanionHost : IOverlayListener
 
         _journal?.RecordNote(
             "this PC",
-            $"Heard “{said}” and {(show ? "showed" : "hid")} the overlay. "
-            + "Nothing of what was said was recorded or sent.");
+            $"Heard “{said}” and {(show ? "showed" : "hid")} the overlay.{NothingKept()}");
 
         SayBack(show ? "Overlay shown." : "Overlay hidden.", worked: true);
         Render();
