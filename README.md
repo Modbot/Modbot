@@ -46,47 +46,61 @@ and gives your staff tools VRChat does not have. One Modbot looks after one grou
 
 **Moderation**
 
-- **Live** — every instance your group has open, how full it is, and who arrived last.
-- **Members and bans** — searchable and sortable, which VRChat's own lists are not.
-- **Case files** — why someone was banned, by whom, written up, with screenshots and clips attached.
-- **Audit log** — every event from VRChat next to everything that happened inside Modbot, filterable.
-- **Popups** — open a person, a world or an instance on top of the page you are on. They stack, and
+- **Live**: every instance your group has open, how full it is, and who arrived last.
+- **People, members and bans**: everyone Modbot has seen, searchable and sortable, which VRChat's own
+  lists are not.
+- **Case files**: why someone was banned, by whom, written up, with screenshots and clips attached.
+- **Audit log**: every event from VRChat next to everything that happened inside Modbot, filterable.
+- **Popups**: open a person, a world or an instance on top of the page you are on. They stack, and
   the stack is part of the address, so a link opens the same view.
-- **Reviews** — repeat offenders over 30 days, and a second look when a moderator's actions stand out.
-- **Calendar** — plan an event once and publish it to VRChat's group calendar, Discord and a calendar
-  feed, and open the instance on time.
+- **AutoMod and flags**: rules over VRChat profiles and Discord messages that flag a person for a
+  moderator to look at, with warnings for problem avatars and possible crashes.
+- **Reports, appeals and reviews**: members report people, staff record each appeal against a ban,
+  and moderators get a second look at repeat offenders and actions that stand out.
+- **Calendar**: plan an event once and publish it to VRChat's group calendar, Discord, Google
+  Calendar, Bluesky and the Twitch schedule, and open the instance on time.
+- **Posts, giveaways, lists and points**: posts written ahead of time, giveaways, saved lists of
+  people, and points for coming to events.
 
 **Discord**
 
 - A card per open instance, updated as people come and go, with a Join button.
 - Bans, kicks, joins, role changes and case files sent to the channels you choose.
-- `/lookup` a person and `/recent` actions, with the same permissions as the web app.
-- Members link their Discord and VRChat accounts.
+- `/lookup` a person and `/recent` actions, ban and kick from Discord, with the same permissions as
+  the web app.
+- Members link their Discord and VRChat accounts, and roles and bans are kept in step.
+- A join gate, welcome steps, role menus, tickets, votes, birthdays and a message log.
 
 **The companion**
 
 - Reports who arrives and leaves your group's instances, read from VRChat's own log.
-- A SteamVR overlay that lists the room and warns you when someone with a record walks in.
+- A SteamVR overlay and a desktop overlay that list the instance and warn you when someone with a
+  record walks in.
+- Clips of what happened, heads-ups for other staff, voice commands, and questions to AI Chat by
+  voice.
 
 **Analytics**
 
-- **My Group** — members, joins and leaves, invites, how long people stay.
-- **My Team** — actions per moderator, and the gaps when the last moderator left.
-- **Worlds and Instances** — where your people spend their time, and your busiest hours.
+- **Stats**: growth, activity, moderation and regulars, for the group and the Discord server.
+- **VRChat and Discord pages**: the group's profile, posts, gallery, invites and roles, and the
+  server's members, roles, channels and invites.
+- **Instances and worlds**: where your people spend their time, and your busiest hours.
 
 **AI, if you want it**
 
 - Connect a provider of your choice. Nothing is sent anywhere until you do.
 - Chat that looks things up with the asker's own permissions and never takes an action.
-- Moderation rules over names and bios, with a moderator reviewing every flag.
-- Scheduled insights, a daily call limit, and every call's usage recorded by feature.
+- AI rules in AutoMod, with a moderator reviewing every flag.
+- Scheduled insights, unusual activity alerts, limits on calls and spend, and every call's usage
+  recorded by feature.
 
 **Your team and your own tools**
 
 - Staff sign in as themselves, after proving their VRChat account with a code in their bio.
-- Administrator, Moderator and Viewer, or your own roles built from 21 permissions.
-- API keys that carry a person's permissions, and every new event over a WebSocket.
-- Dense, comfortable or VR layouts, for using the web app from inside a headset.
+- Administrator, Moderator and Viewer, or your own roles built from Modbot's permissions.
+- API keys that carry a person's permissions, every new event over a WebSocket, and webhooks.
+- Light and dark themes, and a Headset layout for using the web app from inside VR.
+- Twitch, Ko-fi and Patreon.
 
 Work that is designed but not built yet is listed in
 [Not built yet](docs/content/docs/not-built-yet.mdx).
@@ -108,7 +122,7 @@ administrator account, a VRChat account, and the group to manage. Its first step
 setup code Modbot prints to its log: `docker compose logs modbot | grep "Setup code"`.
 
 On any other host, Modbot needs one environment variable, `DATABASE_URL`. `PORT` is optional and
-defaults to 8080. Everything else is set up in your browser and stored in the database — no Redis,
+defaults to 8080. Everything else is set up in your browser and stored in the database: no Redis,
 no search server, no message broker, no hosted auth.
 
 Railway, storage buckets, updating, health checks and the rest are in the
@@ -118,9 +132,10 @@ Railway, storage buckets, updating, health checks and the rest are in the
 
 Each moderator can install a small Windows program that reads VRChat's log while they play and
 reports who comes and goes in your group's instances, plus a SteamVR overlay for the same thing in
-VR. It pairs with your server through [my.modbot.co](https://my.modbot.co) using a one-time link, and
-its token can only report presence and read the room list —
-[installing and pairing](docs/content/docs/companion/install.mdx).
+VR. It pairs with your server through [my.modbot.co](https://my.modbot.co) using a one-time code,
+and its token can only do what the client needs, never what a staff account can. See
+[installing](docs/content/docs/companion/install.mdx) and
+[pairing](docs/content/docs/companion/pairing.mdx).
 
 ## Where things live
 
@@ -154,7 +169,7 @@ dotnet build Modbot.slnx
 dotnet run --project tests/Modbot.Core.Tests -c Release    # one project per area under tests/
 ```
 
-The tests are run directly, not with `dotnet test`, and the data tests need Docker — they run against
+The tests are run directly, not with `dotnet test`, and the data tests need Docker, because they run against
 real PostgreSQL. [`CLAUDE.md`](CLAUDE.md) explains why, along with the naming and writing conventions
 this project holds to.
 
@@ -165,16 +180,16 @@ licence broad enough to keep its licensing coherent over time.
 
 [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md), also published at
 [modbot.co/privacy](https://modbot.co/privacy). It answers two sets of questions: one for people in
-a group whose moderators run Modbot, and one for operators running it — what a copy of Modbot
+a group whose moderators run Modbot, and one for operators running it: what a copy of Modbot
 records, what it sends out, and how to stop each of those.
 
 ## Licence
 
 [AGPL-3.0](LICENSE). You may use, modify, self-host and fork Modbot. If you run a **modified** Modbot
-as a network service, you must offer its source to your users — that clause is the reason for
+as a network service, you must offer its source to your users. That clause is the reason for
 choosing AGPL over a permissive licence.
 
-The name and logo are not granted by the licence, so please pick your own name if you fork — see
+The name and logo are not granted by the licence, so please pick your own name if you fork. See
 [`TRADEMARK.md`](TRADEMARK.md).
 
 ---
