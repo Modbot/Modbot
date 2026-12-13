@@ -353,6 +353,22 @@ public static class OutsideAccessList
             Secrets: []),
     ];
 
+    // Not a group: no route of its own answers because of it. A public address is what puts the
+    // links Modbot sends (reset emails, calendar entries, Discord messages) in front of strangers.
+    // Only one that is not localhost or a private network address counts.
+    private static readonly OutsideSetting PublicAddressSetting =
+        Setting("Public address", nameof(SettingsRow.PublicAddress));
+
+    /// <summary>
+    /// What the outside access warning covers, each once, in the order the owner's page shows
+    /// them: the switch of every group that needs acceptance, then the public address.
+    /// </summary>
+    public static IReadOnlyList<OutsideSetting> Warned { get; } =
+    [
+        .. Groups.Where(group => group.NeedsAcceptance).Select(group => group.Switch!).DistinctBy(setting => setting.Name),
+        PublicAddressSetting,
+    ];
+
     /// <summary>Every route of every group.</summary>
     public static IEnumerable<OutsideRoute> Routes => Groups.SelectMany(group => group.Routes);
 }

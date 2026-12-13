@@ -49,6 +49,7 @@ public class DiscordLinkingSettingsTests
     public async Task AnOlderClientThatSendsNoGroupInviteSwitch_KeepsTheStoredValue()
     {
         await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         await using var host = await ApiTestHost.StartAsync(_db);
         var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
 
@@ -67,6 +68,7 @@ public class DiscordLinkingSettingsTests
     public async Task TheSecretIsNeverReturned_AndTheLinksAreBuiltFromWhatIsStored()
     {
         await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         await using var host = await ApiTestHost.StartAsync(_db);
         var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
 
@@ -124,6 +126,7 @@ public class DiscordLinkingSettingsTests
     [Fact]
     public async Task ARoleTheBotCannotAssign_OrTheSameRoleTwice_IsRefused()
     {
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         await using var host = await ApiTestHost.StartAsync(_db);
         var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
         var roleId = Guid.NewGuid().ToString("n");

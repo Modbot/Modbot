@@ -123,6 +123,8 @@ public static class FactSubjects
         [FactType.WebhookDeleted] = SubjectKind.Other,
         [FactType.WebhookDisabled] = SubjectKind.Other,
         [FactType.SettingsChanged] = SubjectKind.Other,
+        [FactType.OutsideAccessAccepted] = SubjectKind.Other,
+        [FactType.OutsideAccessWithdrawn] = SubjectKind.Other,
         [FactType.PlannedEventCreated] = SubjectKind.Other,
         [FactType.PlannedEventChanged] = SubjectKind.Other,
         [FactType.PlannedEventCancelled] = SubjectKind.Other,

@@ -69,6 +69,7 @@ public class VRChatProxyTests
         // has no optional fields). The picture switch is sent as it already stands, so only the
         // proxy's own switch moves and only that switch's fact is written -- this test is about
         // one switch, and sending the other one's opposite would quietly make it about two.
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         var after = await ApiTestHost.BodyOf(
             await host.SendJsonAsync(HttpMethod.Put, SettingsPath, new { enabled = true, imagesProxied = false }, cookie, Ct), Ct);
         Assert.True(after.GetProperty("enabled").GetBoolean());

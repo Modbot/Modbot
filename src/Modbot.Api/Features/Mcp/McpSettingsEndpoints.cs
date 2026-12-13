@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Modbot.AI.Chat;
 using Modbot.Api.Auth;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Api.Features.Settings;
 using Modbot.Api.Features.Users;
 using Modbot.Core.Data;
@@ -73,6 +74,9 @@ public static class McpSettingsEndpoints
                 ArgumentNullException.ThrowIfNull(body);
 
                 var row = await db.GetSettingsAsync(ct);
+                if (OutsideAccessWarning.Require(row, row.McpServerEnabled, body.Enabled) is { } refused)
+                    return refused;
+
                 if (row.McpServerEnabled != body.Enabled)
                 {
                     await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -101,7 +105,8 @@ public static class McpSettingsEndpoints
             .WithSummary("Update MCP settings")
             .WithDescription("Turn the MCP server on or off.")
             .Produces<McpSettingsResponse>()
-            .Produces(StatusCodes.Status403Forbidden);
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status409Conflict);
 
         // A person's own connections. Any signed-in, linked account: the list is theirs.
         var connections = app.MapGroup("/api/mcp/connections")

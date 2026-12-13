@@ -1127,6 +1127,9 @@ const SENTENCES: Record<string, Sentence> = {
   'modbot.apikey.create': (p) => <>{p.actor} created an API key.</>,
   'modbot.apikey.revoke': (p) => <>{p.actor} revoked an API key.</>,
 
+  'modbot.outside-access.accept': (p) => <>{p.actor} opened Modbot to the internet.</>,
+  'modbot.outside-access.withdraw': (p) => <>{p.actor} took back outside access.</>,
+
   'modbot.settings.change': (p) =>
     p.entry.data?.automatic === true && p.text('setting') === 'vrchatPictureUploads' ? (
       <>Modbot turned off Upload VRChat pictures.</>

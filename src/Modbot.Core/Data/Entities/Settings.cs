@@ -2105,4 +2105,21 @@ public class Settings
 
     /// <summary>Same for a warning in a group instance.</summary>
     public bool ClipOnWarnings { get; set; }
+
+    // ── Outside access (the risk warning) ───────────────────────────────────────────────────
+
+    /// <summary>
+    /// When the owner accepted the warning that opens Modbot to the internet. Null until they do,
+    /// and null again after they take it back.
+    /// </summary>
+    public DateTimeOffset? OutsideAccessAcceptedAt { get; set; }
+
+    /// <summary>The staff account that accepted it.</summary>
+    public Guid? OutsideAccessAcceptedByUserId { get; set; }
+
+    /// <summary>
+    /// Which wording of the warning was accepted. It goes up only when a new kind of feature joins
+    /// the list or the wording changes, so only a new kind of feature asks again.
+    /// </summary>
+    public int? OutsideAccessWarningVersion { get; set; }
 }

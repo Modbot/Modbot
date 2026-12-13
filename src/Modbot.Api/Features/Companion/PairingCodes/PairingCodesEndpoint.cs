@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Modbot.Api.Auth;
 using Modbot.Api.Features.Companion.Alerts;
 using Modbot.Api.Features.Companion.Devices;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Api.Features.Roles;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
@@ -80,11 +81,17 @@ public static class PairingCodesEndpoint
         codes.MapPost("/pairing-code", async (
                 HttpContext context,
                 ICompanionDeviceStore devices,
+                ModbotContext db,
                 IModbotClock clock,
                 CancellationToken ct) =>
             {
                 if (ModbotAuth.UserIdOf(context.User) is not { } userId)
                     return Results.Unauthorized();
+
+                // The first pairing opens the companion routes to other computers (outside
+                // exposure plan, Part 2): it needs the outside access warning accepted.
+                if (!await OutsideAccessWarning.MayPairAsync(db, ct))
+                    return OutsideAccessWarning.Refusal();
 
                 // The code carries the moderator who generated it, so the device it becomes has an
                 // owner.
@@ -107,6 +114,7 @@ public static class PairingCodesEndpoint
                 + "pasted into a chat message.")
             .Produces<IssuedPairingCode>()
             .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status409Conflict)
             .RequiresFlag(ModbotPermissions.PairCompanion);
 
         codes.MapGet("/", async (

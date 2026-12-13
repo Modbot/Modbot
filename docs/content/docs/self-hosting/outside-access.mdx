@@ -78,8 +78,47 @@ the group's name and no address. Refusals are not in the audit log.
 
 Counts are in memory. They are forgotten when Modbot restarts.
 
+## The outside access warning
+
+Some features only work when anyone on the internet can reach Modbot. Before the first of them is
+turned on, an Administrator reads a short warning about the risks and accepts it:
+
+- anyone who finds the address can flood it with requests and slow it down or knock it offline;
+- the address can be seen, and if Modbot runs on your own computer or home network, your home
+  address can be found from it.
+
+The features it covers:
+
+- MCP server (AI apps)
+- VRChat proxy
+- public calendar feed
+- Ko-fi and Patreon
+- join gate with the captcha on
+- a public address that is not localhost or a private network address
+- Discord account link page
+- Bluesky sign-in
+- the first companion pairing code (later codes do not ask again)
+
+One acceptance covers all of them. It is asked again only when a new kind of feature joins the list.
+Modbot records who accepted and when, in the audit log as "Opened Modbot to the internet".
+
+Only Administrators can accept or take it back. Anyone else who tries to turn one of these on is
+refused with `409` and "Accept the outside access warning first."
+
+**Features already on** when this was added stay on. Settings shows "Outside access: not yet
+accepted" until an Administrator accepts, and the warning opens by itself the first time an
+Administrator opens Settings. A feature turned off later needs the acceptance to come back on.
+
+**Taking it back** turns all of these off at once (the join gate itself stays; only its captcha is
+turned off, and the public address is cleared). Paired companions stay paired, but no new pairing
+code can be made until it is accepted again. The audit log shows "Took back outside access" with
+what was turned off.
+
+The setup wizard asks for the same acceptance on the step where a public address is typed.
+
 ## Adding something that answers without a sign-in
 
 A new page or call that answers without a sign-in is added to the list in the code
 (`OutsideAccessList`), with its limit and size cap, in the same change. A test walks every route of the
-app and fails when one that answers without a sign-in is not on the list.
+app and fails when one that answers without a sign-in is not on the list. If a switch opens it, the
+switch needs the outside access warning accepted first.

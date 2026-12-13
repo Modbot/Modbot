@@ -27,6 +27,7 @@ public class SettingsAreRecordedTests
     private async Task<(ApiTestHost Host, ModbotUser User, string Cookie)> StartAsync(ModbotPermissions permissions)
     {
         await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         var host = await ApiTestHost.StartAsync(_db);
         var (user, cookie) = await host.SignedInAsync(permissions, Ct);
         return (host, user, cookie);

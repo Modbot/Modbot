@@ -110,4 +110,11 @@ public sealed record OutsideGroup(
     IReadOnlyList<OutsideSetting> Secrets,
     string? Kept = null,
     string? Extra = null,
-    bool LogsAddress = true);
+    bool LogsAddress = true)
+{
+    /// <summary>
+    /// Whether turning the group on needs the outside access warning accepted first. Every group
+    /// with a switch does: one that always answers has nothing to turn on.
+    /// </summary>
+    public bool NeedsAcceptance => Switch is not null;
+}
