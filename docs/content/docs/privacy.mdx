@@ -429,7 +429,7 @@ wherever you choose to store them. These pages describe what is kept and how it 
 - [Listening](/companion/listening): the companion can open that person's microphone while VRChat is
   running so that saying **"Modbot, clip that"** saves a clip, and for a moment when they press
   [Check my setup](/companion/setup). It is **off unless that person
-  switches it on**. **Nothing the microphone hears is recorded, kept or sent** — the sound is
+  switches it on**. **Listening for those phrases records, keeps and sends nothing** — the sound is
   checked against a short list of phrases and thrown away as it arrives. Nothing is written to disk,
   nothing reaches your server or Modbot Cloud. The microphone is shared the way a voice chat
   program shares it, and the companion says on screen that it is open for as long as it is. Turning
@@ -437,6 +437,13 @@ wherever you choose to store them. These pages describe what is kept and how it 
   companion also asks Windows which microphones that PC has, so the person using it can pick one — a
   name and an id for each device, used to fill a list on their own settings screen and never sent
   anywhere. With it off, no microphone is listed or opened.
+- [Listening session](/companion/listening-session): with Listening on, saying **"Modbot, start
+  listening"** makes the companion take that person's microphone **and VRChat's sound**, so **what
+  other people say is written down too**, until they say stop or close VRChat. It works when Clips is
+  off. **The sound is turned into text on their own PC and is never saved or sent.** **The text is
+  sent to their group's Modbot** to be summed up, and, when AI is on, by that Modbot to the
+  [AI provider](/ai/settings#what-is-sent-to-the-provider). The server saves only the draft the
+  person sends, as [feedback](/companion/feedback).
 - [Dictate](/companion/dictate): its **AI** button, in the headset, on the desktop overlay or beside its bubble (or a key they record), and the microphone in each pop-up chat it opens, open that person's
   microphone between two taps so they can speak a question to AI Chat. It only shows when AI Chat is
   on and that person is allowed to use it. **The sound is turned into text on their own PC, is kept
