@@ -37,7 +37,7 @@ public sealed record PhraseDownloadResult(PhraseDownloadOutcome Outcome, string?
 /// <see cref="PhraseModel.Default"/> on GitHub, with nothing attached: no token, no id, nothing
 /// about you or your pairings. GitHub sees your IP address, as it does for any download. This is
 /// the only thing listening for a phrase ever sends, and it is sent only when the model is not yet
-/// on the disk. Nothing the microphone hears is sent anywhere, ever, by this file or by any
+/// on the disk. No sound the microphone hears is sent anywhere, ever, by this file or by any
 /// other.</para>
 /// <para><strong>What is written to your disk.</strong> The download, into the companion's own
 /// <c>phrases</c> folder, first as a temporary file and then, once its SHA-256 matches the pinned

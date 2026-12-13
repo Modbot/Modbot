@@ -1705,17 +1705,22 @@ internal sealed partial class CompanionHost : IOverlayListener
         _phraseProgress = 0;
         _listeningProblem = null;
 
-        // A test copy downloads nothing; it lists the model as missing and says why.
-        if (!_data.MayDownload)
+        // A model already on the disk only has its lists written again, after the things it can be
+        // asked to do changed. Nothing is fetched for that.
+        if (!model.IsDownloaded(folder))
         {
-            _phraseFailed = true;
-            _listeningProblem = DataFolder.NoDownloadInATestCopy;
-            Log.Information("Test copy: the phrase model is not downloaded");
-            return;
-        }
+            // A test copy downloads nothing; it lists the model as missing and says why.
+            if (!_data.MayDownload)
+            {
+                _phraseFailed = true;
+                _listeningProblem = DataFolder.NoDownloadInATestCopy;
+                Log.Information("Test copy: the phrase model is not downloaded");
+                return;
+            }
 
-        Log.Information(
-            "Downloading the phrase model {Name} from {Url} ({Size:N0} bytes)", model.Name, model.Url, model.Size);
+            Log.Information(
+                "Downloading the phrase model {Name} from {Url} ({Size:N0} bytes)", model.Name, model.Url, model.Size);
+        }
 
         var progress = new Progress<double>(p => _phraseProgress = p);
         _phraseDownload = Task.Run(() => new PhraseDownload(_http!).RunAsync(model, folder, progress));

@@ -21,9 +21,14 @@ public interface ISessionSound
     /// Silence is handed over as zeros rather than left out, because how much has arrived is how a
     /// line's moment is worked out, and the two sides are put in order by it.
     /// </summary>
+    /// <param name="heard">Given the sound.</param>
+    /// <param name="lost">
+    /// Given one sentence when the sound stops arriving without <see cref="Stop"/> having been
+    /// called: an unplugged microphone, say. From any thread.
+    /// </param>
     /// <returns>Null when it started, otherwise one sentence saying why not.</returns>
-    string? Start(Action<float[]> heard);
+    string? Start(Action<float[]> heard, Action<string> lost);
 
-    /// <summary>Stops. No sound is handed over once this has returned.</summary>
+    /// <summary>Stops. No sound is handed over once this has returned. Safe when it never started.</summary>
     void Stop();
 }

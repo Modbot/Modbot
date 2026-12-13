@@ -49,11 +49,20 @@ public sealed class ListeningSession
 
     public const string PartNotWritten = "Part of it could not be written out.";
 
+    public const string CouldNotListen = "Could not listen.";
+
+    public const string GettingReady = "Getting the speech model ready.";
+
+    /// <summary>How many times over the summaries are summarised; sending splits what is still too long.</summary>
+    private const int MostSummaryRounds = 4;
+
     private const int MostPieceSamples = ClipTranscript.MostPieceSeconds * SampleRate;
 
     private readonly ISessionSound _you;
     private readonly ISessionSound _game;
     private readonly IDictationRecognizer _recognizer;
+    private readonly Func<bool> _modelPresent;
+    private readonly Func<IProgress<double>, Task<string?>> _prepare;
     private readonly IFeedbackClient _client;
     private readonly Func<ServerPairing?> _pairing;
     private readonly MicrophoneTurns _turns;
@@ -75,10 +84,17 @@ public sealed class ListeningSession
     private CancellationTokenSource _cancel = new();
     private Task _work = Task.CompletedTask;
 
+    // What writes this session's pieces out, loaded once for all of them.
+    private IDictationRecognizer? _engine;
+
+    /// <param name="modelPresent">Whether the speech model is on the disk.</param>
+    /// <param name="prepare">Fetches the model, reporting 0 to 1. Answers null when it is ready, otherwise a sentence saying why not.</param>
     public ListeningSession(
         ISessionSound you,
         ISessionSound game,
         IDictationRecognizer recognizer,
+        Func<bool> modelPresent,
+        Func<IProgress<double>, Task<string?>> prepare,
         IFeedbackClient client,
         Func<ServerPairing?> pairing,
         MicrophoneTurns turns,
@@ -87,6 +103,8 @@ public sealed class ListeningSession
         ArgumentNullException.ThrowIfNull(you);
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(recognizer);
+        ArgumentNullException.ThrowIfNull(modelPresent);
+        ArgumentNullException.ThrowIfNull(prepare);
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(pairing);
         ArgumentNullException.ThrowIfNull(turns);
@@ -95,6 +113,8 @@ public sealed class ListeningSession
         _you = you;
         _game = game;
         _recognizer = recognizer;
+        _modelPresent = modelPresent;
+        _prepare = prepare;
         _client = client;
         _pairing = pairing;
         _turns = turns;
@@ -176,7 +196,10 @@ public sealed class ListeningSession
         }
     }
 
-    /// <summary>Starts a session. Nothing while one is going on or a draft is still up.</summary>
+    /// <summary>
+    /// Starts a session. Nothing while one is going on or a draft is still up. Without the speech
+    /// model on the disk it is fetched instead, and nothing is heard until it is asked for again.
+    /// </summary>
     public void Start()
     {
         lock (_control)
@@ -187,43 +210,103 @@ public sealed class ListeningSession
                     return;
             }
 
-            var why = _turns.Take(TurnName);
-
-            if (why is null)
+            if (!_modelPresent())
             {
                 lock (_gate)
                 {
                     Clear();
-                    _state = ListeningSessionState.Listening;
+                    _problem = GettingReady;
+
+                    var fetching = _turn;
+                    _work = Task.Run(() => PrepareAsync(fetching));
                 }
 
-                why = _you.Start(sound => Hear(SessionSpeaker.You, sound));
-
-                if (why is null)
-                {
-                    why = _game.Start(sound => Hear(SessionSpeaker.Game, sound));
-
-                    if (why is not null)
-                        _you.Stop();
-                }
-
-                if (why is not null)
-                    _turns.Release(TurnName);
+                _log("getting the speech model ready (first use)", null);
             }
-
-            if (why is not null)
+            else
             {
-                lock (_gate)
-                {
-                    Clear();
-                    _state = ListeningSessionState.Idle;
-                    _problem = why;
-                }
+                Open();
             }
-
-            _log(why is null ? "listening session started" : $"listening session did not start: {why}", null);
         }
 
+        Changed?.Invoke();
+    }
+
+    /// <summary>Takes the microphone's turn and starts both sides. Held under <see cref="_control"/> by the caller.</summary>
+    private void Open()
+    {
+        var why = _turns.Take(TurnName);
+
+        if (why is null)
+        {
+            int turn;
+
+            lock (_gate)
+            {
+                Clear();
+                _engine = _recognizer.KeepLoaded();
+                _state = ListeningSessionState.Listening;
+                turn = _turn;
+            }
+
+            why = Open(_you, SessionSpeaker.You, turn) ?? Open(_game, SessionSpeaker.Game, turn);
+
+            // Closes whichever side did start and gives the turn back.
+            if (why is not null)
+                StopHearing();
+        }
+
+        if (why is not null)
+        {
+            lock (_gate)
+            {
+                Clear();
+                LetEngineGo();
+                _state = ListeningSessionState.Idle;
+                _problem = why;
+            }
+        }
+
+        _log(why is null ? "listening session started" : $"listening session did not start: {why}", null);
+    }
+
+    private string? Open(ISessionSound side, SessionSpeaker speaker, int turn)
+    {
+        try
+        {
+            // Told on whichever thread found out, which may be one that Stop waits for.
+            return side.Start(sound => Hear(speaker, sound), why => _ = Task.Run(() => End(saidStop: false, turn, why)));
+        }
+        catch (Exception ex)
+        {
+            _log("a side of a listening session could not be started", ex);
+            return CouldNotListen;
+        }
+    }
+
+    private async Task PrepareAsync(int turn)
+    {
+        string? problem;
+
+        try
+        {
+            problem = await _prepare(new Progress<double>()).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _log("The speech model could not be set up.", ex);
+            problem = $"The speech model could not be set up: {ex.Message}";
+        }
+
+        lock (_gate)
+        {
+            if (turn != _turn)
+                return;
+
+            _problem = problem;
+        }
+
+        _log(problem is null ? "the speech model is ready" : $"the speech model could not be got ready: {problem}", null);
         Changed?.Invoke();
     }
 
@@ -232,18 +315,26 @@ public sealed class ListeningSession
 
     /// <summary>Ends the session and makes the draft. Nothing when none is going on.</summary>
     /// <param name="saidStop">Whether the stop phrase ended it, so it is kept out of the words.</param>
-    public void Stop(bool saidStop)
+    public void Stop(bool saidStop) => End(saidStop, turn: null, why: null);
+
+    /// <param name="turn">The session that is meant, or null for whichever is going on.</param>
+    /// <param name="why">What ended it that nobody asked for, or null.</param>
+    private void End(bool saidStop, int? turn, string? why)
     {
         lock (_control)
         {
-            if (State is not ListeningSessionState.Listening)
-                return;
+            lock (_gate)
+            {
+                if (_state is not ListeningSessionState.Listening || (turn is { } meant && meant != _turn))
+                    return;
+            }
 
             StopHearing();
 
             lock (_gate)
             {
                 _state = ListeningSessionState.Writing;
+                _problem = why ?? _problem;
 
                 foreach (var side in _sides)
                 {
@@ -251,14 +342,16 @@ public sealed class ListeningSession
                         Queue(side, side.Waiting.Count);
                 }
 
-                var turn = _turn;
+                LetEngineGo();
+
+                var session = _turn;
                 var cancel = _cancel.Token;
                 _work = _work
-                    .ContinueWith(_ => FinishAsync(turn, saidStop, cancel), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default)
+                    .ContinueWith(_ => FinishAsync(session, saidStop, cancel), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default)
                     .Unwrap();
             }
 
-            _log("listening session stopped", null);
+            _log(why is null ? "listening session stopped" : $"listening session stopped: {why}", null);
         }
 
         Changed?.Invoke();
@@ -301,7 +394,9 @@ public sealed class ListeningSession
 
             _state = ListeningSessionState.Sending;
             _problem = null;
-            sending = _work = Task.Run(() => PostAsync(kind, items));
+
+            var turn = _turn;
+            sending = _work = Task.Run(() => PostAsync(turn, kind, items));
         }
 
         Changed?.Invoke();
@@ -332,15 +427,17 @@ public sealed class ListeningSession
     {
         lock (_control)
         {
-            if (State is ListeningSessionState.Idle or ListeningSessionState.Sending)
-                return;
-
             if (State is ListeningSessionState.Listening)
                 StopHearing();
 
             lock (_gate)
             {
+                // Looked at under the lock that sends take, so one starting now is not cleared under.
+                if (_state is ListeningSessionState.Idle or ListeningSessionState.Sending)
+                    return;
+
                 Clear();
+                LetEngineGo();
                 _state = ListeningSessionState.Idle;
             }
         }
@@ -350,9 +447,37 @@ public sealed class ListeningSession
 
     private void StopHearing()
     {
-        _you.Stop();
-        _game.Stop();
+        Close(_you);
+        Close(_game);
         _turns.Release(TurnName);
+    }
+
+    private void Close(ISessionSound side)
+    {
+        try
+        {
+            side.Stop();
+        }
+        catch (Exception ex)
+        {
+            _log("a side of a listening session could not be stopped", ex);
+        }
+    }
+
+    /// <summary>
+    /// Puts letting the engine go in line behind the pieces it has still to write, so it never goes
+    /// while it is writing. Held under the lock by the caller.
+    /// </summary>
+    private void LetEngineGo()
+    {
+        var engine = _engine;
+        _engine = null;
+
+        if (ReferenceEquals(engine, _recognizer) || engine is not IDisposable loaded)
+            return;
+
+        _work = _work.ContinueWith(
+            _ => loaded.Dispose(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
     }
 
     private void Hear(SessionSpeaker speaker, float[] sound)
@@ -382,11 +507,12 @@ public sealed class ListeningSession
 
         var turn = _turn;
         var speaker = side.Speaker;
+        var engine = _engine ?? _recognizer;
         _work = _work.ContinueWith(
-            _ => Write(turn, speaker, start, sound), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            _ => Write(turn, engine, speaker, start, sound), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
     }
 
-    private void Write(int turn, SessionSpeaker speaker, long start, float[] sound)
+    private void Write(int turn, IDictationRecognizer engine, SessionSpeaker speaker, long start, float[] sound)
     {
         lock (_gate)
         {
@@ -401,7 +527,7 @@ public sealed class ListeningSession
         {
             try
             {
-                text = _recognizer.Recognize(DictationController.Loudened(sound, out _)).Trim();
+                text = engine.Recognize(DictationController.Loudened(sound, out _)).Trim();
             }
             catch (Exception ex)
             {
@@ -410,6 +536,8 @@ public sealed class ListeningSession
             }
         }
 
+        var news = false;
+
         lock (_gate)
         {
             if (turn != _turn)
@@ -417,12 +545,18 @@ public sealed class ListeningSession
 
             _held -= sound.Length;
 
-            if (failed)
+            if (failed && _problem != PartNotWritten)
+            {
                 _problem = PartNotWritten;
+                news = true;
+            }
 
             if (text.Length > 0)
                 _lines.Add(new SessionLine(speaker, start, text));
         }
+
+        if (news)
+            Changed?.Invoke();
     }
 
     private async Task FinishAsync(int turn, bool saidStop, CancellationToken cancel)
@@ -456,7 +590,7 @@ public sealed class ListeningSession
         {
             draft = await SummariseAsync(transcript, cancel).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
             // Dropped while waiting: nothing to show.
             return;
@@ -478,8 +612,8 @@ public sealed class ListeningSession
 
     /// <summary>
     /// The whole transcript, in pieces the server takes whole; while the summaries together are
-    /// still too long for one item, they are summarised in turn. A piece the server could not
-    /// summarise is kept as it was, so nothing is lost.
+    /// still too long for one item, they are summarised in turn, a few times over at most. A piece
+    /// the server could not summarise is kept as it was, so nothing is lost.
     /// </summary>
     private async Task<FeedbackDraft> SummariseAsync(string transcript, CancellationToken cancel)
     {
@@ -487,6 +621,7 @@ public sealed class ListeningSession
         var tidied = true;
         string? kind = null;
         string? title = null;
+        var rounds = 0;
         bool again;
 
         do
@@ -516,7 +651,8 @@ public sealed class ListeningSession
             if (first is not null)
             {
                 var next = string.Join('\n', summaries);
-                again = next.Length > FeedbackController.MaxDetails && next.Length < text.Length;
+                again = ++rounds < MostSummaryRounds
+                    && next.Length > FeedbackController.MaxDetails && next.Length < text.Length;
                 text = next;
                 kind = first.Kind;
                 title = first.Title?.Trim();
@@ -538,17 +674,24 @@ public sealed class ListeningSession
                 ? await _client.TidyConversationAsync(pairing, piece, cancel).ConfigureAwait(false)
                 : null;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        // A request that timed out is a failure like any other; only a drop is a cancel.
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancel.IsCancellationRequested)
         {
             _log("a listening session could not be summarised; its words are kept as said", ex);
             return null;
         }
     }
 
-    private async Task PostAsync(string kind, IReadOnlyList<(string Title, string Details)> items)
+    private async Task PostAsync(int turn, string kind, IReadOnlyList<(string Title, string Details)> items)
     {
         for (var index = 0; index < items.Count; index++)
         {
+            lock (_gate)
+            {
+                if (turn != _turn)
+                    return;
+            }
+
             FeedbackSendResult result;
 
             try
@@ -568,6 +711,9 @@ public sealed class ListeningSession
 
             lock (_gate)
             {
+                if (turn != _turn)
+                    return;
+
                 // Some are saved already: only the rest stays up, so sending again repeats nothing.
                 if (index > 0)
                 {
@@ -587,6 +733,9 @@ public sealed class ListeningSession
 
         lock (_gate)
         {
+            if (turn != _turn)
+                return;
+
             Clear();
             _state = ListeningSessionState.Idle;
         }

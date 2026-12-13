@@ -14,8 +14,9 @@ namespace Modbot.Companion.Feedback;
 /// <remarks>
 /// <para><strong>What this sends.</strong> Three requests, each to the one paired server, each carrying
 /// the device token as a bearer header. A GET with no body, to learn whether the owner may send feedback.
-/// A POST of the text the person spoke, to be tidied. A POST of the kind, title and details the person
-/// confirmed on the draft, to be saved.</para>
+/// A POST of the text the person spoke, to be tidied; after a listening session, that text is what
+/// both the person and others in VRChat said, to be summarised. A POST of the kind, title and details
+/// the person confirmed on the draft, to be saved.</para>
 /// <para><strong>What it does not send.</strong> Not a sound: only text, and only text that was already
 /// written out on this machine. Nothing about the person's machine. Never Modbot Cloud and never GitHub:
 /// the feedback is kept on the server the companion is paired with and nowhere else.</para>

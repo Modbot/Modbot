@@ -430,7 +430,8 @@ public static class CompanionApi
             .WithDescription(
                 "Turns `text` into a draft: a kind, a title and details with the names of people, worlds "
                 + "and groups removed. With AI off, over a limit or failing, the answer is the same "
-                + "words with `kind` and `title` empty and `tidied` false. Nothing is saved.")
+                + "words with `kind` and `title` empty and `tidied` false. With `conversation` true, "
+                + "`text` is a conversation and the draft sums it up. Nothing is saved.")
             .Produces<CompanionFeedbackDraft>()
             .Produces<CompanionError>(StatusCodes.Status400BadRequest)
             .Produces<CompanionError>(StatusCodes.Status401Unauthorized)
