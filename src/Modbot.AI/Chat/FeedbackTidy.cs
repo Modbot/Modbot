@@ -34,6 +34,26 @@ public static class FeedbackTidy
         instead. Keep the names of Modbot's own pages and buttons.
         """;
 
+    /// <summary>
+    /// For a listening session: a conversation rather than one person's feedback. A long one comes in
+    /// pieces, and the summaries of the pieces may come back through here to be summed up together.
+    /// </summary>
+    public const string ConversationInstructions = """
+        You sum up a conversation in VRChat that a member of staff asked Modbot, a moderation tool,
+        to listen to, so they can file it as feedback. Lines starting "You:" are the member of staff;
+        lines starting "Game:" are what was heard from others. The text may have mistakes from speech
+        to text, may be one part of a longer conversation, or may already be notes summing up parts
+        of one.
+        Answer with one JSON object and nothing else, with these fields:
+        "kind": "bug" (something is broken), "idea" (something new) or "change" (something that
+        exists should work differently).
+        "title": at most 80 characters.
+        "details": what was said that matters, in clear sentences, in the speakers' language, saying
+        whether the member of staff or somebody else said it, without adding anything nobody said.
+        Remove the names of people, worlds and groups: write "a member", "a world" or "a group"
+        instead. Keep the names of Modbot's own pages and buttons.
+        """;
+
     /// <summary>The words as the model is shown them. Anything longer is cut.</summary>
     public const int MaxTextLength = 6000;
 

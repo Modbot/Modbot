@@ -648,7 +648,8 @@ public class CompanionSourceGuardTests
         // whether the owner may send feedback, has the words tidied and saves the feedback they confirmed
         // (HttpFeedbackClient.cs, added 2026-11-18: a GET with no body, one POST of the words per
         // tidy and one POST of the confirmed text per send, to the paired server only, with the device
-        // token, never to Modbot Cloud or GitHub), and one marks a person's avatar as a problem when a
+        // token, never to Modbot Cloud or GitHub; since 2026-12-12 the tidy POST also carries the words
+        // of a listening session, the moderator's and what others said in VRChat), and one marks a person's avatar as a problem when a
         // moderator presses Mark avatar on their card (ProblemAvatars.cs, added 2026-11-17: one POST per
         // press carrying only the person's VRChat id, to the paired server only, with the device token),
         // and one asks each paired server whether it is there when somebody presses Check my setup

@@ -84,4 +84,21 @@ public class MicrophoneTurnsTests
         Assert.Equal(0, dictateSounds);
         Assert.Equal(1, feedbackSounds);
     }
+
+    [Fact]
+    public void ATurnTakenByNameKeepsTheRecordersOffUntilItIsReleased()
+    {
+        var turns = new MicrophoneTurns();
+        var dictate = turns.Wrap(new FakeRecorder(), "Dictate");
+
+        Assert.Null(turns.Take("Modbot"));
+        Assert.Equal("Modbot is listening.", dictate.Start());
+
+        turns.Release("Dictate");
+        Assert.Equal("Modbot is listening.", dictate.Start());
+
+        turns.Release("Modbot");
+        Assert.Null(dictate.Start());
+        Assert.Equal("Dictate is listening.", turns.Take("Modbot"));
+    }
 }

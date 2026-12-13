@@ -37,6 +37,13 @@ public interface IFeedbackClient
     /// </summary>
     Task<FeedbackDraft?> TidyAsync(ServerPairing pairing, string text, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The same for a piece of a listening session, whose lines start "You:" or "Game:". The server
+    /// is told, so it sums up a conversation rather than one person's feedback.
+    /// </summary>
+    Task<FeedbackDraft?> TidyConversationAsync(ServerPairing pairing, string text, CancellationToken cancellationToken)
+        => TidyAsync(pairing, text, cancellationToken);
+
     /// <summary>Saves what the person confirmed on the paired server.</summary>
     Task<FeedbackSendResult> SendAsync(
         ServerPairing pairing,
