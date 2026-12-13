@@ -60,7 +60,7 @@ public class PhraseModelTests
     public void ItCanBeAskedToSaveAClipToShowAndHideTheOverlayAndToGoBack()
     {
         Assert.Equal(
-            ["clip that", "clip this", "show overlay", "hide overlay", "go back"],
+            ["clip that", "clip this", "show overlay", "hide overlay", "go back", "start listening", "stop listening", "send it"],
             Model.Commands.Select(c => c.Said));
 
         Assert.Equal(WhatToDo.ShowOverlay, Model.CommandFor("▁SHOW ▁OVER LA Y")?.Does);
@@ -68,6 +68,10 @@ public class PhraseModelTests
         Assert.Equal(WhatToDo.SaveClip, Model.CommandFor("▁C LI P ▁THAT")?.Does);
         Assert.Equal(WhatToDo.SaveClip, Model.CommandFor("▁C LI P ▁THIS")?.Does);
         Assert.Equal(WhatToDo.Rejoin, Model.CommandFor("▁GO ▁BACK")?.Does);
+
+        Assert.Equal(WhatToDo.StartListening, Model.CommandFor("▁START ▁LI S T EN ING")?.Does);
+        Assert.Equal(WhatToDo.StopListening, Model.CommandFor("STOP LISTENING")?.Does);
+        Assert.Equal(WhatToDo.SendDraft, Model.CommandFor("SEND IT")?.Does);
 
         // Whichever way the engine spells its answer back.
         Assert.Equal(WhatToDo.ShowOverlay, Model.CommandFor("SHOW OVERLAY")?.Does);
@@ -98,6 +102,9 @@ public class PhraseModelTests
                 "Modbot, show overlay",
                 "Modbot, hide overlay",
                 "Modbot, go back",
+                "Modbot, start listening",
+                "Modbot, stop listening",
+                "Modbot, send it",
             ],
             Model.Spoken);
     }

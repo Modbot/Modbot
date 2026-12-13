@@ -1818,6 +1818,10 @@ internal sealed partial class CompanionHost : IOverlayListener
             return;
         }
 
+        // The listening session's three phrases are not wired to anything yet.
+        if (command.Does is WhatToDo.StartListening or WhatToDo.StopListening or WhatToDo.SendDraft)
+            return;
+
         if (command.Does is not WhatToDo.SaveClip)
         {
             ShowOrHideTheOverlay(command.Does, said);
