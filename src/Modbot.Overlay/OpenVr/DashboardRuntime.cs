@@ -80,8 +80,9 @@ public interface IDashboardRuntime : IDisposable
 /// <para><strong>SteamVR only.</strong> WiVRn and Monado have no dashboard to put a tab in, and
 /// xrizer refuses an overlay application anyway, so on those this reports the refusal and does
 /// nothing else.</para>
-/// <para>Like the panels, it talks to SteamVR on this machine and to nothing else. It writes one
-/// file, the button's picture as a PNG, for SteamVR to read.</para>
+/// <para>Like the panels, it talks to SteamVR on this machine and to nothing else. It writes two
+/// files for SteamVR to read: the button's picture as a PNG, and the app file that puts Modbot in
+/// SteamVR's app list (<see cref="AppManifest"/>).</para>
 /// </remarks>
 public sealed class OpenVrDashboardRuntime : IDashboardRuntime
 {
@@ -109,6 +110,8 @@ public sealed class OpenVrDashboardRuntime : IDashboardRuntime
     private readonly List<DashboardPointer> _pointer = [];
     private readonly List<string> _report = [];
     private readonly string? _pictureFile;
+    private readonly string? _manifestFile;
+    private readonly string? _programFile;
 
     private ulong _page;
     private ulong _thumbnail;
@@ -128,7 +131,17 @@ public sealed class OpenVrDashboardRuntime : IDashboardRuntime
     /// Where the button's picture is written as a PNG for SteamVR to read. Null hands the picture
     /// over as bytes.
     /// </param>
-    public OpenVrDashboardRuntime(int width, int height, OpenVrSession? session = null, string? pictureFile = null)
+    /// <param name="manifestFile">
+    /// Where the app file is written for SteamVR to read. Null leaves SteamVR's app list alone.
+    /// </param>
+    /// <param name="programFile">The program the app file names: the companion's own.</param>
+    public OpenVrDashboardRuntime(
+        int width,
+        int height,
+        OpenVrSession? session = null,
+        string? pictureFile = null,
+        string? manifestFile = null,
+        string? programFile = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
@@ -137,6 +150,8 @@ public sealed class OpenVrDashboardRuntime : IDashboardRuntime
         _height = height;
         _session = session ?? OpenVrSession.Shared;
         _pictureFile = pictureFile;
+        _manifestFile = manifestFile;
+        _programFile = programFile;
     }
 
     public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted, Detail: "SteamVR has not been looked for yet.");
@@ -152,6 +167,11 @@ public sealed class OpenVrDashboardRuntime : IDashboardRuntime
 
         _holdsSession = true;
         _generation = _session.Generation;
+
+        // Before the tab, so SteamVR knows which app the tab belongs to. Steam Frame's dashboard
+        // shows no tab for a process it cannot tie to an app.
+        if (_manifestFile is { } manifest && _programFile is { } program)
+            AppManifest.Register(_session, manifest, program, _pictureFile, _report);
 
         if (CreateTab() is { } failure)
         {

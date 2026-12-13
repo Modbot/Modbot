@@ -46,6 +46,9 @@ public sealed class DashboardHost : IDisposable
     /// <summary>The button's picture as SteamVR reads it, in the client's data folder.</summary>
     public const string ButtonPictureFile = "dashboard-button.png";
 
+    /// <summary>The app file SteamVR's app list reads, in the client's data folder.</summary>
+    public const string AppManifestFile = "modbot.vrmanifest";
+
     private readonly IDashboardRuntime _runtime;
     private readonly Func<OverlayCompositor>? _makeCompositor;
     private OverlayCompositor? _compositor;
@@ -109,9 +112,18 @@ public sealed class DashboardHost : IDisposable
     /// is found running.
     /// </summary>
     /// <param name="dataFolder">The client's data folder, where the button's picture is written.</param>
-    public static DashboardHost Create(string dataFolder)
+    /// <param name="addToSteamVr">
+    /// Whether to put this program in SteamVR's app list. That is a registration for the whole PC,
+    /// so a test copy passes false. Only done on Windows.
+    /// </param>
+    public static DashboardHost Create(string dataFolder, bool addToSteamVr)
         => new(
-            new OpenVrDashboardRuntime(PageWidth, PageHeight, pictureFile: Path.Combine(dataFolder, ButtonPictureFile)),
+            new OpenVrDashboardRuntime(
+                PageWidth,
+                PageHeight,
+                pictureFile: Path.Combine(dataFolder, ButtonPictureFile),
+                manifestFile: addToSteamVr && OperatingSystem.IsWindows() ? Path.Combine(dataFolder, AppManifestFile) : null,
+                programFile: Environment.ProcessPath),
             PageWidth,
             PageHeight,
             () => new AvaloniaFrameRenderer(PageWidth, PageHeight),

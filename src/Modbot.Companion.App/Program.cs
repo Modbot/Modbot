@@ -53,7 +53,9 @@ namespace Modbot.Companion.App;
 /// <c>clips</c> that are deleted as they are replaced and when recording stops; and, once you turn
 /// Listening on, the small phrase model under <c>phrases</c>. No sound from your microphone is ever
 /// written anywhere. And, once SteamVR is running, the picture on Modbot's button in the SteamVR
-/// dashboard, <c>dashboard-button.png</c>, written for SteamVR to read. Plus
+/// dashboard, <c>dashboard-button.png</c>, written for SteamVR to read, and, on Windows,
+/// <c>modbot.vrmanifest</c>, which SteamVR is given so that its own list of apps gets an entry for
+/// Modbot (not one that starts with SteamVR). Plus
 /// one registry key under your own account saying that <c>modbot-companion://</c>
 /// links open this program, which is how pairing from the browser reaches it, and — in an installed
 /// copy, unless you turn it off — one value under your own account's startup list so Modbot starts
@@ -4330,7 +4332,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     {
         try
         {
-            _dashboard = DashboardHost.Create(_data.Path);
+            _dashboard = DashboardHost.Create(_data.Path, addToSteamVr: !_data.IsTestCopy);
         }
         catch (Exception ex) when (PanelRetries.IsPanelFailure(ex))
         {

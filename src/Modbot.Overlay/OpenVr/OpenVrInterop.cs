@@ -74,8 +74,9 @@ public struct VrTexture
 /// is pinned with them: a mismatched <c>openvr_api.dll</c> must be refused by
 /// <c>VR_GetGenericInterface</c> rather than silently reinterpreted.</para>
 /// <para><strong>This talks to SteamVR on the same machine and to nothing else.</strong> It opens
-/// no socket; the only data crossing it is a texture pointer, the overlay's position and the path
-/// of the dashboard tab's button picture, a PNG Modbot writes for SteamVR to read.</para>
+/// no socket; the only data crossing it is a texture pointer, the overlay's position, the path of
+/// the dashboard tab's button picture (a PNG Modbot writes for SteamVR to read), and Modbot's app
+/// key, process and the path of the app file that puts it in SteamVR's app list.</para>
 /// </remarks>
 internal static partial class OpenVrInterop
 {
@@ -84,6 +85,9 @@ internal static partial class OpenVrInterop
     /// without the other is the bug this constant exists to make obvious.
     /// </summary>
     internal const string OverlayInterfaceVersion = "FnTable:IVROverlay_028";
+
+    /// <summary>The interface version <see cref="ApplicationSlot"/>'s indices were read from: SteamVR's app list.</summary>
+    internal const string ApplicationsInterfaceVersion = "FnTable:IVRApplications_008";
 
     internal const int ApplicationTypeOverlay = 2;
 
@@ -169,6 +173,38 @@ internal static partial class OpenVrInterop
         _ => "Unknown",
     };
 
+    /// <summary>One of the app list calls' answers for the log: the number and SteamVR's own name for it.</summary>
+    internal static string ApplicationAnswer(int error) => $"{error} ({ApplicationErrorName(error)})";
+
+    /// <summary><c>EVRApplicationError</c>, by the names Valve's header gives them.</summary>
+    internal static string ApplicationErrorName(int error) => "VRApplicationError_" + error switch
+    {
+        0 => "None",
+        100 => "AppKeyAlreadyExists",
+        101 => "NoManifest",
+        102 => "NoApplication",
+        103 => "InvalidIndex",
+        104 => "UnknownApplication",
+        105 => "IPCFailed",
+        106 => "ApplicationAlreadyRunning",
+        107 => "InvalidManifest",
+        108 => "InvalidApplication",
+        109 => "LaunchFailed",
+        110 => "ApplicationAlreadyStarting",
+        111 => "LaunchInProgress",
+        112 => "OldApplicationQuitting",
+        113 => "TransitionAborted",
+        114 => "IsTemplate",
+        115 => "SteamVRIsExiting",
+        116 => "WaitingForChaperone",
+        200 => "BufferTooSmall",
+        201 => "PropertyNotSet",
+        202 => "UnknownProperty",
+        203 => "InvalidParameter",
+        300 => "NotImplemented",
+        _ => "Unknown",
+    };
+
     [LibraryImport("openvr_api", EntryPoint = "VR_InitInternal")]
     internal static partial nint InitInternal(out VrInitError error, int applicationType);
 
@@ -220,6 +256,22 @@ internal static class OverlaySlot
     internal const int CreateDashboardOverlay = 67;
     internal const int ShowKeyboardForOverlay = 75;
     internal const int GetKeyboardText = 76;
+}
+
+/// <summary>
+/// Indices into <c>VR_IVRApplications_FnTable</c> for <c>IVRApplications_008</c>.
+/// </summary>
+/// <remarks>
+/// From Valve's <c>openvr_capi.h</c> (v2.15.6), <c>struct VR_IVRApplications_FnTable</c> at line
+/// 3017, whose members on lines 3019 to 3030 are counted from zero: <c>AddApplicationManifest</c>
+/// is the first (0), <c>IsApplicationInstalled</c> the third (2) and <c>IdentifyApplication</c> the
+/// twelfth (11). Positions, not names, like <see cref="OverlaySlot"/>.
+/// </remarks>
+internal static class ApplicationSlot
+{
+    internal const int AddApplicationManifest = 0;
+    internal const int IsApplicationInstalled = 2;
+    internal const int IdentifyApplication = 11;
 }
 
 /// <summary>

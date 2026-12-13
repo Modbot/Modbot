@@ -19,8 +19,8 @@ namespace Modbot.Overlay.OpenVr;
 /// it.</para>
 /// <para><strong>This talks to SteamVR on the same machine and to nothing else.</strong> No
 /// socket is opened; what crosses it is a texture pointer, a position, the path of the dashboard
-/// tab's button picture, the poses of the headset and controllers and which graphics card the
-/// headset is on, none of which is sent anywhere.</para>
+/// tab's button picture, Modbot's app key, process and app file path, the poses of the headset
+/// and controllers and which graphics card the headset is on, none of which is sent anywhere.</para>
 /// </remarks>
 public sealed class OpenVrSession
 {
@@ -207,6 +207,23 @@ public sealed class OpenVrSession
         {
             _users = 0;
             LetGo();
+        }
+    }
+
+    /// <summary>
+    /// <c>IVRApplications</c>' function table, SteamVR's app list. Zero when nothing is attached or
+    /// SteamVR has not got the version this build was written against.
+    /// </summary>
+    internal nint ApplicationsTable(out VrInitError error)
+    {
+        lock (_gate)
+        {
+            error = VrInitError.None;
+            if (_table == 0)
+                return 0;
+
+            var table = _api.GetGenericInterface(OpenVrInterop.ApplicationsInterfaceVersion, out error);
+            return error == VrInitError.None ? table : 0;
         }
     }
 
