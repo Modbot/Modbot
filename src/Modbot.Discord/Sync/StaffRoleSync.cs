@@ -609,8 +609,7 @@ public sealed class StaffRoleSync
             await _db.SaveChangesAsync(ct).ConfigureAwait(false);
 
             await WriteAsync(
-                    RuleCauses.StaffRolesFeature,
-                    FactType.StaffRolesNoMemberUpdates,
+                    RuleCauses.StaffRolesFeature, FactType.StaffRolesNoMemberUpdates,
                     FactPlatform.Modbot,
                     Subject,
                     new JsonObject { ["lastCurrentAt"] = state.StaffRolesMembersCurrentAt },
