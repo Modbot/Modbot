@@ -4317,7 +4317,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     {
         try
         {
-            _dashboard = DashboardHost.Create();
+            _dashboard = DashboardHost.Create(_data.Path);
         }
         catch (Exception ex) when (PanelRetries.IsPanelFailure(ex))
         {
@@ -4407,11 +4407,14 @@ internal sealed partial class CompanionHost : IOverlayListener
             // Not tried again: the tab is made once per SteamVR session and its loop is wired once,
             // so it stays away until Modbot restarts, as it always has.
             Log.Warning(ex, "The SteamVR dashboard tab could not start ({Reason}); the companion carries on without it", PanelRetries.ShortReason(ex));
+            LogDashboardReport();
             _dashboardLoop.Stop();
             _dashboard.Dispose();
             _dashboard = null;
             return;
         }
+
+        LogDashboardReport();
 
         if (status.State is OverlayRuntimeState.NoRuntime or OverlayRuntimeState.Refused)
             _dashboardLoop.Stop();
@@ -4423,6 +4426,13 @@ internal sealed partial class CompanionHost : IOverlayListener
             Log.Information("The SteamVR dashboard tab is up: {Detail}", status.Detail);
         else
             Log.Information("No SteamVR dashboard tab: {Detail}", status.Detail);
+    }
+
+    /// <summary>What SteamVR answered at each step of making the dashboard tab, into the log.</summary>
+    private void LogDashboardReport()
+    {
+        foreach (var step in _dashboard?.TakeReport() ?? [])
+            Log.Information("SteamVR dashboard tab: {Step}", step);
     }
 
     /// <summary>

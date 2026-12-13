@@ -74,6 +74,8 @@ public class DashboardHostTests
             return true;
         }
 
+        public IReadOnlyList<string> TakeReport() => [];
+
         public void Dispose()
         {
         }

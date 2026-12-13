@@ -18,9 +18,9 @@ namespace Modbot.Overlay.OpenVr;
 /// made. That is what lets the companion start with the computer without dragging SteamVR up with
 /// it.</para>
 /// <para><strong>This talks to SteamVR on the same machine and to nothing else.</strong> No
-/// socket is opened and no file is read; what crosses it is a texture pointer, a position, the
-/// poses of the headset and controllers and which graphics card the headset is on, none of which
-/// is sent anywhere.</para>
+/// socket is opened; what crosses it is a texture pointer, a position, the path of the dashboard
+/// tab's button picture, the poses of the headset and controllers and which graphics card the
+/// headset is on, none of which is sent anywhere.</para>
 /// </remarks>
 public sealed class OpenVrSession
 {

@@ -1,3 +1,6 @@
+using Avalonia;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Modbot.Overlay.Rendering;
 
 namespace Modbot.Overlay.OpenVr;
@@ -48,6 +51,12 @@ public interface IDashboardRuntime : IDisposable
 
     /// <summary>Hands SteamVR the small picture on the tab's button.</summary>
     bool SubmitThumbnail(IOverlaySurface surface);
+
+    /// <summary>
+    /// What SteamVR answered at each step of making the tab, one line a step, since the last call.
+    /// For the log: a headset whose dashboard shows no tab can be told apart by these.
+    /// </summary>
+    IReadOnlyList<string> TakeReport();
 }
 
 /// <summary>
@@ -97,6 +106,8 @@ public sealed class OpenVrDashboardRuntime : IDashboardRuntime
     private readonly int _width;
     private readonly int _height;
     private readonly List<DashboardPointer> _pointer = [];
+    private readonly List<string> _report = [];
+    private readonly string? _pictureFile;
 
     private ulong _page;
     private ulong _thumbnail;
@@ -105,10 +116,18 @@ public sealed class OpenVrDashboardRuntime : IDashboardRuntime
     private byte[]? _rgba;
     private byte[]? _thumbnailRgba;
 
+    // Each picture is reported once for each tab SteamVR makes, not on every redraw.
+    private bool _pagePictureReported;
+    private bool _buttonPictureReported;
+
     /// <param name="width">The page's texture, across, in pixels; the mouse is scaled to it.</param>
     /// <param name="height">And down.</param>
     /// <param name="session">The attachment to share. Null takes the client's one.</param>
-    public OpenVrDashboardRuntime(int width, int height, OpenVrSession? session = null)
+    /// <param name="pictureFile">
+    /// Where the button's picture is written as a PNG for SteamVR to read. Null hands the picture
+    /// over as bytes.
+    /// </param>
+    public OpenVrDashboardRuntime(int width, int height, OpenVrSession? session = null, string? pictureFile = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
@@ -116,6 +135,7 @@ public sealed class OpenVrDashboardRuntime : IDashboardRuntime
         _width = width;
         _height = height;
         _session = session ?? OpenVrSession.Shared;
+        _pictureFile = pictureFile;
     }
 
     public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted, Detail: "SteamVR has not been looked for yet.");
@@ -238,13 +258,117 @@ public sealed class OpenVrDashboardRuntime : IDashboardRuntime
     public bool Submit(IOverlaySurface surface)
     {
         ArgumentNullException.ThrowIfNull(surface);
-        return _page != 0 && OpenVrPicture.Hand(_session, _page, surface, ref _rgba);
+        if (_page == 0)
+            return false;
+
+        var error = OpenVrPicture.Send(_session, _page, surface, ref _rgba);
+        if (!_pagePictureReported)
+        {
+            _pagePictureReported = true;
+            _report.Add($"First page picture: {PictureAnswer(surface, error)}");
+        }
+
+        return error == 0;
     }
 
     public bool SubmitThumbnail(IOverlaySurface surface)
     {
         ArgumentNullException.ThrowIfNull(surface);
-        return _thumbnail != 0 && OpenVrPicture.Hand(_session, _thumbnail, surface, ref _thumbnailRgba);
+        if (_page == 0)
+            return false;
+
+        if (_thumbnail == 0)
+        {
+            ReportButtonPicture("not sent, SteamVR gave no overlay for the button");
+            return false;
+        }
+
+        string? fileFailure = null;
+        if (_pictureFile is { } file)
+        {
+            fileFailure = SendFile(_thumbnail, file, surface);
+            if (fileFailure is null)
+            {
+                ReportButtonPicture($"from a file, SetOverlayFromFile answered {OpenVrInterop.OverlayAnswer(0)}");
+                return true;
+            }
+        }
+
+        var error = OpenVrPicture.Send(_session, _thumbnail, surface, ref _thumbnailRgba);
+        ReportButtonPicture(fileFailure is null
+            ? $"as bytes, {PictureAnswer(surface, error)}"
+            : $"as bytes, {PictureAnswer(surface, error)}; the file was not used: {fileFailure}");
+        return error == 0;
+    }
+
+    public IReadOnlyList<string> TakeReport()
+    {
+        if (_report.Count == 0)
+            return [];
+
+        var taken = _report.ToArray();
+        _report.Clear();
+        return taken;
+    }
+
+    private void ReportButtonPicture(string what)
+    {
+        if (_buttonPictureReported)
+            return;
+
+        _buttonPictureReported = true;
+        _report.Add($"Button picture: {what}");
+    }
+
+    private static string PictureAnswer(IOverlaySurface surface, int? error)
+    {
+        var call = surface.TextureHandle != 0 ? "SetOverlayTexture" : "SetOverlayRaw";
+        return error is { } answered
+            ? $"{call} answered {OpenVrInterop.OverlayAnswer(answered)}"
+            : $"{call} not called, there was no picture to send";
+    }
+
+    /// <summary>
+    /// Writes the picture as a PNG and hands SteamVR its path. Null when SteamVR took it, else why
+    /// not. The file stays, because SteamVR reads it in its own time.
+    /// </summary>
+    private unsafe string? SendFile(ulong handle, string file, IOverlaySurface surface)
+    {
+        try
+        {
+            WritePng(file, surface);
+        }
+        catch (Exception ex)
+        {
+            return $"it could not be written ({ex.GetType().Name}: {ex.Message})";
+        }
+
+        var path = System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(file) + "\0");
+        fixed (byte* bytes = path)
+        {
+            var setFile = (delegate* unmanaged[Stdcall]<ulong, byte*, int>)_session.Slot(OverlaySlot.SetOverlayFromFile);
+            var error = setFile(handle, bytes);
+            return error == 0 ? null : $"SetOverlayFromFile answered {OpenVrInterop.OverlayAnswer(error)}";
+        }
+    }
+
+    private static unsafe void WritePng(string file, IOverlaySurface surface)
+    {
+        if (Path.GetDirectoryName(file) is { Length: > 0 } folder)
+            Directory.CreateDirectory(folder);
+
+        var pixels = surface.Pixels.Span;
+        var row = surface.Width * 4;
+
+        using var bitmap = new WriteableBitmap(
+            new PixelSize(surface.Width, surface.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using (var locked = bitmap.Lock())
+        {
+            for (var y = 0; y < surface.Height; y++)
+                pixels.Slice(y * row, row).CopyTo(new Span<byte>((byte*)locked.Address + (y * locked.RowBytes), row));
+        }
+
+        bitmap.Save(file);
     }
 
     public void Dispose()
@@ -298,17 +422,30 @@ public sealed class OpenVrDashboardRuntime : IDashboardRuntime
             created = create(key, name, &page, &thumbnail);
         }
 
+        _report.Add($"CreateDashboardOverlay answered {OpenVrInterop.OverlayAnswer(created)}");
+
         if (created != 0 || page == 0)
-            return new(OverlayRuntimeState.Refused, Detail: $"SteamVR refused to make the dashboard tab (error {created}).");
+        {
+            return new(
+                OverlayRuntimeState.Refused,
+                Detail: $"SteamVR refused to make the dashboard tab (error {created}, {OpenVrInterop.OverlayErrorName(created)}).");
+        }
 
         _page = page;
         _thumbnail = thumbnail;
+        _pagePictureReported = false;
+        _buttonPictureReported = false;
 
-        ((delegate* unmanaged[Stdcall]<ulong, float, int>)_session.Slot(OverlaySlot.SetOverlayWidthInMeters))(page, WidthInMetres);
-        ((delegate* unmanaged[Stdcall]<ulong, int, int>)_session.Slot(OverlaySlot.SetOverlayInputMethod))(page, OpenVrInterop.InputMethodMouse);
+        var widthError = ((delegate* unmanaged[Stdcall]<ulong, float, int>)_session.Slot(OverlaySlot.SetOverlayWidthInMeters))(page, WidthInMetres);
+        _report.Add(FormattableString.Invariant(
+            $"SetOverlayWidthInMeters {WidthInMetres} answered {OpenVrInterop.OverlayAnswer(widthError)}"));
+
+        var inputError = ((delegate* unmanaged[Stdcall]<ulong, int, int>)_session.Slot(OverlaySlot.SetOverlayInputMethod))(page, OpenVrInterop.InputMethodMouse);
+        _report.Add($"SetOverlayInputMethod Mouse answered {OpenVrInterop.OverlayAnswer(inputError)}");
 
         var scale = new HmdVector2 { X = _width, Y = _height };
-        ((delegate* unmanaged[Stdcall]<ulong, HmdVector2*, int>)_session.Slot(OverlaySlot.SetOverlayMouseScale))(page, &scale);
+        var scaleError = ((delegate* unmanaged[Stdcall]<ulong, HmdVector2*, int>)_session.Slot(OverlaySlot.SetOverlayMouseScale))(page, &scale);
+        _report.Add($"SetOverlayMouseScale {_width}x{_height} answered {OpenVrInterop.OverlayAnswer(scaleError)}");
 
         return null;
     }
