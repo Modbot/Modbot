@@ -113,6 +113,12 @@ public sealed class OpenVrDashboardRuntime : IDashboardRuntime
     private readonly string? _manifestFile;
     private readonly string? _programFile;
 
+    /// <summary>
+    /// Draws the button's picture. Set by <see cref="DashboardHost"/>, so the picture the app file
+    /// names is there before SteamVR is told of that file.
+    /// </summary>
+    internal Func<IOverlaySurface>? ButtonPicture { get; set; }
+
     private ulong _page;
     private ulong _thumbnail;
     private int _generation;
@@ -169,9 +175,12 @@ public sealed class OpenVrDashboardRuntime : IDashboardRuntime
         _generation = _session.Generation;
 
         // Before the tab, so SteamVR knows which app the tab belongs to. Steam Frame's dashboard
-        // shows no tab for a process it cannot tie to an app.
+        // may show no tab for a process it cannot tie to an app; not yet seen on a headset.
         if (_manifestFile is { } manifest && _programFile is { } program)
+        {
+            WriteButtonPictureFirst();
             AppManifest.Register(_session, manifest, program, _pictureFile, _report);
+        }
 
         if (CreateTab() is { } failure)
         {
@@ -330,6 +339,22 @@ public sealed class OpenVrDashboardRuntime : IDashboardRuntime
         var taken = _report.ToArray();
         _report.Clear();
         return taken;
+    }
+
+    private void WriteButtonPictureFirst()
+    {
+        if (_pictureFile is not { } file || ButtonPicture is not { } draw)
+            return;
+
+        try
+        {
+            using var surface = draw();
+            WritePng(file, surface);
+        }
+        catch (Exception ex)
+        {
+            _report.Add($"SteamVR app list: the app's picture could not be written ({ex.GetType().Name}: {ex.Message})");
+        }
     }
 
     private void ReportButtonPicture(string what)

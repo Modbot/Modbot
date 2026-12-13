@@ -199,6 +199,9 @@ public sealed class DashboardHost : IDisposable
     /// </summary>
     public OverlayRuntimeStatus Start()
     {
+        if (_runtime is OpenVrDashboardRuntime steamVr)
+            steamVr.ButtonPicture = ButtonPicture;
+
         var status = _runtime.Start();
         if (status.State is not OverlayRuntimeState.Running)
             return status;
@@ -425,10 +428,16 @@ public sealed class DashboardHost : IDisposable
         if (_thumbnailSent)
             return;
 
-        using var renderer = new AvaloniaFrameRenderer(ThumbnailSide, ThumbnailSide);
-        using var surface = new MemoryOverlaySurface(ThumbnailSide, ThumbnailSide);
-        surface.Upload(renderer.Render(Thumbnail(Mark)));
+        using var surface = ButtonPicture();
         _thumbnailSent = _runtime.SubmitThumbnail(surface);
+    }
+
+    private IOverlaySurface ButtonPicture()
+    {
+        using var renderer = new AvaloniaFrameRenderer(ThumbnailSide, ThumbnailSide);
+        var surface = new MemoryOverlaySurface(ThumbnailSide, ThumbnailSide);
+        surface.Upload(renderer.Render(Thumbnail(Mark)));
+        return surface;
     }
 
     /// <summary>The mark on a rounded square of the page's own colour, or the name where there is no mark.</summary>

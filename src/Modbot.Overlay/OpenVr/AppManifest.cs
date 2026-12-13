@@ -72,11 +72,21 @@ internal static class AppManifest
             }
 
             var path = Path.GetFullPath(manifestFile);
-            if (Path.GetDirectoryName(path) is { Length: > 0 } folder)
-                Directory.CreateDirectory(folder);
 
-            // Written again at every start: the program may have moved since SteamVR was told.
-            File.WriteAllText(path, Text(programFile, pictureFile is null ? null : Path.GetFullPath(pictureFile)));
+            // Written again at every start: the program may have moved since SteamVR was told. A
+            // failed write does not stop the rest: SteamVR may already have the app, and this
+            // process still has to be identified as it.
+            try
+            {
+                if (Path.GetDirectoryName(path) is { Length: > 0 } folder)
+                    Directory.CreateDirectory(folder);
+
+                File.WriteAllText(path, Text(programFile, pictureFile is null ? null : Path.GetFullPath(pictureFile)));
+            }
+            catch (Exception ex)
+            {
+                report.Add($"SteamVR app list: the app file could not be written ({ex.GetType().Name}: {ex.Message})");
+            }
 
             fixed (byte* key = Encoding.UTF8.GetBytes(AppKey + "\0"))
             fixed (byte* file = Encoding.UTF8.GetBytes(path + "\0"))

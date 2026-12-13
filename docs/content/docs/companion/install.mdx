@@ -488,7 +488,7 @@ checks for updates.
 | Paired servers and their tokens (tokens encrypted to your Windows account) | `%APPDATA%\Modbot\pairings.json` |
 | Settings | `%APPDATA%\Modbot\settings.json` |
 | The picture on Modbot's button in the SteamVR dashboard, written for SteamVR to read | `%APPDATA%\Modbot\dashboard-button.png` |
-| The file that adds Modbot to SteamVR's list of apps, which the dashboard tab needs on some headsets. It does not make Modbot start with SteamVR | `%APPDATA%\Modbot\modbot.vrmanifest` |
+| The file that adds Modbot to SteamVR's list of apps. It does not make Modbot start with SteamVR | `%APPDATA%\Modbot\modbot.vrmanifest` |
 | Events waiting to go to each server | `%APPDATA%\Modbot\queue` |
 | The **Audit Log** list | `%APPDATA%\Modbot\sent.jsonl` |
 | The client's own log, one file a day, last seven kept | `%APPDATA%\Modbot\logs` (`companion-YYYYMMDD.log`) |
@@ -523,6 +523,7 @@ It leaves `%APPDATA%\Modbot` (pairings, settings, queues, the sent list and the 
 reinstall picks up where you left off. Delete that folder to remove everything. The
 `modbot-companion` registry key is also left behind. It points at a program that is no longer there,
 which does no harm, and you can delete it at any time.
+SteamVR also keeps its Modbot entry in its list of apps.
 
 On Linux, delete `Modbot.AppImage` and, to remove everything, `~/.config/Modbot`.
 

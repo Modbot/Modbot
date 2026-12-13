@@ -23,6 +23,9 @@ internal sealed unsafe partial class StandInSteamVr
     /// <summary>What <c>IdentifyApplication</c> answers.</summary>
     internal int IdentifyError { get; set; }
 
+    /// <summary>Run as <c>AddApplicationManifest</c> is called, to see what is on disk by then.</summary>
+    internal Action? AddingManifest { get; set; }
+
     private void FillApplicationTable()
     {
         var unexpected = (nint)(delegate* unmanaged<int>)&UnexpectedCall;
@@ -41,6 +44,7 @@ internal sealed unsafe partial class StandInSteamVr
             return 0;
 
         stand.Record($"AddApplicationManifest {Marshal.PtrToStringUTF8((nint)path)} temporary {temporary}");
+        stand.AddingManifest?.Invoke();
         if (stand.AddManifestError == 0)
             stand.ApplicationInstalled = true;
 

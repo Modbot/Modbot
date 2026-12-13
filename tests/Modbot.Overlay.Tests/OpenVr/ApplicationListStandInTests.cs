@@ -136,21 +136,57 @@ public class ApplicationListStandInTests
             });
 
     [Fact]
-    public void AnAppFileThatCannotBeWrittenStillMakesTheTab()
+    public void AnAppFileThatCannotBeWrittenIsReportedAndModbotIsStillIdentified()
         => WithTab(
-            _ => { },
+            steam => steam.ApplicationInstalled = true,
             (steam, _, runtime, _) =>
             {
                 Assert.Equal(OverlayRuntimeState.Running, runtime.Start().State);
 
-                Assert.Equal([Tab], ListAndTab(steam));
+                Assert.Equal([$"IsApplicationInstalled {Key}", $"IdentifyApplication 0 {Key}", Tab], ListAndTab(steam));
                 Assert.Contains(
                     runtime.TakeReport(),
-                    line => line.StartsWith("SteamVR app list: ", StringComparison.Ordinal));
+                    line => line.StartsWith("SteamVR app list: the app file could not be written (", StringComparison.Ordinal));
             },
 
             // A folder is already where the file would go.
             manifestFile: folder => folder);
+
+    [Fact]
+    public void TheAppsPictureIsThereBeforeSteamVrIsToldOfTheAppFile()
+    {
+        var folder = Directory.CreateTempSubdirectory("modbot-app-").FullName;
+        try
+        {
+            AvaloniaTestHost.Run(() =>
+            {
+                using var steam = new StandInSteamVr();
+                steam.Attach();
+                var picture = Path.Combine(folder, DashboardHost.ButtonPictureFile);
+                var thereWhenAdded = false;
+                steam.AddingManifest = () => thereWhenAdded = File.Exists(picture);
+
+                using var host = new DashboardHost(
+                    new OpenVrDashboardRuntime(
+                        1600,
+                        1240,
+                        new OpenVrSession(steam),
+                        pictureFile: picture,
+                        manifestFile: Path.Combine(folder, DashboardHost.AppManifestFile),
+                        programFile: Program),
+                    new MemoryOverlaySurface(1600, 1240),
+                    new AvaloniaFrameRenderer(1600, 1240));
+
+                Assert.Equal(OverlayRuntimeState.Running, host.Start().State);
+
+                Assert.True(thereWhenAdded);
+            });
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 
     [Fact]
     public void WithoutAnAppFileSteamVrsListIsLeftAlone()
