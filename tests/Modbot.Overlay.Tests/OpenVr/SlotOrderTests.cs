@@ -57,6 +57,25 @@ public class SlotOrderTests
     }
 
     [Fact]
+    public void EveryApplicationSlotTheRuntimeCallsIsWhereTheHeaderPutsIt()
+    {
+        var header = SlotsOf("VR_IVRApplications_FnTable");
+        var used = typeof(ApplicationSlot)
+            .GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Where(field => field.IsLiteral && field.FieldType == typeof(int))
+            .ToArray();
+        Assert.NotEmpty(used);
+
+        foreach (var field in used)
+        {
+            var slot = (int)field.GetRawConstantValue()!;
+            Assert.True(slot >= 0 && slot < header.Length, $"{field.Name} is slot {slot}; the header's table has {header.Length}.");
+            Assert.True(slot < StandInSteamVr.ApplicationSlots, $"The stand-in's table stops short of slot {slot}.");
+            Assert.Equal(field.Name, header[slot]);
+        }
+    }
+
+    [Fact]
     public void EverySystemSlotTheRuntimeCallsIsWhereTheHeaderPutsIt()
     {
         var header = SlotsOf("VR_IVRSystem_FnTable");

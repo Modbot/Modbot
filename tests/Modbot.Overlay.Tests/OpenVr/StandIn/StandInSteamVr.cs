@@ -61,6 +61,8 @@ internal sealed unsafe partial class StandInSteamVr : IOpenVrApi, IDisposable
         FillOverlayTable();
         _systemTable = (nint*)NativeMemory.AllocZeroed((nuint)(SystemSlots * sizeof(nint)));
         FillSystemTable();
+        _applicationTable = (nint*)NativeMemory.AllocZeroed((nuint)(ApplicationSlots * sizeof(nint)));
+        FillApplicationTable();
     }
 
     /// <summary>Whether <c>VR_IsRuntimeInstalled</c> says yes.</summary>
@@ -244,6 +246,9 @@ internal sealed unsafe partial class StandInSteamVr : IOpenVrApi, IDisposable
             if (interfaceVersion == OpenVrSystem.InterfaceVersion)
                 return (nint)_systemTable;
 
+            if (interfaceVersion == OpenVrInterop.ApplicationsInterfaceVersion && HasApplicationList)
+                return (nint)_applicationTable;
+
             // Init_InterfaceNotFound: SteamVR knows no such version. IVRInput lands here too, so
             // the legacy controller read is the one that runs.
             error = (VrInitError)105;
@@ -256,6 +261,7 @@ internal sealed unsafe partial class StandInSteamVr : IOpenVrApi, IDisposable
         Interlocked.CompareExchange(ref s_live, null, this);
         NativeMemory.Free(_overlayTable);
         NativeMemory.Free(_systemTable);
+        NativeMemory.Free(_applicationTable);
     }
 
     private void Record(string call)
