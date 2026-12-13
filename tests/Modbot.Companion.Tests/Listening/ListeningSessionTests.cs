@@ -16,10 +16,25 @@ public sealed class ListeningSessionTests
     private readonly MicrophoneTurns _turns = new();
     private readonly ListeningSession _session;
 
+    private bool _modelPresent = true;
+    private int _prepares;
+
     public ListeningSessionTests()
     {
         _session = new ListeningSession(
-            _you, _game, _words, _server, () => new ServerPairing("cats", new Uri("https://modbot.example"), "token", "grp_cats"), _turns, (_, _) => { });
+            _you,
+            _game,
+            _words,
+            () => _modelPresent,
+            _ =>
+            {
+                _prepares++;
+                return Task.FromResult<string?>(null);
+            },
+            _server,
+            () => new ServerPairing("cats", new Uri("https://modbot.example"), "token", "grp_cats"),
+            _turns,
+            (_, _) => { });
     }
 
     private static float[] Sound(int seconds, float level = 0.3f)
@@ -168,6 +183,83 @@ public sealed class ListeningSessionTests
         Assert.Null(_turns.Take("Dictate"));
     }
 
+    [Fact]
+    public async Task TheSummaryIsAskedForAsAConversation()
+    {
+        _session.Start();
+        _you.Hear(Sound(2));
+
+        await StopAsync();
+
+        Assert.NotEmpty(_server.Heard);
+        Assert.Equal(_server.Heard.Count, _server.Conversations);
+    }
+
+    [Fact]
+    public async Task ASecondSendWhileOneIsOnItsWaySavesOnce()
+    {
+        _session.Start();
+        _you.Hear(Sound(2));
+        await StopAsync();
+
+        var held = new TaskCompletionSource();
+        _server.Hold = held.Task;
+
+        var first = _session.SendAsync();
+        var second = _session.SendAsync();
+        held.SetResult();
+        await Task.WhenAll(first, second);
+
+        Assert.Single(_server.Saved);
+    }
+
+    [Fact]
+    public async Task DropWhileTheWordsAreBeingWrittenLeavesNoDraft()
+    {
+        using var held = new ManualResetEventSlim();
+        _words.Hold = held;
+        _session.Start();
+        _you.Hear(Sound(2));
+        _session.Heard(WhatToDo.StopListening);
+        var writing = _session.Work;
+
+        _session.Drop();
+        held.Set();
+        await writing;
+
+        Assert.Equal(ListeningSessionState.Idle, _session.State);
+        Assert.Null(_session.Draft);
+        Assert.Empty(_server.Saved);
+    }
+
+    [Fact]
+    public void AbandonClosesBothSidesAndGivesTheMicrophoneBack()
+    {
+        _session.Start();
+
+        _session.Abandon();
+
+        Assert.Equal(ListeningSessionState.Idle, _session.State);
+        Assert.False(_you.Recording);
+        Assert.False(_game.Recording);
+        Assert.Null(_turns.Take("Dictate"));
+    }
+
+    [Fact]
+    public async Task WithoutTheSpeechModelItIsFetchedAndNothingIsHeard()
+    {
+        _modelPresent = false;
+
+        _session.Start();
+        await _session.Work;
+
+        Assert.Equal(1, _prepares);
+        Assert.Equal(ListeningSessionState.Idle, _session.State);
+        Assert.False(_you.Recording);
+        Assert.False(_game.Recording);
+        Assert.Null(_turns.Take("Dictate"));
+    }
+
     [Theory]
     [InlineData("the lift is stuck, Modbot, stop listening.", "the lift is stuck")]
     [InlineData("the lift is stuck mudbot stop listening", "the lift is stuck")]
@@ -195,7 +287,7 @@ public sealed class ListeningSessionTests
 
         public bool Recording => _heard is not null;
 
-        public string? Start(Action<float[]> heard)
+        public string? Start(Action<float[]> heard, Action<string> lost)
         {
             if (Refuses is null)
                 _heard = heard;
@@ -216,6 +308,9 @@ public sealed class ListeningSessionTests
 
         public int Calls { get; private set; }
 
+        /// <summary>Writing waits for this, when it is set.</summary>
+        public ManualResetEventSlim? Hold { get; set; }
+
         /// <summary>What comes back, in the order the pieces are written out.</summary>
         public void Say(params string[] texts)
         {
@@ -227,6 +322,7 @@ public sealed class ListeningSessionTests
         public string Recognize(float[] samples)
         {
             Calls++;
+            Hold?.Wait(TimeSpan.FromSeconds(10));
             return _say.Count > 0 ? _say.Dequeue() : Always;
         }
     }
@@ -239,6 +335,11 @@ public sealed class ListeningSessionTests
 
         public List<string> Heard { get; } = [];
 
+        public int Conversations { get; private set; }
+
+        /// <summary>Saving waits for this.</summary>
+        public Task Hold { get; set; } = Task.CompletedTask;
+
         public List<(string Kind, string Title, string Details)> Saved { get; } = [];
 
         public Task<bool?> GetAvailableAsync(ServerPairing pairing, CancellationToken cancellationToken)
@@ -250,13 +351,21 @@ public sealed class ListeningSessionTests
             return Task.FromResult(Summarise(text));
         }
 
-        public Task<FeedbackSendResult> SendAsync(ServerPairing pairing, string kind, string title, string details, CancellationToken cancellationToken)
+        public Task<FeedbackDraft?> TidyConversationAsync(ServerPairing pairing, string text, CancellationToken cancellationToken)
         {
+            Conversations++;
+            return TidyAsync(pairing, text, cancellationToken);
+        }
+
+        public async Task<FeedbackSendResult> SendAsync(ServerPairing pairing, string kind, string title, string details, CancellationToken cancellationToken)
+        {
+            await Hold;
+
             if (Saved.Count >= FailAfter)
-                return Task.FromResult(new FeedbackSendResult(HttpFeedbackClient.CouldNotSend));
+                return new FeedbackSendResult(HttpFeedbackClient.CouldNotSend);
 
             Saved.Add((kind, title, details));
-            return Task.FromResult(new FeedbackSendResult(null));
+            return new FeedbackSendResult(null);
         }
     }
 }

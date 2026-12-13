@@ -210,6 +210,45 @@ public class PhraseModelTests
     }
 
     [Fact]
+    public async Task ADownloadedModelHasItsListsWrittenAgainWithNothingFetched()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "modbot-phrase-model-tests", Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(Model.Folder(folder));
+
+        foreach (var path in new[]
+                 {
+                     Model.EncoderPath(folder), Model.DecoderPath(folder), Model.JoinerPath(folder), Model.TokensPath(folder),
+                 })
+        {
+            File.WriteAllText(path, "model");
+        }
+
+        File.WriteAllText(Model.MarkerPath(folder), Model.MarkerText());
+
+        try
+        {
+            Assert.False(Model.IsPresent(folder));
+
+            // A client with nothing to send through: any fetch would throw.
+            using var http = new HttpClient(new NoNetwork());
+            var result = await new PhraseDownload(http).RunAsync(Model, folder, cancellationToken: TestContext.Current.CancellationToken);
+
+            Assert.Equal(PhraseDownloadOutcome.AlreadyPresent, result.Outcome);
+            Assert.True(Model.IsPresent(folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private sealed class NoNetwork : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => throw new InvalidOperationException("Nothing is to be fetched.");
+    }
+
+    [Fact]
     public void TheMarkerNamesWhatWasFetchedAndBothListsItListensFor()
     {
         var marker = Model.MarkerText();

@@ -65,6 +65,19 @@ public class HttpFeedbackClientTests
     }
 
     [Fact]
+    public async Task OnlyAListeningSessionsWordsAreMarkedAsAConversation()
+    {
+        var handler = new Handler(HttpStatusCode.OK, "{\"details\":\"x\",\"tidied\":true}");
+        var client = new HttpFeedbackClient(new HttpClient(handler));
+
+        await client.TidyAsync(Pairing, "the map is broken", TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("conversation", handler.Body);
+
+        await client.TidyConversationAsync(Pairing, "You: the map is broken", TestContext.Current.CancellationToken);
+        Assert.Contains("\"conversation\":true", handler.Body);
+    }
+
+    [Fact]
     public async Task SendingPostsTheKindTitleAndDetailsToTheFeedbackRoute()
     {
         var handler = new Handler(HttpStatusCode.OK, "{\"id\":\"3f1c\"}");
