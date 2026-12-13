@@ -2,6 +2,7 @@ using Avalonia.Threading;
 using Modbot.Companion.App.Dictation;
 using Modbot.Companion.Dictation;
 using Modbot.Companion.Listening;
+using Modbot.Overlay.Views;
 using Serilog;
 
 namespace Modbot.Companion.App;
@@ -35,7 +36,7 @@ internal sealed partial class CompanionHost
         var model = DictationModel.Default;
         var folder = DictationModel.DictationFolder(_directory);
 
-        return new ListeningSession(
+        var made = new ListeningSession(
             new SessionMicrophone(DictationMicrophone, _clock, LogSession),
             new GameSound(() => VRChatWindow.Look(0).Owner, _clock, LogSession),
             SpeechListening(),
@@ -45,6 +46,60 @@ internal sealed partial class CompanionHost
             () => _chatPairing,
             _microphoneTurns,
             LogSession);
+
+        // It changes on whichever thread changed it, so what it draws is handed to the window's.
+        made.Changed += () => Dispatcher.UIThread.Post(SessionChanged);
+
+        _sessionNotice.Tick += (_, _) =>
+        {
+            _sessionNotice.Stop();
+            _sessionSays = null;
+            ShowButton();
+        };
+
+        return made;
+    }
+
+    /// <summary>What the session failed at, on the AI button for a few seconds.</summary>
+    private readonly DispatcherTimer _sessionNotice = new() { Interval = TimeSpan.FromSeconds(8) };
+
+    private string? _sessionSays;
+
+    /// <summary>The AI button with the ear on it while a session listens, or with what the session failed at.</summary>
+    private ButtonScreen WithSessionShown(ButtonScreen card)
+        => card.WithSession(_session?.State is ListeningSessionState.Listening, _sessionSays);
+
+    /// <summary>A tap on the ear: the session stops listening. False when none is listening.</summary>
+    private bool StoppedTheSession()
+    {
+        if (_session is not { State: ListeningSessionState.Listening } session)
+            return false;
+
+        // Off the window's thread: closing a microphone waits on Windows.
+        _ = CrashGuard.RunAsync("stopping the listening session", () => Task.Run(() => session.Stop(saidStop: false)));
+        return true;
+    }
+
+    /// <summary>Draws what the session is at now. On the window's thread.</summary>
+    private void SessionChanged()
+    {
+        if (_session is not { } session)
+            return;
+
+        // Said only while nothing is going on; a draft has its own place for it.
+        var says = session.State is ListeningSessionState.Idle ? session.Problem : null;
+
+        if (says != _sessionSays)
+        {
+            _sessionSays = says;
+            _sessionNotice.Stop();
+
+            // The model download says so for as long as it takes.
+            if (says is not null && says != ListeningSession.GettingReady)
+                _sessionNotice.Start();
+        }
+
+        ShowButton();
     }
 
     /// <summary>One of the session's three phrases was heard.</summary>

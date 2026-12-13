@@ -2708,11 +2708,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _buttonHost.PlacementChanged += ButtonPlacementChanged;
         _buttonHost.Shortcut = ButtonShortcutNow();
         _buttonHost.Pressed += TogglePanel;
-        _buttonHost.DictatePressed += () =>
-        {
-            if (DictateAvailable)
-                Dictation.Toggle();
-        };
+        _buttonHost.DictatePressed += ToggleDictateFromDesktop;
         _buttonHost.ShortcutHeld += TogglePanel;
         _buttonHost.Shown = _state?.Settings.SharedOverlay.ShowButton is not false;
     }
@@ -3498,7 +3494,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         var screen = new ButtonScreen(!_overlayHost.Hidden, ButtonShortcutNow().Text);
 
         // The Dictate row is there only while AI Chat is on and allowed; without it the card is as it was.
-        _buttonHost.Update(WithDictateIfOffered(screen, DictateAvailable, () => Dictation));
+        _buttonHost.Update(WithSessionShown(WithDictateIfOffered(screen, DictateAvailable, () => Dictation)));
     }
 
     /// <summary>
@@ -3511,9 +3507,9 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (_desktopOverlay is not { } overlay)
             return;
 
-        var card = WithDictateIfOffered(ButtonScreen.Shown, DictateAvailable, () => Dictation);
+        var card = WithSessionShown(WithDictateIfOffered(ButtonScreen.Shown, DictateAvailable, () => Dictation));
         overlay.SetDictate(card);
-        _escapeBubbleHost?.SetDictate(DictateAvailable ? card : null);
+        _escapeBubbleHost?.SetDictate(card.Dictate is DictateState.Off ? null : card);
     }
 
     /// <summary>
@@ -3525,7 +3521,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (_overlayHost is not { } panel)
             return;
 
-        panel.SetDictate(WithDictateIfOffered(ButtonScreen.Shown, DictateAvailable, () => Dictation));
+        panel.SetDictate(WithSessionShown(WithDictateIfOffered(ButtonScreen.Shown, DictateAvailable, () => Dictation)));
     }
 
     /// <summary>The button's stick shortcut as the settings have it.</summary>
