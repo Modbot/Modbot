@@ -463,7 +463,7 @@ public sealed class ChatHost : IDisposable
 
         if (_runtime is IOverlayKeyboard { CanType: true } keyboard)
         {
-            if (keyboard.ShowKeyboard(draft.Text, ChatDraftScreen.LongestChange))
+            if (draft.FitsKeyboard && keyboard.ShowKeyboard(draft.Text, ChatDraftScreen.LongestChange))
             {
                 _changingDraft = true;
                 _typing = false;

@@ -577,11 +577,23 @@ public class ChatHostTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            var (host, _) = Build(WithDraft(ListeningSessionState.Draft, new string('a', ChatDraftScreen.LongestChange + 1)));
+            var (host, _, _) = BuildTyping(WithDraft(ListeningSessionState.Draft, new string('a', ChatDraftScreen.LongestChange + 1)));
             using var chat = host;
 
             Assert.Null(Find(host, t => t is OverlayTarget.DraftChange));
             Assert.NotNull(Find(host, t => t is OverlayTarget.DraftSend));
+        });
+    }
+
+    [Fact]
+    public void ChangeStaysForALongDraftWhereThereIsNoKeyboard()
+    {
+        AvaloniaTestHost.Run(() =>
+        {
+            var (host, _) = Build(WithDraft(ListeningSessionState.Draft, new string('a', ChatDraftScreen.LongestChange + 1)));
+            using var chat = host;
+
+            Assert.NotNull(Find(host, t => t is OverlayTarget.DraftChange));
         });
     }
 

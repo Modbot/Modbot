@@ -85,7 +85,7 @@ public sealed record ChatMicScreen(DictateState State, int Percent = 0, int Leve
 /// <param name="Problem">One sentence saying what failed, or null.</param>
 public sealed record ChatDraftScreen(ListeningSessionState State, string Title = "", string Text = "", string? Problem = null)
 {
-    /// <summary>The longest draft Change is offered for: the headset's keyboard holds no more and would cut it.</summary>
+    /// <summary>The longest draft the headset's keyboard takes: it holds no more and would cut it.</summary>
     public const int LongestChange = 4000;
 
     /// <summary>The draft as the session has it now, or null when it has none to show.</summary>
@@ -107,7 +107,10 @@ public sealed record ChatDraftScreen(ListeningSessionState State, string Title =
 
     public bool CanSend => State is ListeningSessionState.Draft;
 
-    public bool CanChange => State is ListeningSessionState.Draft && Text.Length <= LongestChange;
+    public bool CanChange => State is ListeningSessionState.Draft;
+
+    /// <summary>Whether the draft can be changed on the headset's keyboard. A window takes any length.</summary>
+    public bool FitsKeyboard => Text.Length <= LongestChange;
 
     public bool CanDrop => State is ListeningSessionState.Writing or ListeningSessionState.Draft;
 }

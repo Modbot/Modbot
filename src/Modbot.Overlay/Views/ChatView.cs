@@ -107,7 +107,7 @@ public static class ChatView
     }
 
     /// <summary>What stays in sight under the draft: what failed, and Send, Change and Drop. Null for a screen with no draft.</summary>
-    public static Control? DraftBar(ChatScreen screen, OverlayLook look)
+    public static Control? DraftBar(ChatScreen screen, OverlayLook look, bool headsetKeyboard = false)
     {
         ArgumentNullException.ThrowIfNull(screen);
         ArgumentNullException.ThrowIfNull(look);
@@ -132,7 +132,7 @@ public static class ChatView
             buttons.Children.Add(Words("Sending", look.VRChat.Subtext, t));
         if (draft.CanDrop)
             buttons.Children.Add(PanelButton("Drop", new OverlayTarget.DraftDrop(), primary: false, look));
-        if (draft.CanChange)
+        if (draft.CanChange && (!headsetKeyboard || draft.FitsKeyboard))
             buttons.Children.Add(PanelButton("Change", new OverlayTarget.DraftChange(), primary: false, look));
         if (draft.CanSend)
             buttons.Children.Add(PanelButton("Send", new OverlayTarget.DraftSend(), primary: true, look));
@@ -150,7 +150,8 @@ public static class ChatView
     {
         var typing = TypingFoot(screen, frame, look, words);
 
-        if (DraftBar(screen, look) is not { } draft)
+        // Words are given only where the headset's keyboard can type.
+        if (DraftBar(screen, look, headsetKeyboard: words is not null) is not { } draft)
             return typing;
 
         return typing is null ? draft : new StackPanel { Children = { draft, typing } };
