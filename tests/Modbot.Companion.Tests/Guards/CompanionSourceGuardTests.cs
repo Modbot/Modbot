@@ -1017,8 +1017,16 @@ public class CompanionSourceGuardTests
 
         Assert.Equal([ClipSoundFile], recording);
 
-        // And it is started in one place: the recorder, which only exists while Clips is on and
-        // VRChat is running. No sound is recorded at any other time, by anything.
+        // Clips' recording is started in one place: the recorder, which only exists while Clips is
+        // on and VRChat is running. The one other time VRChat's sound is taken is a listening
+        // session somebody asked for, whose class is built in one place too.
+        var session = EverythingTheClientShips()
+            .Where(f => File.ReadAllText(f).Contains("new GameSound(", StringComparison.Ordinal))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        Assert.Equal(["CompanionHost.Session.cs"], session);
+
         var starting = EverythingTheClientShips()
             .Where(f => File.ReadAllText(f).Contains("ClipSound.Start(", StringComparison.Ordinal))
             .Select(Path.GetFileName)

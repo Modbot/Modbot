@@ -1625,6 +1625,8 @@ internal sealed partial class CompanionHost : IOverlayListener
             _phraseDownload is not null,
             _listener?.IsListening);
 
+        FollowSession(settings.On, wanted);
+
         // A microphone picked while it was already listening, or one that came back after being
         // unplugged, means the open one is the wrong one. Closed here; opened again below.
         if (_listener is not null && !string.Equals(_listener.Using?.Id, choice.Microphone?.Id, StringComparison.Ordinal))
@@ -1823,9 +1825,11 @@ internal sealed partial class CompanionHost : IOverlayListener
             return;
         }
 
-        // The listening session's three phrases are not wired to anything yet.
         if (command.Does is WhatToDo.StartListening or WhatToDo.StopListening or WhatToDo.SendDraft)
+        {
+            _ = CrashGuard.RunAsync("a listening session", () => HeardForTheSessionAsync(command.Does, said));
             return;
+        }
 
         if (command.Does is not WhatToDo.SaveClip)
         {
@@ -4807,6 +4811,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _listeningLevel.Stop();
         StopTalk();
         StopOsc();
+        AbandonSession();
         StopFeedback();
         StopDictation();
         StopChat();
