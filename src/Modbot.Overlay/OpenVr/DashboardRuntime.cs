@@ -80,7 +80,8 @@ public interface IDashboardRuntime : IDisposable
 /// <para><strong>SteamVR only.</strong> WiVRn and Monado have no dashboard to put a tab in, and
 /// xrizer refuses an overlay application anyway, so on those this reports the refusal and does
 /// nothing else.</para>
-/// <para>Like the panels, it talks to SteamVR on this machine and to nothing else.</para>
+/// <para>Like the panels, it talks to SteamVR on this machine and to nothing else. It writes one
+/// file, the button's picture as a PNG, for SteamVR to read.</para>
 /// </remarks>
 public sealed class OpenVrDashboardRuntime : IDashboardRuntime
 {

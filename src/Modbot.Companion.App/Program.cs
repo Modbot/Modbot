@@ -52,7 +52,8 @@ namespace Modbot.Companion.App;
 /// you turn Clips on, two rolling recordings — VRChat's window and VRChat's sound — under
 /// <c>clips</c> that are deleted as they are replaced and when recording stops; and, once you turn
 /// Listening on, the small phrase model under <c>phrases</c>. No sound from your microphone is ever
-/// written anywhere. Plus
+/// written anywhere. And, once SteamVR is running, the picture on Modbot's button in the SteamVR
+/// dashboard, <c>dashboard-button.png</c>, written for SteamVR to read. Plus
 /// one registry key under your own account saying that <c>modbot-companion://</c>
 /// links open this program, which is how pairing from the browser reaches it, and — in an installed
 /// copy, unless you turn it off — one value under your own account's startup list so Modbot starts
