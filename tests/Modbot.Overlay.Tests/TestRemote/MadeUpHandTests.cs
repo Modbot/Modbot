@@ -2,8 +2,8 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using Modbot.Companion.Overlay;
 using Modbot.Overlay.Interaction;
-using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.Rendering;
+using Modbot.Overlay.Tests.OpenVr.StandIn;
 using Modbot.Overlay.Views;
 
 namespace Modbot.Overlay.Tests.TestRemote;
@@ -36,38 +36,6 @@ public class MadeUpHandTests
         }
     }
 
-    /// <summary>Attached, with nobody holding a controller.</summary>
-    private sealed class Runtime : IOverlayRuntime
-    {
-        public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted);
-
-        public OverlayRuntimeStatus Start() => Status = new(OverlayRuntimeState.Running, Detail: "Attached to a test.");
-
-        public void Poll()
-        {
-        }
-
-        public bool Submit(IOverlaySurface surface) => true;
-
-        public void Show()
-        {
-        }
-
-        public void Hide()
-        {
-        }
-
-        public OverlayTracking ReadTracking() => OverlayTracking.None;
-
-        public void Place(OverlayPlacement placement)
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-    }
-
     private static OverlayScreen Roster(int people = 3) => new(
         "Cat Lounge",
         new Cached<InstanceContext>(
@@ -78,7 +46,7 @@ public class MadeUpHandTests
 
     private static (OverlayHost Host, MadeUpHand Hand) Build(OverlayScreen? screen = null)
     {
-        var runtime = new Runtime();
+        var runtime = new StandInOverlayRuntime();
         var host = new OverlayHost(runtime, new Surface(), new AvaloniaFrameRenderer(Size, Size));
         host.Start();
         host.Update(screen ?? Roster());
