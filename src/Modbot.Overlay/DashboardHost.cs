@@ -43,6 +43,9 @@ public sealed class DashboardHost : IDisposable
     /// <summary>The picture on the tab's button, square.</summary>
     public const int ThumbnailSide = 256;
 
+    /// <summary>The button's picture as SteamVR reads it, in the client's data folder.</summary>
+    public const string ButtonPictureFile = "dashboard-button.png";
+
     private readonly IDashboardRuntime _runtime;
     private readonly Func<OverlayCompositor>? _makeCompositor;
     private OverlayCompositor? _compositor;
@@ -105,9 +108,10 @@ public sealed class DashboardHost : IDisposable
     /// Windows and handed over as bytes elsewhere. Nothing touches a graphics card until SteamVR
     /// is found running.
     /// </summary>
-    public static DashboardHost Create()
+    /// <param name="dataFolder">The client's data folder, where the button's picture is written.</param>
+    public static DashboardHost Create(string dataFolder)
         => new(
-            new OpenVrDashboardRuntime(PageWidth, PageHeight),
+            new OpenVrDashboardRuntime(PageWidth, PageHeight, pictureFile: Path.Combine(dataFolder, ButtonPictureFile)),
             PageWidth,
             PageHeight,
             () => new AvaloniaFrameRenderer(PageWidth, PageHeight),
@@ -123,6 +127,9 @@ public sealed class DashboardHost : IDisposable
     public IImage? Mark { get; set; }
 
     public OverlayRuntimeStatus Status => _runtime.Status;
+
+    /// <summary>What SteamVR answered at each step of making the tab, since the last call.</summary>
+    public IReadOnlyList<string> TakeReport() => _runtime.TakeReport();
 
     public int FramesDrawn => _compositor?.FramesDrawn ?? 0;
 

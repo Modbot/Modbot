@@ -14,6 +14,9 @@ internal sealed unsafe partial class StandInSteamVr
     private const int OverlayKeyInUse = 17;
     private const int OverlayCreateRefused = 12;
 
+    /// <summary>The key the stand-in gives a tab's button overlay: the page's, with this after it.</summary>
+    internal const string ButtonKeySuffix = "#button";
+
     private void FillOverlayTable()
     {
         // Every slot answers "unexpected" until it is given a real function, so a call to a slot
@@ -36,6 +39,12 @@ internal sealed unsafe partial class StandInSteamVr
         _overlayTable[OverlaySlot.IsOverlayVisible] = (nint)(delegate* unmanaged<ulong, byte>)&IsVisibleCall;
         _overlayTable[OverlaySlot.PollNextOverlayEvent] = (nint)(delegate* unmanaged<ulong, VrEvent*, uint, byte>)&PollEventCall;
         _overlayTable[OverlaySlot.SetOverlayRaw] = (nint)(delegate* unmanaged<ulong, void*, uint, uint, uint, int>)&SetRawCall;
+        _overlayTable[OverlaySlot.CreateDashboardOverlay] =
+            (nint)(delegate* unmanaged<byte*, byte*, ulong*, ulong*, int>)&CreateDashboardCall;
+        _overlayTable[OverlaySlot.SetOverlayInputMethod] = (nint)(delegate* unmanaged<ulong, int, int>)&SetInputMethodCall;
+        _overlayTable[OverlaySlot.SetOverlayMouseScale] = (nint)(delegate* unmanaged<ulong, HmdVector2*, int>)&SetMouseScaleCall;
+        _overlayTable[OverlaySlot.SetOverlayTexture] = (nint)(delegate* unmanaged<ulong, VrTexture*, int>)&SetTextureCall;
+        _overlayTable[OverlaySlot.SetOverlayFromFile] = (nint)(delegate* unmanaged<ulong, byte*, int>)&SetFromFileCall;
     }
 
     private int CreateOverlay(string key, string name, out ulong handle)
@@ -86,6 +95,71 @@ internal sealed unsafe partial class StandInSteamVr
             out var made);
         *handle = made;
         return error;
+    }
+
+    private int CreateDashboard(string key, string name, out ulong page, out ulong button)
+    {
+        lock (_gate)
+        {
+            _calls.Add($"CreateDashboardOverlay {key}");
+            page = 0;
+            button = 0;
+
+            if (DashboardError != 0)
+                return DashboardError;
+
+            page = _nextHandle++;
+            button = _nextHandle++;
+            _overlays.Add(new StandInOverlay(page, key, name));
+            _overlays.Add(new StandInOverlay(button, key + ButtonKeySuffix, name));
+            return 0;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static int CreateDashboardCall(byte* key, byte* name, ulong* page, ulong* button)
+    {
+        if (s_live is not { } stand)
+            return OverlayUnknown;
+
+        var error = stand.CreateDashboard(
+            Marshal.PtrToStringUTF8((nint)key) ?? string.Empty,
+            Marshal.PtrToStringUTF8((nint)name) ?? string.Empty,
+            out var madePage,
+            out var madeButton);
+        *page = madePage;
+        *button = madeButton;
+        return error;
+    }
+
+    [UnmanagedCallersOnly]
+    private static int SetInputMethodCall(ulong handle, int method)
+        => s_live?.With(handle, $"SetOverlayInputMethod {method}", _ => { }) ?? OverlayUnknown;
+
+    [UnmanagedCallersOnly]
+    private static int SetMouseScaleCall(ulong handle, HmdVector2* scale)
+    {
+        var received = *scale;
+        return s_live?.With(handle, $"SetOverlayMouseScale {received.X:0}x{received.Y:0}", _ => { }) ?? OverlayUnknown;
+    }
+
+    [UnmanagedCallersOnly]
+    private static int SetTextureCall(ulong handle, VrTexture* texture)
+        => s_live?.With(handle, "SetOverlayTexture", overlay => overlay.PictureCount++) ?? OverlayUnknown;
+
+    [UnmanagedCallersOnly]
+    private static int SetFromFileCall(ulong handle, byte* path)
+    {
+        if (s_live is not { } stand)
+            return OverlayUnknown;
+
+        var file = Marshal.PtrToStringUTF8((nint)path);
+        var error = stand.With(handle, "SetOverlayFromFile", overlay =>
+        {
+            if (stand.FromFileError == 0)
+                overlay.PictureFile = file;
+        });
+        return error != 0 ? error : stand.FromFileError;
     }
 
     [UnmanagedCallersOnly]

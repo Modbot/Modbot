@@ -75,6 +75,12 @@ internal sealed unsafe partial class StandInSteamVr : IOpenVrApi, IDisposable
     /// <summary>When set, <c>CreateOverlay</c> fails.</summary>
     internal bool RefuseToCreateOverlays { get; set; }
 
+    /// <summary>What <c>CreateDashboardOverlay</c> answers; anything but zero makes no tab.</summary>
+    internal int DashboardError { get; set; }
+
+    /// <summary>What <c>SetOverlayFromFile</c> answers; anything but zero takes no picture.</summary>
+    internal int FromFileError { get; set; }
+
     /// <summary>Every call the code under test made, in order, one short line each.</summary>
     internal IReadOnlyList<string> Calls
     {
@@ -324,6 +330,9 @@ internal sealed class StandInOverlay
     internal uint PictureHeight { get; set; }
 
     internal int PictureCount { get; set; }
+
+    /// <summary>The path <c>SetOverlayFromFile</c> was given, or null.</summary>
+    internal string? PictureFile { get; set; }
 
     /// <summary>What <c>PollNextOverlayEvent</c> hands out next.</summary>
     internal Queue<VrEvent> Events { get; } = new();

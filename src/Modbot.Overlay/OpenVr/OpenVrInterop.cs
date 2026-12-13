@@ -74,8 +74,8 @@ public struct VrTexture
 /// is pinned with them: a mismatched <c>openvr_api.dll</c> must be refused by
 /// <c>VR_GetGenericInterface</c> rather than silently reinterpreted.</para>
 /// <para><strong>This talks to SteamVR on the same machine and to nothing else.</strong> It opens
-/// no socket and reads no file; the only data crossing it is a texture pointer and the overlay's
-/// position.</para>
+/// no socket; the only data crossing it is a texture pointer, the overlay's position and the path
+/// of the dashboard tab's button picture, a PNG Modbot writes for SteamVR to read.</para>
 /// </remarks>
 internal static partial class OpenVrInterop
 {
@@ -135,6 +135,40 @@ internal static partial class OpenVrInterop
     /// </summary>
     internal const uint KeyboardModal = 1 << 1;
 
+    /// <summary>One of the overlay calls' answers for the log: the number and SteamVR's own name for it.</summary>
+    internal static string OverlayAnswer(int error) => $"{error} ({OverlayErrorName(error)})";
+
+    /// <summary><c>EVROverlayError</c>, by the names Valve's header gives them.</summary>
+    internal static string OverlayErrorName(int error) => "VROverlayError_" + error switch
+    {
+        0 => "None",
+        10 => "UnknownOverlay",
+        11 => "InvalidHandle",
+        12 => "PermissionDenied",
+        13 => "OverlayLimitExceeded",
+        14 => "WrongVisibilityType",
+        15 => "KeyTooLong",
+        16 => "NameTooLong",
+        17 => "KeyInUse",
+        18 => "WrongTransformType",
+        19 => "InvalidTrackedDevice",
+        20 => "InvalidParameter",
+        21 => "ThumbnailCantBeDestroyed",
+        22 => "ArrayTooSmall",
+        23 => "RequestFailed",
+        24 => "InvalidTexture",
+        25 => "UnableToLoadFile",
+        26 => "KeyboardAlreadyInUse",
+        27 => "NoNeighbor",
+        29 => "TooManyMaskPrimitives",
+        30 => "BadMaskPrimitive",
+        31 => "TextureAlreadyLocked",
+        32 => "TextureLockCapacityReached",
+        33 => "TextureNotLocked",
+        34 => "TimedOut",
+        _ => "Unknown",
+    };
+
     [LibraryImport("openvr_api", EntryPoint = "VR_InitInternal")]
     internal static partial nint InitInternal(out VrInitError error, int applicationType);
 
@@ -182,6 +216,7 @@ internal static class OverlaySlot
     internal const int SetOverlayTexture = 60;
     internal const int ClearOverlayTexture = 61;
     internal const int SetOverlayRaw = 62;
+    internal const int SetOverlayFromFile = 63;
     internal const int CreateDashboardOverlay = 67;
     internal const int ShowKeyboardForOverlay = 75;
     internal const int GetKeyboardText = 76;
