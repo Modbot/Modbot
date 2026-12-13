@@ -216,15 +216,26 @@ internal sealed partial class CompanionHost
             return;
         }
 
+        var shown = draft with { Kind = FeedbackKinds.Known(draft.Kind) ?? FeedbackKinds.Idea };
+
         var window = new FeedbackDraftWindow(
-            draft with { Kind = FeedbackKinds.Known(draft.Kind) ?? FeedbackKinds.Idea },
+            shown,
             () => { },
             (kind, title, details) =>
             {
-                session.ReplaceText(details ?? "", title, kind);
+                // Replacing the words starts the numbered parts again, so a long draft that was only
+                // partly sent is replaced only when something was edited.
+                if (kind != shown.Kind
+                    || (title ?? "") != (shown.Title ?? "")
+                    || (details ?? "") != (shown.Details ?? ""))
+                {
+                    session.ReplaceText(details ?? "", title, kind);
+                }
+
                 SendSessionDraft();
             },
-            maxDetails: 0);
+            maxDetails: 0,
+            drop: DropSessionDraft);
 
         window.Closed += (_, _) =>
         {
