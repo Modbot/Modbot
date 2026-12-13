@@ -1,7 +1,10 @@
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using Modbot.Companion.App.Listening;
 using Modbot.Companion.Clips;
+using Modbot.Companion.Listening;
+using Modbot.Core.Time;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
@@ -49,8 +52,9 @@ namespace Modbot.Companion.App;
 /// recorder, which puts it in the same clip on the same disk as the picture. Nothing is sent to a
 /// paired server, to Modbot Cloud or anywhere else, and the client has no upload path to
 /// reach.</para>
-/// <para><strong>When it records.</strong> Only while the recorder is recording, which is only
-/// while Clips is on and VRChat is running. A program that is not running, or that will not hand
+/// <para><strong>When it records.</strong> While the recorder is recording, which is only
+/// while Clips is on and VRChat is running, and, VRChat only, during a listening session somebody
+/// started by saying so (<c>GameSound</c>, at the foot of this file). A program that is not running, or that will not hand
 /// its sound over, costs the clip that program's sound and nothing else: the picture is recorded
 /// exactly as before and no failure here ever stops a recording.</para>
 /// <para><strong>Its own threads.</strong> Windows hands the sound over on threads of its own, and
@@ -412,23 +416,7 @@ internal sealed class ClipSound : IDisposable
         public OneProgram(uint processId, int sampleRate, int bufferMilliseconds)
         {
             _held = new HeldSound(ClipSoundRule.MostSamplesHeld(sampleRate) * ClipSoundRule.BytesPerSample);
-
-            _recorder = new WasapiRecorderBuilder()
-
-                // The line this whole file is about. One named process and the processes it
-                // started, and nothing else the machine is playing. The call beside it that would
-                // hand over everything coming out of the speakers is never made in this client.
-                .WithProcessLoopback(processId, ProcessLoopbackMode.IncludeTargetProcessTree)
-                .WithEventSync()
-                .WithBufferLength(bufferMilliseconds)
-
-                // One shape for everything, so the recorder never has to stretch or convert: two
-                // channels, sixteen bits, at the rate the whole clip is written at.
-                .WithFormat(new WaveFormat(sampleRate, ClipSoundRule.BytesPerChannel * 8, ClipSoundRule.Channels))
-                .BuildAsync()
-                .GetAwaiter()
-                .GetResult();
-
+            _recorder = RecorderFor(processId, sampleRate, bufferMilliseconds);
             _recorder.DataAvailable += (buffer, _, _, _) => _held.Put(buffer);
             _recorder.StartRecording();
         }
@@ -450,5 +438,143 @@ internal sealed class ClipSound : IDisposable
 
             _recorder.Dispose();
         }
+    }
+
+    /// <summary>
+    /// The one place a program's sound is asked for, by clips and by a listening session alike.
+    /// </summary>
+    [SupportedOSPlatform("windows10.0.19041.0")]
+    internal static WasapiRecorder RecorderFor(uint processId, int sampleRate, int bufferMilliseconds)
+        => new WasapiRecorderBuilder()
+
+            // The line this whole file is about. One named process and the processes it
+            // started, and nothing else the machine is playing. The call beside it that would
+            // hand over everything coming out of the speakers is never made in this client.
+            .WithProcessLoopback(processId, ProcessLoopbackMode.IncludeTargetProcessTree)
+            .WithEventSync()
+            .WithBufferLength(bufferMilliseconds)
+
+            // One shape for everything, so the recorder never has to stretch or convert: two
+            // channels, sixteen bits, at the one rate asked for.
+            .WithFormat(new WaveFormat(sampleRate, ClipSoundRule.BytesPerChannel * 8, ClipSoundRule.Channels))
+            .BuildAsync()
+            .GetAwaiter()
+            .GetResult();
+}
+
+/// <summary>
+/// VRChat's own sound for a listening session: what everybody else in the instance is saying, taken
+/// the same way a clip takes it and asked of VRChat's process alone. It is here because this is the
+/// one file that records another program's sound; the promises at the top of it hold, except that
+/// this records between "start listening" and the end of that session, whether or not Clips is on,
+/// and hands the sound to the session, which writes it out as words on this PC.
+/// </summary>
+internal sealed class GameSound : ISessionSound
+{
+    private const int BufferMilliseconds = 100;
+
+    private const string CouldNotHear = "VRChat's sound could not be heard.";
+
+    private readonly Func<uint> _process;
+    private readonly IModbotClock _clock;
+    private readonly Action<string, Exception?> _log;
+
+    private WasapiRecorder? _recorder;
+    private SessionFeed? _feed;
+    private volatile bool _closing;
+
+    /// <param name="process">Asked at every start which process VRChat is; zero when Windows would not say.</param>
+    public GameSound(Func<uint> process, IModbotClock clock, Action<string, Exception?> log)
+    {
+        ArgumentNullException.ThrowIfNull(process);
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(log);
+
+        _process = process;
+        _clock = clock;
+        _log = log;
+    }
+
+    /// <inheritdoc />
+    public string? Start(Action<float[]> heard, Action<string> lost)
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+            return "This version of Windows cannot hand over VRChat's sound.";
+
+        Stop();
+
+        var process = _process();
+
+        if (process == 0)
+            return CouldNotHear;
+
+        // The rate clips ask for, then the other one, for a machine that refuses the first.
+        foreach (var rate in new[] { ClipSoundRule.PreferredSampleRate, ClipSoundRule.FallbackSampleRate })
+        {
+            try
+            {
+                Open(process, rate, heard, lost);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                _log($"VRChat's sound could not be opened at {rate} Hz", ex);
+                Stop();
+            }
+        }
+
+        return CouldNotHear;
+    }
+
+    [SupportedOSPlatform("windows10.0.19041.0")]
+    private void Open(uint process, int sampleRate, Action<float[]> heard, Action<string> lost)
+    {
+        var feed = _feed = new SessionFeed(_clock, heard);
+        var recorder = _recorder = ClipSound.RecorderFor(process, sampleRate, BufferMilliseconds);
+        _closing = false;
+
+        recorder.DataAvailable += (buffer, flags, _, _) =>
+        {
+            // Silent stretches are left to the feed, which counts them by the time passed.
+            if (!flags.HasFlag(AudioClientBufferFlags.Silent))
+                feed.Arrived(buffer, sampleRate, ClipSoundRule.Channels, ClipSoundRule.BytesPerChannel * 8, false);
+        };
+
+        recorder.RecordingStopped += (_, stopped) =>
+        {
+            if (_closing)
+                return;
+
+            _log("VRChat's sound stopped without being asked to", stopped.Exception);
+            lost(CouldNotHear);
+        };
+
+        recorder.StartRecording();
+    }
+
+    /// <inheritdoc />
+    public void Stop()
+    {
+        _closing = true;
+
+        _feed?.Dispose();
+        _feed = null;
+
+        var recorder = _recorder;
+        _recorder = null;
+
+        if (recorder is null || !OperatingSystem.IsWindows())
+            return;
+
+        try
+        {
+            recorder.StopRecording();
+        }
+        catch (Exception)
+        {
+            // On the way out either way.
+        }
+
+        recorder.Dispose();
     }
 }
