@@ -27,7 +27,8 @@ namespace Modbot.Companion.App.Dictation;
 /// <para><strong>Only while asked.</strong> The microphone is opened by a tap and closed by the
 /// next one, by the one-minute limit, or by the client quitting. It is never open to wait for
 /// something to be said. The speech engine is loaded to write one recording out and let go of
-/// straight afterwards, so nothing of it stays in memory between uses.</para>
+/// straight afterwards, or for a listening session once for all of its pieces and let go of when it
+/// ends, so nothing of it stays in memory between uses.</para>
 /// <para><strong>The microphone is shared, never taken.</strong> It is opened by the same small
 /// class phrase listening uses, which asks Windows for shared mode, the mode every voice chat
 /// program asks for. Dictating while VRChat or Discord has the microphone open works, and the
@@ -147,6 +148,9 @@ internal sealed class DictationListening : IDictationRecorder, IDictationRecogni
         return RecognizeAll([samples])[0];
     }
 
+    /// <inheritdoc />
+    public IDictationRecognizer KeepLoaded() => new Loaded(this);
+
     /// <summary>
     /// Writes each of a saved clip's pieces out as text. The engine is loaded once for all of them
     /// and let go of straight afterwards, so a clip of several minutes does not load it again for
@@ -156,6 +160,13 @@ internal sealed class DictationListening : IDictationRecorder, IDictationRecogni
     {
         ArgumentNullException.ThrowIfNull(pieces);
 
+        using var recognizer = Load();
+
+        return [.. pieces.Select(samples => Written(recognizer, samples))];
+    }
+
+    private OfflineRecognizer Load()
+    {
         var config = new OfflineRecognizerConfig();
         config.ModelConfig.Moonshine.Preprocessor = _model.PathOf(_folder, DictationModel.PreprocessorFile);
         config.ModelConfig.Moonshine.Encoder = _model.PathOf(_folder, DictationModel.EncoderFile);
@@ -166,23 +177,34 @@ internal sealed class DictationListening : IDictationRecorder, IDictationRecogni
         config.ModelConfig.Provider = "cpu";
         config.ModelConfig.Debug = 0;
 
-        using var recognizer = new OfflineRecognizer(config);
-        var texts = new List<string>(pieces.Count);
+        return new OfflineRecognizer(config);
+    }
 
-        foreach (var samples in pieces)
-        {
-            using var stream = recognizer.CreateStream();
+    private string Written(OfflineRecognizer recognizer, float[] samples)
+    {
+        using var stream = recognizer.CreateStream();
 
-            stream.AcceptWaveform(_model.SampleRate, samples);
-            recognizer.Decode(stream);
+        stream.AcceptWaveform(_model.SampleRate, samples);
+        recognizer.Decode(stream);
 
-            texts.Add(stream.Result.Text?.Trim() ?? string.Empty);
-        }
-
-        return texts;
+        return stream.Result.Text?.Trim() ?? string.Empty;
     }
 
     public void Dispose() => Close();
+
+    /// <summary>The engine for one listening session: loaded at its first piece, gone when disposed.</summary>
+    private sealed class Loaded(DictationListening owner) : IDictationRecognizer, IDisposable
+    {
+        private OfflineRecognizer? _engine;
+
+        public string Recognize(float[] samples) => owner.Written(_engine ??= owner.Load(), samples);
+
+        public void Dispose()
+        {
+            _engine?.Dispose();
+            _engine = null;
+        }
+    }
 
     /// <summary>Closes the microphone, once, whichever thread gets here first.</summary>
     private void Close()

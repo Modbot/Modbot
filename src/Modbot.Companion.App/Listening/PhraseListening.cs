@@ -684,9 +684,19 @@ internal sealed class PhraseListening : IDisposable
     {
         private readonly WasapiRecorder _recorder;
         private readonly MMDevice? _picked;
+        private volatile bool _closing;
 
         /// <param name="flowing">Called for every buffer Windows hands over, silent ones included, before it is looked at. Null for none.</param>
-        public SharedMicrophone(SoundArrived arrived, int bufferMilliseconds, string? microphoneId, Action? flowing = null)
+        /// <param name="died">
+        /// Called when the recording stops without <see cref="Dispose"/> having asked, an unplugged
+        /// microphone for one, on a thread that must not dispose this. Null for none.
+        /// </param>
+        public SharedMicrophone(
+            SoundArrived arrived,
+            int bufferMilliseconds,
+            string? microphoneId,
+            Action? flowing = null,
+            Action<Exception?>? died = null)
         {
             var builder = new WasapiRecorderBuilder()
 
@@ -734,11 +744,22 @@ internal sealed class PhraseListening : IDisposable
                 arrived(buffer, rate, channels, bits, isFloat);
             };
 
+            if (died is not null)
+            {
+                _recorder.RecordingStopped += (_, stopped) =>
+                {
+                    if (!_closing)
+                        died(stopped.Exception);
+                };
+            }
+
             _recorder.StartRecording();
         }
 
         public void Dispose()
         {
+            _closing = true;
+
             try
             {
                 _recorder.StopRecording();
