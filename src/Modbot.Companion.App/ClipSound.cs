@@ -482,6 +482,10 @@ internal sealed class GameSound : ISessionSound
     private WasapiRecorder? _recorder;
     private SessionFeed? _feed;
     private volatile bool _closing;
+    private volatile uint _attached;
+
+    /// <summary>The process whose sound is being taken; zero while none is.</summary>
+    public uint Attached => _attached;
 
     /// <param name="process">Asked at every start which process VRChat is; zero when Windows would not say.</param>
     public GameSound(Func<uint> process, IModbotClock clock, Action<string, Exception?> log)
@@ -514,6 +518,7 @@ internal sealed class GameSound : ISessionSound
             try
             {
                 Open(process, rate, heard, lost);
+                _attached = process;
                 return null;
             }
             catch (Exception ex)
@@ -556,6 +561,7 @@ internal sealed class GameSound : ISessionSound
     public void Stop()
     {
         _closing = true;
+        _attached = 0;
 
         _feed?.Dispose();
         _feed = null;

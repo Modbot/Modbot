@@ -42,7 +42,7 @@ internal sealed partial class CompanionHost
 
         var made = new ListeningSession(
             new SessionMicrophone(DictationMicrophone, _clock, LogSession),
-            new GameSound(() => VRChatWindow.Look(0).Owner, _clock, LogSession),
+            _sessionGame = new GameSound(SessionVRChat, _clock, LogSession),
             SpeechListening(),
             () => model.IsPresent(folder),
             progress => PrepareSpeechModel(model, folder, progress),
@@ -62,6 +62,32 @@ internal sealed partial class CompanionHost
         };
 
         return made;
+    }
+
+    private GameSound? _sessionGame;
+
+    /// <summary>VRChat's window, as it was when the session's sound was last attached to its process.</summary>
+    private nint _sessionWindow;
+
+    /// <summary>The process VRChat's window belongs to now, for the session's sound.</summary>
+    private uint SessionVRChat()
+    {
+        var look = VRChatWindow.Look(0);
+        _sessionWindow = look.Handle;
+        return look.Owner;
+    }
+
+    /// <summary>
+    /// Whether the VRChat whose sound the session is taking has closed: its window has gone. Asked of
+    /// that window first, so a second client coming to the front is not taken for it.
+    /// </summary>
+    private bool SessionVRChatClosed()
+    {
+        if (_sessionGame?.Attached is not { } attached || attached == 0)
+            return false;
+
+        var look = VRChatWindow.Look(_sessionWindow);
+        return !look.Window.Found || (look.Owner != 0 && look.Owner != attached);
     }
 
     /// <summary>What the session failed at, on the AI button for a few seconds.</summary>
@@ -298,9 +324,20 @@ internal sealed partial class CompanionHost
     private void FollowSession(bool listeningOn, ListeningState state)
     {
         if (!listeningOn)
+        {
             _session?.Abandon();
-        else if (state is ListeningState.Waiting && _session?.State is ListeningSessionState.Listening)
-            _session.VRChatClosed();
+            return;
+        }
+
+        if (_session is not { State: ListeningSessionState.Listening } session)
+            return;
+
+        // The window says so within a second; the log going quiet takes minutes and is the backup.
+        if (SessionVRChatClosed() || state is ListeningState.Waiting)
+        {
+            // Off the window's thread: closing a microphone waits on Windows.
+            _ = CrashGuard.RunAsync("stopping the listening session", () => Task.Run(session.VRChatClosed));
+        }
     }
 
     /// <summary>Throws the session away, closing what it has open. Safe when there never was one.</summary>
