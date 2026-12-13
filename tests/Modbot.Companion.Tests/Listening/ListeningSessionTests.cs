@@ -184,6 +184,40 @@ public sealed class ListeningSessionTests
     }
 
     [Fact]
+    public async Task ASideThatDiesStopsTheSessionAndKeepsItsLines()
+    {
+        _words.Say("the door is broken");
+        _session.Start();
+        _you.Hear(Sound(2));
+
+        _game.Lose("VRChat's sound could not be heard.");
+        Assert.True(SpinWait.SpinUntil(() => _session.State is not ListeningSessionState.Listening, TimeSpan.FromSeconds(10)));
+        await _session.Work;
+
+        Assert.Equal(ListeningSessionState.Draft, _session.State);
+        Assert.Equal("You: the door is broken", _session.Draft!.Details);
+        Assert.Equal("VRChat's sound could not be heard.", _session.Problem);
+        Assert.False(_you.Recording);
+        Assert.False(_game.Recording);
+    }
+
+    [Fact]
+    public async Task SummariesThatStayTooLongStopAfterFourRounds()
+    {
+        // Only the first piece of each round carries the mark, and every summary is one letter shorter.
+        _words.Say("FIRST " + new string('a', 1_500));
+        _words.Always = new string('a', 1_500);
+        _server.Summarise = piece => new FeedbackDraft(FeedbackKinds.Bug, "Doors", piece[..^1], true);
+        _session.Start();
+        _you.Hear(Sound(200));
+
+        await StopAsync();
+
+        Assert.Equal(4, _server.Heard.Count(p => p.Contains("FIRST", StringComparison.Ordinal)));
+        Assert.True(_session.Draft!.Details.Length > FeedbackController.MaxDetails);
+    }
+
+    [Fact]
     public async Task TheSummaryIsAskedForAsAConversation()
     {
         _session.Start();
@@ -282,6 +316,7 @@ public sealed class ListeningSessionTests
     private sealed class FakeSide : ISessionSound
     {
         private Action<float[]>? _heard;
+        private Action<string>? _lost;
 
         public string? Refuses { get; set; }
 
@@ -290,7 +325,10 @@ public sealed class ListeningSessionTests
         public string? Start(Action<float[]> heard, Action<string> lost)
         {
             if (Refuses is null)
+            {
                 _heard = heard;
+                _lost = lost;
+            }
 
             return Refuses;
         }
@@ -298,6 +336,8 @@ public sealed class ListeningSessionTests
         public void Stop() => _heard = null;
 
         public void Hear(float[] sound) => _heard?.Invoke(sound);
+
+        public void Lose(string why) => _lost?.Invoke(why);
     }
 
     private sealed class Words : IDictationRecognizer
