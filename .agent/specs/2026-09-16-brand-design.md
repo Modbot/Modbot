@@ -140,3 +140,31 @@ serve their own copy; my.modbot.co, Modbot Cloud and the moderator app point at
 everywhere and a self-hosted Modbot needs no public address of its own to have a preview at all.
 
 The kit, the prompts and the generation script are in `explore/design/brand/`.
+
+## 8. Marketing (added 2026-12-12)
+
+Marketing has a voice of its own, apart from §6. A poster, a launch image or a community post may
+carry one bold line with an edge: the launch line is "The last damned group management tool you'll
+ever need." Everything under that line stays a fact a moderator can check in the product or the docs,
+because the audience in §1 still reads hype as a red flag; the edge is in the headline, the proof is
+boring. The launch line goes in launch posts and community servers, not on modbot.co's own pages,
+whose everyday line stays "The open moderation & analytics engine for VRChat & Discord."
+
+In marketing the violet-to-pink gradient (`#2b2463` → `#6d5cf0` → `#e87ba4`) may be a background
+wash. It is still never on a control, inside a product picture, or anywhere in an app.
+
+The pieces are templates in `explore/design/marketing/` (launch images, posters, a developer card,
+a two-page brochure, ready-to-paste posts), rendered by `explore/design/render.py`. The visual kit
+that sums up this spec is `explore/design/brand/brand-kit.html`. How to make new ones:
+`.claude/skills/modbot-marketing/SKILL.md`.
+
+## 9. Pictures of the product (added 2026-12-12)
+
+No real screenshot goes in marketing. A screenshot of a working Modbot carries real members' names,
+avatars and bans into a public channel, which is exactly the leak §1's audience is watching for.
+Every product picture is drawn from the mock UI kit (`explore/design/ui-kit/`): the app's own tokens
+and component styles as plain CSS, filled with the landing site's made-up Lantern Social group.
+The kit copies the app, never the other way round; each block names the source file it was read
+from, and how to copy a new component in is in `.claude/skills/modbot-mock-ui/SKILL.md`. Where a
+picture must be the real client, `tools/ui-board` renders the companion and VR screens from made-up
+data.

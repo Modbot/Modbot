@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Modbot brand kit</title>
+<link rel="stylesheet" href="../ui-kit/kit.css">
+<style>
+  @page { size: 1400px 1980px; margin: 0; }
+  body { margin: 0; background: #0f0e15; }
+  .page {
+    width: 1400px; min-height: 1980px; box-sizing: border-box; padding: 88px 96px;
+    background: #f7f6fb; color: #111113; font-family: "IBM Plex Sans", sans-serif;
+    page-break-after: always; position: relative;
+  }
+  .page.dark { background: #0f0e15; color: #e6e6eb; }
+  .eyebrow { font: 500 15px/1 "IBM Plex Mono"; letter-spacing: 0.08em; text-transform: uppercase; color: #5b4bd6; }
+  .dark .eyebrow { color: #a78bfa; }
+  h1 { font: 640 112px/0.95 "Bricolage Grotesque"; font-variation-settings: "wdth" 96; letter-spacing: -0.03em; margin: 22px 0 0; }
+  h2 { font: 640 54px/1 "Bricolage Grotesque"; font-variation-settings: "wdth" 96; letter-spacing: -0.02em; margin: 16px 0 28px; }
+  h3 { font: 600 20px/1.2 "IBM Plex Sans"; margin: 0 0 8px; }
+  p, li { font-size: 19px; line-height: 1.55; color: #5c6475; }
+  .dark p, .dark li { color: #a5a3b8; }
+  .grid { display: grid; gap: 24px; }
+  .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+  .tile { border: 1px solid #e4e2ee; background: #fff; border-radius: 12px; padding: 28px; }
+  .dark .tile { border-color: #2a2738; background: #17151f; }
+  .lockup { display: flex; align-items: center; gap: 18px; font: 700 56px/1 "Bricolage Grotesque"; letter-spacing: -0.02em; }
+  .lockup img { width: 72px; height: 72px; }
+  .stage { height: 260px; border-radius: 12px; display: grid; place-items: center; }
+  .swatch { border-radius: 12px; overflow: hidden; border: 1px solid #e4e2ee; background: #fff; }
+  .dark .swatch { border-color: #2a2738; background: #17151f; }
+  .swatch .c { height: 110px; }
+  .swatch .t { padding: 14px 16px; font: 13px/1.5 "IBM Plex Mono"; color: #5c6475; }
+  .swatch .t b { display: block; font: 600 15px "IBM Plex Sans"; color: inherit; }
+  .dark .swatch .t { color: #a5a3b8; }
+  .dont { position: relative; }
+  .dont::after { content: "✕"; position: absolute; top: 14px; right: 18px; font: 700 22px "IBM Plex Sans"; color: #dc2626; }
+  .do::after { content: "✓"; position: absolute; top: 14px; right: 18px; font: 700 22px "IBM Plex Sans"; color: #15803d; }
+  .do { position: relative; }
+  .foot { position: absolute; left: 96px; right: 96px; bottom: 52px; display: flex; justify-content: space-between; font: 14px "IBM Plex Mono"; color: #8a8fa0; }
+  table.voice { width: 100%; border-collapse: collapse; font-size: 18px; }
+  table.voice td, table.voice th { border-bottom: 1px solid #e4e2ee; padding: 14px 10px; text-align: left; vertical-align: top; }
+  table.voice th { font: 500 14px "IBM Plex Mono"; text-transform: uppercase; letter-spacing: 0.06em; color: #5c6475; }
+</style>
+</head>
+<body data-pdf="modbot-brand-kit">
+
+<!-- 1. Cover -->
+<section class="page dark" data-shot="brand-kit-1-cover" style="display:flex;flex-direction:column;height:1980px">
+  <div class="lockup"><img src="mascot-refined-icon-512.png" alt="">Modbot</div>
+  <div style="display:grid;grid-template-columns:1fr 520px;align-items:center;gap:40px;margin:auto 0">
+    <div>
+      <div class="eyebrow">Brand kit · v1 · December 2026</div>
+      <h1>Calm tools for the people who keep VRChat groups safe.</h1>
+      <p style="font-size:24px;max-width:620px;margin-top:34px">The logo, the colours, the type, how Modbot talks, and the mock screens every picture of it is made from.</p>
+    </div>
+    <img src="mascot-refined-flat-512.png" alt="" style="width:520px;filter:drop-shadow(0 30px 40px rgb(109 92 240 / 0.25))">
+  </div>
+  <div class="foot"><span>modbot.co</span><span>Source: .agent/specs/2026-09-16-brand-design.md</span></div>
+</section>
+
+<!-- 2. Logo -->
+<section class="page" data-shot="brand-kit-2-logo">
+  <div class="eyebrow">01 · The logo</div>
+  <h2>A small television that became a robot.</h2>
+  <p style="max-width:900px">A rounded violet casing, a white screen face, two antennae and one round ear on its right. The single ear and the cloud are what keep it apart from other TV-head characters, so neither is ever left out.</p>
+  <div class="grid g3" style="margin-top:36px">
+    <div class="tile"><div class="stage" style="background:#f7f6fb"><div class="lockup"><img src="mascot-refined-icon-512.png" alt="">Modbot</div></div><h3 style="margin-top:18px">Lockup, light</h3><p>Head at 1.3x the cap height, Bricolage Grotesque 700, gap of a third of the head.</p></div>
+    <div class="tile"><div class="stage" style="background:#0f0e15;color:#e6e6eb"><div class="lockup"><img src="mascot-refined-icon-512.png" alt="">Modbot</div></div><h3 style="margin-top:18px">Lockup, dark</h3><p>Same artwork. The gradient head reads on both grounds.</p></div>
+    <div class="tile"><div class="stage" style="background:#5b4bd6"><img src="mark-white.svg" alt="" style="width:120px"></div><h3 style="margin-top:18px">One colour</h3><p>mark-indigo, mark-black and mark-white for print, stamps and favicons.</p></div>
+  </div>
+  <div class="grid g4" style="margin-top:24px">
+    <div class="tile"><div class="stage" style="height:200px;background:#f1eff8"><img src="mascot-refined-icon-512.png" alt="" style="width:150px"></div><h3 style="margin-top:16px">Head</h3><p>Headers, app icons, avatars.</p></div>
+    <div class="tile"><div class="stage" style="height:200px;background:#f1eff8"><img src="mascot-refined-flat-512.png" alt="" style="width:170px"></div><h3 style="margin-top:16px">Full mascot</h3><p>Heroes, posters, the share image.</p></div>
+    <div class="tile"><div class="stage" style="height:200px;background:#f1eff8"><img src="discord-avatar-1024.png" alt="" style="width:140px;border-radius:999px"></div><h3 style="margin-top:16px">Discord avatar</h3><p>Survives the circle crop.</p></div>
+    <div class="tile"><div class="stage" style="height:200px;background:#f1eff8;gap:18px;grid-auto-flow:column"><img src="mascot-refined-icon-512.png" alt="" style="width:64px"><img src="mascot-refined-icon-512.png" alt="" style="width:32px"><img src="mascot-refined-icon-512.png" alt="" style="width:24px"></div><h3 style="margin-top:16px">Smallest: 24 px</h3><p>Clear space of one head-width.</p></div>
+  </div>
+  <h3 style="margin-top:44px">Never</h3>
+  <div class="grid g4" style="margin-top:14px">
+    <div class="tile dont"><div class="stage" style="height:150px;background:#f1eff8"><div style="width:110px;height:110px;border-radius:999px;background:#5865f2;display:grid;place-items:center"><img src="mascot-refined-icon-512.png" alt="" style="width:70px"></div></div><p style="margin:14px 0 0">Inside a blurple circle or square.</p></div>
+    <div class="tile dont"><div class="stage" style="height:150px;background:#f1eff8"><img src="mascot-refined-icon-512.png" alt="" style="width:110px;filter:hue-rotate(140deg)"></div><p style="margin:14px 0 0">Recoloured.</p></div>
+    <div class="tile dont"><div class="stage" style="height:150px;background:#f1eff8"><img src="mascot-refined-icon-512.png" alt="" style="width:140px;height:80px"></div><p style="margin:14px 0 0">Stretched or rotated.</p></div>
+    <div class="tile dont"><div class="stage" style="height:150px;background:#f1eff8;gap:10px;grid-auto-flow:column"><span class="mb"><span class="mb-badge banned">Banned</span></span><img src="mascot-refined-icon-512.png" alt="" style="width:60px"></div><p style="margin:14px 0 0">Beside a ban, evidence or an error.</p></div>
+  </div>
+  <div class="foot"><span>Modbot brand kit</span><span>explore/design/brand/</span></div>
+</section>
+
+<!-- 3. Colour and type -->
+<section class="page" data-shot="brand-kit-3-colour-type">
+  <div class="eyebrow">02 · Colour</div>
+  <h2>One violet, flat everywhere.</h2>
+  <p style="max-width:900px">The gradient lives in the mascot only. Buttons, borders and backgrounds are flat. Neutrals lean lavender so the page and the mark share one temperature.</p>
+  <div class="grid g4" style="margin-top:28px">
+    <div class="swatch"><div class="c" style="background:#5b4bd6"></div><div class="t"><b>Primary</b>#5b4bd6 · dark #6d5cf0</div></div>
+    <div class="swatch"><div class="c" style="background:#edebff"></div><div class="t"><b>Accent</b>#edebff · dark #2a2547</div></div>
+    <div class="swatch"><div class="c" style="background:#f7f6fb;border-bottom:1px solid #e4e2ee"></div><div class="t"><b>Ground</b>#f7f6fb · dark #0f0e15</div></div>
+    <div class="swatch"><div class="c" style="background:#111113"></div><div class="t"><b>Text</b>#111113 · dark #e6e6eb</div></div>
+    <div class="swatch"><div class="c" style="background:#dc2626"></div><div class="t"><b>Destructive</b>#dc2626 · dark #f0526a</div></div>
+    <div class="swatch"><div class="c" style="background:#15803d"></div><div class="t"><b>OK</b>#15803d · dark #4ade80</div></div>
+    <div class="swatch"><div class="c" style="background:#b45309"></div><div class="t"><b>Warn</b>#b45309 · dark #fbbf24</div></div>
+    <div class="swatch"><div class="c" style="background:#0369a1"></div><div class="t"><b>Info</b>#0369a1 · dark #38bdf8</div></div>
+  </div>
+  <div style="display:flex;margin-top:24px;border-radius:12px;overflow:hidden;height:56px">
+    <div style="flex:1;background:#2a78d6"></div><div style="flex:1;background:#eb6834"></div><div style="flex:1;background:#1baf7a"></div><div style="flex:1;background:#eda100"></div><div style="flex:1;background:#e87ba4"></div>
+  </div>
+  <p style="margin-top:10px;font-size:16px">Chart series, in this order, never cycled. Marketing gradient for backgrounds only: #2b2463 → #6d5cf0 → #e87ba4.</p>
+
+  <div class="eyebrow" style="margin-top:56px">03 · Type</div>
+  <div class="grid g3" style="margin-top:22px">
+    <div class="tile"><div style="font:640 76px/1 'Bricolage Grotesque';font-variation-settings:'wdth' 96;letter-spacing:-0.02em">Aa</div><h3 style="margin-top:18px">Bricolage Grotesque</h3><p>Display. Wordmark, headlines, page titles. Weight 640, width 96, tracking -0.02 em.</p></div>
+    <div class="tile"><div style="font:500 76px/1 'IBM Plex Sans'">Aa</div><h3 style="margin-top:18px">IBM Plex Sans</h3><p>Everything else. Tabular numbers everywhere.</p></div>
+    <div class="tile"><div style="font:500 76px/1 'IBM Plex Mono'">01</div><h3 style="margin-top:18px">IBM Plex Mono</h3><p>Ids, timestamps, counts on stat tiles, log lines.</p></div>
+  </div>
+  <div class="foot"><span>Modbot brand kit</span><span>Tokens: src/Modbot.Web/src/index.css</span></div>
+</section>
+
+<!-- 4. Voice -->
+<section class="page" data-shot="brand-kit-4-voice">
+  <div class="eyebrow">04 · How Modbot talks</div>
+  <h2>Two voices. Never mixed up.</h2>
+  <div class="grid g2" style="margin-top:12px">
+    <div class="tile"><h3>On a screen</h3><p>Controls, not explanations. Plain words a sixteen-year-old volunteer uses. No superlatives, no em dashes, no "coming soon". A label names a control and an error says what failed.</p></div>
+    <div class="tile"><h3>In marketing</h3><p>One bold line is allowed, and it can have an edge. Everything under it is a fact a moderator can check in the product or the docs. Bold headline, boring proof.</p></div>
+  </div>
+  <table class="voice" style="margin-top:36px">
+    <tr><th>Say</th><th>Not</th></tr>
+    <tr><td>The last damned group management tool you'll ever need.</td><td>Revolutionary AI-powered moderation platform.</td></tr>
+    <tr><td>Every ban gets a case file.</td><td>Seamless ban lifecycle management.</td></tr>
+    <tr><td>See who is in your instances right now.</td><td>Real-time presence intelligence.</td></tr>
+    <tr><td>Your server. Your data. Open source.</td><td>Enterprise-grade data sovereignty.</td></tr>
+    <tr><td>Profile, status, poll rate, catch-up.</td><td>Dossier, posture, cadence, backfill.</td></tr>
+  </table>
+  <h3 style="margin-top:48px">Lines to use</h3>
+  <ul style="margin-top:8px">
+    <li><b style="color:#111113">The last damned group management tool you'll ever need.</b> Launch posts, community servers. Not on modbot.co's own pages.</li>
+    <li><b style="color:#111113">The open moderation &amp; analytics engine for VRChat &amp; Discord.</b> The everyday line: README, share image, docs.</li>
+    <li><b style="color:#111113">Every ban gets a case file.</b> · <b style="color:#111113">Every instance, as it happens.</b> · <b style="color:#111113">Your group, in your headset.</b> Feature posters.</li>
+  </ul>
+  <div class="foot"><span>Modbot brand kit</span><span>Screen rules: CLAUDE.md, spec §6</span></div>
+</section>
+
+<!-- 5. Mock UI -->
+<section class="page dark" data-shot="brand-kit-5-mock-ui">
+  <div class="eyebrow">05 · Pictures of the product</div>
+  <h2>Mock screens, never real ones.</h2>
+  <p style="max-width:960px">Every picture of Modbot in marketing is built from the mock UI kit: the app's real tokens and components, filled with the made-up Lantern Social evening. A real screenshot carries real members' names into a public channel, so it never goes in marketing.</p>
+  <div class="mb dark roomy" style="margin-top:36px">
+    <div class="mb-panel">
+      <div class="mb-strip">Needs a decision <span class="meta"><span>1 open flag</span><span>2 join requests</span></span></div>
+      <table class="mb-table"><tbody>
+        <tr><td><span class="mb-badge">Flag</span></td><td><span class="mb-person"><span class="mb-av av-6">T</span><span class="name">TeaSpoon</span></span> <span class="mb-badge rank-new"><i class="sq"></i>New User</span></td><td class="muted">Crasher avatar seen in Lantern Harbor</td><td class="r"><span class="mb-btn xs">Open</span></td></tr>
+        <tr><td><span class="mb-badge">Request</span></td><td><span class="mb-person"><span class="mb-av av-3">M</span><span class="name">mossfox</span></span> <span class="mb-badge rank-known"><i class="sq"></i>Known User</span></td><td class="muted">Linked on Discord</td><td class="r"><span class="mb-btn xs primary">Approve</span> <span class="mb-btn xs">Reject</span></td></tr>
+      </tbody></table>
+    </div>
+  </div>
+  <div class="grid g3" style="margin-top:36px">
+    <div class="tile"><h3>Kit</h3><p>explore/design/ui-kit/kit.css and gallery.html</p></div>
+    <div class="tile"><h3>Cast</h3><p>Lantern Social: Oto, Wren, Kiri, Sable, TeaSpoon, mossfox, pebble, NovaDrift. Worlds: Lantern Harbor, Quiet Orbit Lounge, Pixel Karaoke Hall.</p></div>
+    <div class="tile"><h3>Render</h3><p>python explore/design/render.py writes every piece at 2x into marketing/out/.</p></div>
+  </div>
+  <div class="foot"><span>Modbot brand kit</span><span>.claude/skills/modbot-mock-ui</span></div>
+</section>
+
+</body>
+</html>

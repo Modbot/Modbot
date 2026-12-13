@@ -26,9 +26,18 @@ checked before it is copied over.
 | `banners/*.png` | 1024 x 300 header banners, light and dark, rendered from `../banners.template.html` | Discord channel headers, forum headers |
 | `gen.py`, `jobs-*.json` | The generation script and the exact prompts used | rerun to iterate |
 | `contrast.py` | WCAG 2 contrast for any pair of hex colours | check new tokens |
+| `brand-kit.html` | The brand kit as five pages: logo, colour and type, voice, pictures of the product. `python ../render.py brand-kit` writes `../marketing/out/brand-kit-*.png` and `modbot-brand-kit.pdf` | share with anyone making something for Modbot |
 
 Both SVGs came back with a white background path and C2PA metadata; both were removed. Alpha
 on every PNG tops out at 254, which renders as opaque.
+
+## Mock UI kit and marketing
+
+`../ui-kit/` draws Modbot's screens from the app's own tokens, filled with a made-up group, for
+every public picture of the product. `../marketing/` holds the launch images, posters, the developer
+card, the brochure and ready-to-paste posts. Both render through `../render.py`. The how-to is in
+`.claude/skills/modbot-mock-ui` and `.claude/skills/modbot-marketing`; the rules are brand spec §8
+and §9.
 
 ## Banners
 

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Modbot brochure</title>
+<link rel="stylesheet" href="../ui-kit/kit.css">
+<link rel="stylesheet" href="marketing.css">
+<style>
+  @page { size: 1240px 1754px; margin: 0; }
+  body { background: #08070c; }
+  .sheetp { width: 1240px; height: 1754px; page-break-after: always; }
+  .board { padding: 0; gap: 0; flex-direction: column; }
+  @media screen { .board { gap: 40px; padding: 40px; } }
+  .col2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .sec-title { font: 640 40px/1.05 "Bricolage Grotesque"; font-variation-settings: "wdth" 96; letter-spacing: -0.02em; margin: 0 0 8px; }
+  .sec-title em { font-style: normal; color: #a78bfa; }
+  .small-lede { font-size: 18px; line-height: 1.5; color: #b8b6c9; margin: 0; }
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 17px; }
+  table.cmp th, table.cmp td { padding: 11px 14px; border-bottom: 1px solid rgb(255 255 255 / 0.08); text-align: left; }
+  table.cmp th { font: 500 13px "IBM Plex Mono"; text-transform: uppercase; letter-spacing: 0.06em; color: #a5a3b8; }
+  table.cmp td:nth-child(2) { color: #8a879c; }
+  table.cmp td:nth-child(3) { color: #e6e6eb; }
+  .yes { color: #4ade80; font-weight: 600; } .no { color: #6b6880; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .step { border: 1px solid rgb(255 255 255 / 0.1); border-radius: 12px; padding: 20px; background: rgb(23 21 31 / 0.75); }
+  .step b { display: block; font: 500 34px/1 "IBM Plex Mono"; color: #8f82ff; margin-bottom: 10px; }
+  .step h4 { margin: 0 0 6px; font: 640 22px "Bricolage Grotesque"; }
+  .step p { margin: 0; font-size: 15px; color: #a5a3b8; line-height: 1.45; }
+</style>
+</head>
+<body data-pdf="modbot-brochure">
+<div class="board">
+
+<!-- Page 1 -->
+<section class="art sheetp" data-shot="brochure-1">
+  <div style="padding:72px 80px 0">
+    <div class="lockup"><img src="../brand/mascot-refined-icon-512.png" alt="">Modbot</div>
+    <div style="display:grid;grid-template-columns:1fr 330px;gap:30px;align-items:end;margin-top:56px">
+      <div>
+        <div class="kicker">For VRChat group owners and their staff</div>
+        <h1 class="headline" style="font-size:92px;margin-top:20px">The last <em>damned</em> group management tool you'll ever need.</h1>
+      </div>
+      <img src="../brand/mascot-refined-flat-512.png" alt="" style="width:330px;filter:drop-shadow(0 30px 40px rgb(109 92 240 / 0.3))">
+    </div>
+    <p class="lede" style="margin-top:28px;max-width:960px">VRChat gives a group a member list and a log that forgets. Modbot keeps everything: who was banned and why, who was in the instance at the time, and what happened since. One container and one PostgreSQL database, on a server you control.</p>
+  </div>
+
+  <div class="mb dark roomy shot" style="position:absolute;left:80px;right:80px;top:820px">
+    <div class="mb-window no-side">
+      <header class="mb-top"><h1>Now</h1><span class="mb-switch"><span class="on">Desk</span><span>Headset</span></span><span class="tool"><span class="mb-dot"></span>All working</span></header>
+      <main class="mb-page">
+        <div class="mb-panel">
+          <div class="mb-strip">Needs a decision <span class="meta"><span>1 open flag</span><span>2 join requests</span></span></div>
+          <table class="mb-table"><tbody>
+            <tr><td><span class="mb-badge">Flag</span></td><td><span class="mb-person"><span class="mb-av av-6">T</span><span class="name">TeaSpoon</span></span> <span class="mb-badge rank-new"><i class="sq"></i>New User</span></td><td class="muted">Crasher avatar seen in Lantern Harbor</td><td class="r"><span class="mb-btn xs">Open</span></td></tr>
+            <tr><td><span class="mb-badge">Request</span></td><td><span class="mb-person"><span class="mb-av av-3">M</span><span class="name">mossfox</span></span> <span class="mb-badge rank-known"><i class="sq"></i>Known User</span></td><td class="muted">Linked on Discord</td><td class="r"><span class="mb-btn xs primary">Approve</span> <span class="mb-btn xs">Reject</span></td></tr>
+          </tbody></table>
+        </div>
+        <div class="mb-panel">
+          <div class="mb-strip">In the group's instances <span class="meta"><span>3 open</span><span>61 people</span></span></div>
+          <div class="body" style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.6rem">
+            <div class="mb-instance"><div class="world"></div><div class="info"><div class="row"><b>Lantern Harbor</b><span class="mono small muted">#48213</span></div><div class="mb-fill hot"><i style="width:94%"></i></div><div class="row"><span class="small muted">30 / 32</span></div></div></div>
+            <div class="mb-instance"><div class="world w2"></div><div class="info"><div class="row"><b>Quiet Orbit Lounge</b></div><div class="mb-fill"><i style="width:55%"></i></div><div class="row"><span class="small muted">22 / 40</span></div></div></div>
+            <div class="mb-instance"><div class="world w3"></div><div class="info"><div class="row"><b>Pixel Karaoke Hall</b></div><div class="mb-fill"><i style="width:28%"></i></div><div class="row"><span class="small muted">9 / 32</span></div></div></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="feature-grid" style="position:absolute;left:80px;right:80px;top:1360px;grid-template-columns:repeat(3,1fr)">
+    <div class="feature"><h4>Moderation</h4><p>Case files with evidence, notes, reports, AutoMod, join requests and a full audit log.</p></div>
+    <div class="feature"><h4>Discord bot</h4><p>Role and ban sync, account linking, a join gate, tickets, role menus and live instance cards.</p></div>
+    <div class="feature"><h4>Companion</h4><p>A Windows app that reads VRChat's log and shows your group in a SteamVR overlay.</p></div>
+  </div>
+  <div class="foot-bar"><span><b>modbot.co</b> · docs.modbot.co</span><span>Open source · AGPL-3.0</span></div>
+</section>
+
+<!-- Page 2 -->
+<section class="art sheetp" data-shot="brochure-2">
+  <div style="padding:72px 80px 0;display:grid;gap:44px">
+    <div>
+      <h2 class="sec-title">What VRChat gives you, and <em>what Modbot adds.</em></h2>
+      <table class="cmp" style="margin-top:18px">
+        <tr><th>Need</th><th>VRChat's group tools</th><th>With Modbot</th></tr>
+        <tr><td>Why was this person banned?</td><td class="no">No reason kept</td><td><span class="yes">✓</span> A case file with reasons, notes, screenshots and clips</td></tr>
+        <tr><td>Find a ban</td><td class="no">Scroll the list</td><td><span class="yes">✓</span> Search by name or id, filter by case file</td></tr>
+        <tr><td>Who was in the instance?</td><td class="no">Not recorded</td><td><span class="yes">✓</span> Every arrival and departure, from your staff's PCs</td></tr>
+        <tr><td>The group's history</td><td class="no">A log that runs out</td><td><span class="yes">✓</span> An audit log you keep for as long as you want</td></tr>
+        <tr><td>Your Discord server</td><td class="no">Separate</td><td><span class="yes">✓</span> Roles, bans and linked accounts kept in step</td></tr>
+        <tr><td>Your numbers</td><td class="no">A member count</td><td><span class="yes">✓</span> Growth, activity, regulars, worlds and your team</td></tr>
+      </table>
+    </div>
+
+    <div class="col2">
+      <div class="mb dark roomy shot">
+        <div class="mb-panel">
+          <div class="mb-profile"><span class="mb-av lg av-8">N</span><div style="flex:1"><h2>NovaDrift</h2><div class="badges"><span class="mb-badge banned">Banned</span><span class="mb-badge warn rank-nuisance"><i class="sq"></i>Nuisance</span></div></div></div>
+          <div class="mb-strip">Case file <span class="meta"><span>Opened by Oto</span></span></div>
+          <div class="body" style="display:grid;gap:10px">
+            <div style="display:flex;gap:6px"><span class="mb-chip on">Crashing others</span><span class="mb-chip on">Harassment</span></div>
+            <div class="mb-evidence"><div class="clip"><span>clip 0:42</span></div><div><span>photo</span></div><div><span>photo</span></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="mb dark roomy shot">
+        <div class="mb-stats"><div class="mb-stat"><div class="label">Members</div><div class="value">4,987</div></div><div class="mb-stat"><div class="label">Joined, 30 days</div><div class="value up">+412</div></div></div>
+        <div class="mb-panel" style="border-top:0">
+          <div class="mb-strip">Online, by hour</div>
+          <div class="body"><svg class="mb-chart" viewBox="0 0 600 170" preserveAspectRatio="none" style="height:170px">
+            <line class="grid" x1="0" x2="600" y1="40" y2="40"/><line class="grid" x1="0" x2="600" y1="100" y2="100"/><line class="grid" x1="0" x2="600" y1="160" y2="160"/>
+            <path class="area3" d="M0 140 C40 130 60 60 90 50 S140 120 180 132 S240 80 270 66 S330 128 360 135 S420 70 450 24 S510 120 540 128 S580 100 600 90 L600 160 L0 160Z"/>
+            <path class="s3" d="M0 140 C40 130 60 60 90 50 S140 120 180 132 S240 80 270 66 S330 128 360 135 S420 70 450 24 S510 120 540 128 S580 100 600 90"/>
+          </svg></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col2" style="grid-template-columns:repeat(4,1fr)">
+      <div class="feature"><h4>AI, if you want it</h4><p>Connect a provider you choose. Nothing goes to it before you do.</p></div>
+      <div class="feature"><h4>API and MCP</h4><p>API keys, WebSocket, long polling, webhooks and an MCP server.</p></div>
+      <div class="feature"><h4>Calendar</h4><p>Plan events once, publish to VRChat, Discord and Google Calendar.</p></div>
+      <div class="feature"><h4>Phone and headset</h4><p>The same app on a desk, a phone or inside a headset.</p></div>
+    </div>
+
+    <div>
+      <h2 class="sec-title">Running in <em>three steps.</em></h2>
+      <div class="steps" style="margin-top:16px">
+        <div class="step"><b>1</b><h4>Deploy</h4><p>One click on Railway, the install script, or Docker with PostgreSQL.</p></div>
+        <div class="step"><b>2</b><h4>Set up</h4><p>The setup wizard connects a VRChat account and picks the group to manage.</p></div>
+        <div class="step"><b>3</b><h4>Invite your team</h4><p>Give staff accounts and roles. Add the Discord bot and the companion when you are ready.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot-bar"><span><b>modbot.co</b> · docs.modbot.co · Deploy on Railway</span><span>Not affiliated with VRChat Inc.</span></div>
+</section>
+
+</div>
+</body>
+</html>

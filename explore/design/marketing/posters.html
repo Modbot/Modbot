@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Modbot posters</title>
+<link rel="stylesheet" href="../ui-kit/kit.css">
+<link rel="stylesheet" href="marketing.css">
+<style>
+  .p-head { padding: 60px 64px 0; }
+  .p-head .headline { font-size: 96px; margin-top: 46px; }
+  .p-head .lede { margin-top: 24px; max-width: 900px; }
+  .tick { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .tick li { display: flex; gap: 14px; align-items: baseline; font-size: 22px; color: #dcdaea; }
+  .tick li::before { content: ""; width: 10px; height: 10px; flex-shrink: 0; background: #8f82ff; transform: translateY(-2px); }
+  .code { font: 15px/1.7 "IBM Plex Mono"; color: #c9c6dc; background: #0b0a10; border: 1px solid #2a2738; border-radius: 12px; padding: 22px 24px; white-space: pre; }
+  .code .k { color: #a78bfa; } .code .s { color: #4ade80; } .code .c { color: #6b6880; } .code .n { color: #fbbf24; }
+  .vr-scene { position: absolute; inset: 0; background:
+      radial-gradient(60% 40% at 30% 95%, rgb(232 123 164 / 0.35), transparent 70%),
+      radial-gradient(50% 50% at 15% 40%, rgb(42 120 214 / 0.25), transparent 70%),
+      linear-gradient(180deg, #120f22 0%, #1d1640 60%, #2b1d3f 100%); }
+  .vr-scene::after { content: ""; position: absolute; left: -10%; right: -10%; bottom: 0; height: 45%;
+      background: repeating-linear-gradient(90deg, rgb(143 130 255 / 0.18) 0 2px, transparent 2px 90px),
+                  repeating-linear-gradient(0deg, rgb(143 130 255 / 0.18) 0 2px, transparent 2px 60px);
+      transform: perspective(600px) rotateX(62deg); transform-origin: bottom; }
+</style>
+</head>
+<body>
+<div class="board">
+
+<!-- 1. Case files -->
+<section class="art poster" data-shot="poster-1-case-files">
+  <div class="p-head">
+    <div class="lockup sm"><img src="../brand/mascot-refined-icon-512.png" alt="">Modbot</div>
+    <h1 class="headline">Every ban gets a <em>case file.</em></h1>
+    <p class="lede">Pick the reasons, write what happened, attach screenshots and clips. Modbot adds who else was in the instance and what the person did before.</p>
+  </div>
+  <div class="mb dark roomy shot" style="position:absolute;left:64px;right:64px;top:640px">
+    <div class="mb-panel">
+      <div class="mb-profile">
+        <span class="mb-av lg av-8">N</span>
+        <div style="flex:1"><h2>NovaDrift</h2><div class="badges"><span class="mb-badge banned">Banned</span><span class="mb-badge warn rank-nuisance"><i class="sq"></i>Nuisance</span><span class="mb-badge">Quest</span></div></div>
+        <span class="mb-btn">Unban</span>
+      </div>
+      <div class="mb-strip">Case file <span class="meta"><span>Opened by Oto</span><span class="mono">Dec 11, 10:22 PM</span></span></div>
+      <div class="body stack" style="display:grid;gap:12px">
+        <div class="row" style="display:flex;gap:8px"><span class="mb-chip on">Crashing others</span><span class="mb-chip on">Harassment</span><span class="mb-chip">Ban evasion</span></div>
+        <div>Loaded a crasher avatar twice in Lantern Harbor after a warning from Wren. Two members lost their game.</div>
+        <div class="mb-evidence"><div class="clip"><span>clip 0:42</span></div><div><span>photo</span></div><div><span>photo</span></div></div>
+        <dl class="mb-kv"><dt>Also there</dt><dd>Oto, Wren, Kiri and 27 others</dd><dt>Earlier</dt><dd>1 kick, 1 warning</dd><dt>Discord</dt><dd>Banned from the server too</dd></dl>
+      </div>
+    </div>
+  </div>
+  <div class="foot-bar"><span><b>modbot.co</b></span><span>Moderation</span></div>
+</section>
+
+<!-- 2. Live instances -->
+<section class="art poster" data-shot="poster-2-live">
+  <div class="p-head">
+    <div class="lockup sm"><img src="../brand/mascot-refined-icon-512.png" alt="">Modbot</div>
+    <h1 class="headline">Every instance, <em>as it happens.</em></h1>
+    <p class="lede">See every instance your group has open, how full it is and who just arrived. The bot posts a card in Discord and keeps it up to date.</p>
+  </div>
+  <div class="mb dark roomy" style="position:absolute;left:64px;right:64px;top:600px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px">
+    <div class="mb-instance shot"><div class="world"></div><div class="info"><div class="row"><b>Lantern Harbor</b><span class="mono small muted">#48213</span></div><div class="mb-fill hot"><i style="width:94%"></i></div><div class="row"><span class="small muted">30 / 32</span><span class="mb-faces"><span class="mb-av av-1">O</span><span class="mb-av av-5">W</span><span class="mb-av av-4">K</span></span></div></div></div>
+    <div class="mb-instance shot"><div class="world w2"></div><div class="info"><div class="row"><b>Quiet Orbit Lounge</b></div><div class="mb-fill"><i style="width:55%"></i></div><div class="row"><span class="small muted">22 / 40</span><span class="mb-faces"><span class="mb-av av-7">S</span><span class="mb-av av-8">H</span></span></div></div></div>
+    <div class="mb-instance shot"><div class="world w3"></div><div class="info"><div class="row"><b>Pixel Karaoke Hall</b></div><div class="mb-fill"><i style="width:28%"></i></div><div class="row"><span class="small muted">9 / 32</span><span class="mb-faces"><span class="mb-av av-2">L</span></span></div></div></div>
+  </div>
+  <div class="dc shot" style="position:absolute;left:64px;right:64px;top:850px">
+    <div class="dc-msg">
+      <div class="pfp" style="background-image:url(../brand/mascot-refined-icon-512.png)"></div>
+      <div>
+        <div class="who"><b>Modbot</b><span class="dc-app">APP</span><span class="ts">Today at 9:02 PM</span></div>
+        <div class="dc-embed ok" style="max-width:none">
+          <div class="foot" style="color:#f2f3f5;font-weight:600;font-size:13px"><span class="mb-av av-5" style="width:20px;height:20px"></span>Lantern Social</div>
+          <div class="title" style="color:#00a8fc">Lantern Harbor</div>
+          <div class="fields"><div><b>People here now</b>30 people</div><div><b>Open for</b>1h 12m</div><div><b>Who can join</b>Group members</div></div>
+          <div><b style="color:#f2f3f5;font-size:13px">Who is here</b><div style="font-size:14px">Oto, Wren, Kiri, pebble, Sable, Haze, lumen_ and 23 more</div></div>
+          <div class="foot">Open now · Today at 8:50 PM</div>
+        </div>
+        <div class="dc-buttons"><span>Join ↗</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot-bar"><span><b>modbot.co</b></span><span>Live instances</span></div>
+</section>
+
+<!-- 3. Headset -->
+<section class="art poster" data-shot="poster-3-headset">
+  <div class="vr-scene"></div>
+  <div class="p-head">
+    <div class="lockup sm"><img src="../brand/mascot-refined-icon-512.png" alt="">Modbot</div>
+    <h1 class="headline">Your group, <em>in your headset.</em></h1>
+    <p class="lede">The companion reads VRChat's log on your PC and shows who comes and goes in SteamVR. Flags, new faces and heads-ups from other staff, without taking the headset off.</p>
+  </div>
+  <div class="mb dark" style="position:absolute;left:50%;top:640px;transform:translateX(-50%) scale(1.25);transform-origin:top center">
+    <div class="mb-overlay">
+      <div class="head"><span class="mb-badge ok">Synced with the group</span><span class="mb-badge solid">AI</span></div>
+      <h3>Lantern Harbor #48213</h3>
+      <div class="tabs"><span class="on">Instance</span><span>Audit Log</span></div>
+      <div class="summary">Users (30) <em>· Group 24 · Staff 3</em></div>
+      <div class="mb-orow me"><span class="n">Wren</span><span class="t">2h 5m</span></div>
+      <div class="mb-orow"><span class="n">TeaSpoon</span><span class="t"><span class="mb-otag flag">Flagged</span><span class="mb-otag new">New</span>&lt;1m</span></div>
+      <div class="mb-orow"><span class="n">pebble</span><span class="t"><span class="mb-otag new">New</span>1m</span></div>
+      <div class="mb-orow"><span class="n">Oto</span><span class="t">48m</span></div>
+      <div class="mb-orow"><span class="n">lumen_</span><span class="t"><span class="mb-otag left">Left</span>19s</span></div>
+    </div>
+  </div>
+  <div class="foot-bar"><span><b>modbot.co</b></span><span>Companion for Windows · SteamVR</span></div>
+</section>
+
+<!-- 4. Stats -->
+<section class="art poster" data-shot="poster-4-stats">
+  <div class="p-head">
+    <div class="lockup sm"><img src="../brand/mascot-refined-icon-512.png" alt="">Modbot</div>
+    <h1 class="headline">Know your <em>busiest night.</em></h1>
+    <p class="lede">Members, joins and leaves, who shows up and when, which worlds fill and how your team is doing. Kept on your server for as long as you want.</p>
+  </div>
+  <div class="mb dark roomy shot" style="position:absolute;left:64px;right:64px;top:640px">
+    <div class="mb-panel" style="border:0">
+      <div class="mb-tabs" style="padding:0 12px"><span class="on">Growth</span><span>Activity</span><span>Moderation</span><span>Regulars</span></div>
+    </div>
+    <div class="mb-stats" style="border-left:0;border-right:0">
+      <div class="mb-stat"><div class="label">Members</div><div class="value">4,987</div><div class="sub">Dec 12</div></div>
+      <div class="mb-stat"><div class="label">Joined</div><div class="value up">+412</div><div class="sub">30 days</div></div>
+      <div class="mb-stat"><div class="label">Busiest night</div><div class="value">212</div><div class="sub">Sat, 10 PM</div></div>
+    </div>
+    <div class="mb-panel" style="border:0">
+      <div class="mb-strip">Online, by hour <span class="mb-legend"><span><i style="background:var(--series-3)"></i>Online</span><span><i style="background:var(--series-2)"></i>Events</span></span></div>
+      <div class="body">
+        <svg class="mb-chart" viewBox="0 0 600 170" preserveAspectRatio="none" style="height:280px">
+          <line class="grid" x1="0" x2="600" y1="20" y2="20"/><line class="grid" x1="0" x2="600" y1="70" y2="70"/><line class="grid" x1="0" x2="600" y1="120" y2="120"/><line class="grid" x1="0" x2="600" y1="160" y2="160"/>
+          <rect class="f2" x="84" y="0" width="14" height="170" opacity="0.18"/><rect class="f2" x="444" y="0" width="14" height="170" opacity="0.18"/>
+          <path class="area3" d="M0 140 C40 130 60 60 90 50 S140 120 180 132 S240 80 270 66 S330 128 360 135 S420 70 450 24 S510 120 540 128 S580 100 600 90 L600 160 L0 160Z"/>
+          <path class="s3" d="M0 140 C40 130 60 60 90 50 S140 120 180 132 S240 80 270 66 S330 128 360 135 S420 70 450 24 S510 120 540 128 S580 100 600 90"/>
+          <text class="axis" x="4" y="168">Mon</text><text class="axis" x="174" y="168">Wed</text><text class="axis" x="354" y="168">Fri</text><text class="axis" x="444" y="14">Sat 10 PM · 212</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+  <div class="foot-bar"><span><b>modbot.co</b></span><span>Analytics</span></div>
+</section>
+
+<!-- 5. Discord -->
+<section class="art poster" data-shot="poster-5-discord">
+  <div class="p-head">
+    <div class="lockup sm"><img src="../brand/mascot-refined-icon-512.png" alt="">Modbot</div>
+    <h1 class="headline">Your Discord, <em>wired to your group.</em></h1>
+    <p class="lede">The bot runs inside Modbot. One ban, one place, both sides.</p>
+  </div>
+  <div style="position:absolute;left:64px;right:64px;top:560px;display:grid;grid-template-columns:1fr 1fr;gap:16px" class="feature-grid">
+    <div class="feature"><div class="ic">⇄</div><h4>Role and ban sync</h4><p>VRChat roles give Discord roles. A ban lands on both sides.</p></div>
+    <div class="feature"><div class="ic">🔗</div><h4>Account linking</h4><p>Members link their VRChat account to their Discord.</p></div>
+    <div class="feature"><div class="ic">⛨</div><h4>Join gate</h4><p>Check new arrivals before they see the server.</p></div>
+    <div class="feature"><div class="ic">✉</div><h4>Tickets</h4><p>Members open a ticket; staff answer in a private channel.</p></div>
+    <div class="feature"><div class="ic">▤</div><h4>Role menus</h4><p>Members pick their own roles from a menu.</p></div>
+    <div class="feature"><div class="ic">⚑</div><h4>Act from Discord</h4><p>Staff kick, ban and approve requests with a command.</p></div>
+    <div class="feature"><div class="ic">📅</div><h4>Events and instances</h4><p>Event posts and live instance cards, kept up to date.</p></div>
+    <div class="feature"><div class="ic">👁</div><h4>Permission watch</h4><p>Hear when someone changes who can do what.</p></div>
+  </div>
+  <div class="foot-bar"><span><b>modbot.co</b></span><span>Discord bot</span></div>
+</section>
+
+<!-- 6. For developers: wide, for the VRChat API community -->
+<section class="art wide" data-shot="dev-wide">
+  <div style="position:absolute;left:72px;top:56px;width:720px">
+    <div class="lockup sm"><img src="../brand/mascot-refined-icon-512.png" alt="">Modbot</div>
+    <div class="kicker" style="margin-top:40px">For the people who read the API docs</div>
+    <h1 class="headline" style="font-size:72px;margin-top:16px">Built to be a <em>good citizen</em> of VRChat's API.</h1>
+    <ul class="tick" style="margin-top:26px">
+      <li>One client, behind one gate. Every call goes through it.</li>
+      <li>A 429 is a full stop. Never retried, never hammered.</li>
+      <li>Every endpoint has its own rate lane, cautious where VRChat has not said.</li>
+      <li>Your group's history stays in your own PostgreSQL.</li>
+    </ul>
+  </div>
+  <div style="position:absolute;left:860px;top:96px;width:670px;display:grid;gap:16px">
+    <div class="code"><span class="c"># Modbot's own API: OpenAPI 3, keys with scopes</span>
+<span class="k">GET</span>  /api/people?search=<span class="s">pebble</span>&amp;banned=<span class="n">true</span>
+<span class="k">GET</span>  /api/bans?caseFile=<span class="s">none</span>
+<span class="k">GET</span>  /api/live
+
+<span class="c"># Events as they happen, three ways</span>
+<span class="k">WS</span>   /api/events/ws            <span class="c">websocket</span>
+<span class="k">GET</span>  /api/events/poll?wait=<span class="n">30</span>   <span class="c">long polling</span>
+<span class="k">POST</span> https://you.example/hook <span class="c">signed webhooks</span></div>
+    <div class="feature-grid" style="grid-template-columns:1fr 1fr">
+      <div class="feature"><h4>MCP server</h4><p>Ask your AI about people, bans and instances. It sees only what you can.</p></div>
+      <div class="feature"><h4>Self-hosted</h4><p>One container and PostgreSQL. Docker, a script, or Railway.</p></div>
+    </div>
+  </div>
+  <div style="position:absolute;left:72px;right:72px;top:640px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px">
+    <div class="feature"><div style="font:500 54px/1 'IBM Plex Mono'">600</div><p style="margin-top:10px">API operations, all in one OpenAPI document</p></div>
+    <div class="feature"><div style="font:500 54px/1 'IBM Plex Mono'">3</div><p style="margin-top:10px">ways to get events: WebSocket, long polling, webhooks</p></div>
+    <div class="feature"><div style="font:500 54px/1 'IBM Plex Mono'">0</div><p style="margin-top:10px">retries after a 429</p></div>
+    <div class="feature"><div style="font:500 54px/1 'IBM Plex Mono'">1</div><p style="margin-top:10px">container and a PostgreSQL database to run it</p></div>
+  </div>
+  <div class="foot-bar"><span><b>docs.modbot.co/api</b></span><span>Open source · AGPL-3.0 · .NET 10</span></div>
+</section>
+
+</div>
+</body>
+</html>
