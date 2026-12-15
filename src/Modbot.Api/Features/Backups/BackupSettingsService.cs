@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Modbot.Api.Features.Settings;
 using Modbot.Backups;
 using Modbot.Backups.Places;
@@ -35,6 +36,7 @@ public sealed class BackupSettingsService
     private readonly BackupPaths _paths;
     private readonly BackupRunState _state;
     private readonly Core.Security.ISecretProtector _protector;
+    private readonly Microsoft.Extensions.Logging.ILogger<BackupSettingsService> _log;
 
     public BackupSettingsService(
         ModbotContext db,
@@ -43,9 +45,11 @@ public sealed class BackupSettingsService
         RecoveryKeys keys,
         BackupPaths paths,
         BackupRunState state,
-        Core.Security.ISecretProtector protector)
+        Core.Security.ISecretProtector protector,
+        Microsoft.Extensions.Logging.ILogger<BackupSettingsService>? log = null)
     {
         _protector = protector;
+        _log = log ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<BackupSettingsService>.Instance;
         _db = db;
         _clock = clock;
         _tools = tools;
@@ -274,9 +278,23 @@ public sealed class BackupSettingsService
 
         var settings = await _db.GetSettingsAsync(ct);
 
-        var secret = string.IsNullOrEmpty(request.SecretAccessKey)
-            ? _protector.Unprotect(settings.BackupsS3SecretAccessKeyEncrypted)
-            : request.SecretAccessKey;
+        // The stored secret is sent only back to the bucket it was saved for. Without this, anyone
+        // with Change settings could name an endpoint of their own, leave the secret empty, and be
+        // sent the stored one by the test write.
+        string? secret;
+
+        if (!string.IsNullOrEmpty(request.SecretAccessKey))
+        {
+            secret = request.SecretAccessKey;
+        }
+        else if (!SameBucket(settings, request))
+        {
+            return new BackupBucketResult(false, "Type the secret access key again to change the bucket, endpoint or access key ID.", null);
+        }
+        else
+        {
+            secret = _protector.Unprotect(settings.BackupsS3SecretAccessKeyEncrypted);
+        }
 
         if (string.IsNullOrEmpty(secret))
             return new BackupBucketResult(false, "The secret access key is needed.", null);
@@ -292,8 +310,13 @@ public sealed class BackupSettingsService
             UsePathStyle = request.UsePathStyle,
         };
 
-        if (await BucketTest.RunAsync(options, ct) is { } problem)
-            return new BackupBucketResult(false, problem, null);
+        if (await BucketTest.RunAsync(options, ct) is { } failed)
+        {
+            // The caller gets the category; what the endpoint actually said stays in the log, so a
+            // bucket test cannot be used to read answers from other servers on the network.
+            _log.LogWarning("The backup bucket test failed: {Detail}", failed.Detail);
+            return new BackupBucketResult(false, failed.Sentence, null);
+        }
 
         var change = new SettingsChange("backups")
             .Field("bucket", settings.BackupsS3Bucket, options.Bucket)
@@ -351,6 +374,13 @@ public sealed class BackupSettingsService
 
         return (await DescribeAsync(ct), null);
     }
+
+    /// <summary>Whether a request names the bucket the stored secret was saved for.</summary>
+    internal static bool SameBucket(Core.Data.Entities.Settings settings, BackupBucketRequest request)
+        => settings.BackupsS3SecretAccessKeyEncrypted is { Length: > 0 }
+           && string.Equals(settings.BackupsS3Bucket, request.Bucket?.Trim(), StringComparison.Ordinal)
+           && string.Equals(settings.BackupsS3Endpoint, request.Endpoint?.Trim(), StringComparison.OrdinalIgnoreCase)
+           && string.Equals(settings.BackupsS3AccessKeyId, request.AccessKeyId?.Trim(), StringComparison.Ordinal);
 
     /// <summary>The bucket set for backups only, with the secret shown as stored or not, never itself.</summary>
     private static BackupBucketView? BucketView(Core.Data.Entities.Settings settings)

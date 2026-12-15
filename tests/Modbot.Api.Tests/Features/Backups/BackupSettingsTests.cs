@@ -239,7 +239,7 @@ public sealed class BackupSettingsTests
             new BackupBucketRequest("backups", "http://127.0.0.1:1", "key", "secret", null, null, true), NoRecord, ct);
 
         Assert.False(result.Ok);
-        Assert.StartsWith("Could not write a test file", result.Error, StringComparison.Ordinal);
+        Assert.Equal("Could not write a test file: the endpoint could not be reached.", result.Error);
         Assert.Null((await db.GetSettingsAsync(ct)).BackupsS3Bucket);
     }
 
@@ -272,5 +272,61 @@ public sealed class BackupSettingsTests
             settings.BackupsS3SecretAccessKeyEncrypted = null;
             await db.SaveChangesAsync(ct);
         }
+    }
+
+    /// <summary>
+    /// The stored secret goes only back to the bucket it was saved for: a request naming another
+    /// endpoint with the secret left empty is refused before anything is sent anywhere.
+    /// </summary>
+    [Theory]
+    [InlineData("https://attacker.example", "backups", "key")]
+    [InlineData("https://s3.example", "other-bucket", "key")]
+    [InlineData("https://s3.example", "backups", "other-key")]
+    public async Task The_stored_secret_is_not_sent_to_a_different_bucket(string endpoint, string bucket, string accessKeyId)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = _fixture.NewContext();
+        await ResetAsync(db, ct);
+
+        var settings = await db.GetSettingsAsync(ct);
+        settings.BackupsS3Bucket = "backups";
+        settings.BackupsS3Endpoint = "https://s3.example";
+        settings.BackupsS3AccessKeyId = "key";
+        settings.BackupsS3SecretAccessKeyEncrypted = "protected:very-secret";
+        await db.SaveChangesAsync(ct);
+
+        try
+        {
+            var result = await Service(db, Path.GetTempPath()).SetBucketAsync(
+                new BackupBucketRequest(bucket, endpoint, accessKeyId, "", null, null, false), NoRecord, ct);
+
+            Assert.False(result.Ok);
+            Assert.Equal("Type the secret access key again to change the bucket, endpoint or access key ID.", result.Error);
+            Assert.Equal("https://s3.example", (await db.GetSettingsAsync(ct)).BackupsS3Endpoint);
+        }
+        finally
+        {
+            settings.BackupsS3Bucket = null;
+            settings.BackupsS3Endpoint = null;
+            settings.BackupsS3AccessKeyId = null;
+            settings.BackupsS3SecretAccessKeyEncrypted = null;
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    [Fact]
+    public void The_stored_secret_is_reused_only_for_the_same_bucket_endpoint_and_key()
+    {
+        var settings = new Core.Data.Entities.Settings
+        {
+            BackupsS3Bucket = "backups",
+            BackupsS3Endpoint = "https://s3.example",
+            BackupsS3AccessKeyId = "key",
+            BackupsS3SecretAccessKeyEncrypted = "x",
+        };
+
+        Assert.True(BackupSettingsService.SameBucket(settings, new("backups", "HTTPS://s3.example", "key", "", null, null, false)));
+        Assert.False(BackupSettingsService.SameBucket(settings, new("backups", "https://s3.example.evil", "key", "", null, null, false)));
+        Assert.False(BackupSettingsService.SameBucket(new Core.Data.Entities.Settings(), new("backups", "https://s3.example", "key", "", null, null, false)));
     }
 }

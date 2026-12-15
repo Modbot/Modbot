@@ -154,9 +154,22 @@ public sealed class BucketPlaceTests : IAsyncLifetime
         var wrong = _minio.OptionsFor(_options.Bucket);
         wrong.SecretAccessKey = "not-the-secret";
 
-        var problem = await BucketTest.RunAsync(wrong, ct);
+        var failed = await BucketTest.RunAsync(wrong, ct);
 
-        Assert.NotNull(problem);
-        Assert.StartsWith("Could not write a test file", problem, StringComparison.Ordinal);
+        Assert.NotNull(failed);
+        Assert.Equal("Could not write a test file: the access key or secret was refused.", failed.Sentence);
+        Assert.NotEmpty(failed.Detail);
+    }
+
+    [Fact]
+    public async Task An_endpoint_that_cannot_be_reached_is_a_fixed_sentence_with_nothing_of_its_own()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var nowhere = _minio.OptionsFor(_options.Bucket);
+        nowhere.Endpoint = "http://127.0.0.1:1";
+
+        var failed = await BucketTest.RunAsync(nowhere, ct);
+
+        Assert.Equal("Could not write a test file: the endpoint could not be reached.", failed!.Sentence);
     }
 }
