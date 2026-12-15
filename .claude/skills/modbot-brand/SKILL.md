@@ -58,12 +58,12 @@ order; never reorder them. Check a new pair with `explore/design/brand/contrast.
 
 | On a screen | In marketing |
 |---|---|
-| Controls, not explanations. Plain words a sixteen-year-old volunteer uses. No superlatives, no em dashes, no "coming soon". | One bold line may have an edge ("The last damned group management tool you'll ever need."). Everything under it is a fact someone can check in the product or the docs. |
+| Controls, not explanations. Plain words a sixteen-year-old volunteer uses. No superlatives, no em dashes, no "coming soon". | One bold line may have an edge ("Run your VRChat Groups and other Platforms from one Place."). Everything under it is a fact someone can check in the product or the docs. |
 
 Word list: profile not dossier, status not posture, poll rate not cadence, instance not room
 (CLAUDE.md has the full list). The everyday line is "The open moderation & analytics engine for
-VRChat & Discord." The launch line is "The last damned group management tool you'll ever need."
-It goes in launch posts and community servers, not on modbot.co's own pages.
+VRChat & Discord." The beta line is "Run your VRChat Groups and other Platforms from one Place."
+It goes in beta posts, community servers and launch images.
 
 ## Related skills
 
