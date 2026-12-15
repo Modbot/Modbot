@@ -24,15 +24,19 @@ public sealed record ToolResult(int ExitCode, string Problem, string Output)
 /// <param name="Environment">Added to the program's environment. Every inherited <c>PG*</c> variable is removed first.</param>
 /// <param name="WriteInput">Writes the program's standard input, then the input is closed. Null closes it at once.</param>
 /// <param name="ReadOutput">
-/// Reads the program's standard output. When it returns before the program has finished, the
-/// program is stopped: the caller has what it wanted. Null collects up to 64 KB of it as text.
+/// Reads the program's standard output. Null collects up to 64 KB of it as text.
+/// </param>
+/// <param name="StopAfterRead">
+/// Stop the program once <paramref name="ReadOutput"/> returns, and count that as success: the
+/// caller has what it wanted and the rest would be wasted work.
 /// </param>
 public sealed record ToolCall(
     string Program,
     IReadOnlyList<string> Arguments,
     IReadOnlyDictionary<string, string>? Environment = null,
     Func<Stream, CancellationToken, Task>? WriteInput = null,
-    Func<Stream, CancellationToken, Task>? ReadOutput = null);
+    Func<Stream, CancellationToken, Task>? ReadOutput = null,
+    bool StopAfterRead = false);
 
 /// <summary>
 /// Finds and runs the outside programs a backup needs: <c>pg_dump</c>, <c>pg_restore</c>,
@@ -325,7 +329,7 @@ public sealed partial class BackupTools
             {
                 await call.ReadOutput(process.StandardOutput.BaseStream, ct).ConfigureAwait(false);
 
-                if (!process.HasExited)
+                if (call.StopAfterRead && !process.HasExited)
                 {
                     stoppedEarly = true;
                     Stop(process);

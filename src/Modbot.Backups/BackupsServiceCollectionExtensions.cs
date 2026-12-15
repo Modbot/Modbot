@@ -17,6 +17,7 @@ public static class BackupsServiceCollectionExtensions
         services.TryAddSingleton<RecoveryKeys>();
         services.TryAddSingleton<BackupRunState>();
         services.TryAddScoped<BackupFiles>();
+        services.TryAddScoped<BackupRunner>();
         services.TryAddSingleton(sp => BackupPaths.Under(
             sp.GetService<IHostEnvironment>()?.ContentRootPath ?? AppContext.BaseDirectory));
 

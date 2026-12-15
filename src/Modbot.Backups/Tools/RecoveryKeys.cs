@@ -116,7 +116,8 @@ public sealed class RecoveryKeys
                             break;
                         read += n;
                     }
-                }),
+                },
+                StopAfterRead: true),
             ct).ConfigureAwait(false);
 
         return read == start.Length && start.AsSpan().SequenceEqual(DumpMagic);
