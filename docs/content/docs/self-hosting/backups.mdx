@@ -1,0 +1,217 @@
+---
+title: Backups
+description: Scheduled backups of the whole database, locked with a recovery key, to a folder or a storage bucket, and how to restore one.
+---
+
+Everything Modbot knows is in its PostgreSQL database: settings, staff accounts, history, and the
+keys that protect saved passwords and keep people signed in. Modbot can back that database up by
+itself, on a schedule, and check every backup it makes.
+
+The settings are in **Settings**, **Server**, **Backups**, and need the **Change settings**
+permission.
+
+## What is backed up
+
+The **whole database**, made with PostgreSQL's own `pg_dump`. That includes:
+
+- every setting and staff account,
+- the history Modbot records,
+- evidence kept **inside PostgreSQL**, if that is where you keep it. Every backup then holds every
+  video, so backups grow with your evidence. See [Storage buckets](/self-hosting/storage-buckets).
+- the key that protects the secrets you entered (`protector_key`) and the sign-in key ring. A
+  restored backup works without any extra key from Modbot.
+
+Not included: evidence kept in a **bucket** or **on disk**, and log files. Back those up the way your
+bucket provider or your machine does. The database only records which evidence files exist.
+
+## The recovery key
+
+A backup holds every saved secret and the key that opens them, so it is as sensitive as the database
+itself. Modbot locks each backup with a **recovery key** that is **not** kept in the database:
+
+1. Press **Make a recovery key**. Modbot makes a key pair with [age](https://age-encryption.org),
+   keeps the public half, and shows you the private half **once**, with **Copy** and **Download**.
+2. Put it somewhere that is not this server: a password manager is ideal.
+3. Tick **I saved the recovery key**. Backups cannot be turned on until you do.
+
+The private half is never stored by Modbot and cannot be shown again. That is what makes it useful:
+
+- a backup file that leaks is unreadable without it,
+- somebody who takes over the running Modbot still cannot open old backups.
+
+**Check my recovery key** opens the start of the newest backup with a key you paste, and says
+**Opens the newest backup**, **Right key. No backup yet**, **Wrong key** or **Not a recovery key**.
+The pasted key is used in memory and never stored. Use it now and then, so you find out early if the
+copy you kept is the wrong one.
+
+**New recovery key** makes a new pair and turns backups off until you tick that you saved it. Backups
+made before stay locked to the **old** key, so keep that one until they have been replaced.
+
+**If you lose the recovery key**, nobody can open the backups it locked, the Modbot project
+included. Make a new key straight away, so the next backups can be opened.
+
+## Turning it on
+
+| Control | What it does |
+|---|---|
+| **On** | Makes backups on the schedule. Greyed out until the recovery key is ticked as saved. |
+| **Where** | **Automatic** (the default), **Folder**, **Bucket** or **Folder and bucket**. Automatic uses the bucket when there is one, and the folder until then. |
+| **Folder** | Where backups go on disk. Empty is `/app/data/backups`. |
+| **Every** | **Day** or **Week**. |
+| **At** | The hour a backup is made, in UTC, with your own time beside it. 03:00 UTC by default. |
+| **Keep newest** | How many backups are kept, 2 to 90. 14 by default. |
+| **Back up now** | Makes a backup straight away, whether or not **On** is set. |
+
+The first backup is made as soon as backups are turned on. After that, a backup is made at the hour,
+once a day or once a week. A Modbot that was not running at the hour makes the backup as soon as it
+starts again. A backup that failed is not tried again for three hours.
+
+**Goes to** says where the next backup will be written, and **Stored** how much the kept backups take.
+
+## Where backups go
+
+### A folder
+
+`/app/data/backups` is inside the `modbot-data` volume on [Docker](/self-hosting/docker). **A folder on
+the same drive as PostgreSQL does not survive that drive dying**: it protects you from mistakes, not
+from a dead disk. While a folder is the only place, Health says **same disk**. To fix that, mount
+another drive or a network share on `/app/data/backups`, or add a bucket.
+
+Backup files are readable by Modbot's own user only.
+
+### A bucket
+
+If evidence is kept in an S3-compatible bucket, backups can use the same bucket, under
+`modbot-backups/` beside evidence's own files. Evidence never touches that folder, and backups never
+touch anything outside it.
+
+To keep backups in a bucket of their own, open **Bucket for backups** on the card and fill in the
+bucket, endpoint, access key ID, secret access key, region and prefix, as for
+[evidence](/self-hosting/storage-buckets#filling-in-a-bucket). **Test and save** writes a test file
+under `modbot-backups/`, reads it back and deletes it, and saves only if that worked. The secret is
+never shown again; the box says **(stored)**. **Forget** goes back to the evidence bucket.
+
+The bucket's details are inside the database, so after a disaster they come back only from a backup.
+**Keep the bucket's details from your provider** as well, so you can reach the backups at all.
+
+Railway buckets keep no old versions, so a backup Modbot deletes is gone. Modbot only ever deletes
+files whose names are backups'.
+
+### How many are kept
+
+After a backup has passed its checks, older backups are deleted so the newest **Keep newest** remain,
+in the folder and in the bucket. Never fewer than two, and never the one just made. With 14 daily
+backups of a 5 GB database, that is 70 GB.
+
+## How each backup is checked
+
+Every backup is checked before it counts:
+
+1. pg_dump's version is compared with the database's. An older pg_dump cannot back up a newer
+   PostgreSQL; the backup fails with one sentence on Health, and the image needs updating.
+2. There must be room on the disk for it, going by the last backup's size. Otherwise it fails with
+   **Not enough room on the disk for the backup.**
+3. The dump is read back with `pg_restore --list`, and must hold the tables a restore needs.
+4. It is locked with the recovery key, written, then **read back** from the folder or bucket and
+   compared byte for byte.
+5. On the first backup and every seventh after it, a **full test restore**: the dump is restored into
+   a new, empty database on the same server, its tables and the row counts of the most important ones
+   are compared with the live database, and the test database is deleted again. This needs the
+   database user to be allowed to make databases; if it is not, the run says **Full restore test not
+   possible here**, which is not a failure.
+
+The unlocked dump exists only in `/app/data/backup-work` while the backup is being made, and is
+deleted at the end of every run and every time Modbot starts.
+
+The card lists the newest runs: when, the result, the size, what the checks found, and the test
+restore.
+
+## On Health
+
+The **Database** card on [Health](/self-hosting/health#database) has a **Last backup** line:
+
+| It says | When |
+|---|---|
+| `3h ago, 412 MB, checked` | The newest good backup. |
+| `failed: ...` | The last backup failed and nothing newer has worked. The sentence says why. |
+| `none yet` | Backups are on and none has been made yet. |
+| `Backups are off` | |
+
+`, same disk` is added while backups go only to a folder on this machine.
+
+The **Backups** [health alert](/self-hosting/alerts) emails when backups are on and the newest good
+backup is more than a day and a half old (eight and a half days for weekly backups), or the last one
+failed. It is turned on the first time backups are turned on, for the staff accounts that already get
+health emails. It never emails while backups are off.
+
+## Restoring a backup
+
+There is no restore button: a program that overwrites its own live database is the wrong risk. You
+restore by hand, with the tools that are already in Modbot's image: `age` and `pg_restore`.
+
+Use the **same Modbot version that made the backup, or a newer one**. The backup's file name ends in
+the newest database change it holds, for example
+`modbot-backup-20261215-030000-20261215202851_AddBackups.dump.age`. A newer Modbot updates the
+restored tables when it starts; an older one cannot use them.
+
+### With Docker Compose
+
+1. Stop Modbot, so it does not write while you restore. Leave PostgreSQL running:
+
+   ```bash
+   docker compose stop modbot
+   ```
+
+2. Unlock the backup. Put the recovery key in a file only you can read, then:
+
+   ```bash
+   docker compose run --rm --no-deps --entrypoint sh -v "$PWD:/restore" modbot -c \
+     'age --decrypt --identity /restore/recovery-key.txt \
+        --output /restore/modbot.dump /app/data/backups/modbot-backup-....dump.age'
+   ```
+
+3. Empty the database and restore into it:
+
+   ```bash
+   docker compose exec postgres dropdb -U modbot modbot
+   docker compose exec postgres createdb -U modbot modbot
+   docker compose run --rm --no-deps --entrypoint sh -v "$PWD:/restore" \
+     -e PGPASSWORD="$POSTGRES_PASSWORD" modbot -c \
+     'pg_restore --no-owner --no-acl -h postgres -U modbot -d modbot /restore/modbot.dump'
+   ```
+
+4. Start Modbot again, and delete `modbot.dump` and your copy of the key file:
+
+   ```bash
+   docker compose start modbot
+   rm modbot.dump recovery-key.txt
+   ```
+
+If the database is PostgreSQL 16 or older, `pg_restore` prints one error about
+`transaction_timeout` and goes on. That one is harmless; any other error is not.
+
+### On Railway
+
+Download the backup from your bucket with the provider's own tools, or let the Modbot service read it
+there. Then, in the Modbot service's shell (**Service**, **⋮**, **Shell**), where `DATABASE_URL` is
+already set:
+
+```bash
+age --decrypt --identity key.txt --output /tmp/modbot.dump modbot-backup-....dump.age
+pg_restore --no-owner --no-acl --clean --if-exists -d "$DATABASE_URL" /tmp/modbot.dump
+rm /tmp/modbot.dump key.txt
+```
+
+Paste the key into `key.txt` with the shell's editor or `cat > key.txt`. Redeploy the service
+afterwards so Modbot starts on the restored database.
+
+### Into a new server
+
+To move to a new machine or a new Railway project, set up PostgreSQL and the Modbot service as for a
+new install, **but do not open the setup wizard**. Stop the Modbot service, restore into the empty
+database as above, and start it. Everything comes back, the settings and the setup with it.
+
+## Taking a backup by hand
+
+`pg_dump` works the same as ever if you would rather back up yourself, and **Back up now** before an
+[update](/self-hosting/updating) gives you a checked one in a few minutes.

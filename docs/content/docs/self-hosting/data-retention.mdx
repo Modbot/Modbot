@@ -120,7 +120,10 @@ whatever now falls outside it.
 <Callout type="error" title="Deleted means gone">
 Anything past a retention window is destroyed permanently. There is no undo, no recycle bin, and
 Modbot cannot fetch it again. If you might want it later, take a database backup before you shorten
-a window. See [PostgreSQL](/self-hosting/postgres).
+a window. See [Backups](/self-hosting/backups).
+
+Backups made before a window was shortened still hold what it deleted, until they are replaced by
+newer ones: with the newest 14 kept daily, that is two weeks.
 </Callout>
 
 ### When data is actually removed

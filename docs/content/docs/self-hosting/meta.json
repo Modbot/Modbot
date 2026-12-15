@@ -9,6 +9,7 @@
     "demo-mode",
     "environment-variables",
     "postgres",
+    "backups",
     "storage-buckets",
     "data-retention",
     "importing-old-data",

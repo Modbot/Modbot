@@ -10,6 +10,11 @@
 # Everything Modbot keeps is in the database, except log files and evidence stored on disk, which
 # have their own volumes below. Run one Modbot per database: a second copy would double the
 # requests against VRChat's rate limits.
+#
+# Backups (Settings → Server → Backups) go to /app/data/backups in the modbot-data volume, on the
+# same drive as the database. Mount another drive there to keep them apart, for example
+#   - /mnt/backup-drive/modbot:/app/data/backups
+# under the modbot service's volumes.
 
 name: modbot
 

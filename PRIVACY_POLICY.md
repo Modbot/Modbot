@@ -345,6 +345,8 @@ draws.
   refreshed or the job is rebuilt in full, but not at the moment of the purge.
 - Other people's messages that mention or reply to them.
 - Modbot's own log, log files, backups, and anything already sent to Modbot Cloud or an AI provider.
+  Modbot's scheduled backups keep the newest few copies (14 unless changed) and delete older ones,
+  so what a purge removed stays in backups until they have all been replaced.
 
 A purge leaves one record that it happened: which account did it, when, which platform and how much
 was erased, never who it was about.

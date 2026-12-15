@@ -147,6 +147,17 @@ against:
 - somebody who takes over the running Modbot server, which holds the key in memory,
 - a Modbot administrator, who can change settings through the web app.
 
+### Backups
+
+Because the key travels with the data, a full backup can open every secret in it. Modbot's own
+[backups](/self-hosting/backups) are therefore locked with a **recovery key** that is not in the
+database: Modbot keeps only its public half and shows the private half once. A backup file that
+leaks is unreadable without it, and somebody who takes over the running Modbot cannot open old
+backups. It does not protect the live database, and it cannot help if the recovery key is lost:
+then nobody can open those backups.
+
+Backups are never served by the web app; they are taken from the folder or the bucket directly.
+
 ### Why the key lives in the database
 
 Modbot is run by community groups on hosted platforms, not by security teams with a key vault. The

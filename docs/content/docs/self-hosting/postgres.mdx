@@ -103,6 +103,9 @@ Because everything lives in the database, a backup of the database is a backup o
 includes the key that protects the passwords and tokens you entered in the setup wizard, so a
 restored database works without any extra key.
 
+Modbot can make these backups itself, on a schedule, locked with a recovery key and checked after
+each one. See [Backups](/self-hosting/backups), which also has the restore steps.
+
 Two things are worth knowing:
 
 - If you keep evidence **inside PostgreSQL**, every evidence file is in your database backup too,
@@ -110,5 +113,5 @@ Two things are worth knowing:
 - If you keep evidence in a **bucket** or **on disk**, back that up separately. The database only
   records which files exist, not their contents.
 
-Take a backup before [updating](/self-hosting/updating). Modbot updates its tables when a new version
+Take a backup before [updating](/self-hosting/updating): **Back up now** on the Backups card does it. Modbot updates its tables when a new version
 starts, and does not undo those changes if you go back to an older version.

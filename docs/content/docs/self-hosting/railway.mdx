@@ -134,6 +134,18 @@ does, tick **Path-style URLs** before you save.
 
 See [Storage buckets](/self-hosting/storage-buckets) for the whole form and what the test does.
 
+## Backups on Railway
+
+The service's own disk is thrown away on every redeploy, so [backups](/self-hosting/backups) belong
+in a bucket: the evidence bucket, or **Bucket for backups** on the Backups card. **Automatic** uses
+the bucket as soon as there is one.
+
+A backup is made in `/app/data/backup-work` before it goes to the bucket, so it needs room for about
+one copy of the database there. If that disk is too small, mount a volume at `/app/data`.
+
+To restore, open the Modbot service's shell; `age`, `pg_restore` and `DATABASE_URL` are already
+there. See [Restoring a backup](/self-hosting/backups#on-railway).
+
 ## Logs on Railway
 
 Railway throws away a container's disk when it redeploys, unless you mount a volume. Modbot still

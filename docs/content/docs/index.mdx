@@ -85,14 +85,16 @@ Headset, and the phone layout. [Search](/search) is Ctrl K, which finds pages, p
 [Not built yet](/not-built-yet).
 
 [Security](/security) covers how Modbot protects your data, [Privacy](/privacy) what a self-hosted
-Modbot sends to Modbot Cloud, and [Legal](/legal) the trademarks and licence.
+Modbot sends to Modbot Cloud, and [Legal](/legal) the trademarks and licence. Running it yourself is
+[Self-hosting](/self-hosting), where [Backups](/self-hosting/backups) copies the whole database on a
+schedule, locked with a recovery key, to a folder or a storage bucket.
 
 ## The pieces
 
 | Piece | What it is | Do you need it? |
 |---|---|---|
 | **The Modbot server** | One program that holds the API, the web app, the VRChat sync and the Discord bot. It runs as one container. | Yes |
-| **PostgreSQL** | The database. Everything Modbot knows and every setting lives here. | Yes |
+| **PostgreSQL** | The database. Everything Modbot knows and every setting lives here, and Modbot can [back it up](/self-hosting/backups) on a schedule. | Yes |
 | **The web app** | What you and your staff open in a browser. It is served by the Modbot server, so there is nothing extra to install. | Comes with the server |
 | **The companion** | A Windows program each moderator can install to report presence from VRChat and show the overlay. | Optional |
 | **The Discord bot** | Part of the server. It starts when you give Modbot a bot token. | Optional |

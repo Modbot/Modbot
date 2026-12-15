@@ -174,6 +174,20 @@ The container prints its log to the console, so `docker logs modbot` shows it. I
 files to `/app/logs`. With the volume above, those files survive when the container is replaced.
 See [Checking a deployment](/self-hosting/health#log-files).
 
+## Backups
+
+[Backups](/self-hosting/backups) go to `/app/data/backups` unless you choose a bucket, so they are in
+the `modbot-data` volume, on the same drive as the database. To keep them somewhere that survives
+that drive, mount another drive or a network share there:
+
+```yaml
+    volumes:
+      - modbot-data:/app/data
+      - /mnt/backup-drive/modbot:/app/data/backups
+```
+
+The image has `pg_dump`, `pg_restore` and `age`, so restoring needs nothing installed on the host.
+
 ## Keeping evidence on disk
 
 If you choose **A directory on disk** for evidence under **Settings**, **Evidence**, the default

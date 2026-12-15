@@ -27,7 +27,8 @@ Some differences that matter:
   Modbot. The other two send every file through Modbot.
 - **A directory on disk** only lasts if the directory lasts. On most hosting platforms the
   container's disk is thrown away on every redeploy unless you mount a volume.
-- **Inside PostgreSQL** puts every file into your database backups, so they grow with every video.
+- **Inside PostgreSQL** puts every file into your database [backups](/self-hosting/backups), so they
+  grow with every video, times the number of backups kept.
   You also need nothing else set up.
 
 ## Filling in a bucket
@@ -169,3 +170,10 @@ The **File Upload Limits** card has three sizes, in megabytes:
 | **Whole install (MB)** | 0 | The total of all evidence in this Modbot. 0 means no limit. |
 
 Press **Save limits** to apply them. They take effect straight away, without a restart.
+
+## Backups in the same bucket
+
+[Backups](/self-hosting/backups) can go to the evidence bucket, under `modbot-backups/` beside
+evidence's own files, below the same prefix. Evidence never looks in that folder and backups never
+touch anything outside it. To keep backups apart, give them a bucket of their own on the Backups
+card.
