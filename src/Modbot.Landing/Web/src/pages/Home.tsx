@@ -28,7 +28,7 @@ function Hero() {
       <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6 sm:pt-14 md:pt-20">
         <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
           <div className="min-w-0 lg:col-span-8">
-            <p className="text-[0.9375rem] text-muted-foreground">Open source, under AGPL-3.0</p>
+            <p className="text-[0.9375rem] text-muted-foreground">Modbot v1 (2026.12.0) is out · Open source, under AGPL-3.0</p>
             <h1 id="hero-title" className="display mt-3.5 text-[2.75rem] leading-[0.98] sm:text-[4rem] lg:text-[5rem]">
               The open moderation & analytics engine for VRChat & Discord.
             </h1>
@@ -48,7 +48,7 @@ function Hero() {
               className="mt-6 flex flex-col gap-0.5 text-[0.9375rem] text-muted-foreground sm:flex-row sm:flex-wrap sm:gap-x-3 [&>li+li]:before:hidden sm:[&>li+li]:before:inline sm:[&>li+li]:before:pr-3 sm:[&>li+li]:before:content-['·']"
             >
               <li>One setting to start</li>
-              <li>Web, Discord, Windows</li>
+              <li>Web, Discord, Windows, Linux</li>
               <li>Not affiliated with VRChat</li>
             </ul>
           </div>
@@ -90,10 +90,13 @@ function Tools() {
   const tools: [string, string, string][] = [
     ['Live instances', 'Every open instance, who is inside, and who arrived last.', 'live'],
     ['Case files', 'Pick the reasons, write it up, attach screenshots and clips.', 'case-files'],
-    ['Discord bot', 'Instance cards, mod actions in your channels, and /lookup.', 'discord-bot'],
-    ['Companion', 'Reports who comes and goes from a moderator’s own PC.', 'client'],
+    ['Discord bot', 'Instance cards, role and ban sync, a join gate, tickets and a message log.', 'discord-bot'],
+    ['Companion', 'Who comes and goes, in a SteamVR overlay, with clips and voice commands.', 'client'],
     ['AI help', 'Chat, name and bio flags, and scheduled summaries, with a provider you choose.', 'ai'],
-    ['Analytics', 'Members, mod activity, world traffic and instance hours.', 'analytics'],
+    ['Analytics', 'Growth, activity, moderation and regulars, for your group and your Discord.', 'analytics'],
+    ['Now', 'What needs a decision, the open instances, and what happened since you last looked.', 'everyday'],
+    ['Events', 'Plan once, publish to VRChat, Discord, Google Calendar and Twitch.', 'everyday'],
+    ['Your own tools', 'An API with scoped keys, WebSocket, webhooks and an MCP server.', 'everyday'],
   ]
 
   return (

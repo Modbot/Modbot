@@ -169,6 +169,7 @@ export function Feature({
   lead,
   facts,
   visual,
+  actions,
   flip = false,
 }: {
   id: string
@@ -177,6 +178,8 @@ export function Feature({
   lead: string
   facts: ReactNode[]
   visual: ReactNode
+  /** Buttons under the facts, for a feature that has something to download. */
+  actions?: ReactNode
   flip?: boolean
 }) {
   return (
@@ -199,6 +202,7 @@ export function Feature({
               </li>
             ))}
           </ul>
+          {actions && <div className="mt-7 flex flex-wrap gap-3">{actions}</div>}
         </div>
         <div className={cn('min-w-0 lg:col-span-7', flip && 'lg:order-1')}>{visual}</div>
       </div>
@@ -240,7 +244,8 @@ export function SiteFooter({ page, privacy = false }: { page?: PageName; privacy
           <p className="max-w-[40rem] text-pretty">
             Modbot is not endorsed by or affiliated with VRChat Inc. or Discord Inc. VRChat is a trademark of
             VRChat Inc. Discord is a trademark of Discord Inc. SteamVR is a trademark of Valve Corporation. Windows
-            is a trademark of Microsoft Corporation. Docker is a trademark of Docker, Inc. PostgreSQL is a trademark
+            is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Google
+            Calendar is a trademark of Google LLC. Twitch is a trademark of Twitch Interactive, Inc. Docker is a trademark of Docker, Inc. PostgreSQL is a trademark
             of the PostgreSQL Community Association of Canada. Railway is a trademark of Railway Corp. GitHub is a
             trademark of GitHub, Inc. Modbot and its logo are trademarks of the Modbot project.
           </p>
