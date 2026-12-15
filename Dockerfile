@@ -137,7 +137,7 @@ RUN apt-get update     && apt-get install -y --no-install-recommends libgssapi-k
 #
 # age is in the distribution's own repository (Ubuntu 24.04, universe).
 ARG POSTGRES_CLIENT_MAJOR=18
-ARG PGDG_KEY_SHA256=0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76
+ARG PGDG_SIGNER_SHA256=0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76
 RUN set -e; \
     apt-get update; \
     if [ "$(dpkg --print-architecture)" = "armhf" ]; then \
@@ -147,7 +147,7 @@ RUN set -e; \
         install -d /usr/share/postgresql-common/pgdg; \
         curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
             https://www.postgresql.org/media/keys/ACCC4CF8.asc; \
-        echo "${PGDG_KEY_SHA256}  /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc" | sha256sum -c -; \
+        echo "${PGDG_SIGNER_SHA256}  /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc" | sha256sum -c -; \
         echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
             > /etc/apt/sources.list.d/pgdg.list; \
         apt-get update; \
