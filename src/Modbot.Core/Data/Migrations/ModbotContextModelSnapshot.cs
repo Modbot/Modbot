@@ -9933,6 +9933,39 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("backups_recovery_public_key");
 
+                    b.Property<string>("BackupsS3AccessKeyId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("backups_s3access_key_id");
+
+                    b.Property<string>("BackupsS3Bucket")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("backups_s3bucket");
+
+                    b.Property<string>("BackupsS3Endpoint")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("backups_s3endpoint");
+
+                    b.Property<string>("BackupsS3Prefix")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("backups_s3prefix");
+
+                    b.Property<string>("BackupsS3Region")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("backups_s3region");
+
+                    b.Property<string>("BackupsS3SecretAccessKeyEncrypted")
+                        .HasColumnType("text")
+                        .HasColumnName("backups_s3secret_access_key_encrypted");
+
+                    b.Property<bool>("BackupsS3UsePathStyle")
+                        .HasColumnType("boolean")
+                        .HasColumnName("backups_s3use_path_style");
+
                     b.Property<string>("BackupsWhere")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

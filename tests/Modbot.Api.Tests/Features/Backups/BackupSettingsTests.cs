@@ -22,12 +22,20 @@ public sealed class BackupSettingsTests
 
     public BackupSettingsTests(PostgresFixture fixture) => _fixture = fixture;
 
+    /// <summary>Marks the stored value so a test can tell it from the plain one.</summary>
+    private sealed class PlainProtector : Modbot.Core.Security.ISecretProtector
+    {
+        public string Protect(string plaintext) => "protected:" + plaintext;
+
+        public string? Unprotect(string? ciphertext) => ciphertext?.Replace("protected:", "", StringComparison.Ordinal);
+    }
+
     private static readonly Func<SettingsChange, CancellationToken, Task> NoRecord = (_, _) => Task.CompletedTask;
 
     private static BackupSettingsService Service(ModbotContext db, string root)
     {
         var tools = new BackupTools(NullLogger<BackupTools>.Instance);
-        return new BackupSettingsService(db, new FakeClock(Now), tools, new RecoveryKeys(tools), BackupPaths.Under(root), new BackupRunState());
+        return new BackupSettingsService(db, new FakeClock(Now), tools, new RecoveryKeys(tools), BackupPaths.Under(root), new BackupRunState(), new PlainProtector());
     }
 
     private static async Task ResetAsync(ModbotContext db, CancellationToken ct)
@@ -218,5 +226,51 @@ public sealed class BackupSettingsTests
 
         Assert.Null(result);
         Assert.Equal("There is no recovery key yet.", error);
+    }
+
+    [Fact]
+    public async Task A_bucket_that_fails_its_test_is_not_saved()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = _fixture.NewContext();
+        await ResetAsync(db, ct);
+
+        var result = await Service(db, Path.GetTempPath()).SetBucketAsync(
+            new BackupBucketRequest("backups", "http://127.0.0.1:1", "key", "secret", null, null, true), NoRecord, ct);
+
+        Assert.False(result.Ok);
+        Assert.StartsWith("Could not write a test file", result.Error, StringComparison.Ordinal);
+        Assert.Null((await db.GetSettingsAsync(ct)).BackupsS3Bucket);
+    }
+
+    [Fact]
+    public async Task The_bucket_view_says_a_secret_is_stored_and_never_carries_it()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = _fixture.NewContext();
+        await ResetAsync(db, ct);
+
+        var settings = await db.GetSettingsAsync(ct);
+        settings.BackupsS3Bucket = "backups";
+        settings.BackupsS3Endpoint = "https://s3.example";
+        settings.BackupsS3AccessKeyId = "key";
+        settings.BackupsS3SecretAccessKeyEncrypted = "protected:very-secret";
+        await db.SaveChangesAsync(ct);
+
+        try
+        {
+            var view = await Service(db, Path.GetTempPath()).DescribeAsync(ct);
+
+            Assert.NotNull(view.Bucket);
+            Assert.True(view.Bucket.SecretStored);
+            Assert.True(view.BucketReady);
+            Assert.DoesNotContain("very-secret", System.Text.Json.JsonSerializer.Serialize(view), StringComparison.Ordinal);
+        }
+        finally
+        {
+            settings.BackupsS3Bucket = null;
+            settings.BackupsS3SecretAccessKeyEncrypted = null;
+            await db.SaveChangesAsync(ct);
+        }
     }
 }

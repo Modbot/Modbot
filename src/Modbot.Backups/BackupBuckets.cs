@@ -9,7 +9,8 @@ namespace Modbot.Backups;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The evidence bucket, when evidence is kept in one, under <c>modbot-backups/</c> beside
+/// A bucket set for backups only, when there is one (plan step 8b). Otherwise the evidence bucket,
+/// when evidence is kept in one, under <c>modbot-backups/</c> beside
 /// evidence's own <c>sha256/</c> and <c>staging/</c>. Evidence never lists its bucket (every
 /// evidence key is worked out from a hash or an upload id), so nothing of evidence's can touch a
 /// backup, and backup pruning only deletes names that are backups.
@@ -33,6 +34,12 @@ public static class BackupBuckets
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(protector);
 
+        if (OwnBucket(settings) is { } own)
+        {
+            own.SecretAccessKey = protector.Unprotect(settings.BackupsS3SecretAccessKeyEncrypted) ?? string.Empty;
+            return own;
+        }
+
         if (settings.EvidenceBackend != (short)EvidenceBackend.S3 || string.IsNullOrWhiteSpace(settings.EvidenceS3Bucket))
             return null;
 
@@ -53,7 +60,27 @@ public static class BackupBuckets
     {
         ArgumentNullException.ThrowIfNull(settings);
 
-        return settings.EvidenceBackend == (short)EvidenceBackend.S3 && !string.IsNullOrWhiteSpace(settings.EvidenceS3Bucket);
+        return !string.IsNullOrWhiteSpace(settings.BackupsS3Bucket)
+               || (settings.EvidenceBackend == (short)EvidenceBackend.S3 && !string.IsNullOrWhiteSpace(settings.EvidenceS3Bucket));
+    }
+
+    /// <summary>The bucket set for backups only, without its secret, or null when none is set.</summary>
+    public static S3EvidenceOptions? OwnBucket(Settings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        if (string.IsNullOrWhiteSpace(settings.BackupsS3Bucket))
+            return null;
+
+        return new S3EvidenceOptions
+        {
+            Bucket = settings.BackupsS3Bucket,
+            Endpoint = settings.BackupsS3Endpoint ?? string.Empty,
+            AccessKeyId = settings.BackupsS3AccessKeyId ?? string.Empty,
+            Region = string.IsNullOrWhiteSpace(settings.BackupsS3Region) ? "us-east-1" : settings.BackupsS3Region,
+            UsePathStyle = settings.BackupsS3UsePathStyle,
+            Prefix = settings.BackupsS3Prefix,
+        };
     }
 
     /// <summary>The key prefix backups are written under: the bucket's own prefix, then <see cref="Folder"/>.</summary>

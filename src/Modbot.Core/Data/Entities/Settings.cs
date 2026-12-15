@@ -2161,6 +2161,23 @@ public class Settings
     /// <summary>Who ticked it.</summary>
     public Guid? BackupsRecoveryKeySavedBy { get; set; }
 
+    /// <summary>
+    /// A bucket for backups only (plan step 8b). Null uses the evidence bucket when evidence is in
+    /// one; set, it is used whatever evidence does.
+    /// </summary>
+    public string? BackupsS3Bucket { get; set; }
+    public string? BackupsS3Endpoint { get; set; }
+    public string? BackupsS3AccessKeyId { get; set; }
+    public string? BackupsS3Region { get; set; }
+
+    /// <summary>Key prefix, so one bucket can hold more than one deployment's backups.</summary>
+    public string? BackupsS3Prefix { get; set; }
+
+    public bool BackupsS3UsePathStyle { get; set; }
+
+    /// <summary>Encrypted like every other secret (see <c>ISecretProtector</c>).</summary>
+    public string? BackupsS3SecretAccessKeyEncrypted { get; set; }
+
     public const int DefaultBackupsAtHour = 3;
     public const int DefaultBackupsKeep = 14;
     public const int MinBackupsKeep = 2;

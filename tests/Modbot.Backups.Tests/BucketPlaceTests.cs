@@ -135,4 +135,28 @@ public sealed class BucketPlaceTests : IAsyncLifetime
         Assert.NotNull(start);
         Assert.Equal(256 * 1024, new FileInfo(start).Length);
     }
+
+    [Fact]
+    public async Task The_bucket_test_writes_reads_and_deletes_and_leaves_nothing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        Assert.Null(await BucketTest.RunAsync(_options, ct));
+
+        var left = await _client.ListObjectsV2Async(new ListObjectsV2Request { BucketName = _options.Bucket }, ct);
+        Assert.Empty(left.S3Objects ?? []);
+    }
+
+    [Fact]
+    public async Task The_bucket_test_names_the_step_that_failed()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var wrong = _minio.OptionsFor(_options.Bucket);
+        wrong.SecretAccessKey = "not-the-secret";
+
+        var problem = await BucketTest.RunAsync(wrong, ct);
+
+        Assert.NotNull(problem);
+        Assert.StartsWith("Could not write a test file", problem, StringComparison.Ordinal);
+    }
 }

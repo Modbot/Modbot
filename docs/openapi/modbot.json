@@ -25118,6 +25118,124 @@
         ]
       }
     },
+    "/api/settings/backups/bucket": {
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Set a bucket for backups",
+        "description": "A bucket for backups only, used instead of the evidence bucket. A test file is written under modbot-backups/, read back and deleted first, and nothing is saved unless that worked; ok and error say how it went. Leave secretAccessKey empty to keep the one on file. The secret is never sent back.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "SetBackupBucket",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupBucketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupBucketResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Forget the bucket for backups",
+        "description": "Backups go to the evidence bucket again, if evidence is in one. Backups already in the bucket stay there. Refused while Where is bucket or both and there would be no bucket left.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "ClearBackupBucket",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
     "/api/settings/backups/run": {
       "post": {
         "tags": [
@@ -47737,6 +47855,79 @@
           },
           "state": {
             "type": "string"
+          }
+        }
+      },
+      "BackupBucketRequest": {
+        "required": [
+          "bucket",
+          "endpoint",
+          "accessKeyId",
+          "secretAccessKey",
+          "region",
+          "prefix",
+          "usePathStyle"
+        ],
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "accessKeyId": {
+            "type": "string"
+          },
+          "secretAccessKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "region": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "prefix": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usePathStyle": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BackupBucketResult": {
+        "required": [
+          "ok",
+          "error",
+          "settings"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "settings": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BackupSettingsView"
+              }
+            ]
           }
         }
       },

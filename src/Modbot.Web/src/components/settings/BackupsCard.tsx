@@ -188,6 +188,8 @@ function BackupsForm({
         <Row label="Stored" value={bytes(view.storedBytes)} mono />
       </div>
 
+      <BucketPart view={view} onChange={onChange} />
+
       <Runs view={view} />
     </SettingsCard>
   )
@@ -325,6 +327,99 @@ function RecoveryKeyPart({
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * A bucket for backups only (plan step 8b). Without one, backups use the evidence bucket when
+ * evidence is in one. Saved only after a test write, read and delete passes; the secret is never
+ * sent back, only whether one is stored.
+ */
+function BucketPart({ view, onChange }: { view: BackupSettings; onChange: (next: BackupSettings) => void }) {
+  const own = view.bucket
+  const [bucket, setBucket] = useState(own?.bucket ?? '')
+  const [endpoint, setEndpoint] = useState(own?.endpoint ?? '')
+  const [accessKeyId, setAccessKeyId] = useState(own?.accessKeyId ?? '')
+  const [secret, setSecret] = useState('')
+  const [region, setRegion] = useState(own?.region ?? '')
+  const [prefix, setPrefix] = useState(own?.prefix ?? '')
+  const [pathStyle, setPathStyle] = useState(own?.usePathStyle ?? false)
+  const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  const save = () => {
+    setBusy(true)
+    setSaved(false)
+    setProblem(null)
+    api
+      .setBackupBucket({ bucket, endpoint, accessKeyId, secretAccessKey: secret, region, prefix, usePathStyle: pathStyle })
+      .then((result) => {
+        if (result.ok && result.settings) {
+          onChange(result.settings)
+          setSecret('')
+          setSaved(true)
+        } else {
+          setProblem(result.error ?? 'Could not save.')
+        }
+      })
+      .catch((e: unknown) => setProblem(e instanceof ApiError ? e.message : 'Could not save.'))
+      .finally(() => setBusy(false))
+  }
+
+  const forget = () => {
+    setProblem(null)
+    api
+      .clearBackupBucket()
+      .then((next) => {
+        onChange(next)
+        setBucket('')
+        setEndpoint('')
+        setAccessKeyId('')
+        setRegion('')
+        setPrefix('')
+        setPathStyle(false)
+      })
+      .catch((e: unknown) => setProblem(e instanceof ApiError ? e.message : 'Could not save.'))
+  }
+
+  return (
+    <details className="max-w-3xl" open={own !== null}>
+      <summary className="cursor-pointer text-muted-foreground" style={{ fontSize: 'var(--text-small)' }}>
+        Bucket for backups
+      </summary>
+      <div className="mt-2 flex flex-col gap-3">
+        <div className="grid items-end gap-3 sm:grid-cols-2">
+          <Field label="Bucket" value={bucket} mono onChange={setBucket} />
+          <Field label="Endpoint" placeholder="https://" value={endpoint} mono onChange={setEndpoint} />
+          <Field label="Access key ID" value={accessKeyId} mono onChange={setAccessKeyId} />
+          <PasswordField
+            label="Secret access key"
+            placeholder={own?.secretStored ? '(stored)' : undefined}
+            value={secret}
+            mono
+            onChange={setSecret}
+          />
+          <Field label="Region" placeholder="us-east-1" value={region} mono onChange={setRegion} />
+          <Field label="Prefix" value={prefix} mono onChange={setPrefix} />
+        </div>
+        <Checkbox checked={pathStyle} onChange={setPathStyle}>
+          Path-style addresses
+        </Checkbox>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="xs" variant="outline" disabled={busy || bucket.trim() === ''} onClick={save}>
+            {busy ? 'Testing…' : 'Test and save'}
+          </Button>
+          {own && (
+            <ConfirmButton variant="ghost" confirm="Forget the bucket" onConfirm={forget}>
+              Forget
+            </ConfirmButton>
+          )}
+          <Outcome tone="ok">{saved && 'Saved.'}</Outcome>
+          <Outcome tone="problem">{problem}</Outcome>
+        </div>
+      </div>
+    </details>
   )
 }
 

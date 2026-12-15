@@ -678,6 +678,11 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             entity.Property(e => e.BackupsKeep).HasDefaultValue(Entities.Settings.DefaultBackupsKeep);
             entity.Property(e => e.BackupsFolder).HasMaxLength(500);
             entity.Property(e => e.BackupsRecoveryPublicKey).HasMaxLength(200);
+            entity.Property(e => e.BackupsS3Bucket).HasMaxLength(200);
+            entity.Property(e => e.BackupsS3Endpoint).HasMaxLength(500);
+            entity.Property(e => e.BackupsS3AccessKeyId).HasMaxLength(200);
+            entity.Property(e => e.BackupsS3Region).HasMaxLength(64);
+            entity.Property(e => e.BackupsS3Prefix).HasMaxLength(200);
 
             // On for the row that exists already: nothing goes out without a person ticking it on
             // a post, and the calendar's one-off Discord posts were already on (posts design §4.6).

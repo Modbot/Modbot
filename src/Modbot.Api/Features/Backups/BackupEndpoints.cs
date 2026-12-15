@@ -154,6 +154,60 @@ public static class BackupEndpoints
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden);
 
+        group.MapPut("/bucket", async (
+                HttpContext http,
+                [FromBody] BackupBucketRequest body,
+                [FromServices] ModbotContext db,
+                [FromServices] BackupSettingsService service,
+                CancellationToken ct) =>
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+                var result = await service.SetBucketAsync(body, (change, token) => change.RecordAsync(http, token), ct);
+
+                if (result.Ok)
+                    await transaction.CommitAsync(ct);
+
+                return Results.Ok(result);
+            })
+            .RequiresFlag(ModbotPermissions.ManageSettings)
+            .WithName("SetBackupBucket")
+            .WithSummary("Set a bucket for backups")
+            .WithDescription(
+                "A bucket for backups only, used instead of the evidence bucket. A test file is "
+                + "written under modbot-backups/, read back and deleted first, and nothing is saved "
+                + "unless that worked; ok and error say how it went. Leave secretAccessKey empty to "
+                + "keep the one on file. The secret is never sent back.")
+            .Produces<BackupBucketResult>()
+            .Produces(StatusCodes.Status403Forbidden);
+
+        group.MapDelete("/bucket", async (
+                HttpContext http,
+                [FromServices] ModbotContext db,
+                [FromServices] BackupSettingsService service,
+                CancellationToken ct) =>
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+                var (saved, error) = await service.ClearBucketAsync((change, token) => change.RecordAsync(http, token), ct);
+
+                if (saved is null)
+                    return Results.BadRequest(new { error });
+
+                await transaction.CommitAsync(ct);
+                return Results.Ok(saved);
+            })
+            .RequiresFlag(ModbotPermissions.ManageSettings)
+            .WithName("ClearBackupBucket")
+            .WithSummary("Forget the bucket for backups")
+            .WithDescription(
+                "Backups go to the evidence bucket again, if evidence is in one. Backups already in "
+                + "the bucket stay there. Refused while Where is bucket or both and there would be "
+                + "no bucket left.")
+            .Produces<BackupSettingsView>()
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden);
+
         group.MapPost("/run", async (
                 [FromServices] ModbotContext db,
                 [FromServices] Modbot.Backups.BackupRunState state,

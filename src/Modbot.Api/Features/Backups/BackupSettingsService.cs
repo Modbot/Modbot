@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Modbot.Api.Features.Settings;
 using Modbot.Backups;
+using Modbot.Backups.Places;
 using Modbot.Backups.Tools;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
@@ -33,6 +34,7 @@ public sealed class BackupSettingsService
     private readonly RecoveryKeys _keys;
     private readonly BackupPaths _paths;
     private readonly BackupRunState _state;
+    private readonly Core.Security.ISecretProtector _protector;
 
     public BackupSettingsService(
         ModbotContext db,
@@ -40,8 +42,10 @@ public sealed class BackupSettingsService
         BackupTools tools,
         RecoveryKeys keys,
         BackupPaths paths,
-        BackupRunState state)
+        BackupRunState state,
+        Core.Security.ISecretProtector protector)
     {
+        _protector = protector;
         _db = db;
         _clock = clock;
         _tools = tools;
@@ -85,7 +89,7 @@ public sealed class BackupSettingsService
             ToolsProblem(),
             kept,
             [.. runs.Select(ViewOf)],
-            null,
+            BucketView(settings),
             _clock.UtcNow);
     }
 
@@ -248,6 +252,118 @@ public sealed class BackupSettingsService
             _ => "notAKey",
         }), null);
     }
+
+    /// <summary>
+    /// Sets a bucket for backups only, after a test write, read and delete in it under the backups
+    /// folder. Nothing is saved unless the test passed. An empty secret keeps the one on file.
+    /// </summary>
+    public async Task<BackupBucketResult> SetBucketAsync(
+        BackupBucketRequest request,
+        Func<SettingsChange, CancellationToken, Task> record,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (string.IsNullOrWhiteSpace(request.Bucket) || string.IsNullOrWhiteSpace(request.Endpoint)
+            || string.IsNullOrWhiteSpace(request.AccessKeyId))
+            return new BackupBucketResult(false, "Bucket, endpoint and access key ID are all needed.", null);
+
+        if (!Uri.TryCreate(request.Endpoint.Trim(), UriKind.Absolute, out var endpoint)
+            || endpoint.Scheme is not ("http" or "https"))
+            return new BackupBucketResult(false, "The endpoint must be a web address starting with https://.", null);
+
+        var settings = await _db.GetSettingsAsync(ct);
+
+        var secret = string.IsNullOrEmpty(request.SecretAccessKey)
+            ? _protector.Unprotect(settings.BackupsS3SecretAccessKeyEncrypted)
+            : request.SecretAccessKey;
+
+        if (string.IsNullOrEmpty(secret))
+            return new BackupBucketResult(false, "The secret access key is needed.", null);
+
+        var options = new Modbot.Evidence.Options.S3EvidenceOptions
+        {
+            Bucket = request.Bucket.Trim(),
+            Endpoint = request.Endpoint.Trim(),
+            AccessKeyId = request.AccessKeyId.Trim(),
+            SecretAccessKey = secret,
+            Region = string.IsNullOrWhiteSpace(request.Region) ? "us-east-1" : request.Region.Trim(),
+            Prefix = string.IsNullOrWhiteSpace(request.Prefix) ? null : request.Prefix.Trim().Trim('/'),
+            UsePathStyle = request.UsePathStyle,
+        };
+
+        if (await BucketTest.RunAsync(options, ct) is { } problem)
+            return new BackupBucketResult(false, problem, null);
+
+        var change = new SettingsChange("backups")
+            .Field("bucket", settings.BackupsS3Bucket, options.Bucket)
+            .Field("bucketEndpoint", settings.BackupsS3Endpoint, options.Endpoint)
+            .Field("bucketAccessKeyId", settings.BackupsS3AccessKeyId, options.AccessKeyId)
+            .Field("bucketRegion", settings.BackupsS3Region, options.Region)
+            .Field("bucketPrefix", settings.BackupsS3Prefix, options.Prefix)
+            .Field("bucketUsePathStyle", settings.BackupsS3UsePathStyle, options.UsePathStyle)
+            .Secret("bucketSecretAccessKey", !string.IsNullOrEmpty(request.SecretAccessKey));
+
+        settings.BackupsS3Bucket = options.Bucket;
+        settings.BackupsS3Endpoint = options.Endpoint;
+        settings.BackupsS3AccessKeyId = options.AccessKeyId;
+        settings.BackupsS3Region = options.Region;
+        settings.BackupsS3Prefix = options.Prefix;
+        settings.BackupsS3UsePathStyle = options.UsePathStyle;
+        settings.BackupsS3SecretAccessKeyEncrypted = _protector.Protect(secret);
+
+        await _db.SaveChangesAsync(ct);
+        await record(change, ct);
+
+        return new BackupBucketResult(true, null, await DescribeAsync(ct));
+    }
+
+    /// <summary>Forgets the bucket for backups only; backups use the evidence bucket again, if there is one.</summary>
+    public async Task<(BackupSettingsView? Saved, string? Error)> ClearBucketAsync(
+        Func<SettingsChange, CancellationToken, Task> record,
+        CancellationToken ct)
+    {
+        var settings = await _db.GetSettingsAsync(ct);
+
+        if (settings.BackupsS3Bucket is null)
+            return (await DescribeAsync(ct), null);
+
+        var evidenceBucket = settings.EvidenceBackend == (short)Modbot.Evidence.Options.EvidenceBackend.S3
+                             && !string.IsNullOrWhiteSpace(settings.EvidenceS3Bucket);
+
+        if (!evidenceBucket && settings.BackupsWhere is BackupPlaces.Bucket or BackupPlaces.Both)
+            return (null, "Set Where to Folder or Automatic first.");
+
+        var change = new SettingsChange("backups")
+            .Field("bucket", settings.BackupsS3Bucket, (string?)null)
+            .Secret("bucketSecretAccessKey", true);
+
+        settings.BackupsS3Bucket = null;
+        settings.BackupsS3Endpoint = null;
+        settings.BackupsS3AccessKeyId = null;
+        settings.BackupsS3Region = null;
+        settings.BackupsS3Prefix = null;
+        settings.BackupsS3UsePathStyle = false;
+        settings.BackupsS3SecretAccessKeyEncrypted = null;
+
+        await _db.SaveChangesAsync(ct);
+        await record(change, ct);
+
+        return (await DescribeAsync(ct), null);
+    }
+
+    /// <summary>The bucket set for backups only, with the secret shown as stored or not, never itself.</summary>
+    private static BackupBucketView? BucketView(Core.Data.Entities.Settings settings)
+        => BackupBuckets.OwnBucket(settings) is { } own
+            ? new BackupBucketView(
+                own.Bucket,
+                own.Endpoint,
+                own.AccessKeyId,
+                own.Region,
+                own.Prefix,
+                own.UsePathStyle,
+                settings.BackupsS3SecretAccessKeyEncrypted is { Length: > 0 })
+            : null;
 
     /// <summary>Why this server cannot make a backup at all, or null when it can.</summary>
     public string? ToolsProblem()
