@@ -413,6 +413,12 @@ try
     builder.Services.AddModbotEvidence();
     builder.Services.AddModbotEvidenceSettings();
 
+    // Scheduled backups (scheduled backups plan, 2026-12-05): pg_dump over the same DATABASE_URL
+    // connection, locked with the recovery key, to a folder or the evidence bucket. Never on a
+    // demo, whose data is made up and reset on a timer.
+    if (!demo.IsOn)
+        Modbot.Backups.BackupsServiceCollectionExtensions.AddModbotBackupSchedule(builder.Services);
+
     // The Postgres side of it (§7). Modbot.Evidence owns no migrations by design, so it declares
     // IEvidenceMetadata and the table lives here.
     builder.Services.AddScoped<IEvidenceMetadata, DatabaseEvidenceMetadata>();

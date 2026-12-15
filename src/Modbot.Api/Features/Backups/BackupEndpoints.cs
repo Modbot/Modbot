@@ -154,6 +154,38 @@ public static class BackupEndpoints
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden);
 
+        group.MapPost("/run", async (
+                [FromServices] ModbotContext db,
+                [FromServices] Modbot.Backups.BackupRunState state,
+                [FromServices] Modbot.Backups.BackupTrigger trigger,
+                CancellationToken ct) =>
+            {
+                if (!trigger.Listening)
+                    return Results.BadRequest(new { error = "Backups do not run on this server." });
+
+                var settings = await db.GetSettingsAsync(ct);
+
+                if (settings.BackupsRecoveryPublicKey is null)
+                    return Results.BadRequest(new { error = "Make a recovery key first." });
+
+                if (state.Running)
+                    return Results.Conflict(new { error = "A backup is being made." });
+
+                trigger.Request();
+                return Results.Accepted(value: new BackupNowView(true));
+            })
+            .RequiresFlag(ModbotPermissions.ManageSettings)
+            .WithName("BackUpNow")
+            .WithSummary("Back up now")
+            .WithDescription(
+                "Starts a backup in the background and answers at once; the run appears in the "
+                + "runs list when it starts. Refused while one is being made, and until a recovery "
+                + "key exists. Works whether or not scheduled backups are on.")
+            .Produces<BackupNowView>(StatusCodes.Status202Accepted)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status409Conflict);
+
         return app;
     }
 }

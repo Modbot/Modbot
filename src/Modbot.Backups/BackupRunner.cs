@@ -119,6 +119,43 @@ public sealed partial class BackupRunner
         }
     }
 
+    /// <summary>
+    /// What a killed run can leave: the unlocked dump in the work folder and a run row still saying
+    /// "running". Only while holding the lock, because a run in another Modbot on the same database
+    /// (a deploy overlapping two containers) is not a killed one.
+    /// </summary>
+    public async Task TidyAsync(CancellationToken ct)
+    {
+        var connectionString = _db.Database.GetConnectionString();
+        if (connectionString is null)
+            return;
+
+        await using var lockConnection = new NpgsqlConnection(connectionString);
+        await lockConnection.OpenAsync(ct).ConfigureAwait(false);
+
+        if (!await TryLockAsync(lockConnection, ct).ConfigureAwait(false))
+            return;
+
+        try
+        {
+            ClearWorkFolder();
+
+            var now = _clock.UtcNow;
+
+            await _db.BackupRuns
+                .Where(r => r.Outcome == BackupOutcomes.Running)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(r => r.Outcome, BackupOutcomes.Failed)
+                    .SetProperty(r => r.FinishedAt, now)
+                    .SetProperty(r => r.Error, "Modbot stopped while the backup was being made."), ct)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            await UnlockAsync(lockConnection).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>Deletes whatever a run left in the work folder. Called at start-up and around every run.</summary>
     public void ClearWorkFolder()
     {
