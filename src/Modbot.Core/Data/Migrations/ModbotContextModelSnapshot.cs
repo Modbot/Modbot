@@ -1080,6 +1080,89 @@ namespace Modbot.Core.Data.Migrations
                     b.ToTable("automatic_role_grant", (string)null);
                 });
 
+            modelBuilder.Entity("Modbot.Core.Data.Entities.BackupRun", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AppVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("app_version");
+
+                    b.Property<long?>("Bytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bytes");
+
+                    b.Property<string>("CheckResult")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("check_result");
+
+                    b.Property<DateTimeOffset?>("CheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("error");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("file_name");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<bool>("Manual")
+                        .HasColumnType("boolean")
+                        .HasColumnName("manual");
+
+                    b.Property<string>("MigrationId")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("migration_id");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("outcome");
+
+                    b.Property<string>("Place")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("place");
+
+                    b.Property<bool?>("RestoreTestPassed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("restore_test_passed");
+
+                    b.Property<string>("RestoreTestResult")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("restore_test_result");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_backup_run");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("ix_backup_run_started_at");
+
+                    b.ToTable("backup_run", (string)null);
+                });
+
             modelBuilder.Entity("Modbot.Core.Data.Entities.BanReason", b =>
                 {
                     b.Property<Guid>("Id")
@@ -9799,6 +9882,64 @@ namespace Modbot.Core.Data.Migrations
                     b.Property<long>("AutoModProfileFactsReadThrough")
                         .HasColumnType("bigint")
                         .HasColumnName("automod_profile_facts_read_through");
+
+                    b.Property<int>("BackupsAtHour")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(3)
+                        .HasColumnName("backups_at_hour");
+
+                    b.Property<string>("BackupsEvery")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("day")
+                        .HasColumnName("backups_every");
+
+                    b.Property<string>("BackupsFolder")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("backups_folder");
+
+                    b.Property<int>("BackupsKeep")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(14)
+                        .HasColumnName("backups_keep");
+
+                    b.Property<bool>("BackupsOn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("backups_on");
+
+                    b.Property<DateTimeOffset?>("BackupsOnSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("backups_on_since");
+
+                    b.Property<DateTimeOffset?>("BackupsRecoveryKeyMadeAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("backups_recovery_key_made_at");
+
+                    b.Property<DateTimeOffset?>("BackupsRecoveryKeySavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("backups_recovery_key_saved_at");
+
+                    b.Property<Guid?>("BackupsRecoveryKeySavedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("backups_recovery_key_saved_by");
+
+                    b.Property<string>("BackupsRecoveryPublicKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("backups_recovery_public_key");
+
+                    b.Property<string>("BackupsWhere")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("automatic")
+                        .HasColumnName("backups_where");
 
                     b.Property<DateTimeOffset?>("BanSweepCompletedAt")
                         .HasColumnType("timestamp with time zone")

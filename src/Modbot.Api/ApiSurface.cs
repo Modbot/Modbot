@@ -104,6 +104,11 @@ public static class ApiSurface
         // The MCP server: the same tools for a person's own AI app (MCP server design).
         services.AddModbotMcp();
 
+        // Scheduled backups' settings card (scheduled backups plan). The schedule itself is
+        // registered by the host, which is the one place that decides what runs in the background.
+        Modbot.Backups.BackupsServiceCollectionExtensions.AddModbotBackups(services);
+        services.AddScoped<Features.Backups.BackupSettingsService>();
+
         // Every fact written on a request made with an API key says which key (API keys design §3).
         // After the host's fact writer is registered, which it always is before this.
         Auth.KeyAttributingFactWriterRegistration.AddKeyAttribution(services);
@@ -765,6 +770,9 @@ public static class ApiSurface
         Features.Credits.CreditsEndpoints.MapCredits(app);
 
         app.MapEvidence();
+
+        // Settings → Server → Backups. Never serves a backup itself.
+        Features.Backups.BackupEndpoints.MapBackups(app);
 
         // One VRChat user's stored profile and the 18+ flag (user profile sync design §6). The
         // queue and the record writer resolve optionally, like SyncDiagnostics does above.

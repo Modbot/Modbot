@@ -24800,6 +24800,324 @@
         ]
       }
     },
+    "/api/settings/backups": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Get backup settings",
+        "description": "The schedule, where backups go, whether a recovery key exists and has been saved, and the newest runs. The recovery key's private half is never returned here.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "GetBackupSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupSettingsView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Update backup settings",
+        "description": "Turning backups on is refused until a recovery key has been made and ticked as saved. Where is automatic (the bucket when there is one, the folder until then), folder, bucket or both; every is day or week; atHour is the UTC hour; keep is 2 to 90.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "SetBackupSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/backups/recovery-key": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Make a recovery key",
+        "description": "Makes a new recovery key with age-keygen. Modbot keeps the public half and locks every backup to it; the private half is in this answer only and is never stored, so it cannot be shown again. A new key turns backups off until it is ticked as saved. Backups already made stay locked to the old key.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "MakeBackupRecoveryKey",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryKeyView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/backups/recovery-key/saved": {
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Tick I saved the recovery key",
+        "description": "Backups cannot be turned on until this is ticked for the current key.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "SetBackupRecoveryKeySaved",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryKeySavedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/backups/recovery-key/check": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Check my recovery key",
+        "description": "Opens the start of the newest backup with the pasted key. The key is used in memory and never stored. Result is opens, matches (the right key, and no backup yet to open), wrongKey or notAKey.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "CheckBackupRecoveryKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckRecoveryKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckRecoveryKeyView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
     "/api/vrchat-users/profile": {
       "get": {
         "tags": [
@@ -47352,6 +47670,270 @@
           }
         }
       },
+      "BackupBucketView": {
+        "required": [
+          "bucket",
+          "endpoint",
+          "accessKeyId",
+          "region",
+          "prefix",
+          "usePathStyle",
+          "secretStored"
+        ],
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "accessKeyId": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usePathStyle": {
+            "type": "boolean"
+          },
+          "secretStored": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BackupRunView": {
+        "required": [
+          "id",
+          "startedAt",
+          "finishedAt",
+          "outcome",
+          "manual",
+          "fileName",
+          "place",
+          "bytes",
+          "checked",
+          "checkResult",
+          "restoreTestResult",
+          "restoreTestPassed",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "manual": {
+            "type": "boolean"
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "place": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "checked": {
+            "type": "boolean"
+          },
+          "checkResult": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "restoreTestResult": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "restoreTestPassed": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BackupSettingsRequest": {
+        "required": [
+          "on",
+          "where",
+          "folder",
+          "every",
+          "atHour",
+          "keep"
+        ],
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "where": {
+            "type": "string"
+          },
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "every": {
+            "type": "string"
+          },
+          "atHour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "keep": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "BackupSettingsView": {
+        "required": [
+          "on",
+          "where",
+          "folder",
+          "defaultFolder",
+          "every",
+          "atHour",
+          "keep",
+          "hasRecoveryKey",
+          "recoveryKeyMadeAt",
+          "recoveryKeySaved",
+          "bucketReady",
+          "writesTo",
+          "running",
+          "toolsProblem",
+          "storedBytes",
+          "runs",
+          "bucket",
+          "now"
+        ],
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "where": {
+            "type": "string"
+          },
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultFolder": {
+            "type": "string"
+          },
+          "every": {
+            "type": "string"
+          },
+          "atHour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "keep": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasRecoveryKey": {
+            "type": "boolean"
+          },
+          "recoveryKeyMadeAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "recoveryKeySaved": {
+            "type": "boolean"
+          },
+          "bucketReady": {
+            "type": "boolean"
+          },
+          "writesTo": {
+            "type": "string"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "toolsProblem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "storedBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupRunView"
+            }
+          },
+          "bucket": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BackupBucketView"
+              }
+            ]
+          },
+          "now": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "BanCoverage": {
         "required": [
           "earliestRecord",
@@ -52793,6 +53375,28 @@
           "messageId": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "CheckRecoveryKeyRequest": {
+        "required": [
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        }
+      },
+      "CheckRecoveryKeyView": {
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
           }
         }
       },
@@ -70057,6 +70661,32 @@
         "properties": {
           "required": {
             "type": "boolean"
+          }
+        }
+      },
+      "RecoveryKeySavedRequest": {
+        "required": [
+          "saved"
+        ],
+        "type": "object",
+        "properties": {
+          "saved": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RecoveryKeyView": {
+        "required": [
+          "publicKey",
+          "privateKey"
+        ],
+        "type": "object",
+        "properties": {
+          "publicKey": {
+            "type": "string"
+          },
+          "privateKey": {
+            "type": "string"
           }
         }
       },

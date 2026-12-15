@@ -1,0 +1,222 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Modbot.Api.Features.Backups;
+using Modbot.Api.Features.Settings;
+using Modbot.Backups;
+using Modbot.Backups.Tools;
+using Modbot.Core.Data;
+using Modbot.Core.Data.Entities;
+using Modbot.TestSupport;
+
+namespace Modbot.Api.Tests.Features.Backups;
+
+/// <summary>
+/// The Backups card: what it refuses, and that the recovery key's private half is never kept.
+/// </summary>
+[Collection(nameof(PostgresCollection))]
+public sealed class BackupSettingsTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
+
+    private readonly PostgresFixture _fixture;
+
+    public BackupSettingsTests(PostgresFixture fixture) => _fixture = fixture;
+
+    private static readonly Func<SettingsChange, CancellationToken, Task> NoRecord = (_, _) => Task.CompletedTask;
+
+    private static BackupSettingsService Service(ModbotContext db, string root)
+    {
+        var tools = new BackupTools(NullLogger<BackupTools>.Instance);
+        return new BackupSettingsService(db, new FakeClock(Now), tools, new RecoveryKeys(tools), BackupPaths.Under(root), new BackupRunState());
+    }
+
+    private static async Task ResetAsync(ModbotContext db, CancellationToken ct)
+    {
+        var settings = await db.GetSettingsAsync(ct);
+        settings.BackupsOn = false;
+        settings.BackupsRecoveryPublicKey = null;
+        settings.BackupsRecoveryKeySavedAt = null;
+        settings.BackupsWhere = BackupPlaces.Automatic;
+        await db.SaveChangesAsync(ct);
+        await db.HealthWatches.Where(w => w.Check == HealthChecks.Backups).ExecuteDeleteAsync(ct);
+    }
+
+    private static BackupSettingsRequest On(bool on = true) => new(on, BackupPlaces.Automatic, null, BackupPeriods.Day, 3, 14);
+
+    [Fact]
+    public async Task The_defaults_are_daily_at_three_keeping_fourteen_and_off()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = _fixture.NewContext();
+        await ResetAsync(db, ct);
+
+        var view = await Service(db, Path.GetTempPath()).DescribeAsync(ct);
+
+        Assert.False(view.On);
+        Assert.Equal(BackupPeriods.Day, view.Every);
+        Assert.Equal(3, view.AtHour);
+        Assert.Equal(14, view.Keep);
+        Assert.Equal(BackupPlaces.Folder, view.WritesTo);
+        Assert.False(view.BucketReady);
+    }
+
+    [Fact]
+    public async Task Turning_on_is_refused_without_a_recovery_key()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = _fixture.NewContext();
+        await ResetAsync(db, ct);
+
+        var (saved, error) = await Service(db, Path.GetTempPath()).SaveAsync(On(), NoRecord, ct);
+
+        Assert.Null(saved);
+        Assert.Equal("Make a recovery key first.", error);
+    }
+
+    [Fact]
+    public async Task Turning_on_is_refused_until_the_key_is_ticked_as_saved()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = _fixture.NewContext();
+        await ResetAsync(db, ct);
+
+        var settings = await db.GetSettingsAsync(ct);
+        settings.BackupsRecoveryPublicKey = "age1test";
+        await db.SaveChangesAsync(ct);
+
+        var (saved, error) = await Service(db, Path.GetTempPath()).SaveAsync(On(), NoRecord, ct);
+
+        Assert.Null(saved);
+        Assert.Equal("Tick I saved the recovery key first.", error);
+    }
+
+    [Fact]
+    public async Task Turning_on_watches_backups_for_the_health_emails_once()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = _fixture.NewContext();
+        await ResetAsync(db, ct);
+
+        var root = Directory.CreateTempSubdirectory("modbot-backup-settings").FullName;
+
+        try
+        {
+            var settings = await db.GetSettingsAsync(ct);
+            settings.BackupsRecoveryPublicKey = "age1test";
+            settings.BackupsRecoveryKeySavedAt = Now;
+            await db.SaveChangesAsync(ct);
+
+            var (saved, error) = await Service(db, root).SaveAsync(On(), NoRecord, ct);
+
+            Assert.Null(error);
+            Assert.True(saved!.On);
+            Assert.True(await db.HealthWatches.AnyAsync(w => w.Check == HealthChecks.Backups && w.On, ct));
+            Assert.Equal(Now, (await db.GetSettingsAsync(ct)).BackupsOnSince);
+
+            // Somebody turns the email off; turning backups off and on again leaves it off.
+            await db.HealthWatches.Where(w => w.Check == HealthChecks.Backups)
+                .ExecuteUpdateAsync(s => s.SetProperty(w => w.On, false), ct);
+
+            await Service(db, root).SaveAsync(On(false), NoRecord, ct);
+            await Service(db, root).SaveAsync(On(), NoRecord, ct);
+
+            Assert.False(await db.HealthWatches.Where(w => w.Check == HealthChecks.Backups).Select(w => w.On).SingleAsync(ct));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("sideways", "day", 3, 14)]
+    [InlineData("folder", "month", 3, 14)]
+    [InlineData("folder", "day", 24, 14)]
+    [InlineData("folder", "day", -1, 14)]
+    [InlineData("folder", "day", 3, 1)]
+    [InlineData("folder", "day", 3, 91)]
+    public async Task Values_out_of_range_are_refused(string where, string every, int atHour, int keep)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = _fixture.NewContext();
+        await ResetAsync(db, ct);
+
+        var (saved, error) = await Service(db, Path.GetTempPath())
+            .SaveAsync(new BackupSettingsRequest(false, where, null, every, atHour, keep), NoRecord, ct);
+
+        Assert.Null(saved);
+        Assert.NotNull(error);
+    }
+
+    [Fact]
+    public async Task A_bucket_cannot_be_chosen_when_there_is_none()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = _fixture.NewContext();
+        await ResetAsync(db, ct);
+
+        var (_, error) = await Service(db, Path.GetTempPath())
+            .SaveAsync(new BackupSettingsRequest(false, BackupPlaces.Bucket, null, BackupPeriods.Day, 3, 14), NoRecord, ct);
+
+        Assert.Equal("No bucket is set up for backups.", error);
+    }
+
+    /// <summary>
+    /// The private half goes back in the answer and nowhere else: not in any settings column, and
+    /// the saved tick is cleared and backups turned off for the new key.
+    /// </summary>
+    [Fact]
+    public async Task A_new_recovery_key_keeps_only_its_public_half()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = _fixture.NewContext();
+        await ResetAsync(db, ct);
+
+        var tools = new BackupTools(NullLogger<BackupTools>.Instance);
+        Assert.SkipWhen(tools.Find(BackupTools.AgeKeygen) is null, "age-keygen is not installed here.");
+
+        var settings = await db.GetSettingsAsync(ct);
+        settings.BackupsRecoveryPublicKey = "age1old";
+        settings.BackupsRecoveryKeySavedAt = Now;
+        settings.BackupsOn = true;
+        await db.SaveChangesAsync(ct);
+
+        var recorded = new List<SettingsChange>();
+        var (key, error) = await Service(db, Path.GetTempPath())
+            .MakeRecoveryKeyAsync((change, _) => { recorded.Add(change); return Task.CompletedTask; }, ct);
+
+        Assert.Null(error);
+        Assert.NotNull(key);
+        Assert.StartsWith("AGE-SECRET-KEY-1", key.PrivateKey, StringComparison.Ordinal);
+
+        await using var fresh = _fixture.NewContext();
+        var row = await fresh.Database
+            .SqlQueryRaw<string>("SELECT row_to_json(s)::text AS \"Value\" FROM settings s WHERE id = 1")
+            .SingleAsync(ct);
+
+        Assert.DoesNotContain(key.PrivateKey, row, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(key.PublicKey, row, StringComparison.Ordinal);
+
+        var stored = await fresh.GetSettingsAsync(ct);
+        Assert.Equal(key.PublicKey, stored.BackupsRecoveryPublicKey);
+        Assert.Null(stored.BackupsRecoveryKeySavedAt);
+        Assert.False(stored.BackupsOn);
+
+        // The audit entry says a key was made and never carries it.
+        Assert.Single(recorded);
+    }
+
+    [Fact]
+    public async Task Checking_a_key_with_no_key_made_says_so()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = _fixture.NewContext();
+        await ResetAsync(db, ct);
+
+        var (result, error) = await Service(db, Path.GetTempPath())
+            .CheckRecoveryKeyAsync(new CheckRecoveryKeyRequest("AGE-SECRET-KEY-1X"), _ => Task.FromResult<string?>(null), ct);
+
+        Assert.Null(result);
+        Assert.Equal("There is no recovery key yet.", error);
+    }
+}

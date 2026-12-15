@@ -1,0 +1,159 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+using Modbot.Api.Auth;
+using Modbot.Core.Data;
+using Modbot.Core.Data.Entities;
+
+namespace Modbot.Api.Features.Backups;
+
+/// <summary>
+/// Settings → Server → Backups (scheduled backups plan, 2026-12-05).
+/// </summary>
+/// <remarks>
+/// <para>
+/// <strong>No backup is ever served over HTTP.</strong> A backup holds every saved secret and the
+/// key that opens them; nothing here reads one out. Files are taken from the folder or the bucket
+/// directly, and these routes only set the schedule, make the recovery key and say how the runs
+/// went. Every route needs a sign-in and Change settings, so none is on the outside access list.
+/// </para>
+/// </remarks>
+public static class BackupEndpoints
+{
+    public static IEndpointRouteBuilder MapBackups(this IEndpointRouteBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        var group = app.MapGroup("/api/settings/backups")
+            .WithTags("Settings")
+            .RequireAuthorization();
+
+        group.MapGet("", async (
+                [FromServices] BackupSettingsService service,
+                CancellationToken ct) => Results.Ok(await service.DescribeAsync(ct)))
+            .RequiresFlag(ModbotPermissions.ManageSettings)
+            .WithName("GetBackupSettings")
+            .WithSummary("Get backup settings")
+            .WithDescription(
+                "The schedule, where backups go, whether a recovery key exists and has been saved, "
+                + "and the newest runs. The recovery key's private half is never returned here.")
+            .Produces<BackupSettingsView>()
+            .Produces(StatusCodes.Status403Forbidden);
+
+        group.MapPut("", async (
+                HttpContext http,
+                [FromBody] BackupSettingsRequest body,
+                [FromServices] ModbotContext db,
+                [FromServices] BackupSettingsService service,
+                CancellationToken ct) =>
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+                var (saved, error) = await service.SaveAsync(body, (change, token) => change.RecordAsync(http, token), ct);
+
+                if (saved is null)
+                    return Results.BadRequest(new { error });
+
+                await transaction.CommitAsync(ct);
+                return Results.Ok(saved);
+            })
+            .RequiresFlag(ModbotPermissions.ManageSettings)
+            .WithName("SetBackupSettings")
+            .WithSummary("Update backup settings")
+            .WithDescription(
+                "Turning backups on is refused until a recovery key has been made and ticked as "
+                + "saved. Where is automatic (the bucket when there is one, the folder until then), "
+                + "folder, bucket or both; every is day or week; atHour is the UTC hour; keep is "
+                + "2 to 90.")
+            .Produces<BackupSettingsView>()
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden);
+
+        group.MapPost("/recovery-key", async (
+                HttpContext http,
+                [FromServices] ModbotContext db,
+                [FromServices] BackupSettingsService service,
+                CancellationToken ct) =>
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+                var (key, error) = await service.MakeRecoveryKeyAsync((change, token) => change.RecordAsync(http, token), ct);
+
+                if (key is null)
+                    return Results.BadRequest(new { error });
+
+                await transaction.CommitAsync(ct);
+
+                // The one answer that carries the private half. Nothing between here and the
+                // browser may keep it.
+                http.Response.Headers.CacheControl = "no-store";
+                return Results.Ok(key);
+            })
+            .RequiresFlag(ModbotPermissions.ManageSettings)
+            .WithName("MakeBackupRecoveryKey")
+            .WithSummary("Make a recovery key")
+            .WithDescription(
+                "Makes a new recovery key with age-keygen. Modbot keeps the public half and locks "
+                + "every backup to it; the private half is in this answer only and is never stored, "
+                + "so it cannot be shown again. A new key turns backups off until it is ticked as "
+                + "saved. Backups already made stay locked to the old key.")
+            .Produces<RecoveryKeyView>()
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden);
+
+        group.MapPut("/recovery-key/saved", async (
+                HttpContext http,
+                [FromBody] RecoveryKeySavedRequest body,
+                [FromServices] ModbotContext db,
+                [FromServices] BackupSettingsService service,
+                CancellationToken ct) =>
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+                var (saved, error) = await service.SetKeySavedAsync(
+                    body.Saved,
+                    ModbotAuth.UserIdOf(http.User),
+                    (change, token) => change.RecordAsync(http, token),
+                    ct);
+
+                if (saved is null)
+                    return Results.BadRequest(new { error });
+
+                await transaction.CommitAsync(ct);
+                return Results.Ok(saved);
+            })
+            .RequiresFlag(ModbotPermissions.ManageSettings)
+            .WithName("SetBackupRecoveryKeySaved")
+            .WithSummary("Tick I saved the recovery key")
+            .WithDescription("Backups cannot be turned on until this is ticked for the current key.")
+            .Produces<BackupSettingsView>()
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden);
+
+        group.MapPost("/recovery-key/check", async (
+                [FromBody] CheckRecoveryKeyRequest body,
+                [FromServices] BackupSettingsService service,
+                [FromServices] Modbot.Backups.BackupFiles files,
+                CancellationToken ct) =>
+            {
+                var (result, error) = await service.CheckRecoveryKeyAsync(body, files.NewestLockedStartAsync, ct);
+
+                return result is null
+                    ? Results.BadRequest(new { error })
+                    : Results.Ok(result);
+            })
+            .RequiresFlag(ModbotPermissions.ManageSettings)
+            .WithName("CheckBackupRecoveryKey")
+            .WithSummary("Check my recovery key")
+            .WithDescription(
+                "Opens the start of the newest backup with the pasted key. The key is used in "
+                + "memory and never stored. Result is opens, matches (the right key, and no backup "
+                + "yet to open), wrongKey or notAKey.")
+            .Produces<CheckRecoveryKeyView>()
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden);
+
+        return app;
+    }
+}

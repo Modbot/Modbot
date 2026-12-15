@@ -554,6 +554,9 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
 
     public DbSet<HealthAlertSettings> HealthAlertSettings => Set<HealthAlertSettings>();
 
+    /// <summary>Every backup run, newest last (scheduled backups plan).</summary>
+    public DbSet<BackupRun> BackupRuns => Set<BackupRun>();
+
     /// <summary>The staff accounts the health emails go to.</summary>
     public DbSet<HealthAlertRecipient> HealthAlertRecipients => Set<HealthAlertRecipient>();
 
@@ -666,6 +669,15 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             // the column is added to a row that already exists, and without it every Modbot that
             // upgraded would silently have the listing off.
             entity.Property(e => e.SharePublicInstances).HasDefaultValue(true);
+
+            // Backups: off, but with the plan's defaults written into the row that exists already,
+            // so turning them on later starts from daily at 03:00, newest 14 kept.
+            entity.Property(e => e.BackupsWhere).HasMaxLength(16).HasDefaultValue(BackupPlaces.Automatic);
+            entity.Property(e => e.BackupsEvery).HasMaxLength(16).HasDefaultValue(BackupPeriods.Day);
+            entity.Property(e => e.BackupsAtHour).HasDefaultValue(Entities.Settings.DefaultBackupsAtHour);
+            entity.Property(e => e.BackupsKeep).HasDefaultValue(Entities.Settings.DefaultBackupsKeep);
+            entity.Property(e => e.BackupsFolder).HasMaxLength(500);
+            entity.Property(e => e.BackupsRecoveryPublicKey).HasMaxLength(200);
 
             // On for the row that exists already: nothing goes out without a person ticking it on
             // a post, and the calendar's one-off Discord posts were already on (posts design §4.6).
@@ -1792,6 +1804,23 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
 
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).ValueGeneratedNever();
+        });
+
+        builder.Entity<BackupRun>(entity =>
+        {
+            entity.ToTable("backup_run");
+
+            entity.Property(e => e.Outcome).HasMaxLength(16);
+            entity.Property(e => e.Place).HasMaxLength(16);
+            entity.Property(e => e.FileName).HasMaxLength(200);
+            entity.Property(e => e.CheckResult).HasMaxLength(300);
+            entity.Property(e => e.RestoreTestResult).HasMaxLength(300);
+            entity.Property(e => e.Error).HasMaxLength(512);
+            entity.Property(e => e.MigrationId).HasMaxLength(150);
+            entity.Property(e => e.AppVersion).HasMaxLength(64);
+
+            // The Health page and the schedule both ask for the newest runs.
+            entity.HasIndex(e => e.StartedAt).HasDatabaseName("ix_backup_run_started_at");
         });
 
         builder.Entity<StorageDay>(entity =>

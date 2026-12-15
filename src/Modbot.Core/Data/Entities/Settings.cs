@@ -2122,4 +2122,47 @@ public class Settings
     /// the list or the wording changes, so only a new kind of feature asks again.
     /// </summary>
     public int? OutsideAccessWarningVersion { get; set; }
+
+    // ── Backups (scheduled backups plan, 2026-12-05) ─────────────────────────────────────────
+
+    /// <summary>Whether Modbot makes backups by itself. Off until a recovery key exists and is saved.</summary>
+    public bool BackupsOn { get; set; }
+
+    /// <summary>When backups were last turned on, so "none yet" can become a warning after a while.</summary>
+    public DateTimeOffset? BackupsOnSince { get; set; }
+
+    /// <summary><see cref="BackupPlaces"/>: where each backup is written.</summary>
+    public string BackupsWhere { get; set; } = BackupPlaces.Automatic;
+
+    /// <summary>The folder backups are written to. Null is <c>data/backups</c> under Modbot's own folder.</summary>
+    public string? BackupsFolder { get; set; }
+
+    /// <summary><see cref="BackupPeriods"/>: once a day or once a week.</summary>
+    public string BackupsEvery { get; set; } = BackupPeriods.Day;
+
+    /// <summary>The UTC hour a backup is made, 0 to 23.</summary>
+    public int BackupsAtHour { get; set; } = DefaultBackupsAtHour;
+
+    /// <summary>How many backups are kept; older ones are deleted once a new one has passed its checks.</summary>
+    public int BackupsKeep { get; set; } = DefaultBackupsKeep;
+
+    /// <summary>
+    /// The public half of the recovery key. Every backup is locked to it. The private half is shown
+    /// once and never stored anywhere Modbot can read it: that is the whole point.
+    /// </summary>
+    public string? BackupsRecoveryPublicKey { get; set; }
+
+    /// <summary>When the recovery key was made.</summary>
+    public DateTimeOffset? BackupsRecoveryKeyMadeAt { get; set; }
+
+    /// <summary>When somebody ticked "I saved the recovery key". Null until then, and again after a new key.</summary>
+    public DateTimeOffset? BackupsRecoveryKeySavedAt { get; set; }
+
+    /// <summary>Who ticked it.</summary>
+    public Guid? BackupsRecoveryKeySavedBy { get; set; }
+
+    public const int DefaultBackupsAtHour = 3;
+    public const int DefaultBackupsKeep = 14;
+    public const int MinBackupsKeep = 2;
+    public const int MaxBackupsKeep = 90;
 }
