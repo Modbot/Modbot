@@ -222,7 +222,7 @@ public sealed partial class BackupRunner
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NpgsqlException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             run.Outcome = BackupOutcomes.Failed;
-            run.Error = Short(e.Message);
+            run.Error = Short(FirstLine(e.Message));
             _log.LogError(e, "The backup failed.");
         }
         finally
@@ -272,7 +272,7 @@ public sealed partial class BackupRunner
         if (await SpaceProblemAsync(ct).ConfigureAwait(false) is { } spaceProblem)
             return spaceProblem;
 
-        run.MigrationId = await NewestMigrationAsync(connectionString, ct).ConfigureAwait(false);
+        run.MigrationId = await NewestMigrationAsync(ct).ConfigureAwait(false);
         run.FileName = BackupNames.For(run.StartedAt, run.MigrationId);
 
         var environment = BackupTools.EnvironmentFor(connectionString);
@@ -451,17 +451,8 @@ public sealed partial class BackupRunner
         return Convert.ToInt32(await command.ExecuteScalarAsync(ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
     }
 
-    private static async Task<string?> NewestMigrationAsync(string connectionString, CancellationToken ct)
-    {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync(ct).ConfigureAwait(false);
-
-        await using var command = new NpgsqlCommand(
-            "SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY \"MigrationId\" DESC LIMIT 1",
-            connection);
-
-        return await command.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
-    }
+    private async Task<string?> NewestMigrationAsync(CancellationToken ct)
+        => (await _db.Database.GetAppliedMigrationsAsync(ct).ConfigureAwait(false)).LastOrDefault();
 
     private static async Task<bool> TryLockAsync(NpgsqlConnection connection, CancellationToken ct)
     {
@@ -481,6 +472,9 @@ public sealed partial class BackupRunner
             // The connection is closing, which lets go of the lock anyway.
         }
     }
+
+    private static string FirstLine(string text)
+        => text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? text;
 
     private static string Short(string text, int limit = 512) => text.Length <= limit ? text : text[..(limit - 1)] + "…";
 
