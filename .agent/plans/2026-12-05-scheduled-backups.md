@@ -1,6 +1,6 @@
 # Scheduled backups (GitHub issue #17)
 
-Status: building on staging since 2026-12-15. Done: steps 1-3.
+Status: building on staging since 2026-12-15. Done: steps 1-4.
 
 ## Goal
 

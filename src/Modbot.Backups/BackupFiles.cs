@@ -39,7 +39,10 @@ public sealed class BackupFiles
 
         if (BackupBuckets.IncludesBucket(writesTo))
         {
-            return (places, "No bucket is set up for backups.");
+            if (bucket is null)
+                return (places, "No bucket is set up for backups.");
+
+            places.Add(BucketPlace.Create(bucket));
         }
 
         return (places, null);
