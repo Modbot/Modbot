@@ -89,6 +89,7 @@ public static class SyncHealthEndpoints
                 [FromServices] Modbot.Core.Logging.Store.DatabaseLogSink? logStore,
                 [FromServices] Modbot.Core.Configuration.ModbotCloudAddress? cloudAddress,
                 [FromServices] Modbot.Core.Configuration.PretendVRChatMode? pretend,
+                [FromServices] Modbot.Backups.BackupRunState? backupState,
                 CancellationToken ct) =>
             {
                 var (health, buckets) = await GateHealthReader.ReadAsync(gate, ct, pretend);
@@ -180,7 +181,8 @@ public static class SyncHealthEndpoints
                     await LogsAsync(db, logStore, cloudAddress, ct),
                     GroupPermissions(settings),
                     Captcha(settings, captchaCheck, clock.UtcNow),
-                    await GateHealthReader.ReadLanesAsync(gate, ct)));
+                    await GateHealthReader.ReadLanesAsync(gate, ct),
+                    await BackupsAsync(db, clock.UtcNow, backupState, ct)));
             })
             .RequiresFlag(ModbotPermissions.ViewOperationalLog)
             .WithName("GetSyncHealth")
@@ -216,6 +218,21 @@ public static class SyncHealthEndpoints
             .Produces(StatusCodes.Status403Forbidden);
 
         return app;
+    }
+
+    /// <summary>The Last backup line on the Database card.</summary>
+    private static async Task<BackupHealth> BackupsAsync(
+        ModbotContext db, DateTimeOffset now, Modbot.Backups.BackupRunState? state, CancellationToken ct)
+    {
+        var status = await Modbot.Backups.BackupStatus.ReadAsync(db, now, ct);
+
+        return new BackupHealth(
+            status.State,
+            status.LastGoodAt,
+            status.LastGoodBytes,
+            status.Error,
+            status.SameDisk,
+            state?.Running ?? false);
     }
 
     /// <summary>

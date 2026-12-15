@@ -290,6 +290,14 @@ public sealed class HealthAlertChecker
                 + $"{Gigabytes(settings.StorageWarnBytes)} GB you asked to be told about."));
         }
 
+        if (wanted.Contains(HealthChecks.Backups))
+        {
+            // Off when backups are off: a deployment that chose no backups is not nagged by email.
+            var backups = await Modbot.Backups.BackupStatus.ReadAsync(_db, now, ct);
+
+            readings.Add(new CheckReading(HealthChecks.Backups, backups.Problem, backups.Detail));
+        }
+
         if (wanted.Contains(HealthChecks.AiSpend) && _aiSpend is not null)
         {
             var warnings = await _aiSpend.WarningsAsync(ct);
@@ -351,7 +359,7 @@ public sealed class HealthAlertChecker
     /// </remarks>
     private static NotificationSeverity SeverityOf(string check) => check switch
     {
-        HealthChecks.Storage or HealthChecks.AiSpend => NotificationSeverity.Warning,
+        HealthChecks.Storage or HealthChecks.AiSpend or HealthChecks.Backups => NotificationSeverity.Warning,
         _ => NotificationSeverity.Critical,
     };
 

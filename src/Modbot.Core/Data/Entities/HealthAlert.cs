@@ -48,7 +48,7 @@ public static class HealthChecks
 
     /// <summary>In the order the settings card lists them.</summary>
     public static IReadOnlyList<string> All { get; } =
-        [VRChat, DiscordBot, Sync, Storage, AiSpend, Email, LogShipping];
+        [VRChat, DiscordBot, Sync, Storage, Backups, AiSpend, Email, LogShipping];
 
     public static string LabelOf(string check) => check switch
     {
@@ -56,6 +56,7 @@ public static class HealthChecks
         DiscordBot => "Discord bot",
         Sync => "Sync",
         Storage => "Storage",
+        Backups => "Backups",
         AiSpend => "AI spend",
         Email => "Email",
         LogShipping => "Logs to Modbot Cloud",

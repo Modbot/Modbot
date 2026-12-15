@@ -3488,7 +3488,19 @@ export type SyncHealth = {
   captcha?: CaptchaHealth | null
   /** Every VRChat request lane: how many requests wait in it and whether it has stopped. */
   lanes?: LaneHealth[] | null
+  /** The Last backup line on the Database card. */
+  backups?: BackupHealth | null
   now: string
+}
+
+export type BackupHealth = {
+  state: 'off' | 'noneYet' | 'ok' | 'old' | 'failed'
+  lastGoodAt: string | null
+  lastGoodBytes: number | null
+  error: string | null
+  /** Backups go only to a folder on this machine. */
+  sameDisk: boolean
+  running: boolean
 }
 
 export type CaptchaHealth = {
