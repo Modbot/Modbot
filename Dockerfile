@@ -195,4 +195,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 # setpriv drops to the unprivileged user the base image provides, so the server itself never runs
 # as root -- the privilege exists only long enough to make the volume usable. A chown that fails is
 # not fatal: a deployment with no volume has nothing to fix and should still start.
-ENTRYPOINT ["/bin/sh", "-c", "export PORT=\"${PORT:-8080}\"; chown -R \"${APP_UID}\":0 /app/logs /app/data 2>/dev/null || true; chmod -R g+rwX /app/logs /app/data 2>/dev/null || true; exec setpriv --reuid=\"${APP_UID}\" --regid=0 --clear-groups dotnet /app/Modbot.Server.dll"]
+#
+# The two backup folders are then taken back to the owner alone: the group-writable rule above is
+# for logs and evidence, and a backup (locked or, in the work folder, not yet) is for Modbot only.
+ENTRYPOINT ["/bin/sh", "-c", "export PORT=\"${PORT:-8080}\"; chown -R \"${APP_UID}\":0 /app/logs /app/data 2>/dev/null || true; chmod -R g+rwX /app/logs /app/data 2>/dev/null || true; chmod -R go= /app/data/backups /app/data/backup-work 2>/dev/null || true; exec setpriv --reuid=\"${APP_UID}\" --regid=0 --clear-groups dotnet /app/Modbot.Server.dll"]

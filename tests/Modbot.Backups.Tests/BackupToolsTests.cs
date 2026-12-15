@@ -99,6 +99,16 @@ public sealed class BackupToolsTests
     }
 
     [Fact]
+    public void Ages_request_for_bug_reports_is_not_taken_for_the_problem()
+    {
+        var problem = BackupTools.ProblemOf(
+            "age: error: malformed recipient \"age1broken\": invalid bech32\nage: report unexpected or unhelpful errors at https://filippo.io/age/report\n",
+            null);
+
+        Assert.StartsWith("malformed recipient", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_newest_postgres_version_folder_is_found_before_the_path()
     {
         if (OperatingSystem.IsWindows())

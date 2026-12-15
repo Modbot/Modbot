@@ -366,9 +366,16 @@ public sealed partial class BackupTools
     /// </summary>
     internal static string ProblemOf(string stderr, string? password)
     {
-        var line = stderr
+        // The last line that says what went wrong. age ends every error with a line asking for
+        // bug reports, which is no use on Health.
+        var lines = stderr
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .LastOrDefault() ?? string.Empty;
+            .Where(l => !l.Contains("report unexpected or unhelpful errors", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var line = lines.LastOrDefault(l => l.Contains("error", StringComparison.OrdinalIgnoreCase))
+                   ?? lines.LastOrDefault()
+                   ?? string.Empty;
 
         if (!string.IsNullOrEmpty(password))
             line = line.Replace(password, "***", StringComparison.Ordinal);
