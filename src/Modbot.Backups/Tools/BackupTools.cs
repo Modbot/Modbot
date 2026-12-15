@@ -13,7 +13,11 @@ namespace Modbot.Backups.Tools;
 /// taken out. Empty when it said nothing.
 /// </param>
 /// <param name="Output">What it wrote to standard output, when the caller did not read that itself.</param>
-public sealed record ToolResult(int ExitCode, string Problem, string Output)
+/// <param name="Errors">
+/// The last few kilobytes of what it wrote to standard error, with the database password taken
+/// out. For a caller that has to tell one kind of error from another; never logged as it is.
+/// </param>
+public sealed record ToolResult(int ExitCode, string Problem, string Output, string Errors = "")
 {
     public bool Ok => ExitCode == 0;
 }
@@ -353,12 +357,16 @@ public sealed partial class BackupTools
         await stderrTask.ConfigureAwait(false);
 
         var exit = stoppedEarly ? 0 : process.ExitCode;
-        var problem = ProblemOf(stderr.ToString(), password);
+        var errors = stderr.ToString();
+        var problem = ProblemOf(errors, password);
+
+        if (!string.IsNullOrEmpty(password))
+            errors = errors.Replace(password, "***", StringComparison.Ordinal);
 
         if (exit != 0)
             _log.LogDebug("{Program} ended with {ExitCode}: {Problem}", Path.GetFileName(call.Program), exit, problem);
 
-        return new ToolResult(exit, problem, output);
+        return new ToolResult(exit, problem, output, errors);
     }
 
     /// <summary>

@@ -18,6 +18,7 @@ public static class BackupsServiceCollectionExtensions
         services.TryAddSingleton<BackupRunState>();
         services.TryAddSingleton<BackupTrigger>();
         services.TryAddScoped<BackupFiles>();
+        services.TryAddScoped<RestoreTest>();
         services.TryAddScoped<BackupRunner>();
         services.TryAddSingleton(sp => BackupPaths.Under(
             sp.GetService<IHostEnvironment>()?.ContentRootPath ?? AppContext.BaseDirectory));

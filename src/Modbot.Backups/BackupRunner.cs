@@ -63,6 +63,7 @@ public sealed partial class BackupRunner
     private readonly BackupFiles _files;
     private readonly BackupRunState _state;
     private readonly ILogger<BackupRunner> _log;
+    private readonly RestoreTest? _restoreTest;
 
     public BackupRunner(
         ModbotContext db,
@@ -71,7 +72,8 @@ public sealed partial class BackupRunner
         BackupPaths paths,
         BackupFiles files,
         BackupRunState state,
-        ILogger<BackupRunner> log)
+        ILogger<BackupRunner> log,
+        RestoreTest? restoreTest = null)
     {
         _db = db;
         _clock = clock;
@@ -80,6 +82,7 @@ public sealed partial class BackupRunner
         _files = files;
         _state = state;
         _log = log;
+        _restoreTest = restoreTest;
     }
 
     /// <summary>
@@ -120,8 +123,8 @@ public sealed partial class BackupRunner
     }
 
     /// <summary>
-    /// What a killed run can leave: the unlocked dump in the work folder and a run row still saying
-    /// "running". Only while holding the lock, because a run in another Modbot on the same database
+    /// What a killed run can leave: the unlocked dump in the work folder, a test restore's scratch
+    /// database, and a run row still saying "running". Only while holding the lock, because a run in another Modbot on the same database
     /// (a deploy overlapping two containers) is not a killed one.
     /// </summary>
     public async Task TidyAsync(CancellationToken ct)
@@ -139,6 +142,9 @@ public sealed partial class BackupRunner
         try
         {
             ClearWorkFolder();
+
+            if (_restoreTest is not null)
+                await _restoreTest.DropLeftoversAsync(connectionString, ct).ConfigureAwait(false);
 
             var now = _clock.UtcNow;
 
@@ -292,6 +298,17 @@ public sealed partial class BackupRunner
         var tables = await ListCheckAsync(pgRestore, dump, connectionString, ct).ConfigureAwait(false);
         if (tables.Problem is not null)
             return tables.Problem;
+
+        // On the unlocked dump, so no recovery key is needed (plan, Decided 11).
+        if (_restoreTest is not null && await _restoreTest.IsDueAsync(ct).ConfigureAwait(false))
+        {
+            var test = await _restoreTest.RunAsync(dump, connectionString, ct).ConfigureAwait(false);
+            run.RestoreTestResult = Short(test.Result, 300);
+            run.RestoreTestPassed = test.Passed;
+
+            if (test.Passed == false)
+                return "The full test restore failed: " + test.Result;
+        }
 
         await using (FolderPlace.OwnerOnly(locked)) { }
 
