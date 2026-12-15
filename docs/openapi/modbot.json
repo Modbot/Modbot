@@ -24854,7 +24854,7 @@
           "Settings"
         ],
         "summary": "Update backup settings",
-        "description": "Turning backups on is refused until a recovery key has been made and ticked as saved. Where is automatic (the bucket when there is one, the folder until then), folder, bucket or both; every is day or week; atHour is the UTC hour; keep is 2 to 90.\n\nNeeds the `ManageSettings` permission.",
+        "description": "Turning backups on is refused until a recovery key has been made and ticked as saved. Where is automatic (the bucket when there is one, the folder until then), folder, bucket or both; every is day or week; atHour is the UTC hour; keep is 2 to 90. Changing on, where or folder needs Administrator (403 otherwise); every, atHour and keep need Change settings. A folder must be a full path, and not in the web app's files, Modbot's install folder outside data, or the work folder.\n\nNeeds the `ManageSettings` permission.",
         "operationId": "SetBackupSettings",
         "requestBody": {
           "content": {
@@ -24924,7 +24924,7 @@
           "Settings"
         ],
         "summary": "Make a recovery key",
-        "description": "Makes a new recovery key with age-keygen. Modbot keeps the public half and locks every backup to it; the private half is in this answer only and is never stored, so it cannot be shown again. A new key turns backups off until it is ticked as saved. Backups already made stay locked to the old key.\n\nNeeds the `ManageSettings` permission.",
+        "description": "Makes a new recovery key with age-keygen. Modbot keeps the public half and locks every backup to it; the private half is in this answer only and is never stored, so it cannot be shown again. A new key turns backups off until it is ticked as saved. Backups already made stay locked to the old key.\n\nNeeds the `Administrator` permission.",
         "operationId": "MakeBackupRecoveryKey",
         "responses": {
           "200": {
@@ -24984,7 +24984,7 @@
           "Settings"
         ],
         "summary": "Tick I saved the recovery key",
-        "description": "Backups cannot be turned on until this is ticked for the current key.\n\nNeeds the `ManageSettings` permission.",
+        "description": "Backups cannot be turned on until this is ticked for the current key.\n\nNeeds the `Administrator` permission.",
         "operationId": "SetBackupRecoveryKeySaved",
         "requestBody": {
           "content": {
@@ -25124,7 +25124,7 @@
           "Settings"
         ],
         "summary": "Set a bucket for backups",
-        "description": "A bucket for backups only, used instead of the evidence bucket. A test file is written under modbot-backups/, read back and deleted first, and nothing is saved unless that worked; ok and error say how it went. Leave secretAccessKey empty to keep the one on file. The secret is never sent back.\n\nNeeds the `ManageSettings` permission.",
+        "description": "A bucket for backups only, used instead of the evidence bucket. A test file is written under modbot-backups/, read back and deleted first, and nothing is saved unless that worked; ok and error say how it went. Leave secretAccessKey empty to keep the one on file. The secret is never sent back.\n\nNeeds the `Administrator` permission.",
         "operationId": "SetBackupBucket",
         "requestBody": {
           "content": {
@@ -25182,7 +25182,7 @@
           "Settings"
         ],
         "summary": "Forget the bucket for backups",
-        "description": "Backups go to the evidence bucket again, if evidence is in one. Backups already in the bucket stay there. Refused while Where is bucket or both and there would be no bucket left.\n\nNeeds the `ManageSettings` permission.",
+        "description": "Backups go to the evidence bucket again, if evidence is in one. Backups already in the bucket stay there. Refused while Where is bucket or both and there would be no bucket left.\n\nNeeds the `Administrator` permission.",
         "operationId": "ClearBackupBucket",
         "responses": {
           "200": {

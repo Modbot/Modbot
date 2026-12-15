@@ -75,7 +75,7 @@ public sealed class BackupSettingsTests
         await using var db = _fixture.NewContext();
         await ResetAsync(db, ct);
 
-        var (saved, error) = await Service(db, Path.GetTempPath()).SaveAsync(On(), NoRecord, ct);
+        var (saved, error) = await Service(db, Path.GetTempPath()).SaveAsync(On(), true, NoRecord, ct);
 
         Assert.Null(saved);
         Assert.Equal("Make a recovery key first.", error);
@@ -92,7 +92,7 @@ public sealed class BackupSettingsTests
         settings.BackupsRecoveryPublicKey = "age1test";
         await db.SaveChangesAsync(ct);
 
-        var (saved, error) = await Service(db, Path.GetTempPath()).SaveAsync(On(), NoRecord, ct);
+        var (saved, error) = await Service(db, Path.GetTempPath()).SaveAsync(On(), true, NoRecord, ct);
 
         Assert.Null(saved);
         Assert.Equal("Tick I saved the recovery key first.", error);
@@ -114,7 +114,7 @@ public sealed class BackupSettingsTests
             settings.BackupsRecoveryKeySavedAt = Now;
             await db.SaveChangesAsync(ct);
 
-            var (saved, error) = await Service(db, root).SaveAsync(On(), NoRecord, ct);
+            var (saved, error) = await Service(db, root).SaveAsync(On(), true, NoRecord, ct);
 
             Assert.Null(error);
             Assert.True(saved!.On);
@@ -125,8 +125,8 @@ public sealed class BackupSettingsTests
             await db.HealthWatches.Where(w => w.Check == HealthChecks.Backups)
                 .ExecuteUpdateAsync(s => s.SetProperty(w => w.On, false), ct);
 
-            await Service(db, root).SaveAsync(On(false), NoRecord, ct);
-            await Service(db, root).SaveAsync(On(), NoRecord, ct);
+            await Service(db, root).SaveAsync(On(false), true, NoRecord, ct);
+            await Service(db, root).SaveAsync(On(), true, NoRecord, ct);
 
             Assert.False(await db.HealthWatches.Where(w => w.Check == HealthChecks.Backups).Select(w => w.On).SingleAsync(ct));
         }
@@ -150,7 +150,7 @@ public sealed class BackupSettingsTests
         await ResetAsync(db, ct);
 
         var (saved, error) = await Service(db, Path.GetTempPath())
-            .SaveAsync(new BackupSettingsRequest(false, where, null, every, atHour, keep), NoRecord, ct);
+            .SaveAsync(new BackupSettingsRequest(false, where, null, every, atHour, keep), true, NoRecord, ct);
 
         Assert.Null(saved);
         Assert.NotNull(error);
@@ -164,7 +164,7 @@ public sealed class BackupSettingsTests
         await ResetAsync(db, ct);
 
         var (_, error) = await Service(db, Path.GetTempPath())
-            .SaveAsync(new BackupSettingsRequest(false, BackupPlaces.Bucket, null, BackupPeriods.Day, 3, 14), NoRecord, ct);
+            .SaveAsync(new BackupSettingsRequest(false, BackupPlaces.Bucket, null, BackupPeriods.Day, 3, 14), true, NoRecord, ct);
 
         Assert.Equal("No bucket is set up for backups.", error);
     }
@@ -328,5 +328,119 @@ public sealed class BackupSettingsTests
         Assert.True(BackupSettingsService.SameBucket(settings, new("backups", "HTTPS://s3.example", "key", "", null, null, false)));
         Assert.False(BackupSettingsService.SameBucket(settings, new("backups", "https://s3.example.evil", "key", "", null, null, false)));
         Assert.False(BackupSettingsService.SameBucket(new Core.Data.Entities.Settings(), new("backups", "https://s3.example", "key", "", null, null, false)));
+    }
+
+    /// <summary>
+    /// On, Where and Folder decide whether every secret is copied out and where to, so only an
+    /// Administrator may change them (security review, 2026-12-15). The schedule stays with Change
+    /// settings.
+    /// </summary>
+    [Theory]
+    [InlineData(true, BackupPlaces.Automatic, null)]
+    [InlineData(false, BackupPlaces.Folder, null)]
+    [InlineData(false, BackupPlaces.Automatic, "/mnt/elsewhere")]
+    public async Task Without_Administrator_on_where_and_folder_are_refused(bool on, string where, string? folder)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = _fixture.NewContext();
+        await ResetAsync(db, ct);
+
+        var (saved, error) = await Service(db, Path.GetTempPath()).SaveAsync(
+            new BackupSettingsRequest(on, where, folder, BackupPeriods.Day, 3, 14), false, NoRecord, ct);
+
+        Assert.Null(saved);
+        Assert.Equal(BackupSettingsService.AdministratorsOnly, error);
+    }
+
+    [Fact]
+    public async Task Without_Administrator_the_schedule_and_keep_can_still_change()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = _fixture.NewContext();
+        await ResetAsync(db, ct);
+
+        var (saved, error) = await Service(db, Path.GetTempPath()).SaveAsync(
+            new BackupSettingsRequest(false, BackupPlaces.Automatic, null, BackupPeriods.Week, 5, 20), false, NoRecord, ct);
+
+        Assert.Null(error);
+        Assert.Equal(20, saved!.Keep);
+    }
+
+    /// <summary>A change of where backups go is written to the audit log, with who made it.</summary>
+    [Fact]
+    public async Task Changing_where_backups_go_is_recorded()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = _fixture.NewContext();
+        await ResetAsync(db, ct);
+
+        SettingsChange? recorded = null;
+        await Service(db, Path.GetTempPath()).SaveAsync(
+            new BackupSettingsRequest(false, BackupPlaces.Folder, null, BackupPeriods.Day, 3, 14),
+            true,
+            (change, _) =>
+            {
+                recorded = change;
+                return Task.CompletedTask;
+            },
+            ct);
+
+        Assert.NotNull(recorded);
+        Assert.False(recorded.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("backups")]
+    [InlineData("data/backups")]
+    public async Task A_relative_folder_is_refused(string folder)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = _fixture.NewContext();
+        await ResetAsync(db, ct);
+
+        var (saved, error) = await Service(db, Path.GetTempPath()).SaveAsync(
+            new BackupSettingsRequest(false, BackupPlaces.Folder, folder, BackupPeriods.Day, 3, 14), true, NoRecord, ct);
+
+        Assert.Null(saved);
+        Assert.Equal("The folder must be a full path, starting with /.", error);
+    }
+
+    /// <summary>The recovery key and the bucket are Administrators only, by the same flag as the outside access warning.</summary>
+    [Theory]
+    [InlineData("MakeBackupRecoveryKey")]
+    [InlineData("SetBackupRecoveryKeySaved")]
+    [InlineData("SetBackupBucket")]
+    [InlineData("ClearBackupBucket")]
+    public void The_recovery_key_and_bucket_routes_need_Administrator(string name)
+    {
+        var builder = Microsoft.AspNetCore.Builder.WebApplication.CreateSlimBuilder();
+        var app = builder.Build();
+        app.MapBackups();
+
+        var endpoint = ((Microsoft.AspNetCore.Routing.IEndpointRouteBuilder)app).DataSources
+            .SelectMany(d => d.Endpoints)
+            .Single(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IEndpointNameMetadata>()?.EndpointName == name);
+
+        var flags = endpoint.Metadata.GetOrderedMetadata<Modbot.Api.Auth.RequiresFlagAttribute>();
+        Assert.Contains(flags, f => f.Flags == ModbotPermissions.Administrator);
+    }
+
+    [Theory]
+    [InlineData("GetBackupSettings")]
+    [InlineData("SetBackupSettings")]
+    [InlineData("CheckBackupRecoveryKey")]
+    [InlineData("BackUpNow")]
+    public void The_rest_stays_with_Change_settings(string name)
+    {
+        var builder = Microsoft.AspNetCore.Builder.WebApplication.CreateSlimBuilder();
+        var app = builder.Build();
+        app.MapBackups();
+
+        var endpoint = ((Microsoft.AspNetCore.Routing.IEndpointRouteBuilder)app).DataSources
+            .SelectMany(d => d.Endpoints)
+            .Single(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IEndpointNameMetadata>()?.EndpointName == name);
+
+        var flags = endpoint.Metadata.GetOrderedMetadata<Modbot.Api.Auth.RequiresFlagAttribute>();
+        Assert.Contains(flags, f => f.Flags == ModbotPermissions.ManageSettings);
     }
 }

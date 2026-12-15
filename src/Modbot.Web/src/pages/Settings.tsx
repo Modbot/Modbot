@@ -281,7 +281,7 @@ function Panel({
 }) {
   switch (tab) {
     case 'data':
-      return <DataSection />
+      return <DataSection me={me} />
     case 'iam':
       return <IamSection me={me} />
     case 'vrchat':

@@ -19,7 +19,12 @@ import { bytes } from './units'
  *
  * Controls only, per CLAUDE.md: the reasoning is in the plan and in the docs page.
  */
-export function BackupsCard() {
+/**
+ * `admin`: the recovery key, the bucket, On, Where and Folder are Administrators only on the server
+ * (a backup holds every secret and the key to them); for anyone else those controls are hidden or
+ * greyed out.
+ */
+export function BackupsCard({ admin }: { admin: boolean }) {
   const [view, setView] = useState<BackupSettings | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -51,15 +56,17 @@ export function BackupsCard() {
       </SettingsCard>
     )
 
-  return <BackupsForm view={view} onChange={setView} reload={load} />
+  return <BackupsForm view={view} admin={admin} onChange={setView} reload={load} />
 }
 
 function BackupsForm({
   view,
+  admin,
   onChange,
   reload,
 }: {
   view: BackupSettings
+  admin: boolean
   onChange: (next: BackupSettings) => void
   reload: () => Promise<void>
 }) {
@@ -142,16 +149,16 @@ function BackupsForm({
     >
       {view.toolsProblem && <Outcome tone="problem">{view.toolsProblem}</Outcome>}
 
-      <RecoveryKeyPart view={view} onChange={onChange} />
+      <RecoveryKeyPart view={view} admin={admin} onChange={onChange} />
 
-      <Switch checked={on} disabled={!view.recoveryKeySaved && !view.on} onChange={setOn}>
+      <Switch checked={on} disabled={!admin || (!view.recoveryKeySaved && !view.on)} onChange={setOn}>
         On
       </Switch>
 
       <div className="grid max-w-3xl items-end gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="flex flex-col gap-1" style={{ fontSize: 'var(--text-small)' }}>
           <span className="text-muted-foreground">Where</span>
-          <Select aria-label="Where" value={where} onChange={(next) => setWhere(next as BackupWhere)}>
+          <Select aria-label="Where" value={where} disabled={!admin} onChange={(next) => setWhere(next as BackupWhere)}>
             <option value="automatic">Automatic</option>
             <option value="folder">Folder</option>
             <option value="bucket" disabled={!view.bucketReady}>
@@ -162,7 +169,14 @@ function BackupsForm({
             </option>
           </Select>
         </label>
-        <Field label="Folder" placeholder={view.defaultFolder} value={folder} mono onChange={setFolder} />
+        <Field
+          label="Folder"
+          placeholder={view.defaultFolder}
+          value={folder}
+          mono
+          disabled={!admin}
+          onChange={setFolder}
+        />
         <label className="flex flex-col gap-1" style={{ fontSize: 'var(--text-small)' }}>
           <span className="text-muted-foreground">Every</span>
           <Select aria-label="Every" value={every} onChange={(next) => setEvery(next as 'day' | 'week')}>
@@ -188,7 +202,7 @@ function BackupsForm({
         <Row label="Stored" value={bytes(view.storedBytes)} mono />
       </div>
 
-      <BucketPart view={view} onChange={onChange} />
+      {admin && <BucketPart view={view} onChange={onChange} />}
 
       <Runs view={view} />
     </SettingsCard>
@@ -211,9 +225,11 @@ function hourLabel(hour: number): string {
 /** The recovery key: made, shown once, ticked as saved, and checked. */
 function RecoveryKeyPart({
   view,
+  admin,
   onChange,
 }: {
   view: BackupSettings
+  admin: boolean
   onChange: (next: BackupSettings) => void
 }) {
   // The private half, held only until it is ticked as saved or the page is left.
@@ -297,23 +313,25 @@ function RecoveryKeyPart({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        {view.hasRecoveryKey ? (
-          <>
-            <Checkbox checked={view.recoveryKeySaved} onChange={tick}>
-              I saved the recovery key
-            </Checkbox>
-            <ConfirmButton variant="outline" confirm="Make a new key" disabled={busy} onConfirm={make}>
-              New recovery key
-            </ConfirmButton>
-          </>
-        ) : (
-          <Button size="xs" disabled={busy || view.toolsProblem !== null} onClick={make}>
-            Make a recovery key
-          </Button>
-        )}
-        <Outcome tone="problem">{problem}</Outcome>
-      </div>
+      {admin && (
+        <div className="flex flex-wrap items-center gap-3">
+          {view.hasRecoveryKey ? (
+            <>
+              <Checkbox checked={view.recoveryKeySaved} onChange={tick}>
+                I saved the recovery key
+              </Checkbox>
+              <ConfirmButton variant="outline" confirm="Make a new key" disabled={busy} onConfirm={make}>
+                New recovery key
+              </ConfirmButton>
+            </>
+          ) : (
+            <Button size="xs" disabled={busy || view.toolsProblem !== null} onClick={make}>
+              Make a recovery key
+            </Button>
+          )}
+          <Outcome tone="problem">{problem}</Outcome>
+        </div>
+      )}
 
       {view.hasRecoveryKey && (
         <div className="flex max-w-3xl flex-wrap items-end gap-2">

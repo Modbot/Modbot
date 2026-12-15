@@ -36,6 +36,7 @@ public sealed class BackupSettingsService
     private readonly BackupPaths _paths;
     private readonly BackupRunState _state;
     private readonly Core.Security.ISecretProtector _protector;
+    private readonly string? _webRoot;
     private readonly Microsoft.Extensions.Logging.ILogger<BackupSettingsService> _log;
 
     public BackupSettingsService(
@@ -46,8 +47,10 @@ public sealed class BackupSettingsService
         BackupPaths paths,
         BackupRunState state,
         Core.Security.ISecretProtector protector,
-        Microsoft.Extensions.Logging.ILogger<BackupSettingsService>? log = null)
+        Microsoft.Extensions.Logging.ILogger<BackupSettingsService>? log = null,
+        Microsoft.AspNetCore.Hosting.IWebHostEnvironment? web = null)
     {
+        _webRoot = web is null ? null : web.WebRootPath ?? Path.Combine(web.ContentRootPath, "wwwroot");
         _protector = protector;
         _log = log ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<BackupSettingsService>.Instance;
         _db = db;
@@ -98,8 +101,17 @@ public sealed class BackupSettingsService
     }
 
     /// <summary>Saves the card. Returns the error sentence instead when something is not allowed.</summary>
+    /// <summary>The answer when somebody who is not an Administrator changes On, Where or Folder.</summary>
+    public const string AdministratorsOnly = "Only an Administrator can change On, Where or Folder.";
+
+    /// <param name="administrator">
+    /// Whether the caller is an Administrator. On, Where and Folder decide whether a copy of every
+    /// secret and the key that opens them is written, and where to: Administrators only, like the
+    /// recovery key and the bucket. Every, At and Keep newest stay with Change settings.
+    /// </param>
     public async Task<(BackupSettingsView? Saved, string? Error)> SaveAsync(
         BackupSettingsRequest request,
+        bool administrator,
         Func<SettingsChange, CancellationToken, Task> record,
         CancellationToken ct)
     {
@@ -122,8 +134,17 @@ public sealed class BackupSettingsService
         if (folder is { Length: > 500 })
             return (null, "That folder name is too long.");
 
+        if (_paths.RefusalFor(folder, _webRoot) is { } refused)
+            return (null, refused);
+
         var settings = await _db.GetSettingsAsync(ct);
         var bucketReady = BackupBuckets.Ready(settings);
+
+        if (!administrator
+            && (request.On != settings.BackupsOn
+                || request.Where != settings.BackupsWhere
+                || !string.Equals(folder, settings.BackupsFolder, StringComparison.Ordinal)))
+            return (null, AdministratorsOnly);
 
         if (request.Where is BackupPlaces.Bucket or BackupPlaces.Both && !bucketReady)
             return (null, "No bucket is set up for backups.");

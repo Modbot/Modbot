@@ -50,7 +50,12 @@ public static class BackupEndpoints
             {
                 await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
-                var (saved, error) = await service.SaveAsync(body, (change, token) => change.RecordAsync(http, token), ct);
+                var administrator = ModbotAuth.PermissionsOf(http.User).HasFlag(ModbotPermissions.Administrator);
+                var (saved, error) = await service.SaveAsync(
+                    body, administrator, (change, token) => change.RecordAsync(http, token), ct);
+
+                if (error == BackupSettingsService.AdministratorsOnly)
+                    return Results.Json(new { error }, statusCode: StatusCodes.Status403Forbidden);
 
                 if (saved is null)
                     return Results.BadRequest(new { error });
@@ -65,7 +70,9 @@ public static class BackupEndpoints
                 "Turning backups on is refused until a recovery key has been made and ticked as "
                 + "saved. Where is automatic (the bucket when there is one, the folder until then), "
                 + "folder, bucket or both; every is day or week; atHour is the UTC hour; keep is "
-                + "2 to 90.")
+                + "2 to 90. Changing on, where or folder needs Administrator (403 otherwise); "
+                + "every, atHour and keep need Change settings. A folder must be a full path, and "
+                + "not in the web app's files, Modbot's install folder outside data, or the work folder.")
             .Produces<BackupSettingsView>()
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden);
@@ -90,7 +97,10 @@ public static class BackupEndpoints
                 http.Response.Headers.CacheControl = "no-store";
                 return Results.Ok(key);
             })
-            .RequiresFlag(ModbotPermissions.ManageSettings)
+            // A backup holds every secret and the key that opens them, so whoever holds the
+            // recovery key and picks where backups go can take the whole database: Administrators
+            // only, the same check the outside access warning uses.
+            .RequiresFlag(ModbotPermissions.Administrator)
             .WithName("MakeBackupRecoveryKey")
             .WithSummary("Make a recovery key")
             .WithDescription(
@@ -123,7 +133,10 @@ public static class BackupEndpoints
                 await transaction.CommitAsync(ct);
                 return Results.Ok(saved);
             })
-            .RequiresFlag(ModbotPermissions.ManageSettings)
+            // A backup holds every secret and the key that opens them, so whoever holds the
+            // recovery key and picks where backups go can take the whole database: Administrators
+            // only, the same check the outside access warning uses.
+            .RequiresFlag(ModbotPermissions.Administrator)
             .WithName("SetBackupRecoveryKeySaved")
             .WithSummary("Tick I saved the recovery key")
             .WithDescription("Backups cannot be turned on until this is ticked for the current key.")
@@ -170,7 +183,10 @@ public static class BackupEndpoints
 
                 return Results.Ok(result);
             })
-            .RequiresFlag(ModbotPermissions.ManageSettings)
+            // A backup holds every secret and the key that opens them, so whoever holds the
+            // recovery key and picks where backups go can take the whole database: Administrators
+            // only, the same check the outside access warning uses.
+            .RequiresFlag(ModbotPermissions.Administrator)
             .WithName("SetBackupBucket")
             .WithSummary("Set a bucket for backups")
             .WithDescription(
@@ -197,7 +213,10 @@ public static class BackupEndpoints
                 await transaction.CommitAsync(ct);
                 return Results.Ok(saved);
             })
-            .RequiresFlag(ModbotPermissions.ManageSettings)
+            // A backup holds every secret and the key that opens them, so whoever holds the
+            // recovery key and picks where backups go can take the whole database: Administrators
+            // only, the same check the outside access warning uses.
+            .RequiresFlag(ModbotPermissions.Administrator)
             .WithName("ClearBackupBucket")
             .WithSummary("Forget the bucket for backups")
             .WithDescription(

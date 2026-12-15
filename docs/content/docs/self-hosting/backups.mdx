@@ -7,8 +7,12 @@ Everything Modbot knows is in its PostgreSQL database: settings, staff accounts,
 keys that protect saved passwords and keep people signed in. Modbot can back that database up by
 itself, on a schedule, and check every backup it makes.
 
-The settings are in **Settings**, **Server**, **Backups**, and need the **Change settings**
-permission.
+The settings are in **Settings**, **Server**, **Backups**. **Every**, **At**, **Keep newest** and
+**Back up now** need the **Change settings** permission. The recovery key, the bucket, **On**,
+**Where** and **Folder** need **Administrator**, because a backup holds every saved secret and the
+key that opens them: whoever holds the recovery key and chooses where backups go can read the whole
+database. Each change to the recovery key, the bucket, **Where** or **Folder** is written to the
+audit log with who made it.
 
 ## What is backed up
 
@@ -56,7 +60,7 @@ included. Make a new key straight away, so the next backups can be opened.
 |---|---|
 | **On** | Makes backups on the schedule. Greyed out until the recovery key is ticked as saved. |
 | **Where** | **Automatic** (the default), **Folder**, **Bucket** or **Folder and bucket**. Automatic uses the bucket when there is one, and the folder until then. |
-| **Folder** | Where backups go on disk. Empty is `/app/data/backups`. |
+| **Folder** | Where backups go on disk, as a full path. Empty is `/app/data/backups`. Any drive mounted anywhere is fine, except the folder the web app is served from, Modbot's install folder outside `/app/data`, and `/app/data/backup-work`. Links are followed before this is checked. |
 | **Every** | **Day** or **Week**. |
 | **At** | The hour a backup is made, in UTC, with your own time beside it. 03:00 UTC by default. |
 | **Keep newest** | How many backups are kept, 2 to 90. 14 by default. |
