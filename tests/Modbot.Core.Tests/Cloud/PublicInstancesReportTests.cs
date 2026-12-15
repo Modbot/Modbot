@@ -110,11 +110,15 @@ public class PublicInstancesReportTests
     [Fact]
     public async Task TheSettingIsOnForANewModbot()
     {
+        // The settings row is shared by every test that uses this database, and the tests above switch the
+        // setting off on it, so reading the row back says nothing about a new Modbot. What a new Modbot
+        // starts with is the starting value of a new settings row and the column's default.
         await using var context = _db.NewContext();
 
-        var settings = await context.GetSettingsAsync(Ct);
+        var column = context.Model.FindEntityType(typeof(Settings))!.FindProperty(nameof(Settings.SharePublicInstances))!;
 
-        Assert.True(settings.SharePublicInstances);
+        Assert.True(new Settings().SharePublicInstances);
+        Assert.Equal(true, column.GetDefaultValue());
     }
 
     [Fact]
