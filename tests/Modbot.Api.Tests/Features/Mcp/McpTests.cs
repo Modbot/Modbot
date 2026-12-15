@@ -141,29 +141,41 @@ public class McpTests
         await TurnOnAsync();
         await using var host = await ApiTestHost.StartAsync(_db);
 
-        await using (var db = _db.NewContext())
-        {
-            for (var i = 0; i < McpSecrets.MaxUnusedClients; i++)
-                db.McpClients.Add(new Core.Data.Entities.McpClient { Name = $"Waiting {i}", CreatedAt = host.Clock.UtcNow });
-
-            await db.SaveChangesAsync(Ct);
-        }
-
-        var refused = await RegisterRawAsync(host, new { redirect_uris = new[] { Redirect }, client_name = "One too many", token_endpoint_auth_method = "none" });
-
-        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
-        Assert.Equal("temporarily_unavailable", (await ApiTestHost.BodyOf(refused, Ct)).GetProperty("error").GetString());
-
-        await using (var db = _db.NewContext())
-            await db.McpClients.Where(c => c.Name == "Waiting 0").ExecuteDeleteAsync(Ct);
-
-        var allowed = await RegisterRawAsync(host, new { redirect_uris = new[] { Redirect }, client_name = "Room again", token_endpoint_auth_method = "none" });
-
-        Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
-
-        // The 200 waiting apps would refuse every later test that registers one.
+        // The test's database is shared by the whole class, and the other tests leave the apps they
+        // registered behind. The limit counts every app nobody has signed in through, so start from
+        // none: with a few left over, taking one away would still leave the table full.
         await using (var db = _db.NewContext())
             await db.McpClients.ExecuteDeleteAsync(Ct);
+
+        try
+        {
+            await using (var db = _db.NewContext())
+            {
+                for (var i = 0; i < McpSecrets.MaxUnusedClients; i++)
+                    db.McpClients.Add(new Core.Data.Entities.McpClient { Name = $"Waiting {i}", CreatedAt = host.Clock.UtcNow });
+
+                await db.SaveChangesAsync(Ct);
+            }
+
+            var refused = await RegisterRawAsync(host, new { redirect_uris = new[] { Redirect }, client_name = "One too many", token_endpoint_auth_method = "none" });
+
+            Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+            Assert.Equal("temporarily_unavailable", (await ApiTestHost.BodyOf(refused, Ct)).GetProperty("error").GetString());
+
+            await using (var db = _db.NewContext())
+                await db.McpClients.Where(c => c.Name == "Waiting 0").ExecuteDeleteAsync(Ct);
+
+            var allowed = await RegisterRawAsync(host, new { redirect_uris = new[] { Redirect }, client_name = "Room again", token_endpoint_auth_method = "none" });
+
+            Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
+        }
+        finally
+        {
+            // The 200 waiting apps would refuse every later test that registers one, so they go even
+            // when an assertion above fails.
+            await using var db = _db.NewContext();
+            await db.McpClients.ExecuteDeleteAsync(Ct);
+        }
     }
 
     // ── The sign-in flow ─────────────────────────────────────────────────────────────────────
