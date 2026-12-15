@@ -10,7 +10,16 @@ import { test } from 'node:test'
  * 404.html is left out on purpose. A page that says something is not there has nothing to preview,
  * and giving it the product's banner would make a dead link look like a working one.
  */
-const pages = ['index.html', 'instances.html', 'privacy.html']
+const pages = [
+  'index.html',
+  'features.html',
+  'instances.html',
+  'self-host.html',
+  'about.html',
+  'license.html',
+  'privacy.html',
+  'discord.html',
+]
 
 const here = import.meta.dirname
 
