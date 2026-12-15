@@ -1,6 +1,6 @@
 # Scheduled backups (GitHub issue #17)
 
-Status: plan, not built. Written 2026-12-05 on staging. No code changed.
+Status: building on staging since 2026-12-15. Done: step 1.
 
 ## Goal
 
