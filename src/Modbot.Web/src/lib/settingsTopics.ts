@@ -207,6 +207,7 @@ export const TOPICS = [
     cards: [
       'Public address',
       'Keep for (days)',
+      'Backups',
       'This install',
       { title: 'Storage', inside: 'Storage and machine usage' },
       { title: 'Machine usage', inside: 'Storage and machine usage' },

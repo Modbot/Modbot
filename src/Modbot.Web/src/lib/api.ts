@@ -3493,6 +3493,85 @@ export type SyncHealth = {
   now: string
 }
 
+/** Settings → Server → Backups. */
+export type BackupSettings = {
+  on: boolean
+  where: BackupWhere
+  folder: string | null
+  defaultFolder: string
+  every: 'day' | 'week'
+  atHour: number
+  keep: number
+  hasRecoveryKey: boolean
+  recoveryKeyMadeAt: string | null
+  recoveryKeySaved: boolean
+  bucketReady: boolean
+  /** Where the next backup goes. */
+  writesTo: 'folder' | 'bucket' | 'both'
+  running: boolean
+  toolsProblem: string | null
+  storedBytes: number
+  runs: BackupRunView[]
+  /** The bucket set for backups only; null when backups use the evidence bucket. */
+  bucket: BackupBucketView | null
+  now: string
+}
+
+export type BackupWhere = 'automatic' | 'folder' | 'bucket' | 'both'
+
+export type BackupRunView = {
+  id: number
+  startedAt: string
+  finishedAt: string | null
+  outcome: 'running' | 'ok' | 'failed'
+  manual: boolean
+  fileName: string | null
+  place: string | null
+  bytes: number | null
+  checked: boolean
+  checkResult: string | null
+  restoreTestResult: string | null
+  restoreTestPassed: boolean | null
+  error: string | null
+}
+
+export type BackupBucketView = {
+  bucket: string
+  endpoint: string
+  accessKeyId: string
+  region: string
+  prefix: string | null
+  usePathStyle: boolean
+  secretStored: boolean
+}
+
+export type BackupBucketRequest = {
+  bucket: string
+  endpoint: string
+  accessKeyId: string
+  /** Empty keeps the one on file. */
+  secretAccessKey: string
+  region: string
+  prefix: string
+  usePathStyle: boolean
+}
+
+export type BackupBucketResult = { ok: boolean; error: string | null; settings: BackupSettings | null }
+
+export type BackupSettingsSave = {
+  on: boolean
+  where: BackupWhere
+  folder: string | null
+  every: 'day' | 'week'
+  atHour: number
+  keep: number
+}
+
+/** A new recovery key. The private half is in this answer only, ever. */
+export type RecoveryKey = { publicKey: string; privateKey: string }
+
+export type RecoveryKeyCheck = { result: 'opens' | 'matches' | 'wrongKey' | 'notAKey' }
+
 export type BackupHealth = {
   state: 'off' | 'noneYet' | 'ok' | 'old' | 'failed'
   lastGoodAt: string | null
@@ -6998,6 +7077,23 @@ export const api = {
     checksOn: string[]
     recipientUserIds: string[]
   }) => put<HealthAlertView>('/api/health/alerts', body),
+
+  backupSettings: () => request<BackupSettings>('/api/settings/backups'),
+
+  setBackupSettings: (body: BackupSettingsSave) => put<BackupSettings>('/api/settings/backups', body),
+
+  /** Makes a new recovery key. The answer is the only place its private half ever appears. */
+  makeRecoveryKey: () => post<RecoveryKey>('/api/settings/backups/recovery-key'),
+
+  setRecoveryKeySaved: (saved: boolean) => put<BackupSettings>('/api/settings/backups/recovery-key/saved', { saved }),
+
+  checkRecoveryKey: (key: string) => post<RecoveryKeyCheck>('/api/settings/backups/recovery-key/check', { key }),
+
+  backUpNow: () => post<{ started: boolean }>('/api/settings/backups/run'),
+
+  setBackupBucket: (body: BackupBucketRequest) => put<BackupBucketResult>('/api/settings/backups/bucket', body),
+
+  clearBackupBucket: () => del<BackupSettings>('/api/settings/backups/bucket'),
 
   logSettings: () => request<LogSettings>('/api/logs/settings'),
 

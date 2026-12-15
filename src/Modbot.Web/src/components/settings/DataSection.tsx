@@ -15,6 +15,7 @@ import {
 } from '@/lib/api'
 import { PanelGrid } from '@/components/PanelGrid'
 import { ConfirmButton, Fact, Field, Hint, Outcome, Placeholder, Row, Switch } from './fields'
+import { BackupsCard } from './BackupsCard'
 import { MachineUsageCard } from './MachineUsageCard'
 import { shortensAny } from './retention'
 import { SettingsCard, SettingsSection } from './SettingsCard'
@@ -69,6 +70,7 @@ export function DataSection() {
           <>
             <PublicAddressCard />
             <KeepForCard current={data.retention} onSaved={load} />
+            <BackupsCard />
             <InstallCard deployment={data.deployment} />
           </>
         )}
