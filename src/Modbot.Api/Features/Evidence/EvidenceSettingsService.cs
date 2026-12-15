@@ -374,7 +374,9 @@ public sealed class EvidenceSettingsService
                 {
                     return Candidate.Refused(
                         "credentials",
-                        "A secret access key is required.");
+                        stored is EvidenceBackend.S3 && settings.EvidenceS3SecretAccessKeyEncrypted is { Length: > 0 }
+                            ? "Type the secret access key again to change the bucket, endpoint or access key ID."
+                            : "A secret access key is required.");
                 }
 
                 options.S3.Bucket = request.Bucket.Trim();
@@ -649,13 +651,25 @@ public sealed class EvidenceSettingsService
         if (!string.IsNullOrWhiteSpace(request.SecretAccessKey))
             return request.SecretAccessKey.Trim();
 
+        // The stored secret goes only back to the bucket it was saved for. Without this, anyone
+        // with Change settings could name an endpoint of their own, leave the secret empty, and be
+        // sent the stored one by the round trip.
         if (stored is EvidenceBackend.S3 && settings.EvidenceS3SecretAccessKeyEncrypted is { Length: > 0 })
-            return _protector.Unprotect(settings.EvidenceS3SecretAccessKeyEncrypted);
+            return SameBucket(settings, request) ? _protector.Unprotect(settings.EvidenceS3SecretAccessKeyEncrypted) : null;
 
         return stored is EvidenceBackend.None
             ? Environment.GetEnvironmentVariable("SECRET_ACCESS_KEY")
             : null;
     }
+
+    /// <summary>Whether a request names the bucket, endpoint and access key the stored secret was saved for.</summary>
+    internal static bool SameBucket(Core.Data.Entities.Settings settings, EvidenceBackendRequest request)
+        => string.Equals(settings.EvidenceS3Bucket?.Trim(), request.Bucket?.Trim(), StringComparison.Ordinal)
+           && string.Equals(NormaliseEndpoint(settings.EvidenceS3Endpoint), NormaliseEndpoint(request.Endpoint), StringComparison.OrdinalIgnoreCase)
+           && string.Equals(settings.EvidenceS3AccessKeyId?.Trim(), request.AccessKeyId?.Trim(), StringComparison.Ordinal);
+
+    /// <summary>The endpoint as it is stored: Uri.ToString() adds a trailing slash to a bare host.</summary>
+    private static string NormaliseEndpoint(string? endpoint) => endpoint?.Trim().TrimEnd('/') ?? string.Empty;
 
     /// <remarks>
     /// These names are generic enough — <c>BUCKET</c>, <c>REGION</c> — to belong to something else

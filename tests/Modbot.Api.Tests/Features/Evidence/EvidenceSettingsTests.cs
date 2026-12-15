@@ -344,6 +344,74 @@ public class EvidenceSettingsTests(PostgresFixture db)
     }
 
     /// <summary>
+    /// The stored S3 secret goes only back to the bucket it was saved for (security review,
+    /// 2026-12-15). A test naming another endpoint with the secret left empty is refused before
+    /// anything is sent, so nobody can point the round trip at a server of their own and be handed
+    /// the stored secret.
+    /// </summary>
+    [Fact]
+    public async Task TheStoredS3SecretIsNotSentToAnotherEndpoint()
+    {
+        await EvidenceApiTestHost.ResetAsync(db, Ct);
+        await using var host = await EvidenceApiTestHost.StartAsync(db);
+
+        var protector = host.Services.GetRequiredService<ISecretProtector>();
+
+        await using (var context = db.NewContext())
+        {
+            var row = await context.GetSettingsAsync(Ct);
+            row.EvidenceBackend = (short)Modbot.Evidence.Options.EvidenceBackend.S3;
+            row.EvidenceS3Bucket = "evidence";
+            row.EvidenceS3Endpoint = "https://s3.example.com";
+            row.EvidenceS3AccessKeyId = "AKIAEXAMPLE";
+            row.EvidenceS3SecretAccessKeyEncrypted = protector.Protect("correct-horse-battery-staple");
+            await context.SaveChangesAsync(Ct);
+        }
+
+        var cookie = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
+
+        var response = await host.PostAsync(
+            "/api/settings/evidence/test",
+            cookie,
+            new { backend = "S3", bucket = "evidence", endpoint = "http://127.0.0.1:1", accessKeyId = "AKIAEXAMPLE" },
+            Ct);
+
+        var result = await host.ReadAsync<EvidenceSetupResponse>(response, Ct);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal("Type the secret access key again to change the bucket, endpoint or access key ID.", result.Message);
+    }
+
+    [Fact]
+    public void TheStoredSecretIsReusedOnlyForTheSameBucketEndpointAndKey()
+    {
+        var settings = new Modbot.Core.Data.Entities.Settings
+        {
+            EvidenceS3Bucket = "evidence",
+            EvidenceS3Endpoint = "https://s3.example.com/",
+            EvidenceS3AccessKeyId = "AKIAEXAMPLE",
+        };
+
+        Assert.True(EvidenceSettingsService.SameBucket(settings, new("S3", Bucket: "evidence", Endpoint: "https://s3.example.com", AccessKeyId: "AKIAEXAMPLE")));
+        Assert.False(EvidenceSettingsService.SameBucket(settings, new("S3", Bucket: "evidence", Endpoint: "https://attacker.example", AccessKeyId: "AKIAEXAMPLE")));
+        Assert.False(EvidenceSettingsService.SameBucket(settings, new("S3", Bucket: "other", Endpoint: "https://s3.example.com", AccessKeyId: "AKIAEXAMPLE")));
+        Assert.False(EvidenceSettingsService.SameBucket(settings, new("S3", Bucket: "evidence", Endpoint: "https://s3.example.com", AccessKeyId: "OTHER")));
+    }
+
+    /// <summary>A bucket's own words are never passed back; the operator gets a fixed category.</summary>
+    [Fact]
+    public void ABucketFailureIsAFixedSentence()
+    {
+        Assert.Equal(
+            "the endpoint could not be reached.",
+            Modbot.Evidence.Health.EvidenceStoreSetup.Category(new HttpRequestException("internal host says <secret page>")));
+
+        Assert.Equal(
+            "the access key or secret was refused.",
+            Modbot.Evidence.Health.EvidenceStoreSetup.Category(new Amazon.S3.AmazonS3Exception("whatever") { ErrorCode = "SignatureDoesNotMatch" }));
+    }
+
+    /// <summary>
     /// Uploading evidence does not carry the right to decide where a group's evidence lives.
     /// </summary>
     [Fact]

@@ -1,3 +1,7 @@
+using Amazon.Runtime;
+using Amazon.S3;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Modbot.Core.Time;
 using Modbot.Evidence.Storage;
 
@@ -33,11 +37,13 @@ public sealed record SetupResult(bool Succeeded, string? FailedStep, string Mess
 public sealed class EvidenceStoreSetup
 {
     private readonly IModbotClock _clock;
+    private readonly ILogger<EvidenceStoreSetup> _log;
 
-    public EvidenceStoreSetup(IModbotClock clock)
+    public EvidenceStoreSetup(IModbotClock clock, ILogger<EvidenceStoreSetup>? log = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         _clock = clock;
+        _log = log ?? NullLogger<EvidenceStoreSetup>.Instance;
     }
 
     /// <param name="store">The store to test, built from the settings the operator just entered.</param>
@@ -68,7 +74,7 @@ public sealed class EvidenceStoreSetup
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            return Failed("write", $"Modbot could not write to {store.Description}: {e.Message}");
+            return Failed("write", $"Modbot could not write to {store.Description}: {Reason(e)}");
         }
 
         try
@@ -113,7 +119,7 @@ public sealed class EvidenceStoreSetup
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            return Failed("read-back", $"{store.Description} did not complete the round trip: {e.Message}");
+            return Failed("read-back", $"{store.Description} did not complete the round trip: {Reason(e)}");
         }
         finally
         {
@@ -127,7 +133,7 @@ public sealed class EvidenceStoreSetup
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            return Failed("store-marker", $"Modbot could not write its store marker to {store.Description}: {e.Message}");
+            return Failed("store-marker", $"Modbot could not write its store marker to {store.Description}: {Reason(e)}");
         }
 
         return new SetupResult(
@@ -136,6 +142,35 @@ public sealed class EvidenceStoreSetup
             $"{store.Description} passed. Store marker {storeId}.",
             storeId);
     }
+
+    /// <summary>
+    /// Why a step failed, for the operator. A bucket's answer is cut down to a fixed category and its
+    /// own words go to the log only: the endpoint is whatever the request named, so passing its reply
+    /// back would let the test read answers from other servers on the network. A disk or database
+    /// failure is Modbot's own and keeps its message.
+    /// </summary>
+    internal string Reason(Exception e)
+    {
+        if (e is not (AmazonServiceException or AmazonClientException or HttpRequestException))
+            return e.Message;
+
+        var detail = $"{e.GetType().Name}: {e.Message}".ReplaceLineEndings(" ");
+        _log.LogWarning("The evidence store test failed: {Detail}", detail.Length <= 300 ? detail : detail[..300]);
+
+        return Category(e);
+    }
+
+    /// <summary>A short, fixed sentence for what kind of bucket failure it was.</summary>
+    public static string Category(Exception e) => e switch
+    {
+        AmazonS3Exception { ErrorCode: "AccessDenied" or "InvalidAccessKeyId" or "SignatureDoesNotMatch" or "Forbidden" }
+            => "the access key or secret was refused.",
+        AmazonS3Exception { ErrorCode: "NoSuchBucket" } => "there is no such bucket.",
+        AmazonS3Exception { StatusCode: System.Net.HttpStatusCode.Forbidden } => "the access key or secret was refused.",
+        AmazonS3Exception { StatusCode: System.Net.HttpStatusCode.NotFound } => "there is no such bucket.",
+        AmazonServiceException => "the bucket answered with an error.",
+        _ => "the endpoint could not be reached.",
+    };
 
     private static SetupResult Failed(string step, string message)
         => new(false, step, message, null);
