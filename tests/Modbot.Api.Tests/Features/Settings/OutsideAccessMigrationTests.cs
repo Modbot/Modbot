@@ -95,7 +95,10 @@ public class OutsideAccessMigrationTests(PostgresFixture db)
         }
 
         // The row that was there before is still the one row, with nothing accepted.
+        // Read through the whole model, which has the columns of every later migration too, so finish
+        // migrating first: stopping at this migration left those columns missing.
         await using var upgraded = Open(connectionString);
+        await upgraded.Database.MigrateAsync(Ct);
         var settings = await upgraded.GetSettingsAsync(Ct);
         Assert.Equal(1, settings.Id);
         Assert.Null(settings.OutsideAccessAcceptedAt);
