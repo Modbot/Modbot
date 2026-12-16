@@ -1,4 +1,5 @@
 import type { AuditRequest, DiscordMemberQuery, PeopleQuery } from './api.ts'
+import { CAUSE_FEATURES } from './auditCauses.ts'
 import { chipFor, dateRange, moments, writeChips, yesNo, type FilterChip } from './filters.ts'
 
 /**
@@ -28,6 +29,8 @@ export function auditQueryFrom(chips: FilterChip[]): Omit<AuditRequest, 'limit' 
   const when = dateRange(chips, 'when')
   const person = chipFor(chips, 'person')
   const show = chipFor(chips, 'show')?.values[0]
+  const causedBy = chipFor(chips, 'causedBy')
+  const rule = chipFor(chips, 'rule')
 
   // "Is not" on a fixed list is the rest of the list, which the server takes as a plain list.
   const SOURCES = ['AuditLog', 'SyncDiff', 'Companion', 'Discord', 'Manual', 'Modbot', 'Import']
@@ -57,6 +60,13 @@ export function auditQueryFrom(chips: FilterChip[]): Omit<AuditRequest, 'limit' 
     personPlatform: person?.values[1] ? (person.values[0] as AuditRequest['personPlatform']) : undefined,
     // "Everything" is a value a moderator can pick, and it narrows nothing.
     show: show === 'moderation' || show === 'presence' || show === 'discord' ? show : undefined,
+    causedBy:
+      causedBy?.operator === 'is-not'
+        ? CAUSE_FEATURES.filter((f) => !causedBy.values.includes(f))
+        : causedBy?.values.length
+          ? causedBy.values
+          : undefined,
+    rule: rule?.values.length ? rule.values : undefined,
   }
 }
 

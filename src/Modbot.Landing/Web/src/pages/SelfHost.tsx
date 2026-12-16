@@ -1,5 +1,5 @@
 import { Page } from '@/components/Site'
-import { DEPLOY_ON_RAILWAY, INSTALL_SCRIPT, SELF_HOSTING_GUIDE } from '@/lib/links'
+import { DEPLOY_ON_RAILWAY, DOCS, INSTALL_SCRIPT, SELF_HOSTING_GUIDE } from '@/lib/links'
 
 /**
  * The page a head moderator reads before deciding to run Modbot: where the records live, what the
@@ -20,6 +20,7 @@ export function SelfHost({ privacy = false }: { privacy?: boolean }) {
 function Server() {
   const facts = [
     'Every record the server keeps is in your database. Evidence files go to S3-compatible storage, a mounted folder or that same database.',
+    'The database is backed up on a schedule, and the Health page shows when the last backup was made.',
     'The server talks to VRChat, Discord, your mail server and an AI provider when you set each one up.',
     'It also sends Modbot Cloud, by default, a list of your open instances, a usage report that names your server and your group, and its own log, which can name members. Each has its own switch, and one environment variable turns all three off.',
     'The companion also sends events to Modbot Cloud as a backup. This is on by default, and it has a switch for it.',
@@ -140,7 +141,7 @@ function Rules() {
     ],
     [
       'The Discord bot’s permissions',
-      'View Channels, Send Messages, Embed Links, Attach Files, Read Message History and View Audit Log. It does not ask for Administrator.',
+      'View Channels, Send Messages, Embed Links, Attach Files, Read Message History and View Audit Log to start, and more only for the features you turn on. It never asks for Administrator.',
     ],
   ]
 
@@ -165,10 +166,10 @@ function Rules() {
 
 function Coming() {
   const items = [
-    ['Actions from Modbot', 'Kick, ban and warn without switching to VRChat.'],
-    ['Discord sync', 'Linked accounts, roles and bans kept in step with the group.'],
-    ['Segments and giveaways', 'Find “regulars with 10+ hours this month and no bans”, then draw fairly.'],
+    ['Acting on many at once', 'Every kick and ban is one person at a time.'],
     ['Shared warnings', 'Flags from the groups someone belongs to, shared between groups.'],
+    ['Notifications with the page closed', 'Notifications come by email and Discord message, not to your browser or phone.'],
+    ['Charting other groups', 'Other public groups’ member counts beside your own.'],
   ]
 
   return (
@@ -178,7 +179,12 @@ function Coming() {
         <h2 id="coming-title" className="display text-[1.75rem] leading-[1.05] sm:text-[2.25rem]">
           Not built yet
         </h2>
-        <p className="mt-2 max-w-[36rem] text-muted-foreground">Designed and planned, but not in Modbot today.</p>
+        <p className="mt-2 max-w-[36rem] text-muted-foreground">
+          Not in Modbot today.{' '}
+          <a href={`${DOCS}/not-built-yet`} className="font-medium text-foreground underline underline-offset-4">
+            The full list
+          </a>
+        </p>
         <dl className="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-2">
           {items.map(([term, detail]) => (
             <div key={term}>

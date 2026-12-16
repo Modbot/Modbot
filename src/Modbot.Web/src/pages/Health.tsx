@@ -26,6 +26,7 @@ import {
   api,
   ApiError,
   type AiSpendWarning,
+  type BackupHealth,
   type DiscordBotHealth,
   type DiscordChannelProblem,
   type DiscordReadBackHealth,
@@ -42,6 +43,7 @@ import {
   type VRChatGroupPermissionsHealth,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { bytes } from '@/components/settings/units'
 import { vrchatPermissionLabel, vrchatRolesPage } from '@/lib/vrchatPermissions'
 import { VRChatPermissionMissing } from '@/components/VRChatPermissionMissing'
 import { Empty } from '@/components/ListParts'
@@ -186,7 +188,7 @@ export function Health() {
         )}
       </Part>
 
-      <Database reachable={databaseReachable} />
+      <Database reachable={databaseReachable} backups={health.backups ?? null} now={health.now} />
 
       {/* One anchor over both AI panels, because either can be the only one on the screen. It is a
           row of the sheet rather than a panel, so the two draw the sheet's lines and no box of
@@ -694,9 +696,18 @@ function Producer({
 }
 
 /**
- * Whether Modbot can reach its database, from the same readiness probe a hosting platform calls.
+ * Whether Modbot can reach its database, from the same readiness probe a hosting platform calls,
+ * and when it was last backed up (scheduled backups plan, Decided 13).
  */
-function Database({ reachable }: { reachable: boolean | null }) {
+function Database({
+  reachable,
+  backups,
+  now,
+}: {
+  reachable: boolean | null
+  backups: BackupHealth | null
+  now: string
+}) {
   const state =
     reachable === null
       ? { label: 'unknown', tone: 'muted' as const }
@@ -704,7 +715,50 @@ function Database({ reachable }: { reachable: boolean | null }) {
         ? { label: 'online', tone: 'ok' as const }
         : { label: 'unreachable', tone: 'bad' as const }
 
-  return <Part id="database" title="Database" state={<State tone={state.tone}>{state.label}</State>} />
+  return (
+    <Part id="database" title="Database" state={<State tone={state.tone}>{state.label}</State>}>
+      {backups && <LastBackup backups={backups} now={now} />}
+    </Part>
+  )
+}
+
+/** The Last backup line: when, how big and checked, or why not. */
+function LastBackup({ backups, now }: { backups: BackupHealth; now: string }) {
+  const tone =
+    backups.state === 'failed' ? 'text-destructive' : backups.state === 'old' ? 'text-warn' : 'text-foreground'
+
+  const good = backups.lastGoodAt && (
+    <>
+      <Ago iso={backups.lastGoodAt} now={now} />
+      {backups.lastGoodBytes !== null && <>, {bytes(backups.lastGoodBytes)}</>}, checked
+    </>
+  )
+
+  const value =
+    backups.state === 'off' ? (
+      'Backups are off'
+    ) : backups.state === 'failed' ? (
+      <>failed: {backups.error}</>
+    ) : backups.state === 'noneYet' ? (
+      'none yet'
+    ) : (
+      good
+    )
+
+  return (
+    <div className={cn('max-w-lg', tone)}>
+      <Row
+        label="Last backup"
+        value={
+          <>
+            {value}
+            {backups.state !== 'off' && backups.sameDisk && ', same disk'}
+            {backups.running && ', backing up now'}
+          </>
+        }
+      />
+    </div>
+  )
 }
 
 const CALENDAR_PLACE: Record<string, string> = {

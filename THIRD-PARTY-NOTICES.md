@@ -21,7 +21,12 @@ runtime library, taken unmodified from <https://github.com/ValveSoftware/openvr>
 beside `Modbot.exe`, with the licence file `openvr_api.LICENSE.txt` next to it, and is how the
 headset overlay talks to SteamVR on the same machine.
 
-It is redistributed under the BSD 3-clause licence below.
+`tests/Modbot.Overlay.Tests/OpenVr/Header/openvr_capi.h` is Valve's C header for the same release
+(tag `v2.15.6`, `headers/openvr_capi.h`), unmodified. Only the tests read it: they compare the order of
+the function tables in it with the slot numbers the overlay code uses. It is not built into the
+companion or shipped with it.
+
+Both are redistributed under the BSD 3-clause licence below.
 
 ```
 Copyright (c) 2015, Valve Corporation

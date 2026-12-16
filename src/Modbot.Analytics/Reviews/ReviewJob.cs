@@ -94,6 +94,14 @@ public sealed class ReviewJob
                 await FactLinker.RelinkAsync(_db, since, now, ct);
             }
 
+            // 0b. Which automatic feature and rule caused VRChat's and Discord's own entries, from the
+            // Modbot facts behind them. The whole log is read on a rebuild and when this version has
+            // not been read yet, after this transaction commits (below); otherwise what arrived since.
+            var readCauses = rebuild || state.CauseVersion < FactCauser.Version;
+
+            if (!readCauses)
+                await FactCauser.RelinkAsync(_db, since, now, ct);
+
             // 1. Repeat offenders: the people touched, or everybody.
             var subjects = rebuild ? null : await RepeatOffenderCounter.SubjectsDueAsync(_db, since, now, ct);
             var offenderRows = await RepeatOffenderCounter.RecomputeAsync(_db, subjects, now, thresholds, ct);
@@ -130,6 +138,18 @@ public sealed class ReviewJob
 
             if (transaction is not null)
                 await transaction.CommitAsync(ct);
+
+            // The causes of the whole log, a page at a time, each in a short transaction of its own so
+            // a long log does not hold this run's lock for the whole of it. Only the version moves
+            // once it is all read, so a run that stops half way starts again, and nothing is done twice.
+            // Inside a caller's transaction there is no commit to wait for: it runs there instead.
+            if (readCauses)
+            {
+                await FactCauser.RebuildAsync(_db, now, ownsTransaction ? ReviewLockKey : null, ct);
+                await _db.ReviewRunState
+                    .Where(s => s.Id == 1)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.CauseVersion, FactCauser.Version), ct);
+            }
 
             return new ReviewRunResult(offenderRows, opened, refreshed);
         }

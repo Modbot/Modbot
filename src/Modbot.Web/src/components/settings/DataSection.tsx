@@ -5,6 +5,7 @@ import {
   api,
   ApiError,
   type CloudStatusView,
+  type CurrentUser,
   type DataSettings,
   type LinkCodeView,
   type LogSettings,
@@ -15,6 +16,7 @@ import {
 } from '@/lib/api'
 import { PanelGrid } from '@/components/PanelGrid'
 import { ConfirmButton, Fact, Field, Hint, Outcome, Placeholder, Row, Switch } from './fields'
+import { BackupsCard } from './BackupsCard'
 import { MachineUsageCard } from './MachineUsageCard'
 import { shortensAny } from './retention'
 import { SettingsCard, SettingsSection } from './SettingsCard'
@@ -33,7 +35,7 @@ import { wantsOpen, whenAimed } from '@/lib/settingsAim'
  * opened on request. It used to be eight panels in a fixed order, the storage chart first (settings
  * review 2026-09-27 §7).
  */
-export function DataSection() {
+export function DataSection({ me }: { me: CurrentUser }) {
   const [data, setData] = useState<DataSettings | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [cost, setCost] = useState(() => remembered('modbot.costPerGbMonth'))
@@ -69,6 +71,7 @@ export function DataSection() {
           <>
             <PublicAddressCard />
             <KeepForCard current={data.retention} onSaved={load} />
+            <BackupsCard admin={me.permissionNames.includes('Administrator')} />
             <InstallCard deployment={data.deployment} />
           </>
         )}

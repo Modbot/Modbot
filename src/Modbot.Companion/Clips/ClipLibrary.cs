@@ -13,7 +13,9 @@ public readonly record struct SavedClip(string Path, long Bytes, DateTimeOffset 
 /// settings screen — and inside it only the <c>.mp4</c> files Modbot itself wrote. It lists them to
 /// add up how much room they take, and deletes the oldest of them when saving another would put the
 /// folder over the limit in settings. It never opens a clip, never reads any other kind of file, and
-/// never touches anything outside that one folder.</para>
+/// never touches anything outside that one folder. The one other file it deletes is the text of
+/// what was said in a clip Modbot wrote (<see cref="ClipTranscript"/>), which goes when its clip
+/// does.</para>
 /// <para><strong>Nothing leaves the machine from here.</strong> No clip, no file name and no count
 /// is sent anywhere by this file. Attaching a clip to a case is something a moderator does
 /// afterwards, in Modbot's web interface, in a browser, by choosing the file. The only upload is
@@ -175,6 +177,18 @@ public sealed class ClipLibrary
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // Open in a video player, most likely. Leave it and try the next one.
+                continue;
+            }
+
+            // The text of what was said goes with its clip, or it would be left behind to fill
+            // the folder with words about a clip that is gone.
+            try
+            {
+                File.Delete(ClipTranscript.PathFor(clips[index].Path));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Open in an editor. It is a few kilobytes; leave it.
             }
         }
 

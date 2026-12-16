@@ -30,9 +30,11 @@ public class RemoteCommandTests
         Assert.IsType<RemoteCommand.ClearCards>(Ok("clear-cards"));
         Assert.IsType<RemoteCommand.GrabPanel>(Ok("grab-panel"));
         Assert.IsType<RemoteCommand.ReleasePanel>(Ok("release-panel"));
+        Assert.IsType<RemoteCommand.SelfTest>(Ok("self-test"));
         Assert.IsType<RemoteCommand.State>(Ok("  STATE  "));
 
         Fails("state now");
+        Fails("self-test extra");
     }
 
     [Fact]
@@ -152,6 +154,7 @@ public class RemoteCommandTests
     {
         Assert.Contains("tap-panel", Fails("dance"), StringComparison.Ordinal);
         Assert.Contains("tap-panel", Fails(""), StringComparison.Ordinal);
+        Assert.Contains("self-test", Fails("dance"), StringComparison.Ordinal);
     }
 
     [Fact]

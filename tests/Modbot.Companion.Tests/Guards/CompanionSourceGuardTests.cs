@@ -648,7 +648,8 @@ public class CompanionSourceGuardTests
         // whether the owner may send feedback, has the words tidied and saves the feedback they confirmed
         // (HttpFeedbackClient.cs, added 2026-11-18: a GET with no body, one POST of the words per
         // tidy and one POST of the confirmed text per send, to the paired server only, with the device
-        // token, never to Modbot Cloud or GitHub), and one marks a person's avatar as a problem when a
+        // token, never to Modbot Cloud or GitHub; since 2026-12-12 the tidy POST also carries the words
+        // of a listening session, the moderator's and what others said in VRChat), and one marks a person's avatar as a problem when a
         // moderator presses Mark avatar on their card (ProblemAvatars.cs, added 2026-11-17: one POST per
         // press carrying only the person's VRChat id, to the paired server only, with the device token),
         // and one asks each paired server whether it is there when somebody presses Check my setup
@@ -658,7 +659,12 @@ public class CompanionSourceGuardTests
         // minute, with the device token), and one tells each paired server how the companion is doing
         // (HttpCompanionHealthClient.cs, added 2026-12-06: one POST of the health report about once a
         // minute, to the paired server only, with the device token, nothing while paused or in a test
-        // copy, and one last note when Send health to the server is turned off). Nothing else reaches the network.
+        // copy, and one last note when Send health to the server is turned off), and one sends what was
+        // said in a clip the moderator saved, written out on their PC (ClipTexts.cs, added 2026-12-08: one
+        // POST of the words per saved clip, with the clip's fingerprint and where it was saved, to the
+        // paired server whose group owns the instance only, with the device token, only while Tell the
+        // group's Modbot when I save a clip is ticked, never the clip or any sound of it). Nothing else
+        // reaches the network.
         //
         // The ninth is a download and nothing else, and so is the twelfth. The thirteenth and the
         // fourteenth send text and never a sound. Nothing a microphone hears reaches the network
@@ -684,6 +690,7 @@ public class CompanionSourceGuardTests
 
         Assert.Equal(
             [
+                "ClipTexts.cs",
                 "CloudCredits.cs",
                 "DictationDownload.cs",
                 "HeadsUps.cs",
@@ -1010,8 +1017,16 @@ public class CompanionSourceGuardTests
 
         Assert.Equal([ClipSoundFile], recording);
 
-        // And it is started in one place: the recorder, which only exists while Clips is on and
-        // VRChat is running. No sound is recorded at any other time, by anything.
+        // Clips' recording is started in one place: the recorder, which only exists while Clips is
+        // on and VRChat is running. The one other time VRChat's sound is taken is a listening
+        // session somebody asked for, whose class is built in one place too.
+        var session = EverythingTheClientShips()
+            .Where(f => File.ReadAllText(f).Contains("new GameSound(", StringComparison.Ordinal))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        Assert.Equal(["CompanionHost.Session.cs"], session);
+
         var starting = EverythingTheClientShips()
             .Where(f => File.ReadAllText(f).Contains("ClipSound.Start(", StringComparison.Ordinal))
             .Select(Path.GetFileName)

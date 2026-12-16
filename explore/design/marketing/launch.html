@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Modbot launch</title>
+<link rel="stylesheet" href="../ui-kit/kit.css">
+<link rel="stylesheet" href="marketing.css">
+<style>
+  .now-mini { width: 820px; }
+  .now-mini .mb-page { padding: 14px; gap: 10px; }
+</style>
+</head>
+<body>
+<div class="board">
+
+<!-- Wide: the image for the launch post in Discord (16:9 shows uncropped in a message). -->
+<section class="art wide" data-shot="launch-wide">
+  <div style="position:absolute;left:72px;top:64px;width:700px">
+    <div class="lockup"><img src="../brand/mascot-refined-icon-512.png" alt="">Modbot</div>
+    <div class="kicker" style="margin-top:56px">Now in beta</div>
+    <h1 class="headline" style="font-size:88px;margin-top:20px">Run your <em>VRChat Groups</em> and other Platforms from one Place.</h1>
+    <p class="lede" style="margin-top:30px;max-width:620px">Moderation, analytics, a Discord bot and a SteamVR overlay for your VRChat Group. Open source, on your own server.</p>
+    <div class="pills" style="margin-top:34px;max-width:660px">
+      <span class="pill"><i></i>Case files</span><span class="pill"><i></i>Live instances</span><span class="pill"><i></i>Full audit log</span>
+      <span class="pill"><i></i>Discord bot</span><span class="pill"><i></i>SteamVR overlay</span><span class="pill"><i></i>API, webhooks, MCP</span>
+    </div>
+  </div>
+
+  <div class="mb dark shot now-mini" style="position:absolute;left:830px;top:96px">
+    <div class="mb-window no-side">
+      <header class="mb-top"><h1>Now</h1><span class="mb-switch"><span class="on">Desk</span><span>Headset</span></span><span class="tool"><span class="mb-dot"></span>All working</span></header>
+      <main class="mb-page">
+        <div class="mb-panel">
+          <div class="mb-strip">Needs a decision <span class="meta"><span>1 open flag</span><span>2 join requests</span></span></div>
+          <table class="mb-table"><tbody>
+            <tr><td><span class="mb-badge">Flag</span></td><td><span class="mb-person"><span class="mb-av av-6">T</span><span class="name">TeaSpoon</span></span> <span class="mb-badge rank-new"><i class="sq"></i>New User</span></td><td class="r muted">2m ago</td><td class="r"><span class="mb-btn xs">Open</span></td></tr>
+            <tr><td><span class="mb-badge">Request</span></td><td><span class="mb-person"><span class="mb-av av-3">M</span><span class="name">mossfox</span></span> <span class="mb-badge rank-known"><i class="sq"></i>Known User</span></td><td class="r muted">6m ago</td><td class="r"><span class="mb-btn xs primary">Approve</span> <span class="mb-btn xs">Reject</span></td></tr>
+            <tr><td><span class="mb-badge">Request</span></td><td><span class="mb-person"><span class="mb-av av-2">P</span><span class="name">pebble</span></span> <span class="mb-badge rank-trusted"><i class="sq"></i>Trusted User</span></td><td class="r muted">19m ago</td><td class="r"><span class="mb-btn xs primary">Approve</span> <span class="mb-btn xs">Reject</span></td></tr>
+          </tbody></table>
+        </div>
+        <div class="mb-panel">
+          <div class="mb-strip">In the group's instances <span class="meta"><span>3 open</span><span>61 people</span></span></div>
+          <div class="body" style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.6rem">
+            <div class="mb-instance"><div class="world"></div><div class="info"><div class="row"><b>Lantern Harbor</b></div><div class="mb-fill hot"><i style="width:94%"></i></div><div class="row"><span class="small muted">30 / 32</span><span class="mb-faces"><span class="mb-av av-1">O</span><span class="mb-av av-5">W</span><span class="mb-av av-4">K</span></span></div></div></div>
+            <div class="mb-instance"><div class="world w2"></div><div class="info"><div class="row"><b>Quiet Orbit</b></div><div class="mb-fill"><i style="width:55%"></i></div><div class="row"><span class="small muted">22 / 40</span><span class="mb-faces"><span class="mb-av av-7">S</span><span class="mb-av av-8">H</span></span></div></div></div>
+            <div class="mb-instance"><div class="world w3"></div><div class="info"><div class="row"><b>Pixel Karaoke</b></div><div class="mb-fill"><i style="width:28%"></i></div><div class="row"><span class="small muted">9 / 32</span><span class="mb-faces"><span class="mb-av av-2">L</span></span></div></div></div>
+          </div>
+        </div>
+        <div class="mb-panel">
+          <div class="mb-strip">Audit log</div>
+          <div class="mb-fact"><span class="chev">›</span><span class="when">10:22 PM</span><span class="mb-badge src-vrchat"><i class="sq"></i>VRChat</span><span class="what"><b>Oto</b> banned <b>NovaDrift</b>. Case file opened.</span></div>
+          <div class="mb-fact"><span class="chev">›</span><span class="when">9:58 PM</span><span class="mb-badge src-discord"><i class="sq"></i>Discord</span><span class="what"><b>mossfox</b> linked their VRChat account.</span></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="mb dark" style="position:absolute;left:1180px;top:430px;transform:scale(0.86);transform-origin:top left">
+    <div class="mb-overlay">
+      <div class="head"><span class="mb-badge ok">Synced with the group</span><span class="mb-badge solid">AI</span></div>
+      <h3>Lantern Harbor</h3>
+      <div class="tabs"><span class="on">Instance</span><span>Audit Log</span></div>
+      <div class="mb-orow me"><span class="n">Wren</span><span class="t">2h 5m</span></div>
+      <div class="mb-orow"><span class="n">TeaSpoon</span><span class="t"><span class="mb-otag flag">Flagged</span><span class="mb-otag new">New</span>&lt;1m</span></div>
+      <div class="mb-orow"><span class="n">pebble</span><span class="t"><span class="mb-otag new">New</span>1m</span></div>
+      <div class="mb-orow"><span class="n">Oto</span><span class="t">48m</span></div>
+    </div>
+  </div>
+
+  <div class="foot-bar"><span><b>modbot.co</b> · docs.modbot.co</span><span>Open source · AGPL-3.0 · One container + PostgreSQL</span></div>
+</section>
+
+<!-- Tall: the same message for places that crop to a portrait card. -->
+<section class="art poster" data-shot="launch-poster">
+  <div style="padding:64px 64px 0">
+    <div class="lockup"><img src="../brand/mascot-refined-icon-512.png" alt="">Modbot</div>
+    <div class="kicker" style="margin-top:48px">Now in beta</div>
+    <h1 class="headline" style="font-size:100px;margin-top:20px">Run your <em>VRChat Groups</em> and other Platforms from one Place.</h1>
+    <p class="lede" style="margin-top:28px;max-width:860px">Moderation, analytics, a Discord bot and a SteamVR overlay for your VRChat Group. Open source, on your own server.</p>
+  </div>
+  <div class="pills" style="position:absolute;left:64px;right:64px;top:650px">
+    <span class="pill"><i></i>Case files</span><span class="pill"><i></i>Live instances</span><span class="pill"><i></i>Full audit log</span>
+    <span class="pill"><i></i>Discord bot</span><span class="pill"><i></i>SteamVR overlay</span><span class="pill"><i></i>API, webhooks, MCP</span>
+  </div>
+  <div class="mb dark roomy shot" style="position:absolute;left:64px;width:900px;top:790px">
+    <div class="mb-panel">
+      <div class="mb-strip">Needs a decision <span class="meta"><span>1 open flag</span><span>2 join requests</span></span></div>
+      <table class="mb-table"><tbody>
+        <tr><td><span class="mb-badge">Flag</span></td><td><span class="mb-person"><span class="mb-av av-6">T</span><span class="name">TeaSpoon</span></span> <span class="mb-badge rank-new"><i class="sq"></i>New User</span></td><td class="r muted">2m ago</td></tr>
+        <tr><td><span class="mb-badge">Request</span></td><td><span class="mb-person"><span class="mb-av av-3">M</span><span class="name">mossfox</span></span> <span class="mb-badge rank-known"><i class="sq"></i>Known User</span></td><td class="r muted">6m ago</td></tr>
+        <tr><td><span class="mb-badge">Request</span></td><td><span class="mb-person"><span class="mb-av av-2">P</span><span class="name">pebble</span></span> <span class="mb-badge rank-trusted"><i class="sq"></i>Trusted User</span></td><td class="r muted">19m ago</td></tr>
+      </tbody></table>
+      <div class="mb-strip">In the group's instances <span class="meta"><span>3 open</span></span></div>
+      <div class="body" style="display:grid;grid-template-columns:repeat(2,1fr);gap:0.6rem;padding-right:330px">
+        <div class="mb-instance"><div class="world"></div><div class="info"><div class="row"><b>Lantern Harbor</b></div><div class="mb-fill hot"><i style="width:94%"></i></div><div class="row"><span class="small muted">30 / 32</span></div></div></div>
+        <div class="mb-instance"><div class="world w2"></div><div class="info"><div class="row"><b>Quiet Orbit</b></div><div class="mb-fill"><i style="width:55%"></i></div><div class="row"><span class="small muted">22 / 40</span></div></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="mb dark" style="position:absolute;right:56px;top:920px;transform:scale(0.82);transform-origin:top right">
+    <div class="mb-overlay">
+      <h3>Lantern Harbor</h3>
+      <div class="tabs" style="margin-top:10px"><span class="on">Instance</span><span>Audit Log</span></div>
+      <div class="mb-orow me"><span class="n">Wren</span><span class="t">2h 5m</span></div>
+      <div class="mb-orow"><span class="n">TeaSpoon</span><span class="t"><span class="mb-otag flag">Flagged</span>&lt;1m</span></div>
+      <div class="mb-orow"><span class="n">pebble</span><span class="t"><span class="mb-otag new">New</span>1m</span></div>
+    </div>
+  </div>
+  <div class="foot-bar"><span><b>modbot.co</b></span><span>Open source · AGPL-3.0</span></div>
+</section>
+
+</div>
+</body>
+</html>

@@ -220,6 +220,15 @@ Disabling or deleting an account removes its companions. Enabling the account ag
 them back: that person pairs again. Taking **Pair a companion** off a role stops the companions of
 everybody who held it only through that role, and giving it back starts them again.
 
+## When a server says "too many requests"
+
+A server limits how often one address may ask: 600 requests a minute from a paired companion, 10 a
+minute to pair, and 20 requests a minute with a missing or unknown token. Past a limit the server
+answers `429` with the number of seconds to wait. For its events the client waits that long, keeps what it was
+sending, and tries again; it does not count this as the server rejecting the device. Many moderators
+behind one address (a venue, a household) share these counts. See
+[What answers without a sign-in](/self-hosting/outside-access).
+
 ## When a token is revoked
 
 A token stops working when the device is removed, and for the other reasons in

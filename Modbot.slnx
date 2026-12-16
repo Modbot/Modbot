@@ -3,6 +3,7 @@
     <Project Path="src/Modbot.AI/Modbot.AI.csproj" />
     <Project Path="src/Modbot.Analytics/Modbot.Analytics.csproj" />
     <Project Path="src/Modbot.Api/Modbot.Api.csproj" />
+    <Project Path="src/Modbot.Backups/Modbot.Backups.csproj" />
     <Project Path="src/Modbot.Companion/Modbot.Companion.csproj" />
     <Project Path="src/Modbot.Companion.App/Modbot.Companion.App.csproj" />
     <Project Path="src/Modbot.Cloud/Modbot.Cloud.csproj" />
@@ -22,6 +23,7 @@
     <Project Path="tests/Modbot.AI.Tests/Modbot.AI.Tests.csproj" />
     <Project Path="tests/Modbot.Analytics.Tests/Modbot.Analytics.Tests.csproj" />
     <Project Path="tests/Modbot.Api.Tests/Modbot.Api.Tests.csproj" />
+    <Project Path="tests/Modbot.Backups.Tests/Modbot.Backups.Tests.csproj" />
     <Project Path="tests/Modbot.Companion.App.Tests/Modbot.Companion.App.Tests.csproj" />
     <Project Path="tests/Modbot.Companion.Tests/Modbot.Companion.Tests.csproj" />
     <Project Path="tests/Modbot.Cloud.Tests/Modbot.Cloud.Tests.csproj" />

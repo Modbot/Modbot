@@ -579,13 +579,45 @@ public sealed class CaseFileService
             views = [.. views.Select(v => v.Clip is { WorldId: { } world } clip && names.TryGetValue(world, out var name)
                 ? v with { Clip = clip with { WorldName = name } }
                 : v)];
+
+            // And what was said in it, where the saving moderator's companion sent the text.
+            var clipHashes = views.Where(v => v.Clip is not null && !v.Destroyed).Select(v => v.Hash).Distinct().ToList();
+            var texts = await _db.EvidenceClipTexts.AsNoTracking()
+                .Where(t => clipHashes.Contains(t.Hash))
+                .ToDictionaryAsync(t => t.Hash, t => t.Text, StringComparer.Ordinal, ct);
+            views = [.. views.Select(v => v.Clip is { } clip && !v.Destroyed && texts.TryGetValue(v.Hash, out var text)
+                ? v with { Clip = clip with { Text = text } }
+                : v)];
         }
 
         return views;
     }
 
+    /// <summary>
+    /// The case files that hold a clip, still on and not destroyed, whose written-out speech contains
+    /// <paramref name="text"/>, in any letter case.
+    /// </summary>
+    private async Task<List<Guid>> CaseFilesHoldingTextAsync(string text, CancellationToken ct)
+    {
+        var pattern = "%" + text.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal) + "%";
+
+        var caseIds = await (
+                from t in _db.EvidenceClipTexts.AsNoTracking()
+                join b in _db.EvidenceBlobs.AsNoTracking() on t.Hash equals b.Hash
+                join a in _db.EvidenceAttachments.AsNoTracking() on b.Hash equals a.Hash
+                where b.DestroyedAt == null && a.TakenOffAt == null && EF.Functions.ILike(t.Text, pattern, "\\")
+                select a.CaseId)
+            .Distinct()
+            .ToListAsync(ct);
+
+        return [.. caseIds.Select(id => Guid.TryParse(id, out var guid) ? guid : Guid.Empty).Where(g => g != Guid.Empty)];
+    }
+
     public async Task<CaseFileListResponse> ListAsync(
-        string? userId, bool includeWithdrawn, int offset, int limit, CancellationToken ct)
+        string? userId, bool includeWithdrawn, int offset, int limit, CancellationToken ct,
+        string? text = null, bool mayReadText = false)
     {
         limit = Math.Clamp(limit, 1, MaxListLimit);
         offset = Math.Max(0, offset);
@@ -594,6 +626,13 @@ public sealed class CaseFileService
 
         if (userId is { Length: > 0 })
             query = query.Where(c => c.UserId == userId);
+
+        // Only those who may see a case file's evidence may search what was said in its clips.
+        if (text is { Length: > 0 })
+        {
+            var holding = mayReadText ? await CaseFilesHoldingTextAsync(text, ct) : [];
+            query = query.Where(c => holding.Contains(c.Id));
+        }
 
         if (!includeWithdrawn)
             query = query.Where(c => c.WithdrawnAt == null);

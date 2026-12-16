@@ -30,6 +30,7 @@ using Modbot.Api.Features.DiscordInvites;
 using Modbot.Api.Features.DiscordSnapshots;
 using Modbot.Api.Features.Supporters;
 using Modbot.Api.Features.DiscordRoleMenus;
+using Modbot.Api.Features.AlertSignUp;
 using Modbot.Api.Features.Chat;
 using Modbot.Api.Features.Mcp;
 using Modbot.Api.Features.DiscordRoutes;
@@ -103,6 +104,11 @@ public static class ApiSurface
         // The MCP server: the same tools for a person's own AI app (MCP server design).
         services.AddModbotMcp();
 
+        // Scheduled backups' settings card (scheduled backups plan). The schedule itself is
+        // registered by the host, which is the one place that decides what runs in the background.
+        Modbot.Backups.BackupsServiceCollectionExtensions.AddModbotBackups(services);
+        services.AddScoped<Features.Backups.BackupSettingsService>();
+
         // Every fact written on a request made with an API key says which key (API keys design §3).
         // After the host's fact writer is registered, which it always is before this.
         Auth.KeyAttributingFactWriterRegistration.AddKeyAttribution(services);
@@ -114,6 +120,9 @@ public static class ApiSurface
         services.AddScoped<DiscordOAuth>();
         services.AddSingleton<LinkCookies>();
         services.AddSingleton<LinkCheckLimit>();
+
+        // How often one visitor may ask for what answers without a sign-in (outside access list).
+        services.TryAddSingleton<Features.OutsideAccess.RequestLimit>();
         services.TryAddSingleton<DiscordLinkSignal>();
         services.AddHttpClient(DiscordOAuth.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(20));
 
@@ -243,6 +252,8 @@ public static class ApiSurface
         services.TryAddSingleton<Core.Configuration.DemoState>();
         services.TryAddSingleton(sp => Core.Configuration.DemoMode.From(
             sp.GetService<Core.Configuration.ModbotEnvironment>() ?? new Core.Configuration.ModbotEnvironment()));
+
+        services.TryAddSingleton<Features.Onboarding.SetupCodeSlowdown>();
 
         // What the setup wizard asks for until the first account exists: MODBOT_SETUP_CODE, or a
         // random one made once per process (first-run setup code design).
@@ -595,6 +606,7 @@ public static class ApiSurface
         app.MapFalseLeaveRepair();
         app.MapSyncSettings();
         app.MapPublicAddressSettings();
+        Features.OutsideAccess.OutsideAccessWarningEndpoints.MapOutsideRisk(app);
         app.MapServerSettings();
         app.MapPublicInstancesSettings();
         app.MapVRChatPictureSettings();
@@ -704,6 +716,10 @@ public static class ApiSurface
 
         // Messages with buttons or a drop-down list that give people roles.
         app.MapDiscordRoleMenus();
+
+        // The page where members switch event alerts on and off, each alert a Discord role.
+        app.MapAlertSignUpSettings();
+        app.MapAlertSignUpPage();
         app.MapDiscordInvites();
         app.MapDiscordSnapshots();
 
@@ -754,6 +770,9 @@ public static class ApiSurface
         Features.Credits.CreditsEndpoints.MapCredits(app);
 
         app.MapEvidence();
+
+        // Settings → Server → Backups. Never serves a backup itself.
+        Features.Backups.BackupEndpoints.MapBackups(app);
 
         // One VRChat user's stored profile and the 18+ flag (user profile sync design §6). The
         // queue and the record writer resolve optionally, like SyncDiagnostics does above.

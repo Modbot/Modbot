@@ -159,6 +159,28 @@ public class ClipLibraryTests
     }
 
     [Fact]
+    public void TheTextOfWhatWasSaidGoesWithItsClip()
+    {
+        // The text sits beside the clip and is about nothing else. Left behind, it would be words
+        // about a clip that is gone, filling a folder nobody can match them to.
+        var folder = Scratch();
+        var oldest = Write(folder, "oldest" + ClipLibrary.ClipExtension, 400);
+        var newest = Write(folder, "newest" + ClipLibrary.ClipExtension, 400);
+        var oldestText = Write(folder, "oldest" + ClipTranscript.Extension, 10);
+        var newestText = Write(folder, "newest" + ClipTranscript.Extension, 10);
+
+        File.SetLastWriteTimeUtc(oldest, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(newest, new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        Assert.Equal(1, new ClipLibrary(new FakeClock()).MakeRoom(folder, limitBytes: 500));
+
+        Assert.False(File.Exists(oldest));
+        Assert.False(File.Exists(oldestText));
+        Assert.True(File.Exists(newest));
+        Assert.True(File.Exists(newestText));
+    }
+
+    [Fact]
     public void TheNewestClipIsNeverDeletedToMakeRoom()
     {
         // A limit smaller than one clip would otherwise delete the thing that was just saved, which

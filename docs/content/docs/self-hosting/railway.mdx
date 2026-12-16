@@ -45,7 +45,8 @@ railway config plan     # preview what will be created
 railway config apply    # create it, after you confirm
 ```
 
-Railway creates the database and the service, and wires `DATABASE_URL` between them.
+Railway creates the database and the service, and wires `DATABASE_URL` between them. The file does
+not set `MODBOT_PROXY`: add it to the service as in the steps below.
 
 The repository has no `railway.json`. Railway has deprecated that format, so the configuration lives
 only in `railway.ts`.
@@ -76,6 +77,13 @@ DATABASE_URL=${{Postgres.DATABASE_URL}}
 ```
 
 Do not set `PORT`. Railway sets it.
+</Step>
+<Step>
+### Tell Modbot Railway is in front of it
+
+Add the variable `MODBOT_PROXY` and set it to `railway`. If you put Cloudflare in front of the
+Railway address, set it to `cloudflare` instead. Without it, every visitor looks like Railway's
+own address. See [Environment variables](/self-hosting/environment-variables).
 </Step>
 <Step>
 ### Set the health check
@@ -125,6 +133,18 @@ Railway's bucket credentials page tells you whether the bucket uses path-style a
 does, tick **Path-style URLs** before you save.
 
 See [Storage buckets](/self-hosting/storage-buckets) for the whole form and what the test does.
+
+## Backups on Railway
+
+The service's own disk is thrown away on every redeploy, so [backups](/self-hosting/backups) belong
+in a bucket: the evidence bucket, or **Bucket for backups** on the Backups card. **Automatic** uses
+the bucket as soon as there is one.
+
+A backup is made in `/app/data/backup-work` before it goes to the bucket, so it needs room for about
+one copy of the database there. If that disk is too small, mount a volume at `/app/data`.
+
+To restore, open the Modbot service's shell; `age`, `pg_restore` and `DATABASE_URL` are already
+there. See [Restoring a backup](/self-hosting/backups#on-railway).
 
 ## Logs on Railway
 

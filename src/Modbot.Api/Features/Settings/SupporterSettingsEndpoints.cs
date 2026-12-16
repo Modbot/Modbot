@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Modbot.Api.Auth;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Api.Features.Supporters;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
@@ -154,6 +155,12 @@ public static class SupporterSettingsEndpoints
                 if (patreonOnAfter && secret is null && string.IsNullOrEmpty(settings.PatreonWebhookSecretEncrypted))
                     return Results.BadRequest(new { error = "Save the webhook secret first." });
 
+                if (OutsideAccessWarning.Require(settings, settings.KofiOn, onAfter) is { } kofiRefused)
+                    return kofiRefused;
+
+                if (OutsideAccessWarning.Require(settings, settings.PatreonOn, patreonOnAfter) is { } patreonRefused)
+                    return patreonRefused;
+
                 var clientIdChanged = keys[0] is not null && keys[0] != protector.Unprotect(settings.PatreonClientIdEncrypted);
                 var clientSecretChanged = keys[1] is not null && keys[1] != protector.Unprotect(settings.PatreonClientSecretEncrypted);
                 var accessTokenChanged = keys[2] is not null && keys[2] != protector.Unprotect(settings.PatreonAccessTokenEncrypted);
@@ -233,7 +240,8 @@ public static class SupporterSettingsEndpoints
             .Accepts<SupporterSettingsUpdate>("application/json")
             .Produces<SupporterSettingsResponse>()
             .Produces(StatusCodes.Status400BadRequest)
-            .Produces(StatusCodes.Status403Forbidden);
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status409Conflict);
 
         return app;
     }

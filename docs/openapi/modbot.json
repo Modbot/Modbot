@@ -5378,6 +5378,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in, or the API key is not valid.",
             "content": {
@@ -6207,6 +6217,124 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/outside-risk": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Get the outside access warning",
+        "description": "Whether the warning is accepted, and which of the features it covers are on.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "GetOutsideRisk",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutsideRiskView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Accept or take back the outside access warning",
+        "description": "`accepted: true` accepts the warning, so the features it covers may be turned on. `accepted: false` takes it back and turns every one of them off: the MCP server, the VRChat proxy, the public calendar feed, Ko-fi, Patreon, the join gate's captcha, the Discord account link page and Bluesky sign-in, and clears a public address that is not a private one. Paired companions stay; new pairing codes are refused until it is accepted again.\n\nNeeds the `Administrator` permission.",
+        "operationId": "SetOutsideRisk",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutsideRiskUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutsideRiskView"
                 }
               }
             }
@@ -8839,6 +8967,16 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15011,6 +15149,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in, or the API key is not valid.",
             "content": {
@@ -17219,6 +17367,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in, or the API key is not valid.",
             "content": {
@@ -17565,6 +17723,16 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18591,6 +18759,124 @@
           },
           "503": {
             "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/alert-sign-up": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Get the alert sign-up",
+        "description": "The event alerts members can switch on from the sign-up page, each with the Discord role it gives.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "GetAlertSignUp",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertSignUpSettings"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Set the alert sign-up",
+        "description": "Replace the list of alerts the sign-up page offers. Between 0 and 25 alerts, each with a name of at most 80 characters on one line and its own Discord role. A role with a dangerous permission is refused. Members who already hold a role keep it when its alert is taken off the page.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "SetAlertSignUp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertSignUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertSignUpSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21658,7 +21944,7 @@
           "Audit"
         ],
         "summary": "List audit log",
-        "description": "The merged fact timeline: who did what to whom, and when. One log, discriminated by source (spec 5.9). ViewAuditLog covers moderation and membership history; ViewOperationalLog covers Modbot's own record — logins, settings changes, sync failures. The two are separate permissions and the filter is applied server-side on every query: asking for a type you cannot see omits it rather than refusing the request.\n\nFacts carry occurredAt and, when the time is an inference rather than a statement, occurredBefore. `precision` says which, so a window is never rendered as an instant.\n\n`account` is one Modbot account's whole history: facts about it — sign-ins, role changes, its password being reset — and facts it did, including every kick and ban pressed in Modbot. Both halves at once, because the log records the first against the subject and the second against the actor, and either alone is half the story. It narrows what you may already see: a caller with only ViewAuditLog gets the account's moderation actions, one with only ViewOperationalLog gets its sign-ins and role changes.\n\n`person` is one person's whole history across every account Modbot can tie to the one named: facts about any of them and facts any of them did. `personPlatform` says which platform the id is on: `VRChat` (the default), `Discord`, or `Modbot` for a Modbot account id. Accounts are tied the way GET /api/people/lookup ties them, with your permissions: the linked Discord account needs ViewProfile and the Modbot account needs ViewOperationalLog or ManageUsers, and without them only the account you named is read.\n\n`show` narrows to `moderation` (bans, kicks, warnings, turned-down requests, notes, case files, AutoMod and copied bans), `presence` (arrivals, leaves and avatars a companion saw) or `discord` (Discord's own log and every copy between the two platforms). Leave it out, or send `everything`, for all of it. `GET /api/audit/filters` lists which of the three each type is in.\n\n`notType` leaves out the types it names, and can be combined with `type`.\n\n`world` and `instance` narrow to one world or one VRChat instance number; `category` to Moderation or Operational; `precision` to Exact or Window; `hasActor` to facts somebody is named for, or not; `q` finds a word in the payload, the subject id or the actor id.\n\nPaged by keyset. Send the returned `next` back as beforeOccurredAt + beforeId; both are required.",
+        "description": "The merged fact timeline: who did what to whom, and when. One log, discriminated by source (spec 5.9). ViewAuditLog covers moderation and membership history; ViewOperationalLog covers Modbot's own record — logins, settings changes, sync failures. The two are separate permissions and the filter is applied server-side on every query: asking for a type you cannot see omits it rather than refusing the request.\n\nFacts carry occurredAt and, when the time is an inference rather than a statement, occurredBefore. `precision` says which, so a window is never rendered as an instant.\n\n`account` is one Modbot account's whole history: facts about it — sign-ins, role changes, its password being reset — and facts it did, including every kick and ban pressed in Modbot. Both halves at once, because the log records the first against the subject and the second against the actor, and either alone is half the story. It narrows what you may already see: a caller with only ViewAuditLog gets the account's moderation actions, one with only ViewOperationalLog gets its sign-ins and role changes.\n\n`person` is one person's whole history across every account Modbot can tie to the one named: facts about any of them and facts any of them did. `personPlatform` says which platform the id is on: `VRChat` (the default), `Discord`, or `Modbot` for a Modbot account id. Accounts are tied the way GET /api/people/lookup ties them, with your permissions: the linked Discord account needs ViewProfile and the Modbot account needs ViewOperationalLog or ManageUsers, and without them only the account you named is read.\n\n`show` narrows to `moderation` (bans, kicks, warnings, turned-down requests, notes, case files, AutoMod and copied bans), `presence` (arrivals, leaves and avatars a companion saw) or `discord` (Discord's own log and every copy between the two platforms). Leave it out, or send `everything`, for all of it. `GET /api/audit/filters` lists which of the three each type is in.\n\n`notType` leaves out the types it names, and can be combined with `type`.\n\n`causedBy` (feature keys) and `rule` (rule ids) narrow to entries an automatic feature caused, including VRChat's and Discord's own entries for the same act; both can be repeated, and together the one cause must be both. A feature key this build does not know is left out. `GET /api/audit/filters` lists the features and their rules.\n\n`world` and `instance` narrow to one world or one VRChat instance number; `category` to Moderation or Operational; `precision` to Exact or Window; `hasActor` to facts somebody is named for, or not; `q` finds a word in the payload, the subject id or the actor id.\n\nPaged by keyset. Send the returned `next` back as beforeOccurredAt + beforeId; both are required.",
         "operationId": "GetAuditLog",
         "parameters": [
           {
@@ -21683,6 +21969,26 @@
           },
           {
             "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "causedBy",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "rule",
             "in": "query",
             "schema": {
               "type": "array",
@@ -24494,6 +24800,512 @@
         ]
       }
     },
+    "/api/settings/backups": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Get backup settings",
+        "description": "The schedule, where backups go, whether a recovery key exists and has been saved, and the newest runs. The recovery key's private half is never returned here.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "GetBackupSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupSettingsView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Update backup settings",
+        "description": "Turning backups on is refused until a recovery key has been made and ticked as saved. Where is automatic (the bucket when there is one, the folder until then), folder, bucket or both; every is day or week; atHour is the UTC hour; keep is 2 to 90. Changing on, where or folder needs Administrator (403 otherwise); every, atHour and keep need Change settings. A folder must be a full path, and not in the web app's files, Modbot's install folder outside data, or the work folder.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "SetBackupSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/backups/recovery-key": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Make a recovery key",
+        "description": "Makes a new recovery key with age-keygen. Modbot keeps the public half and locks every backup to it; the private half is in this answer only and is never stored, so it cannot be shown again. A new key turns backups off until it is ticked as saved. Backups already made stay locked to the old key.\n\nNeeds the `Administrator` permission.",
+        "operationId": "MakeBackupRecoveryKey",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryKeyView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/backups/recovery-key/saved": {
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Tick I saved the recovery key",
+        "description": "Backups cannot be turned on until this is ticked for the current key.\n\nNeeds the `Administrator` permission.",
+        "operationId": "SetBackupRecoveryKeySaved",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryKeySavedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/backups/recovery-key/check": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Check my recovery key",
+        "description": "Opens the start of the newest backup with the pasted key. The key is used in memory and never stored. Result is opens, matches (the right key, and no backup yet to open), wrongKey or notAKey.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "CheckBackupRecoveryKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckRecoveryKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckRecoveryKeyView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/backups/bucket": {
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Set a bucket for backups",
+        "description": "A bucket for backups only, used instead of the evidence bucket. A test file is written under modbot-backups/, read back and deleted first, and nothing is saved unless that worked; ok and error say how it went. Leave secretAccessKey empty to keep the one on file. The secret is never sent back.\n\nNeeds the `Administrator` permission.",
+        "operationId": "SetBackupBucket",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupBucketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupBucketResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Forget the bucket for backups",
+        "description": "Backups go to the evidence bucket again, if evidence is in one. Backups already in the bucket stay there. Refused while Where is bucket or both and there would be no bucket left.\n\nNeeds the `Administrator` permission.",
+        "operationId": "ClearBackupBucket",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/backups/run": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Back up now",
+        "description": "Starts a backup in the background and answers at once; the run appears in the runs list when it starts. Refused while one is being made, and until a recovery key exists. Works whether or not scheduled backups are on.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "BackUpNow",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupNowView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
     "/api/vrchat-users/profile": {
       "get": {
         "tags": [
@@ -26391,6 +27203,16 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28700,7 +29522,7 @@
           "Case files"
         ],
         "summary": "List case files",
-        "description": "Case files, newest first -- everyone's, or one person's. Withdrawn case files are left out unless includeWithdrawn is true. Nothing is ever deleted, so a withdrawn one is still there to read; it just no longer counts as the write-up of its ban.\n\nNeeds the `ViewProfile` permission.",
+        "description": "Case files, newest first -- everyone's, or one person's. Withdrawn case files are left out unless includeWithdrawn is true. Nothing is ever deleted, so a withdrawn one is still there to read; it just no longer counts as the write-up of its ban. `text` keeps only the case files that hold a clip whose written-out speech contains it, in any letter case; without ViewEvidence it finds nothing.\n\nNeeds the `ViewProfile` permission.",
         "operationId": "ListCaseFiles",
         "parameters": [
           {
@@ -28716,6 +29538,13 @@
             "in": "query",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -36802,6 +37631,16 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -45266,6 +46105,62 @@
           }
         }
       },
+      "AlertSignUpAlertBody": {
+        "required": [
+          "name",
+          "roleId"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string"
+          }
+        }
+      },
+      "AlertSignUpBody": {
+        "required": [
+          "alerts"
+        ],
+        "type": "object",
+        "properties": {
+          "alerts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AlertSignUpAlertBody"
+            }
+          }
+        }
+      },
+      "AlertSignUpSettings": {
+        "required": [
+          "alerts",
+          "mostAlerts",
+          "mostNameLength"
+        ],
+        "type": "object",
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertSignUpAlertBody"
+            }
+          },
+          "mostAlerts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mostNameLength": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "AlertView": {
         "required": [
           "id",
@@ -45898,6 +46793,70 @@
           "Operational"
         ]
       },
+      "AuditCause": {
+        "required": [
+          "feature",
+          "featureLabel",
+          "ruleId",
+          "ruleName",
+          "ruleDeleted"
+        ],
+        "type": "object",
+        "properties": {
+          "feature": {
+            "type": "string"
+          },
+          "featureLabel": {
+            "type": "string"
+          },
+          "ruleId": {
+            "type": "string"
+          },
+          "ruleName": {
+            "type": "string"
+          },
+          "ruleDeleted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AuditCauseOption": {
+        "required": [
+          "feature",
+          "label",
+          "rules"
+        ],
+        "type": "object",
+        "properties": {
+          "feature": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditCauseRule"
+            }
+          }
+        }
+      },
+      "AuditCauseRule": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "AuditClip": {
         "required": [
           "status",
@@ -46169,6 +47128,15 @@
                 "$ref": "#/components/schemas/AuditClip"
               }
             ]
+          },
+          "causedBy": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AuditCause"
+            }
           }
         }
       },
@@ -46178,7 +47146,8 @@
           "sources",
           "actors",
           "canViewModeration",
-          "canViewOperational"
+          "canViewOperational",
+          "causes"
         ],
         "type": "object",
         "properties": {
@@ -46205,6 +47174,12 @@
           },
           "canViewOperational": {
             "type": "boolean"
+          },
+          "causes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditCauseOption"
+            }
           }
         }
       },
@@ -46880,6 +47855,354 @@
           },
           "state": {
             "type": "string"
+          }
+        }
+      },
+      "BackupBucketRequest": {
+        "required": [
+          "bucket",
+          "endpoint",
+          "accessKeyId",
+          "secretAccessKey",
+          "region",
+          "prefix",
+          "usePathStyle"
+        ],
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "accessKeyId": {
+            "type": "string"
+          },
+          "secretAccessKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "region": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "prefix": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usePathStyle": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BackupBucketResult": {
+        "required": [
+          "ok",
+          "error",
+          "settings"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "settings": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BackupSettingsView"
+              }
+            ]
+          }
+        }
+      },
+      "BackupBucketView": {
+        "required": [
+          "bucket",
+          "endpoint",
+          "accessKeyId",
+          "region",
+          "prefix",
+          "usePathStyle",
+          "secretStored"
+        ],
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "accessKeyId": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usePathStyle": {
+            "type": "boolean"
+          },
+          "secretStored": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BackupNowView": {
+        "required": [
+          "started"
+        ],
+        "type": "object",
+        "properties": {
+          "started": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BackupRunView": {
+        "required": [
+          "id",
+          "startedAt",
+          "finishedAt",
+          "outcome",
+          "manual",
+          "fileName",
+          "place",
+          "bytes",
+          "checked",
+          "checkResult",
+          "restoreTestResult",
+          "restoreTestPassed",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "manual": {
+            "type": "boolean"
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "place": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "checked": {
+            "type": "boolean"
+          },
+          "checkResult": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "restoreTestResult": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "restoreTestPassed": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BackupSettingsRequest": {
+        "required": [
+          "on",
+          "where",
+          "folder",
+          "every",
+          "atHour",
+          "keep"
+        ],
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "where": {
+            "type": "string"
+          },
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "every": {
+            "type": "string"
+          },
+          "atHour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "keep": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "BackupSettingsView": {
+        "required": [
+          "on",
+          "where",
+          "folder",
+          "defaultFolder",
+          "every",
+          "atHour",
+          "keep",
+          "hasRecoveryKey",
+          "recoveryKeyMadeAt",
+          "recoveryKeySaved",
+          "bucketReady",
+          "writesTo",
+          "running",
+          "toolsProblem",
+          "storedBytes",
+          "runs",
+          "bucket",
+          "now"
+        ],
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "where": {
+            "type": "string"
+          },
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultFolder": {
+            "type": "string"
+          },
+          "every": {
+            "type": "string"
+          },
+          "atHour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "keep": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasRecoveryKey": {
+            "type": "boolean"
+          },
+          "recoveryKeyMadeAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "recoveryKeySaved": {
+            "type": "boolean"
+          },
+          "bucketReady": {
+            "type": "boolean"
+          },
+          "writesTo": {
+            "type": "string"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "toolsProblem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "storedBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupRunView"
+            }
+          },
+          "bucket": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BackupBucketView"
+              }
+            ]
+          },
+          "now": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -52327,6 +53650,28 @@
           }
         }
       },
+      "CheckRecoveryKeyRequest": {
+        "required": [
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        }
+      },
+      "CheckRecoveryKeyView": {
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          }
+        }
+      },
       "ClipRequestMessage": {
         "required": [
           "kind",
@@ -57254,6 +58599,12 @@
             ]
           },
           "worldName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
             "type": [
               "null",
               "string"
@@ -66433,6 +67784,55 @@
           }
         }
       },
+      "OutsideRiskUpdate": {
+        "required": [
+          "accepted"
+        ],
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OutsideRiskView": {
+        "required": [
+          "accepted",
+          "acceptedAt",
+          "version",
+          "on",
+          "covers"
+        ],
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "acceptedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "covers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "PartnerRequest": {
         "required": [
           "name",
@@ -69533,6 +70933,32 @@
         "properties": {
           "required": {
             "type": "boolean"
+          }
+        }
+      },
+      "RecoveryKeySavedRequest": {
+        "required": [
+          "saved"
+        ],
+        "type": "object",
+        "properties": {
+          "saved": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RecoveryKeyView": {
+        "required": [
+          "publicKey",
+          "privateKey"
+        ],
+        "type": "object",
+        "properties": {
+          "publicKey": {
+            "type": "string"
+          },
+          "privateKey": {
+            "type": "string"
           }
         }
       },

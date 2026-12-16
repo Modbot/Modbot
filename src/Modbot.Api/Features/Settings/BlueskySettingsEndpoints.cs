@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Modbot.AI.Insights;
 using Modbot.Api.Auth;
 using Modbot.Api.Features.Calendar;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Core.Bluesky;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
@@ -473,6 +474,9 @@ public static class BlueskySettingsEndpoints
                 if (settings.PublicAddress is not { } publicAddress || !BlueskyOAuth.Offered(publicAddress))
                     return Results.BadRequest(new { error = NeedsPublicAddress });
 
+                if (OutsideAccessWarning.Require(settings, settings.BlueskyOAuthSignedIn, true) is { } refused)
+                    return refused;
+
                 var handle = settings.BlueskyHandle;
                 if (!string.IsNullOrWhiteSpace(body?.Handle))
                 {
@@ -523,7 +527,8 @@ public static class BlueskySettingsEndpoints
                 + "but the waiting sign-in, good for ten minutes.")
             .Produces<BlueskySignInStart>()
             .Produces(StatusCodes.Status400BadRequest)
-            .Produces(StatusCodes.Status403Forbidden);
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status409Conflict);
 
         return app;
     }

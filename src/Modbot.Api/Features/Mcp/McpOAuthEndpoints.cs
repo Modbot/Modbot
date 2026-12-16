@@ -236,6 +236,12 @@ public static class McpOAuthEndpoints
             .Where(c => c.ExpiresAt < stale)
             .ExecuteDeleteAsync(ct);
 
+        // The sweep above only drops the old ones; a flood of new ones is held to a fixed number.
+        var unused = await db.McpClients
+            .CountAsync(c => !db.McpGrants.Any(g => g.ClientId == c.Id), ct);
+        if (unused >= McpSecrets.MaxUnusedClients)
+            return OAuthError("temporarily_unavailable", "Too many apps are waiting to be signed in. Try again later.", StatusCodes.Status429TooManyRequests);
+
         var secret = method == "none" ? null : McpSecrets.NewClientSecret();
 
         var client = new McpClient

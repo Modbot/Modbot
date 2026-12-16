@@ -56,6 +56,8 @@ export type FilterOption = {
   color?: string | null
   /** A second, quieter line beside the label: the id under a name. */
   detail?: string | null
+  /** A heading the value is listed under; values that follow each other with the same group share one heading. */
+  group?: string | null
 }
 
 export type FilterProperty = {

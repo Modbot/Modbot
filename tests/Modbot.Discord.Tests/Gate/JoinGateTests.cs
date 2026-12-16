@@ -165,6 +165,31 @@ public class JoinGateTests
 
         Assert.Equal(DiscordGateOutcomes.Passed, (await EntryAsync(services, "1004")).Outcome);
         Assert.Single(await services.FactsOfTypeAsync(FactType.DiscordGatePassed, Ct));
+
+        var cause = Assert.Single(await services.CausesOfTypeAsync(FactType.DiscordGatePassed, Ct));
+        Assert.Equal(CauseFeatures.JoinGate, cause.Feature);
+        Assert.Equal("steps-done", cause.RuleId);
+        Assert.Equal("Steps done", cause.RuleName);
+    }
+
+    /// <summary>A moderator letting somebody in is a person's act, so the gate's rule is not named.</summary>
+    [Fact]
+    public async Task AModeratorLettingSomebodyIn_NamesNoCause()
+    {
+        await using var services = await SetUpAsync(_db);
+        var gateway = new FakeGateway();
+        await JoinAsync(services, gateway, "1012");
+
+        using (var scope = services.Scope())
+        {
+            var outcome = await scope.ServiceProvider.GetRequiredService<JoinGate>()
+                .LetInAsync(gateway, "1012", Guid.NewGuid(), Ct);
+            Assert.True(outcome.Done);
+        }
+
+        var fact = Assert.Single(await services.FactsOfTypeAsync(FactType.DiscordGateLetIn, Ct));
+        Assert.Equal(FactSource.Manual, fact.Source);
+        Assert.Empty(await services.CausesOfTypeAsync(FactType.DiscordGateLetIn, Ct));
     }
 
     [Fact]
@@ -212,6 +237,14 @@ public class JoinGateTests
         Assert.Equal(JoinGate.RemovedReason, removal.Reason);
         Assert.Equal(DiscordGateOutcomes.Removed, (await EntryAsync(services, "1006")).Outcome);
         Assert.Single(await services.FactsOfTypeAsync(FactType.DiscordGateRemoved, Ct));
+
+        var removed = Assert.Single(await services.CausesOfTypeAsync(FactType.DiscordGateRemoved, Ct));
+        Assert.Equal(CauseFeatures.JoinGate, removed.Feature);
+        Assert.Equal("time-limit", removed.RuleId);
+        Assert.Equal("Time limit", removed.RuleName);
+
+        var warned = Assert.Single(await services.CausesOfTypeAsync(FactType.DiscordGateWarned, Ct));
+        Assert.Equal("time-limit", warned.RuleId);
     }
 
     /// <summary>A day without a pass -- Modbot down -- counts as two minutes, not a day.</summary>
@@ -303,6 +336,10 @@ public class JoinGateTests
         Assert.Equal(DiscordGateOutcomes.LetInInDiscord, (await EntryAsync(services, "1011")).Outcome);
         Assert.Single(await services.FactsOfTypeAsync(FactType.DiscordGateLetIn, Ct));
         Assert.Empty(gateway.RoleChanges);
+
+        var cause = Assert.Single(await services.CausesOfTypeAsync(FactType.DiscordGateLetIn, Ct));
+        Assert.Equal(CauseFeatures.JoinGate, cause.Feature);
+        Assert.Equal(string.Empty, cause.RuleId);
     }
 
     [Fact]

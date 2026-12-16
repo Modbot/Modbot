@@ -37,7 +37,7 @@ public sealed record PhraseDownloadResult(PhraseDownloadOutcome Outcome, string?
 /// <see cref="PhraseModel.Default"/> on GitHub, with nothing attached: no token, no id, nothing
 /// about you or your pairings. GitHub sees your IP address, as it does for any download. This is
 /// the only thing listening for a phrase ever sends, and it is sent only when the model is not yet
-/// on the disk. Nothing the microphone hears is sent anywhere, ever, by this file or by any
+/// on the disk. No sound the microphone hears is sent anywhere, ever, by this file or by any
 /// other.</para>
 /// <para><strong>What is written to your disk.</strong> The download, into the companion's own
 /// <c>phrases</c> folder, first as a temporary file and then, once its SHA-256 matches the pinned
@@ -79,6 +79,22 @@ public sealed class PhraseDownload
             return new PhraseDownloadResult(PhraseDownloadOutcome.AlreadyPresent);
         }
 
+        // A model downloaded before the commands last changed: write the lists again beside it.
+        // Fetching it again would stop an existing user listening until 17 MB had arrived.
+        if (model.IsDownloaded(phrasesFolder))
+        {
+            try
+            {
+                WriteLists(model, model.Folder(phrasesFolder));
+                RemoveOtherModels(model, phrasesFolder);
+                return new PhraseDownloadResult(PhraseDownloadOutcome.AlreadyPresent);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return new PhraseDownloadResult(PhraseDownloadOutcome.Failed, $"{ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
         var archive = Path.Combine(phrasesFolder, $"{model.Name}.download");
         var unpacking = Path.Combine(phrasesFolder, $"{model.Name}.unpacking");
 
@@ -110,10 +126,7 @@ public sealed class PhraseDownload
             // the few seconds after its name. The name goes in a file because that is the only way
             // the engine takes the list it always listens for; the commands go in a file so that a
             // folder whose every file has a reason to be there is one somebody can check.
-            var utf8 = new UTF8Encoding(false);
-            File.WriteAllText(Path.Combine(unpacking, PhraseModel.NamesFile), model.NamesText(), utf8);
-            File.WriteAllText(Path.Combine(unpacking, PhraseModel.CommandsFile), model.CommandsText(), utf8);
-            File.WriteAllText(Path.Combine(unpacking, PhraseModel.MarkerFile), model.MarkerText(), utf8);
+            WriteLists(model, unpacking);
 
             var folder = model.Folder(phrasesFolder);
             if (Directory.Exists(folder))
@@ -137,6 +150,18 @@ public sealed class PhraseDownload
         {
             TryDelete(archive);
         }
+    }
+
+    /// <summary>
+    /// Writes the name, the commands and the marker into <paramref name="folder"/>. These are
+    /// Modbot's own words, from <see cref="PhraseModel"/>, not anything that was downloaded.
+    /// </summary>
+    private static void WriteLists(PhraseModel model, string folder)
+    {
+        var utf8 = new UTF8Encoding(false);
+        File.WriteAllText(Path.Combine(folder, PhraseModel.NamesFile), model.NamesText(), utf8);
+        File.WriteAllText(Path.Combine(folder, PhraseModel.CommandsFile), model.CommandsText(), utf8);
+        File.WriteAllText(Path.Combine(folder, PhraseModel.MarkerFile), model.MarkerText(), utf8);
     }
 
     /// <summary>

@@ -1,7 +1,12 @@
 using Microsoft.AspNetCore.Http;
+using Modbot.Api.Auth;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Api.Features.Settings;
+using Modbot.Api.Features.Users;
 using Modbot.Core.Data;
+using Modbot.Core.Data.Entities;
 using Modbot.Core.Security;
+using Modbot.Core.Time;
 
 namespace Modbot.Api.Features.Onboarding.Integrations;
 
@@ -47,10 +52,16 @@ public sealed record SmtpSettings(
 /// thing an emailed or messaged link is ever built from, which is why a person confirms it here
 /// rather than the server inferring it from a request (accounts and access design §4.2).
 /// </param>
+/// <param name="AcceptOutsideAccess">
+/// True accepts the outside access warning along with a public address that is not a private one
+/// (outside exposure plan, Part 2). Honoured during setup, when nobody is signed in yet, and for an
+/// Administrator afterwards.
+/// </param>
 public sealed record IntegrationsRequest(
     DiscordSettings? Discord = null,
     SmtpSettings? Smtp = null,
-    string? PublicAddress = null);
+    string? PublicAddress = null,
+    bool? AcceptOutsideAccess = null);
 
 public sealed record IntegrationsResponse(bool DiscordConfigured, bool SmtpConfigured, string? PublicAddress);
 
@@ -77,11 +88,15 @@ public static class IntegrationsHandler
         IntegrationsRequest? request,
         ModbotContext db,
         ISecretProtector protector,
+        AccountFacts facts,
+        IModbotClock clock,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(protector);
+        ArgumentNullException.ThrowIfNull(facts);
+        ArgumentNullException.ThrowIfNull(clock);
 
         var settings = await db.GetSettingsAsync(ct);
         var before = Snapshot.Of(settings);
@@ -176,12 +191,33 @@ public static class IntegrationsHandler
             settings.PublicAddress = address;
         }
 
+        // A public address strangers can reach needs the outside access warning accepted, as on
+        // the public address screen. The wizard may accept it in the same step.
+        var accept = false;
+        if (OutsideAccessWarning.Require(
+                settings,
+                OutsideAccessWarning.IsPublic(before.PublicAddress),
+                OutsideAccessWarning.IsPublic(settings.PublicAddress)) is { } refused)
+        {
+            var mayAccept = Actor.Of(http) is null
+                || ModbotAuth.PermissionsOf(http.User).HasFlag(ModbotPermissions.Administrator);
+
+            if (request?.AcceptOutsideAccess != true || !mayAccept)
+                return refused;
+
+            accept = true;
+        }
+
         // The settings screens save through this step once setup is done, so it is recorded like
         // any other settings save: the bot token and the SMTP password say only that they changed.
         var change = Changes(before, settings);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.SaveChangesAsync(ct);
+
+        if (accept)
+            await OutsideAccessWarning.AcceptAsync(http, db, facts, clock, ct);
+
         await change.RecordAfterSetupAsync(http, ct);
         await transaction.CommitAsync(ct);
 

@@ -100,6 +100,10 @@ Cancelling a free or gifted membership sends no pledge-deleted message.
 
 Modbot only takes back roles it gave itself. A role you gave by hand is never touched.
 
+Each role Modbot gives or takes back appears in the [audit log](/moderation/audit-log) as **Role given
+to a supporter** or **Role taken away from a supporter**, with a **Caused by** chip naming
+the tier.
+
 ## Matching a patron to their Discord account
 
 Roles need a Discord account, and Patreon's message does not say which one. A new patron is looked up
@@ -128,6 +132,13 @@ roles it gives. The VRChat side uses Modbot's own VRChat login, which needs the 
 and take away roles; a refusal from VRChat is shown on the supporter's row. The **Bot invite link** asks
 for Manage Roles while Patreon or Ko-fi is on. A bot added earlier has to be added again from the new
 link.
+
+## How often Patreon may call
+
+A message with the wrong signature counts against whoever sent it. After 10 a minute from one
+address Modbot answers `429`, and Modbot also stops taking more than 300 messages a minute in all. A message
+with the right signature is never counted against anybody. See
+[What answers without a sign-in](/self-hosting/outside-access).
 
 ## What Modbot keeps
 

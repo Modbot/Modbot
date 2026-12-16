@@ -84,6 +84,9 @@ internal sealed class DesktopChatWindow : Window
     // The three dots move a step every frame while an answer is waiting to start.
     private readonly DispatcherTimer _typing = new() { Interval = TimeSpan.FromMilliseconds(ChatView.FrameMilliseconds) };
 
+    // A listening draft's buttons, above the text box.
+    private readonly Border _draftBar = new() { IsVisible = false, Padding = new Thickness(8, 0) };
+
     private ChatScreen _screen = ChatScreen.Empty;
     private byte _alpha = DesktopOverlaySettings.Default.Alpha;
 
@@ -181,7 +184,9 @@ internal sealed class DesktopChatWindow : Window
 
         DockPanel.SetDock(_strip, Dock.Top);
         DockPanel.SetDock(_foot, Dock.Bottom);
-        _frame.Child = new DockPanel { Children = { _strip, _foot, _log } };
+        DockPanel.SetDock(_draftBar, Dock.Bottom);
+        _draftBar.PointerPressed += OnDraftPressed;
+        _frame.Child = new DockPanel { Children = { _strip, _foot, _draftBar, _log } };
 
         _grip.PointerPressed += GripPressed;
         _grip.PointerMoved += GripMoved;
@@ -243,6 +248,13 @@ internal sealed class DesktopChatWindow : Window
 
     /// <summary>The microphone button, tapped.</summary>
     public event Action? MicTapped;
+
+    /// <summary>Send, Change and Drop under a listening session's draft.</summary>
+    public event Action? DraftSendTapped;
+
+    public event Action? DraftChangeTapped;
+
+    public event Action? DraftDropTapped;
 
     /// <summary>This window's lock or hand, pressed: its two switches as they should now be.</summary>
     public event Action<ChatSwitches>? SwitchPressed;
@@ -320,8 +332,9 @@ internal sealed class DesktopChatWindow : Window
     {
         ArgumentNullException.ThrowIfNull(screen);
 
-        _screen = screen;
         _follow = true;
+        ReadDraftFromTheTop(screen);
+        _screen = screen;
 
         if (!IsVisible)
         {
@@ -344,8 +357,49 @@ internal sealed class DesktopChatWindow : Window
         if (_everDrawn && _screen.LooksTheSameAs(screen))
             return;
 
+        ReadDraftFromTheTop(screen);
         _screen = screen;
         Draw();
+    }
+
+    /// <summary>A draft in a chat of its own is read from its top; what is asked afterwards is followed again.</summary>
+    private void ReadDraftFromTheTop(ChatScreen screen)
+    {
+        if (screen.Draft is not { } draft)
+            return;
+
+        if (screen.Lines.Count == 0)
+        {
+            // Shown again with the same words, it stays where it was scrolled to.
+            _follow = false;
+            if (draft.Text != _screen.Draft?.Text)
+                _offset = 0;
+        }
+        else if (_screen.Lines.Count == 0)
+        {
+            _follow = true;
+        }
+    }
+
+    private void OnDraftPressed(object? sender, PointerPressedEventArgs e)
+    {
+        for (var at = e.Source as Visual; at is not null; at = at.GetVisualParent())
+        {
+            var pressed = (at as Control)?.Tag switch
+            {
+                OverlayTarget.DraftSend => DraftSendTapped,
+                OverlayTarget.DraftChange => DraftChangeTapped,
+                OverlayTarget.DraftDrop => DraftDropTapped,
+                _ => null,
+            };
+
+            if (pressed is null)
+                continue;
+
+            pressed();
+            e.Handled = true;
+            return;
+        }
     }
 
     /// <summary>Puts the window away.</summary>
@@ -370,6 +424,8 @@ internal sealed class DesktopChatWindow : Window
         _log.Content = tree;
 
         _foot.IsVisible = _screen.Mic is not null;
+        _draftBar.Child = ChatView.DraftBar(_screen, _look);
+        _draftBar.IsVisible = _draftBar.Child is not null;
 
         if (_screen.Mic is { } mic)
         {

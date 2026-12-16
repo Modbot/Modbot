@@ -60,7 +60,7 @@ public class PhraseModelTests
     public void ItCanBeAskedToSaveAClipToShowAndHideTheOverlayAndToGoBack()
     {
         Assert.Equal(
-            ["clip that", "clip this", "show overlay", "hide overlay", "go back"],
+            ["clip that", "clip this", "show overlay", "hide overlay", "go back", "start listening", "stop listening", "send it"],
             Model.Commands.Select(c => c.Said));
 
         Assert.Equal(WhatToDo.ShowOverlay, Model.CommandFor("▁SHOW ▁OVER LA Y")?.Does);
@@ -68,6 +68,10 @@ public class PhraseModelTests
         Assert.Equal(WhatToDo.SaveClip, Model.CommandFor("▁C LI P ▁THAT")?.Does);
         Assert.Equal(WhatToDo.SaveClip, Model.CommandFor("▁C LI P ▁THIS")?.Does);
         Assert.Equal(WhatToDo.Rejoin, Model.CommandFor("▁GO ▁BACK")?.Does);
+
+        Assert.Equal(WhatToDo.StartListening, Model.CommandFor("▁START ▁LI S T EN ING")?.Does);
+        Assert.Equal(WhatToDo.StopListening, Model.CommandFor("STOP LISTENING")?.Does);
+        Assert.Equal(WhatToDo.SendDraft, Model.CommandFor("SEND IT")?.Does);
 
         // Whichever way the engine spells its answer back.
         Assert.Equal(WhatToDo.ShowOverlay, Model.CommandFor("SHOW OVERLAY")?.Does);
@@ -98,6 +102,9 @@ public class PhraseModelTests
                 "Modbot, show overlay",
                 "Modbot, hide overlay",
                 "Modbot, go back",
+                "Modbot, start listening",
+                "Modbot, stop listening",
+                "Modbot, send it",
             ],
             Model.Spoken);
     }
@@ -200,6 +207,45 @@ public class PhraseModelTests
         var folder = Path.Combine(Path.GetTempPath(), "modbot-phrase-model-tests", Guid.NewGuid().ToString("n"));
 
         Assert.False(Model.IsPresent(folder));
+    }
+
+    [Fact]
+    public async Task ADownloadedModelHasItsListsWrittenAgainWithNothingFetched()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "modbot-phrase-model-tests", Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(Model.Folder(folder));
+
+        foreach (var path in new[]
+                 {
+                     Model.EncoderPath(folder), Model.DecoderPath(folder), Model.JoinerPath(folder), Model.TokensPath(folder),
+                 })
+        {
+            File.WriteAllText(path, "model");
+        }
+
+        File.WriteAllText(Model.MarkerPath(folder), Model.MarkerText());
+
+        try
+        {
+            Assert.False(Model.IsPresent(folder));
+
+            // A client with nothing to send through: any fetch would throw.
+            using var http = new HttpClient(new NoNetwork());
+            var result = await new PhraseDownload(http).RunAsync(Model, folder, cancellationToken: TestContext.Current.CancellationToken);
+
+            Assert.Equal(PhraseDownloadOutcome.AlreadyPresent, result.Outcome);
+            Assert.True(Model.IsPresent(folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private sealed class NoNetwork : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => throw new InvalidOperationException("Nothing is to be fetched.");
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Modbot.Companion.Ingest;
 
 namespace Modbot.Companion.Feedback;
@@ -13,8 +14,9 @@ namespace Modbot.Companion.Feedback;
 /// <remarks>
 /// <para><strong>What this sends.</strong> Three requests, each to the one paired server, each carrying
 /// the device token as a bearer header. A GET with no body, to learn whether the owner may send feedback.
-/// A POST of the text the person spoke, to be tidied. A POST of the kind, title and details the person
-/// confirmed on the draft, to be saved.</para>
+/// A POST of the text the person spoke, to be tidied; after a listening session, that text is what
+/// both the person and others in VRChat said, to be summarised. A POST of the kind, title and details
+/// the person confirmed on the draft, to be saved.</para>
 /// <para><strong>What it does not send.</strong> Not a sound: only text, and only text that was already
 /// written out on this machine. Nothing about the person's machine. Never Modbot Cloud and never GitHub:
 /// the feedback is kept on the server the companion is paired with and nowhere else.</para>
@@ -65,10 +67,20 @@ public sealed class HttpFeedbackClient : IFeedbackClient
         }
     }
 
-    public async Task<FeedbackDraft?> TidyAsync(ServerPairing pairing, string text, CancellationToken cancellationToken)
+    public Task<FeedbackDraft?> TidyAsync(ServerPairing pairing, string text, CancellationToken cancellationToken)
+        => PostTidyAsync(pairing, new TidyBody(text), cancellationToken);
+
+    /// <summary>
+    /// A listening session's words: what the moderator said and what others in VRChat said, written
+    /// out on this PC. Words only; the sound never leaves it.
+    /// </summary>
+    public Task<FeedbackDraft?> TidyConversationAsync(ServerPairing pairing, string text, CancellationToken cancellationToken)
+        => PostTidyAsync(pairing, new TidyBody(text, Conversation: true), cancellationToken);
+
+    private async Task<FeedbackDraft?> PostTidyAsync(ServerPairing pairing, TidyBody words, CancellationToken cancellationToken)
     {
         using var request = Authorized(HttpMethod.Post, pairing.FeedbackTidyEndpoint(), pairing);
-        request.Content = JsonContent.Create(new TidyBody(text), options: Json);
+        request.Content = JsonContent.Create(words, options: Json);
 
         try
         {
@@ -140,7 +152,9 @@ public sealed class HttpFeedbackClient : IFeedbackClient
     private static string? Text(JsonElement root, string name)
         => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
-    private sealed record TidyBody(string Text);
+    private sealed record TidyBody(
+        string Text,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Conversation = false);
 
     private sealed record SendBody(string Kind, string Title, string Details);
 }

@@ -47,7 +47,9 @@ public sealed record CompanionFeedbackAvailability(
     [property: JsonPropertyName("ai")] bool Ai);
 
 /// <summary>The words that were spoken, as text.</summary>
-public sealed record CompanionFeedbackTidyRequest([property: JsonPropertyName("text")] string? Text);
+public sealed record CompanionFeedbackTidyRequest(
+    [property: JsonPropertyName("text")] string? Text,
+    [property: JsonPropertyName("conversation")] bool Conversation = false);
 
 /// <summary>The draft the sender sees: tidied by AI, or the raw words when it could not be.</summary>
 /// <param name="Kind">Null when the kind is left for the sender to pick.</param>

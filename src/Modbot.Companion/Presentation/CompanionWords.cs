@@ -41,12 +41,11 @@ internal static class CompanionWords
     public static CompanionWarning Listening(bool heardName, string called) => heardName
         ? new CompanionWarning(
             WarningSeverity.Info,
-            "Modbot heard its name and is listening for what to do. Nothing is recorded or "
-            + "sent; the microphone closes when VRChat does.")
+            "Modbot heard its name and is listening for what to do. The microphone closes "
+            + "when VRChat does.")
         : new CompanionWarning(
             WarningSeverity.Info,
-            $"Modbot is listening for “{called}”. Nothing is recorded or sent; the "
-            + "microphone closes when VRChat does.");
+            $"Modbot is listening for “{called}”. The microphone closes when VRChat does.");
 
     public static CompanionWarning ReadingFailed(string fault) => new(
         WarningSeverity.Critical,

@@ -24,6 +24,35 @@ public sealed class MicrophoneTurns
         return new Turn(this, inner, name);
     }
 
+    /// <summary>
+    /// Takes the turn for <paramref name="name"/>, for something that records without a recorder
+    /// from <see cref="Wrap"/>. Null when it now holds the microphone, otherwise the sentence saying
+    /// who does.
+    /// </summary>
+    public string? Take(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        lock (_gate)
+        {
+            if (_holder is { } holder && holder != name)
+                return $"{holder} is listening.";
+
+            _holder = name;
+            return null;
+        }
+    }
+
+    /// <summary>Gives back a turn taken with <see cref="Take"/>. Nothing when somebody else holds it.</summary>
+    public void Release(string name)
+    {
+        lock (_gate)
+        {
+            if (_holder == name)
+                _holder = null;
+        }
+    }
+
     private sealed class Turn : IDictationRecorder
     {
         private readonly MicrophoneTurns _turns;

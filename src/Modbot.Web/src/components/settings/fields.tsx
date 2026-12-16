@@ -18,6 +18,7 @@ export function Field({
   placeholder,
   maxLength,
   mono,
+  disabled,
   onChange,
 }: {
   label: string
@@ -25,6 +26,7 @@ export function Field({
   placeholder?: string
   maxLength?: number
   mono?: boolean
+  disabled?: boolean
   onChange: (v: string) => void
 }) {
   return (
@@ -34,6 +36,7 @@ export function Field({
         className={cn(mono && 'font-mono')}
         placeholder={placeholder}
         maxLength={maxLength}
+        disabled={disabled}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />

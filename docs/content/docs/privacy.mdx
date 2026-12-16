@@ -66,6 +66,10 @@ wherever you choose to store them. These pages describe what is kept and how it 
   totals, case files and evidence), how long each is kept, and how to set a retention window. By
   default nothing is deleted except Modbot's own log and the AI call log.
 - [Purge a person](/moderation/purge): what removing one person's records erases, and what it keeps.
+- [Backups](/self-hosting/backups): Modbot's scheduled backups are whole copies of the database, so
+  they still hold what was deleted or purged after they were made, until they are replaced. With the
+  newest 14 kept, that is two weeks of daily backups. They stay in your own folder or bucket and are
+  never sent to Modbot Cloud.
 - [New staff checklist](/accounts/new-staff-checklist): a new staff member's written answers, their buddy's
   sign-offs and note are stored with the checklist, readable only by that person, their buddy and people
   with Manage users or See the operational log. They are deleted when the checklist is removed or the account
@@ -417,10 +421,19 @@ wherever you choose to store them. These pages describe what is kept and how it 
   because Windows is asked for one named program's sound rather than for what the speakers are
   playing, and the route that would hand over the speakers is banned everywhere in the client. **No
   microphone is opened for a clip.**
+
+  **What was said in a saved clip can be written out as a text file next to it.** After a clip is
+  saved, and only once VRChat is closed or Clips is off, the companion turns the clip's sound into
+  text with the speech model Dictate downloaded, on that person's own PC, and writes a `.txt` file
+  with the clip's name beside it. It never downloads the model for this and sends nothing to an
+  outside service. Only if that person ticked **Tell the group's Modbot when I save a clip**, the
+  words, and not the clip or any of its sound, are also sent to their group's own Modbot, which keeps
+  them under the clip's fingerprint to show on a case file that holds the clip, to people who may see
+  evidence, and to search case files by. They are deleted with the clip's file when that is destroyed.
 - [Listening](/companion/listening): the companion can open that person's microphone while VRChat is
   running so that saying **"Modbot, clip that"** saves a clip, and for a moment when they press
   [Check my setup](/companion/setup). It is **off unless that person
-  switches it on**. **Nothing the microphone hears is recorded, kept or sent** — the sound is
+  switches it on**. **Listening for those phrases records, keeps and sends nothing** — the sound is
   checked against a short list of phrases and thrown away as it arrives. Nothing is written to disk,
   nothing reaches your server or Modbot Cloud. The microphone is shared the way a voice chat
   program shares it, and the companion says on screen that it is open for as long as it is. Turning
@@ -428,6 +441,13 @@ wherever you choose to store them. These pages describe what is kept and how it 
   companion also asks Windows which microphones that PC has, so the person using it can pick one — a
   name and an id for each device, used to fill a list on their own settings screen and never sent
   anywhere. With it off, no microphone is listed or opened.
+- [Listening session](/companion/listening-session): with Listening on, saying **"Modbot, start
+  listening"** makes the companion take that person's microphone **and VRChat's sound**, so **what
+  other people say is written down too**, until they say stop, tap the ear, press the Dictate key or
+  close VRChat. It works when Clips is off. **The sound is turned into text on their own PC and is never saved or sent.** **The text is
+  sent to their group's Modbot** to be summed up, and, when AI is on, by that Modbot to the
+  [AI provider](/ai/settings#what-is-sent-to-the-provider). The server saves only the draft the
+  person sends, as [feedback](/companion/feedback).
 - [Dictate](/companion/dictate): its **AI** button, in the headset, on the desktop overlay or beside its bubble (or a key they record), and the microphone in each pop-up chat it opens, open that person's
   microphone between two taps so they can speak a question to AI Chat. It only shows when AI Chat is
   on and that person is allowed to use it. **The sound is turned into text on their own PC, is kept

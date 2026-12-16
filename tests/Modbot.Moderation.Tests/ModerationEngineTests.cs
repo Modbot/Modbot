@@ -328,6 +328,42 @@ public class ModerationEngineTests
     }
 
     [Fact]
+    public async Task AnActionTwoRulesAskedForNamesBothOfThem_AndTheFlagNamesItsOwnRule()
+    {
+        var vrchat = new CountingVRChat();
+        await using var engine = await StartAsync(aiOn: false, vrchat: vrchat);
+
+        var first = await engine.ListAsync("Impersonation", "official modbot", targets: ModerationTargets.DisplayName, groupBan: true, acting: true);
+        var second = await engine.ListAsync("Fake staff", "official modbot", targets: ModerationTargets.DisplayName, groupBan: true, acting: true);
+
+        await engine.Engine.CheckProfileAsync(new ProfileToCheck("usr_9", "Official Modbot", null, null, null), Ct);
+
+        await using var db = _db.NewContext();
+        var action = await db.Events.SingleAsync(e => e.Type == FactType.AutoModGroupBan, Ct);
+        var causes = await db.FactCauses
+            .Where(c => c.FactId == action.Id && c.OccurredAt == action.OccurredAt)
+            .OrderBy(c => c.RuleName)
+            .ToListAsync(Ct);
+
+        Assert.Equal(2, causes.Count);
+        Assert.All(causes, c => Assert.Equal(CauseFeatures.AutoMod, c.Feature));
+        Assert.Equal(["Fake staff", "Impersonation"], causes.Select(c => c.RuleName));
+        Assert.Equal(
+            new[] { first.Id.ToString(), second.Id.ToString() }.Order(StringComparer.Ordinal),
+            causes.Select(c => c.RuleId).Order(StringComparer.Ordinal));
+
+        // Each flag fact says which one rule flagged it.
+        var flags = await db.Events.Where(e => e.Type == FactType.AutoModFlag).ToListAsync(Ct);
+        Assert.Equal(2, flags.Count);
+        foreach (var flag in flags)
+        {
+            var cause = await db.FactCauses.SingleAsync(c => c.FactId == flag.Id && c.OccurredAt == flag.OccurredAt, Ct);
+            Assert.Equal(CauseFeatures.AutoMod, cause.Feature);
+            Assert.Contains(cause.RuleId, new[] { first.Id.ToString(), second.Id.ToString() });
+        }
+    }
+
+    [Fact]
     public async Task TryItNamesTheGroupActions_AndDoesNothing()
     {
         var vrchat = new CountingVRChat();

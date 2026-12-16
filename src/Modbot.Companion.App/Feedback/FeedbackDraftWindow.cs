@@ -9,7 +9,8 @@ namespace Modbot.Companion.App.Feedback;
 
 /// <summary>
 /// The draft the person changes before sending: the kind (Bug, Idea or Change), a title and the
-/// details, with Cancel and Send. Nothing is saved until Send.
+/// details, with Cancel and Send. Nothing is saved until Send. A listening session's draft has Drop
+/// as well, which throws it away.
 /// </summary>
 /// <remarks>
 /// <para>A window of its own in the app's colours, on top of whatever is in front (the person is in
@@ -35,7 +36,14 @@ internal sealed class FeedbackDraftWindow : Window
     /// <param name="draft">What to show to begin with.</param>
     /// <param name="cancel">Called once when the person cancels or closes the window.</param>
     /// <param name="send">Called with the kind, title and details as they now read, when the person sends.</param>
-    public FeedbackDraftWindow(FeedbackDraft draft, Action cancel, Action<string?, string?, string?> send)
+    /// <param name="maxDetails">The most that can be typed into Details, or 0 for no limit.</param>
+    /// <param name="drop">Called when the person throws the draft away; null offers no Drop.</param>
+    public FeedbackDraftWindow(
+        FeedbackDraft draft,
+        Action cancel,
+        Action<string?, string?, string?> send,
+        int maxDetails = FeedbackController.MaxDetails,
+        Action? drop = null)
     {
         _cancel = cancel;
         _send = send;
@@ -68,7 +76,7 @@ internal sealed class FeedbackDraftWindow : Window
         _title.MaxLength = FeedbackController.MaxTitle;
         _title.Text = draft.Title;
 
-        _details.MaxLength = FeedbackController.MaxDetails;
+        _details.MaxLength = maxDetails;
         _details.Text = draft.Details;
         _details.AcceptsReturn = true;
         _details.TextWrapping = TextWrapping.Wrap;
@@ -83,6 +91,23 @@ internal sealed class FeedbackDraftWindow : Window
         cancelButton.Click += (_, _) => Close();
 
         _sendButton.Click += (_, _) => _send(_kind, _title.Text, _details.Text);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+
+        if (drop is not null)
+        {
+            var dropButton = Ui.Button("Drop");
+            dropButton.Click += (_, _) => drop();
+            buttons.Children.Add(dropButton);
+        }
+
+        buttons.Children.Add(cancelButton);
+        buttons.Children.Add(_sendButton);
 
         KeyDown += (_, e) =>
         {
@@ -106,13 +131,7 @@ internal sealed class FeedbackDraftWindow : Window
                 Ui.Field("Title", _title),
                 Ui.Field("Details", _details),
                 _problem,
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 8,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Children = { cancelButton, _sendButton },
-                },
+                buttons,
             },
         };
 

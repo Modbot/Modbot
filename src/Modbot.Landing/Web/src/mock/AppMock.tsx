@@ -8,20 +8,20 @@ import { closeOne, open, type Stack, type Subject } from './stack'
 
 type Density = 'dense' | 'comfortable' | 'vr'
 
+/** Some of the real sidebar's entries (src/Modbot.Web/src/lib/nav.ts), in its order and under its headings. */
 const NAV: { label: string; group?: string }[] = [
-  { label: 'Members' },
-  { label: 'Live' },
+  { label: 'Now' },
   { label: 'Chat' },
+  { label: 'Stats' },
+  { label: 'People', group: 'Community' },
+  { label: 'Live' },
   { label: 'Bans' },
   { label: 'Flags' },
   { label: 'Reviews' },
   { label: 'Audit log' },
-  { label: 'My Group', group: 'Analytics' },
-  { label: 'My Team' },
-  { label: 'Worlds' },
-  { label: 'Instances' },
-  { label: 'Users' },
-  { label: 'Roles' },
+  { label: 'Calendar' },
+  { label: 'VRChat', group: 'Integrations' },
+  { label: 'Discord' },
   { label: "Modbot's log", group: 'System' },
   { label: 'Settings' },
 ]

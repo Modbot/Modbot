@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Modbot.Api.Auth;
 using Modbot.Core.Data.Entities;
+using Modbot.Core.Net;
 using Modbot.Core.Users;
+using Modbot.VRChat.RateLimiting;
 
 namespace Modbot.Api.Features.Onboarding;
 
@@ -66,9 +68,22 @@ public sealed class OnboardingAccessFilter : IEndpointFilter
             // a session (first-run setup code design §3). Every wizard endpoint asks for it, not
             // only the first step's, so nothing is saved before the account exists.
             var code = http.RequestServices.GetRequiredService<SetupCode>();
+            var slowdown = http.RequestServices.GetRequiredService<SetupCodeSlowdown>();
+            var address = VisitorAddress.From(http)?.ToString();
+
+            // A visitor that has typed wrong codes waits before the next one is looked at, the way
+            // a wrong password does; the right code after the wait still gets in.
+            var wait = slowdown.WaitFor(address);
+            if (wait > TimeSpan.Zero)
+                await http.RequestServices.GetRequiredService<IDelayScheduler>().DelayAsync(wait, http.RequestAborted).ConfigureAwait(false);
 
             if (!code.Matches(http.Request.Headers[SetupCode.Header].ToString()))
+            {
+                slowdown.RecordFailure(address);
                 return Results.Json(new { error = WrongCode }, statusCode: StatusCodes.Status401Unauthorized);
+            }
+
+            slowdown.RecordSuccess(address);
 
             return await next(context).ConfigureAwait(false);
         }

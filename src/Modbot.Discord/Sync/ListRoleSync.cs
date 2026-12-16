@@ -203,6 +203,7 @@ public sealed class ListRoleSync
                 }
 
                 await WriteAsync(
+                        RuleCauses.ListRole(pairing.Id, plan.ListName, roleName),
                         give ? FactType.ListRoleGiven : FactType.ListRoleTaken,
                         FactPlatform.Discord,
                         change.DiscordUserId,
@@ -283,7 +284,7 @@ public sealed class ListRoleSync
         // Said once when it stops, not every minute while it waits.
         if (first)
         {
-            await WriteAsync(FactType.ListRoleStopped, FactPlatform.Modbot, pairing.Id.ToString(), new JsonObject
+            await WriteAsync(RuleCauses.ListRole(pairing.Id, plan.ListName, roleName), FactType.ListRoleStopped, FactPlatform.Modbot, pairing.Id.ToString(), new JsonObject
             {
                 ["listId"] = plan.ListId.ToString(),
                 ["listName"] = plan.ListName,
@@ -364,7 +365,8 @@ public sealed class ListRoleSync
         await _db.SaveChangesAsync(ct).ConfigureAwait(false);
     }
 
-    private async Task WriteAsync(string type, FactPlatform platform, string subjectId, JsonObject data, CancellationToken ct)
+    private async Task WriteAsync(
+        CauseRef cause, string type, FactPlatform platform, string subjectId, JsonObject data, CancellationToken ct)
     {
         var now = _clock.UtcNow;
         await _partitions.EnsureForAsync(now, ct).ConfigureAwait(false);
@@ -377,6 +379,7 @@ public sealed class ListRoleSync
             SubjectId = subjectId,
             Source = FactSource.Modbot,
             Data = data,
+            CausedBy = [cause],
         }, ct).ConfigureAwait(false);
     }
 

@@ -147,6 +147,17 @@ against:
 - somebody who takes over the running Modbot server, which holds the key in memory,
 - a Modbot administrator, who can change settings through the web app.
 
+### Backups
+
+Because the key travels with the data, a full backup can open every secret in it. Modbot's own
+[backups](/self-hosting/backups) are therefore locked with a **recovery key** that is not in the
+database: Modbot keeps only its public half and shows the private half once. A backup file that
+leaks is unreadable without it, and somebody who takes over the running Modbot cannot open old
+backups. It does not protect the live database, and it cannot help if the recovery key is lost:
+then nobody can open those backups.
+
+Backups are never served by the web app; they are taken from the folder or the bucket directly.
+
 ### Why the key lives in the database
 
 Modbot is run by community groups on hosted platforms, not by security teams with a key vault. The
@@ -325,7 +336,10 @@ The companion pairs with your server through the pairing page. See
   no VRChat account linked cannot report a clip at all. So a stolen device token **can** announce
   "clips" credited to that one moderator, in that group's instances, with any fingerprint — including
   the fingerprint of a file the thief holds. Those show on the case files of people who were in
-  those instances, as clips saved on that moderator's PC. It **cannot** credit a clip to anybody
+  those instances, as clips saved on that moderator's PC. It can also send text for such a clip, which
+  is kept under the clip's fingerprint and shown on a case file that holds that clip; the server takes
+  it only for a clip that same moderator reported, up to 60,000 characters, and a second send for the
+  clip replaces the first. It **cannot** credit a clip to anybody
   else, upload anything unasked, or read any evidence: a file chosen in the browser is attached only by a signed-in
   person with **Upload evidence** who may change that case file, and only if its bytes match the
   fingerprint. A thief who also holds such an account could attach their own file and have it shown
@@ -333,10 +347,12 @@ The companion pairs with your server through the pairing page. See
   stolen token matters here as it does for presence, and why the audit log records both the device
   and the account that attached it.
 - The companion can open that person's microphone if they switch
-  [Listening](/companion/listening) on, and **a device token reaches none of that either**. Nothing
-  the microphone hears is recorded, kept or sent anywhere by anybody: the sound is checked against
-  a short list of phrases and thrown away, the files allowed to open a microphone cannot write a file
-  or reach the network, and the build fails if that changes. [Dictate](/companion/dictate) opens it
+  [Listening](/companion/listening) on, and **a device token reaches none of that either**. No sound
+  the microphone hears is saved or sent anywhere by anybody: listening for a phrase checks it against
+  a short list and throws it away, the files allowed to open a microphone cannot write a file
+  or reach the network, and the build fails if that changes. A
+  [listening session](/companion/listening-session), which the person starts by voice, also takes
+  VRChat's sound, writes both out as words on that PC and sends the words to the paired server. [Dictate](/companion/dictate) opens it
   too, on a tap, and only the words it writes out are sent, to AI Chat; the sound is not. A stolen device token cannot switch
   listening on, cannot hear anything, cannot learn that it is on, and cannot learn which
   microphones that PC has — the list behind the **Microphone** picker is asked for only while

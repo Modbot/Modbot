@@ -44,15 +44,19 @@ public static class CaseFileEndpoints
         var group = app.MapGroup("/api/cases").WithTags("Case files").RequireAuthorization();
 
         group.MapGet("/", async (
+                HttpContext http,
                 [FromQuery] string? userId,
                 [FromQuery] bool? includeWithdrawn,
+                [FromQuery] string? text,
                 [FromQuery] int? offset,
                 [FromQuery] int? limit,
                 [FromServices] ModbotContext db,
                 [FromServices] IModbotClock clock,
                 CancellationToken ct) =>
                 Results.Ok(await new CaseFileService(db, clock)
-                    .ListAsync(userId?.Trim(), includeWithdrawn ?? false, offset ?? 0, limit ?? 100, ct)))
+                    .ListAsync(
+                        userId?.Trim(), includeWithdrawn ?? false, offset ?? 0, limit ?? 100, ct,
+                        text?.Trim(), CallerOf(http)?.Has(ModbotPermissions.ViewEvidence) ?? false)))
             .RequiresFlag(ModbotPermissions.ViewProfile)
             .WithName("ListCaseFiles")
             .WithSummary("List case files")
@@ -60,7 +64,9 @@ public static class CaseFileEndpoints
                 "Case files, newest first -- everyone's, or one person's. "
                 + "Withdrawn case files are left out unless includeWithdrawn is true. Nothing is "
                 + "ever deleted, so a withdrawn one is still there to read; it just no longer "
-                + "counts as the write-up of its ban.")
+                + "counts as the write-up of its ban. `text` keeps only the case files that hold a "
+                + "clip whose written-out speech contains it, in any letter case; without "
+                + "ViewEvidence it finds nothing.")
             .Produces<CaseFileListResponse>()
             .Produces(StatusCodes.Status403Forbidden);
 

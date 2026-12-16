@@ -59,10 +59,12 @@ In the folder you picked:
 | `modbot-data/logs` | Log files. |
 | `modbot-data/evidence` | Evidence, when **Settings**, **Evidence** is set to a directory on disk. |
 | `modbot-data/dumps` | Crash dumps, when they are turned on. |
+| `modbot-data/backups` | [Backups](/self-hosting/backups), when they go to the folder. |
 
 The database itself is in a Docker volume named `modbot_postgres-data`, not in `modbot-data`, because
 PostgreSQL needs ownership of its own directory and a folder shared from macOS or Windows cannot
-give it that. Back it up the way [PostgreSQL](/self-hosting/postgres#backups) describes.
+give it that. Turn on [Backups](/self-hosting/backups) in **Settings**, **Server**, and put them on
+another drive or in a bucket.
 
 ## Running it without a terminal
 

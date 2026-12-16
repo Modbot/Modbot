@@ -1,9 +1,9 @@
 using System.Numerics;
 using Modbot.Companion.Overlay;
 using Modbot.Overlay.Interaction;
-using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.Rendering;
 using Modbot.Overlay.Tests.Interaction;
+using Modbot.Overlay.Tests.OpenVr.StandIn;
 using Modbot.Overlay.Views;
 
 namespace Modbot.Overlay.Tests;
@@ -36,43 +36,9 @@ public class ButtonHostTests
         }
     }
 
-    /// <summary>Attached, with whatever tracking a test sets.</summary>
-    private sealed class AttachedRuntime : IOverlayRuntime
+    private static (ButtonHost Host, StandInOverlayRuntime Runtime) Build(ButtonPlace place = ButtonPlace.Corner)
     {
-        public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted);
-
-        public OverlayTracking Tracking { get; set; } = OverlayTracking.None;
-
-        public List<OverlayPlacement> Placed { get; } = [];
-
-        public OverlayRuntimeStatus Start() => Status = new(OverlayRuntimeState.Running, Detail: "Attached to a test.");
-
-        public void Poll()
-        {
-        }
-
-        public bool Submit(IOverlaySurface surface) => true;
-
-        public int Shows { get; private set; }
-
-        public int Hides { get; private set; }
-
-        public void Show() => Shows++;
-
-        public void Hide() => Hides++;
-
-        public OverlayTracking ReadTracking() => Tracking;
-
-        public void Place(OverlayPlacement placement) => Placed.Add(placement);
-
-        public void Dispose()
-        {
-        }
-    }
-
-    private static (ButtonHost Host, AttachedRuntime Runtime) Build(ButtonPlace place = ButtonPlace.Corner)
-    {
-        var runtime = new AttachedRuntime();
+        var runtime = new StandInOverlayRuntime();
         var host = new ButtonHost(runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size), place);
         runtime.Start();
         host.Start();
@@ -352,7 +318,7 @@ public class ButtonHostTests
         AvaloniaTestHost.Run(() =>
         {
             var moved = OverlayButton.ToPlacement(ButtonPlace.Corner) with { Offset = new OverlayPose(-0.1f, 0.1f, -0.6f), Width = 0.3f };
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             using var host = new ButtonHost(runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size), ButtonPlace.Corner, moved);
             runtime.Start();
             host.Start();
@@ -381,7 +347,7 @@ public class ButtonHostTests
         AvaloniaTestHost.Run(() =>
         {
             var moved = OverlayButton.ToPlacement(ButtonPlace.Corner) with { Offset = new OverlayPose(-0.1f, 0.1f, -0.6f), Width = 0.3f };
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             using var host = new ButtonHost(runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size), ButtonPlace.Corner, moved);
             runtime.Start();
             host.Start();
@@ -416,7 +382,7 @@ public class ButtonHostTests
         AvaloniaTestHost.Run(() =>
         {
             var saved = OverlayButton.ToPlacement(ButtonPlace.Wrist) with { Offset = new OverlayPose(0.03f, 0.05f, -0.04f) };
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             using var host = new ButtonHost(runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size), ButtonPlace.Wrist, saved);
             runtime.Start();
             host.Start();
@@ -482,7 +448,7 @@ public class ButtonHostTests
     /// side in the room, and lets go while the left hand is <paramref name="leftAtRelease"/>.
     /// Returns where it hung before, in the room.
     /// </summary>
-    private static Pose CarryAside(ButtonHost host, AttachedRuntime runtime, Pose leftDevice, HandState? leftAtRelease = null)
+    private static Pose CarryAside(ButtonHost host, StandInOverlayRuntime runtime, Pose leftDevice, HandState? leftAtRelease = null)
     {
         var left = Hands.Hand(AimedAway(), device: leftDevice);
         var panel = leftDevice.Then(Pose.From(host.Placement.Offset));
@@ -638,7 +604,7 @@ public class ButtonHostTests
     }
 
     /// <summary>Points at a spot on the button, then clicks it.</summary>
-    private static void Press(ButtonHost host, AttachedRuntime runtime, (float Across, float Down) spot, double at)
+    private static void Press(ButtonHost host, StandInOverlayRuntime runtime, (float Across, float Down) spot, double at)
     {
         // The fractions are of the picture's square, which is bigger than the card.
         var centre = host.Placement.Offset;
@@ -854,7 +820,7 @@ public class ButtonHostTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             using var host = new ButtonHost(runtime, () => new AvaloniaFrameRenderer(Size, Size), () => new FakeSurface());
             host.Shown = false;
 

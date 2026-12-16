@@ -51,6 +51,8 @@ public class LitDashboardTests
 
         public bool SubmitThumbnail(IOverlaySurface surface) => true;
 
+        public IReadOnlyList<string> TakeReport() => [];
+
         public void Dispose()
         {
         }

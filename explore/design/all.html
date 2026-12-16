@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Modbot design</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0a10; color: #e8e6f0; font: 14px system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  nav { display: flex; gap: 4px; padding: 8px; border-bottom: 1px solid #26233a; flex-wrap: wrap; }
+  nav button { background: #17151f; color: inherit; border: 1px solid #26233a; border-radius: 6px; padding: 6px 12px; cursor: pointer; font: inherit; }
+  nav button.on { background: #6d5cf6; border-color: #6d5cf6; }
+  iframe { flex: 1; border: 0; width: 100%; background: #0b0a10; }
+</style>
+</head>
+<body>
+<nav id="tabs"></nav>
+<iframe id="view"></iframe>
+<script>
+  const pages = [
+    ["Brand kit", "brand/brand-kit.html"],
+    ["UI kit", "ui-kit/gallery.html"],
+    ["Posters", "marketing/posters.html"],
+    ["Brochure", "marketing/brochure.html"],
+    ["Launch", "marketing/launch.html"],
+    ["Launch posts", "marketing/launch-post.html"],
+  ];
+  const tabs = document.getElementById("tabs");
+  const view = document.getElementById("view");
+  function show(i) {
+    view.src = pages[i][1];
+    [...tabs.children].forEach((b, j) => b.classList.toggle("on", j === i));
+    location.hash = i;
+  }
+  pages.forEach(([name], i) => {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.onclick = () => show(i);
+    tabs.appendChild(b);
+  });
+  show(Number(location.hash.slice(1)) || 0);
+</script>
+</body>
+</html>

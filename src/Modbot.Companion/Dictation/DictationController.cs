@@ -49,6 +49,12 @@ public interface IDictationRecognizer
 {
     /// <summary>The text for these 16 kHz mono samples, or an empty string when nothing was said. Throws on a failure.</summary>
     string Recognize(float[] samples);
+
+    /// <summary>
+    /// A recognizer for many pieces in a row, which loads the engine once rather than for each. Where
+    /// it is another object and can be disposed, the caller disposes it after the last piece.
+    /// </summary>
+    IDictationRecognizer KeepLoaded() => this;
 }
 
 /// <summary>

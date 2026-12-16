@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Net.Http.Headers;
 using Modbot.Api.Auth;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Api.Features.Users;
 using Modbot.Core.Calendar;
 using Modbot.Core.Data;
@@ -81,6 +82,9 @@ public static class PublicCalendarFeedEndpoints
                 if (before == body.On)
                     return Results.Ok(View(settings));
 
+                if (OutsideAccessWarning.Require(settings, before, body.On) is { } refused)
+                    return refused;
+
                 await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
                 settings.CalendarPublicFeed = body.On;
@@ -109,7 +113,8 @@ public static class PublicCalendarFeedEndpoints
             .WithSummary("Set public calendar feed")
             .WithDescription("Turn the public calendar feed on or off. Off, its address answers 404.")
             .Produces<PublicCalendarFeedView>()
-            .Produces(StatusCodes.Status403Forbidden);
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status409Conflict);
 
         group.MapGet("/public.ics", async (
                 HttpContext http,

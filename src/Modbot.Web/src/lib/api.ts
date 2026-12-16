@@ -143,6 +143,15 @@ export type DiscordCodeStatus = {
 /** Settings → Host & Database → Public address. */
 export type ServerSettings = { showOwnerEmail: boolean }
 
+/** GET /api/settings/outside-risk: the outside access warning and the features it covers. */
+export type OutsideRisk = {
+  accepted: boolean
+  acceptedAt: string | null
+  version: number
+  on: string[]
+  covers: string[]
+}
+
 /**
  * The signed-in account.
  *
@@ -337,6 +346,18 @@ export type LinkPageStatus = {
 }
 
 export type LinkPageCheckResult = { linked: boolean; message: string; status: LinkPageStatus }
+
+/** The alert sign-up page: one Discord role per alert. No Modbot account involved. */
+export type AlertsPageStatus = {
+  available: boolean
+  serverName: string | null
+  discord: { userId: string; username: string } | null
+  alerts: { roleId: string; name: string; on: boolean }[]
+}
+
+export type AlertSignUpAlert = { name: string; roleId: string }
+
+export type AlertSignUpSettings = { alerts: AlertSignUpAlert[]; mostAlerts: number; mostNameLength: number }
 
 /** A VRChat person's Discord side, as the person popup shows it. */
 export type DiscordLinkView = {
@@ -1321,6 +1342,27 @@ export type AuditEntry = {
   reviewId?: string | null
   /** How the clip asked for with this fact's action went, when one has a clip request. A linked fact carries its own. */
   clip?: Pick<ClipRequestStatus, 'status' | 'label' | 'detail'> | null
+  /** The automatic features, and their rules, that caused this entry. Empty when nothing is known to have. */
+  causedBy?: AuditCause[] | null
+}
+
+/** One automatic feature, and one of its rules, that caused an entry. */
+export type AuditCause = {
+  /** The feature's key, as sent back in `causedBy`. */
+  feature: string
+  featureLabel: string
+  /** The rule's id, as sent back in `rule`. Empty when the feature has no rule. */
+  ruleId: string
+  /** What the rule is called now, or the name saved with the entry when it is gone. Empty when there is no rule. */
+  ruleName: string
+  ruleDeleted: boolean
+}
+
+/** An automatic feature that has caused an entry, with its rules as they stand now. */
+export type AuditCauseOption = {
+  feature: string
+  label: string
+  rules: { id: string; name: string }[]
 }
 
 /** The same moderator's entries and the same person's around one entry, newest first, the entry in its place. */
@@ -1429,6 +1471,7 @@ export type AuditFilters = {
   actors: AuditActor[]
   canViewModeration: boolean
   canViewOperational: boolean
+  causes: AuditCauseOption[]
 }
 
 // ── One person, whichever of their accounts a link named ────────────────────────────────
@@ -1524,6 +1567,10 @@ export type AuditRequest = {
   hasActor?: boolean
   /** A word or phrase to find in the payload, the subject id or the actor id. */
   q?: string
+  /** Only entries an automatic feature caused: the features' keys. */
+  causedBy?: string[]
+  /** Only entries these rules caused: the rules' ids. */
+  rule?: string[]
   limit?: number
   before?: AuditCursor | null
 }
@@ -3441,7 +3488,98 @@ export type SyncHealth = {
   captcha?: CaptchaHealth | null
   /** Every VRChat request lane: how many requests wait in it and whether it has stopped. */
   lanes?: LaneHealth[] | null
+  /** The Last backup line on the Database card. */
+  backups?: BackupHealth | null
   now: string
+}
+
+/** Settings → Server → Backups. */
+export type BackupSettings = {
+  on: boolean
+  where: BackupWhere
+  folder: string | null
+  defaultFolder: string
+  every: 'day' | 'week'
+  atHour: number
+  keep: number
+  hasRecoveryKey: boolean
+  recoveryKeyMadeAt: string | null
+  recoveryKeySaved: boolean
+  bucketReady: boolean
+  /** Where the next backup goes. */
+  writesTo: 'folder' | 'bucket' | 'both'
+  running: boolean
+  toolsProblem: string | null
+  storedBytes: number
+  runs: BackupRunView[]
+  /** The bucket set for backups only; null when backups use the evidence bucket. */
+  bucket: BackupBucketView | null
+  now: string
+}
+
+export type BackupWhere = 'automatic' | 'folder' | 'bucket' | 'both'
+
+export type BackupRunView = {
+  id: number
+  startedAt: string
+  finishedAt: string | null
+  outcome: 'running' | 'ok' | 'failed'
+  manual: boolean
+  fileName: string | null
+  place: string | null
+  bytes: number | null
+  checked: boolean
+  checkResult: string | null
+  restoreTestResult: string | null
+  restoreTestPassed: boolean | null
+  error: string | null
+}
+
+export type BackupBucketView = {
+  bucket: string
+  endpoint: string
+  accessKeyId: string
+  region: string
+  prefix: string | null
+  usePathStyle: boolean
+  secretStored: boolean
+}
+
+export type BackupBucketRequest = {
+  bucket: string
+  endpoint: string
+  accessKeyId: string
+  /** Empty keeps the one on file. */
+  secretAccessKey: string
+  region: string
+  prefix: string
+  usePathStyle: boolean
+}
+
+export type BackupBucketResult = { ok: boolean; error: string | null; settings: BackupSettings | null }
+
+export type BackupSettingsSave = {
+  on: boolean
+  where: BackupWhere
+  folder: string | null
+  every: 'day' | 'week'
+  atHour: number
+  keep: number
+}
+
+/** A new recovery key. The private half is in this answer only, ever. */
+export type RecoveryKey = { publicKey: string; privateKey: string }
+
+export type RecoveryKeyCheck = { result: 'opens' | 'matches' | 'wrongKey' | 'notAKey' }
+
+export type BackupHealth = {
+  state: 'off' | 'noneYet' | 'ok' | 'old' | 'failed'
+  lastGoodAt: string | null
+  lastGoodBytes: number | null
+  error: string | null
+  /** Backups go only to a folder on this machine. */
+  sameDisk: boolean
+  running: boolean
 }
 
 export type CaptchaHealth = {
@@ -4337,6 +4475,8 @@ export type EvidenceClip = {
   savedById: string | null
   savedBy: string | null
   worldName: string | null
+  /** What was said in the clip, written out on the saving moderator's PC. Null when none came. Hostile text; display only. */
+  text?: string | null
 }
 
 /**
@@ -5454,7 +5594,70 @@ function isDiagnosis(body: unknown): body is ConnectionDiagnosis {
   )
 }
 
+/** The server's refusal when a warned switch is turned on before the outside access warning is accepted. */
+export const OUTSIDE_RISK_REFUSAL = 'Accept the outside access warning first.'
+
+/**
+ * Shows the outside access warning for `features` (empty when the refused request names none) and
+ * resolves true once `accept` has gone through, false on Cancel. Set by OutsideRiskHost.
+ */
+type OutsideRiskAsker = (features: string[], accept: () => Promise<unknown>) => Promise<boolean>
+
+let askOutsideRisk: OutsideRiskAsker | null = null
+
+export function setOutsideRiskAsker(asker: OutsideRiskAsker | null) {
+  askOutsideRisk = asker
+}
+
+const SETUP_INTEGRATIONS = '/api/onboarding/integrations'
+
+/**
+ * The warning's names for the features a refused request leaves on, as the server's list names
+ * them. The supporters save carries both switches, so it names each one set; the host adds only
+ * those not already on, which is the one being turned on.
+ */
+function outsideFeatures(path: string, init?: RequestInit): string[] {
+  if (path === '/api/mcp/settings') return ['MCP server']
+  if (path === '/api/settings/vrchat-proxy') return ['VRChat proxy']
+  if (path === '/api/calendar/public-feed') return ['Public calendar feed']
+  if (path === '/api/settings/discord-gate') return ['Join gate with captcha']
+  if (path === '/api/settings/discord-linking') return ['Discord account link page']
+  if (path === '/api/settings/bluesky/sign-in') return ['Bluesky sign-in']
+  if (path === '/api/settings/public-address' || path === SETUP_INTEGRATIONS) return ['Public address']
+  if (path === '/api/companion-devices/pairing-code') return ['Pairing a companion']
+  if (path === '/api/settings/supporters' && typeof init?.body === 'string') {
+    const body = JSON.parse(init.body) as { kofiOn?: boolean; patreonOn?: boolean }
+    return [...(body.kofiOn ? ['Ko-fi'] : []), ...(body.patreonOn ? ['Patreon'] : [])]
+  }
+  return []
+}
+
+/**
+ * Sends a request. A switch-on the server refuses for want of the outside access warning opens the
+ * warning instead; accepting it sends the request once more. The setup wizard has no account to
+ * accept with yet, so there the acceptance rides on the resent request itself.
+ */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  try {
+    return await send<T>(path, init)
+  } catch (e) {
+    if (!(e instanceof ApiError && e.status === 409 && e.message === OUTSIDE_RISK_REFUSAL) || !askOutsideRisk) throw e
+
+    const setup = path === SETUP_INTEGRATIONS && typeof init?.body === 'string'
+    const accepted = await askOutsideRisk(
+      outsideFeatures(path, init),
+      setup ? () => Promise.resolve() : () => send<OutsideRisk>('/api/settings/outside-risk', { method: 'PUT', body: JSON.stringify({ accepted: true }) }),
+    )
+    if (!accepted) throw e
+
+    const again = setup && typeof init?.body === 'string'
+      ? { ...init, body: JSON.stringify({ ...(JSON.parse(init.body) as object), acceptOutsideAccess: true }) }
+      : init
+    return send<T>(path, again)
+  }
+}
+
+async function send<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
 
   try {
@@ -5609,6 +5812,10 @@ export const api = {
   setServerSettings: (showOwnerEmail: boolean) =>
     put<ServerSettings>('/api/settings/server', { showOwnerEmail }),
 
+  outsideRisk: () => request<OutsideRisk>('/api/settings/outside-risk'),
+
+  setOutsideRisk: (accepted: boolean) => put<OutsideRisk>('/api/settings/outside-risk', { accepted }),
+
   verifyVRChat: (body: { username: string; password: string; totpSecret: string | null }) =>
     post<{ displayName: string | null; userId: string | null; verifiedAt: string }>(
       '/api/onboarding/vrchat',
@@ -5713,6 +5920,21 @@ export const api = {
   linkUnlink: () => post<LinkPageStatus>('/api/discord-link/unlink'),
 
   linkSignOut: () => post<void>('/api/discord-link/sign-out'),
+
+  // ── Event alerts: the member page and the staff list ───────────────────────────────────
+
+  alertsPage: () => request<AlertsPageStatus>('/api/discord-link/alerts'),
+
+  /** A full page navigation: the browser goes to Discord and comes back to /alerts. */
+  alertsSignInUrl: '/api/discord-link/sign-in?page=alerts',
+
+  setAlert: (roleId: string, on: boolean) =>
+    put<AlertsPageStatus>(`/api/discord-link/alerts/${encodeURIComponent(roleId)}`, { on }),
+
+  alertSignUp: () => request<AlertSignUpSettings>('/api/settings/alert-sign-up'),
+
+  saveAlertSignUp: (alerts: AlertSignUpAlert[]) =>
+    put<AlertSignUpSettings>('/api/settings/alert-sign-up', { alerts }),
 
   // ── The join gate's captcha page ──────────────────────────────────────────────────────
   captchaTicket: (ticket: string) => post<CaptchaPageView>('/api/captcha/ticket', { ticket }),
@@ -6472,6 +6694,8 @@ export const api = {
     if (query.precision) q.set('precision', query.precision)
     if (query.hasActor !== undefined) q.set('hasActor', String(query.hasActor))
     if (query.q) q.set('q', query.q)
+    query.causedBy?.forEach((c) => q.append('causedBy', c))
+    query.rule?.forEach((r) => q.append('rule', r))
     if (query.limit) q.set('limit', String(query.limit))
     if (query.before) {
       q.set('beforeOccurredAt', query.before.occurredAt)
@@ -6854,6 +7078,23 @@ export const api = {
     recipientUserIds: string[]
   }) => put<HealthAlertView>('/api/health/alerts', body),
 
+  backupSettings: () => request<BackupSettings>('/api/settings/backups'),
+
+  setBackupSettings: (body: BackupSettingsSave) => put<BackupSettings>('/api/settings/backups', body),
+
+  /** Makes a new recovery key. The answer is the only place its private half ever appears. */
+  makeRecoveryKey: () => post<RecoveryKey>('/api/settings/backups/recovery-key'),
+
+  setRecoveryKeySaved: (saved: boolean) => put<BackupSettings>('/api/settings/backups/recovery-key/saved', { saved }),
+
+  checkRecoveryKey: (key: string) => post<RecoveryKeyCheck>('/api/settings/backups/recovery-key/check', { key }),
+
+  backUpNow: () => post<{ started: boolean }>('/api/settings/backups/run'),
+
+  setBackupBucket: (body: BackupBucketRequest) => put<BackupBucketResult>('/api/settings/backups/bucket', body),
+
+  clearBackupBucket: () => del<BackupSettings>('/api/settings/backups/bucket'),
+
   logSettings: () => request<LogSettings>('/api/logs/settings'),
 
   setLogSettings: (body: { keepDays: number; sendToCloud: boolean }) =>
@@ -7011,11 +7252,15 @@ export const api = {
   discordMemberProfile: (id: string) =>
     request<{ lines: MemberProfileLine[]; findable: boolean }>(`/api/discord/members/${encodeURIComponent(id)}/profile`),
 
-  /** Case files, newest first. `userId` narrows to one person; the id goes in the query (spec 3.1.1). */
-  cases: (query: { userId?: string; includeWithdrawn?: boolean; offset?: number; limit?: number } = {}) => {
+  /**
+   * Case files, newest first. `userId` narrows to one person; the id goes in the query (spec 3.1.1).
+   * `text` keeps those holding a clip whose written-out speech contains it; without ViewEvidence it finds none.
+   */
+  cases: (query: { userId?: string; includeWithdrawn?: boolean; text?: string; offset?: number; limit?: number } = {}) => {
     const q = new URLSearchParams()
     if (query.userId) q.set('userId', query.userId)
     if (query.includeWithdrawn) q.set('includeWithdrawn', 'true')
+    if (query.text) q.set('text', query.text)
     if (query.offset) q.set('offset', String(query.offset))
     if (query.limit) q.set('limit', String(query.limit))
     const search = q.toString()

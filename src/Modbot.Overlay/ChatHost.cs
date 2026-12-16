@@ -94,6 +94,12 @@ public sealed class ChatHost : IDisposable
     private string _words = string.Empty;
     private bool _typing;
 
+    // The keyboard is up on the draft's words, not the text box's.
+    private bool _changingDraft;
+
+    /// <summary>The draft's words as they were when the keyboard opened on them.</summary>
+    private string? _changingFrom;
+
     /// <summary>A panel drawing into a surface that already exists, and starts drawing when shown.</summary>
     public ChatHost(
         IOverlayRuntime runtime,
@@ -295,6 +301,18 @@ public sealed class ChatHost : IDisposable
     /// <summary>Raised when Send is tapped with words in the text box. The box is empty by then.</summary>
     public event Action<string>? TextSent;
 
+    /// <summary>Send under a listening session's draft was tapped.</summary>
+    public event Action? DraftSendTapped;
+
+    /// <summary>Drop under a listening session's draft was tapped.</summary>
+    public event Action? DraftDropTapped;
+
+    /// <summary>The draft's words as the headset's keyboard left them.</summary>
+    public event Action<string>? DraftTyped;
+
+    /// <summary>Change was tapped where there is no keyboard in the headset to change the words with.</summary>
+    public event Action? DraftChangeAsked;
+
     /// <summary>Puts the panel where the settings say. UI thread only.</summary>
     public void Place(OverlayPlacement placement)
     {
@@ -343,6 +361,7 @@ public sealed class ChatHost : IDisposable
         // A keyboard still up when the panel is put away is not waited for. The words in the box
         // stay, as they do in a hidden desktop window's.
         _typing = false;
+        _changingDraft = false;
         _runtime.Hide();
     }
 
@@ -408,7 +427,20 @@ public sealed class ChatHost : IDisposable
                     break;
                 case OverlayTarget.ChatBox when _runtime is IOverlayKeyboard { CanType: true } keyboard:
                     if (keyboard.ShowKeyboard(_words, LongestMessage))
+                    {
                         _typing = true;
+                        _changingDraft = false;
+                    }
+
+                    break;
+                case OverlayTarget.DraftSend:
+                    DraftSendTapped?.Invoke();
+                    break;
+                case OverlayTarget.DraftDrop:
+                    DraftDropTapped?.Invoke();
+                    break;
+                case OverlayTarget.DraftChange:
+                    ChangeDraft();
                     break;
                 case OverlayTarget.ChatSend:
                     SendTyped();
@@ -424,6 +456,27 @@ public sealed class ChatHost : IDisposable
             Draw();
         else
             Redraw();
+    }
+
+    /// <summary>Change: the headset's keyboard opens on the draft's words; where it cannot type, the host is asked instead.</summary>
+    private void ChangeDraft()
+    {
+        if (_drawn.Draft is not { CanChange: true } draft)
+            return;
+
+        if (_runtime is IOverlayKeyboard { CanType: true } keyboard)
+        {
+            if (draft.FitsKeyboard && keyboard.ShowKeyboard(draft.Text, ChatDraftScreen.LongestChange))
+            {
+                _changingDraft = true;
+                _changingFrom = draft.Text;
+                _typing = false;
+            }
+        }
+        else
+        {
+            DraftChangeAsked?.Invoke();
+        }
     }
 
     /// <summary>Sends what is in the box, if there is anything, and empties it, as the desktop window does.</summary>
@@ -630,7 +683,18 @@ public sealed class ChatHost : IDisposable
     {
         // Taken whether or not it is wanted, so words nobody is waiting for are not heard later. Done
         // only fills the box; Send sends.
-        if ((_runtime as IOverlayKeyboard)?.TakeTyped() is { } typed && _typing && !Hidden)
+        if ((_runtime as IOverlayKeyboard)?.TakeTyped() is not { } typed || Hidden)
+            return;
+
+        if (_changingDraft)
+        {
+            _changingDraft = false;
+
+            // The keyboard can stay open past its draft; its words never go onto a newer one.
+            if (_drawn.Draft?.Text == _changingFrom)
+                DraftTyped?.Invoke(typed);
+        }
+        else if (_typing)
         {
             _words = typed;
             _typing = false;
@@ -650,6 +714,17 @@ public sealed class ChatHost : IDisposable
 
         if (_everDrawn && _drawn.LooksTheSameAs(screen))
             return false;
+
+        // A new draft in a chat of its own is read from its top; what is asked afterwards is followed again.
+        if (screen.Draft is { } draft && screen.Lines.Count == 0 && draft.Text != _drawn.Draft?.Text)
+        {
+            _scroll.Reset();
+            _follow = false;
+        }
+        else if (screen.Draft is not null && _drawn.Lines.Count == 0 && screen.Lines.Count > 0)
+        {
+            _follow = true;
+        }
 
         _drawn = screen;
         return Draw();

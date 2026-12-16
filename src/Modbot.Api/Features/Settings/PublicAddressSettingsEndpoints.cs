@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Modbot.Api.Auth;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Core.Configuration;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
@@ -70,6 +71,9 @@ public static class PublicAddressSettingsEndpoints
                 if (before == address)
                     return Results.Ok(new PublicAddressView(address, null));
 
+                if (OutsideAccessWarning.Require(settings, OutsideAccessWarning.IsPublic(before), OutsideAccessWarning.IsPublic(address)) is { } refused)
+                    return refused;
+
                 await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
                 settings.PublicAddress = address;
@@ -93,7 +97,8 @@ public static class PublicAddressSettingsEndpoints
                 + "Clearing it stops reset links being sent until it is set again.")
             .Produces<PublicAddressView>()
             .Produces(StatusCodes.Status400BadRequest)
-            .Produces(StatusCodes.Status403Forbidden);
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status409Conflict);
 
         return app;
     }

@@ -93,6 +93,15 @@ public class LinkedRolesTests
         var adultFact = Assert.Single(facts, f => f.SubjectId == "111" && f.Data.Contains(AdultRole, StringComparison.Ordinal));
         Assert.Equal("18+", JsonDocument.Parse(adultFact.Data).RootElement.GetProperty("kind").GetString());
 
+        var causes = await services.CausesOfTypeAsync(FactType.DiscordLinkRoleGranted, Ct);
+        Assert.Equal(3, causes.Count);
+        Assert.All(causes, c =>
+        {
+            Assert.Equal(CauseFeatures.LinkedRoles, c.Feature);
+            Assert.Equal("", c.RuleId);
+            Assert.Equal("", c.RuleName);
+        });
+
         // Nothing left to do: a second pass reads no rows and changes nothing.
         gateway.RoleChanges.Clear();
         var again = await PassAsync(services, gateway);
@@ -124,6 +133,10 @@ public class LinkedRolesTests
         Assert.Equal(LinkedRole, row.LinkedRoleId);
         Assert.Null(row.EighteenPlusRoleId);
         Assert.Single(await services.FactsOfTypeAsync(FactType.DiscordLinkRoleRemoved, Ct));
+        var removedCause = Assert.Single(await services.CausesOfTypeAsync(FactType.DiscordLinkRoleRemoved, Ct));
+        Assert.Equal(CauseFeatures.LinkedRoles, removedCause.Feature);
+        Assert.Equal("", removedCause.RuleId);
+        Assert.Equal("", removedCause.RuleName);
 
         await using (var db = services.Database.NewContext())
         {

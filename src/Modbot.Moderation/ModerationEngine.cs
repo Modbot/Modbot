@@ -1117,6 +1117,7 @@ public sealed class ModerationEngine : IModerationChecker
                     ["setToActByUserId"] = rule.ActSetByUserId?.ToString(),
                     ["setToActByUsername"] = rule.ActSetByUsername,
                 },
+                CausedBy = [new CauseRef(CauseFeatures.AutoMod, ruleId.ToString(), rule.Name)],
             }, ct).ConfigureAwait(false);
 
             _log.Warning("Moderation rule {RuleName} paused itself: {Reason}", rule.Name, reason);
@@ -1163,6 +1164,7 @@ public sealed class ModerationEngine : IModerationChecker
             ["wouldGroupBan"] = flag.WouldGroupBan,
             ["wouldGroupRemove"] = flag.WouldGroupRemove,
         },
+        CausedBy = [new CauseRef(CauseFeatures.AutoMod, flag.RuleId.ToString(), flag.RuleName)],
     };
 
     /// <summary>
@@ -1178,11 +1180,18 @@ public sealed class ModerationEngine : IModerationChecker
         DateTimeOffset now)
     {
         var ruleNodes = new JsonArray();
+        var causes = new List<CauseRef>();
 
         foreach (var ruleId in action.AskedBy.Select(m => m.RuleId).Distinct())
         {
             var list = rules.Lists.FirstOrDefault(l => l.Id == ruleId);
             var topic = rules.Topics.FirstOrDefault(t => t.Id == ruleId);
+
+            // A rule deleted since it matched has no name left here; the flag kept the one it matched under.
+            causes.Add(new CauseRef(
+                CauseFeatures.AutoMod,
+                ruleId.ToString(),
+                list?.Name ?? topic?.Name ?? flags.FirstOrDefault(f => f.RuleId == ruleId)?.RuleName ?? string.Empty));
 
             ruleNodes.Add(new JsonObject
             {
@@ -1222,6 +1231,7 @@ public sealed class ModerationEngine : IModerationChecker
             SubjectId = person.Id,
             Source = FactSource.Modbot,
             Data = data,
+            CausedBy = causes,
         };
     }
 

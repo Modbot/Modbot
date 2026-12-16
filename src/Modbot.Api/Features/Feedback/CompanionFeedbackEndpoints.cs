@@ -119,13 +119,17 @@ public static class CompanionFeedbackEndpoints
             KeepText: false,
             ChatTimeLimitSeconds: settings?.AiChatTimeLimitSeconds);
 
+        var instructions = body is { Conversation: true }
+            ? FeedbackTidy.ConversationInstructions
+            : FeedbackTidy.Instructions;
+
         var result = await runner.RunAsync(plan, async (client, token) =>
         {
             var options = new ChatCompletionOptions { MaxOutputTokenCount = FeedbackTidy.MaxOutputTokens };
             AiReportedCost.AskFor(options, chat.Provider);
 
             ChatCompletion completion = await client.CompleteChatAsync(
-                [AiPromptCache.Instructions(FeedbackTidy.Instructions, chat.Provider), new UserChatMessage(spoken)],
+                [AiPromptCache.Instructions(instructions, chat.Provider), new UserChatMessage(spoken)],
                 options,
                 token);
 

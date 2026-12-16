@@ -1,6 +1,8 @@
 using Modbot.Companion.App.Listening;
+using Modbot.Companion.Clips;
 using Modbot.Companion.Dictation;
 using Modbot.Companion.Listening;
+using Modbot.Core.Time;
 using SherpaOnnx;
 
 namespace Modbot.Companion.App.Dictation;
@@ -17,16 +19,19 @@ namespace Modbot.Companion.App.Dictation;
 /// client ships may name a recording API at all, and <c>CompanionSourceGuardTests</c> fails the
 /// build if one learns to.</para>
 /// <para><strong>Nothing is saved. Nothing is sent.</strong> Sound is gathered in memory only from
-/// the moment somebody taps Dictate until they tap again (or one minute passes), handed to the
-/// speech engine as numbers, and dropped the moment the text is out. No file is opened for writing
+/// the moment somebody taps Dictate until they tap again (or one minute passes), or from "start
+/// listening" until that session ends, handed to the speech engine as numbers, and dropped the
+/// moment the text is out. No file is opened for writing
 /// anywhere in this file, no sound is held after the text is written, and nothing here reaches the
 /// network: this file opens no socket and has no upload path to reach. The only thing that goes
 /// anywhere afterwards is the text, and that is the caller's to send, not this file's.
 /// What leaves the machine: nothing.</para>
 /// <para><strong>Only while asked.</strong> The microphone is opened by a tap and closed by the
-/// next one, by the one-minute limit, or by the client quitting. It is never open to wait for
-/// something to be said. The speech engine is loaded to write one recording out and let go of
-/// straight afterwards, so nothing of it stays in memory between uses.</para>
+/// next one, by the one-minute limit, or by the client quitting. A listening session opens it on
+/// "start listening" and closes it on "stop listening", when VRChat closes, or when the client
+/// quits; it has no time limit. It is never open here to wait for something to be said. The speech engine is loaded to write one recording out and let go of
+/// straight afterwards, or for a listening session once for all of its pieces and let go of when it
+/// ends, so nothing of it stays in memory between uses.</para>
 /// <para><strong>The microphone is shared, never taken.</strong> It is opened by the same small
 /// class phrase listening uses, which asks Windows for shared mode, the mode every voice chat
 /// program asks for. Dictating while VRChat or Discord has the microphone open works, and the
@@ -39,7 +44,7 @@ namespace Modbot.Companion.App.Dictation;
 /// <see cref="DictationModel"/> gives, when a recording is written out. Nothing else on the
 /// disk.</para>
 /// </remarks>
-internal sealed class DictationListening : IDictationRecorder, IDictationRecognizer, IDisposable
+internal sealed class DictationListening : IDictationRecorder, IDictationRecognizer, IPieceRecognizer, IDisposable
 {
     /// <summary>How much sound Windows collects before handing it over. A fifth of a second.</summary>
     private const int BufferMilliseconds = 200;
@@ -143,6 +148,28 @@ internal sealed class DictationListening : IDictationRecorder, IDictationRecogni
     {
         ArgumentNullException.ThrowIfNull(samples);
 
+        return RecognizeAll([samples])[0];
+    }
+
+    /// <inheritdoc />
+    public IDictationRecognizer KeepLoaded() => new Loaded(this);
+
+    /// <summary>
+    /// Writes each of a saved clip's pieces out as text. The engine is loaded once for all of them
+    /// and let go of straight afterwards, so a clip of several minutes does not load it again for
+    /// every piece. The sound comes from a clip already saved on this PC, never from a microphone.
+    /// </summary>
+    public IReadOnlyList<string> RecognizeAll(IReadOnlyList<float[]> pieces)
+    {
+        ArgumentNullException.ThrowIfNull(pieces);
+
+        using var recognizer = Load();
+
+        return [.. pieces.Select(samples => Written(recognizer, samples))];
+    }
+
+    private OfflineRecognizer Load()
+    {
         var config = new OfflineRecognizerConfig();
         config.ModelConfig.Moonshine.Preprocessor = _model.PathOf(_folder, DictationModel.PreprocessorFile);
         config.ModelConfig.Moonshine.Encoder = _model.PathOf(_folder, DictationModel.EncoderFile);
@@ -153,7 +180,11 @@ internal sealed class DictationListening : IDictationRecorder, IDictationRecogni
         config.ModelConfig.Provider = "cpu";
         config.ModelConfig.Debug = 0;
 
-        using var recognizer = new OfflineRecognizer(config);
+        return new OfflineRecognizer(config);
+    }
+
+    private string Written(OfflineRecognizer recognizer, float[] samples)
+    {
         using var stream = recognizer.CreateStream();
 
         stream.AcceptWaveform(_model.SampleRate, samples);
@@ -163,6 +194,20 @@ internal sealed class DictationListening : IDictationRecorder, IDictationRecogni
     }
 
     public void Dispose() => Close();
+
+    /// <summary>The engine for one listening session: loaded at its first piece, gone when disposed.</summary>
+    private sealed class Loaded(DictationListening owner) : IDictationRecognizer, IDisposable
+    {
+        private OfflineRecognizer? _engine;
+
+        public string Recognize(float[] samples) => owner.Written(_engine ??= owner.Load(), samples);
+
+        public void Dispose()
+        {
+            _engine?.Dispose();
+            _engine = null;
+        }
+    }
 
     /// <summary>Closes the microphone, once, whichever thread gets here first.</summary>
     private void Close()
@@ -257,5 +302,82 @@ internal sealed class DictationListening : IDictationRecorder, IDictationRecogni
         // Stopping closes the microphone, which waits on this very thread, so it is raised from another one.
         if (raise)
             ThreadPool.QueueUserWorkItem(_ => LimitReached?.Invoke());
+    }
+}
+
+/// <summary>
+/// The moderator's own side of a listening session, from the same microphone Dictate uses, opened in
+/// the same shared mode. Nothing is saved: the sound goes to the session, which writes it out as
+/// words on this PC and drops it.
+/// </summary>
+internal sealed class SessionMicrophone : ISessionSound
+{
+    private const int BufferMilliseconds = 200;
+
+    private const string CouldNotHear = "The microphone stopped being heard.";
+
+    private readonly Func<Microphone?> _microphone;
+    private readonly IModbotClock _clock;
+    private readonly Action<string, Exception?> _log;
+
+    private IDisposable? _open;
+    private SessionFeed? _feed;
+
+    /// <param name="microphone">Asked at every start: the microphone to open, or null for the Windows default.</param>
+    public SessionMicrophone(Func<Microphone?> microphone, IModbotClock clock, Action<string, Exception?> log)
+    {
+        ArgumentNullException.ThrowIfNull(microphone);
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(log);
+
+        _microphone = microphone;
+        _clock = clock;
+        _log = log;
+    }
+
+    /// <inheritdoc />
+    public string? Start(Action<float[]> heard, Action<string> lost)
+    {
+        if (!OperatingSystem.IsWindows())
+            return "Listening only works on Windows.";
+
+        Stop();
+
+        try
+        {
+            var feed = _feed = new SessionFeed(_clock, heard);
+
+            _open = new PhraseListening.SharedMicrophone(
+                feed.Arrived,
+                BufferMilliseconds,
+                _microphone()?.Id,
+                died: ex =>
+                {
+                    _log("the microphone of a listening session stopped without being asked to", ex);
+                    lost(CouldNotHear);
+                });
+
+            return null;
+        }
+        catch (Exception ex)
+        {
+            _log("The microphone could not be opened for a listening session.", ex);
+            Stop();
+            return "The microphone could not be opened. Another program may have taken it for itself, "
+                + $"or this PC may have none: {ex.Message}";
+        }
+    }
+
+    /// <inheritdoc />
+    public void Stop()
+    {
+        _feed?.Dispose();
+        _feed = null;
+
+        var open = _open;
+        _open = null;
+
+        if (open is not null && OperatingSystem.IsWindows())
+            open.Dispose();
     }
 }

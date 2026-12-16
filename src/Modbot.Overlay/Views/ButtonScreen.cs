@@ -32,6 +32,9 @@ public enum DictateState
 
     /// <summary>Fetching the speech model the first time: the ring and how far it has got.</summary>
     GettingReady,
+
+    /// <summary>A listening session is hearing both sides: an ear. A tap stops it.</summary>
+    Ear,
 }
 
 /// <summary>
@@ -95,13 +98,29 @@ public sealed record ButtonScreen(
         _ => this with { Dictate = DictateState.Idle, Percent = 0, Level = 0, Notice = notice },
     };
 
+    /// <summary>
+    /// The screen with what a listening session has to show: the ear while it listens, otherwise
+    /// <paramref name="notice"/> on the button for as long as one is given. Either puts the row there
+    /// when Dictate is not offered; with neither the screen is as it was.
+    /// </summary>
+    public ButtonScreen WithSession(bool listening, string? notice = null)
+    {
+        if (listening)
+            return this with { Dictate = DictateState.Ear, Percent = 0, Level = 0, Notice = null };
+
+        // A dictation going on keeps saying what it is doing.
+        return notice is { Length: > 0 } && Dictate is DictateState.Off or DictateState.Idle
+            ? this with { Dictate = DictateState.Idle, Notice = notice }
+            : this;
+    }
+
     /// <summary>What the Dictate button says: "AI" while it waits for a tap, otherwise what it is doing. A notice takes its place while there is one.</summary>
     public string DictateLabel => Notice is { Length: > 0 } notice && Dictate is DictateState.Idle
         ? notice
         : Dictate switch
         {
             DictateState.Starting => "Starting",
-            DictateState.Listening => "Listening",
+            DictateState.Listening or DictateState.Ear => "Listening",
             DictateState.Writing => "Writing",
             DictateState.Sending => "Sending",
             DictateState.GettingReady => "Getting ready",

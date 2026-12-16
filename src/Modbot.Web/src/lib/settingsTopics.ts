@@ -128,6 +128,7 @@ export const TOPICS = [
       'Member milestones',
       'Welcome steps',
       'Role menus',
+      'Alert sign-up',
       'Tickets',
       'Role and ban sync',
       { title: 'Modbot roles from Discord', needs: ['ManageRoles', 'ManageUsers'] },
@@ -206,6 +207,7 @@ export const TOPICS = [
     cards: [
       'Public address',
       'Keep for (days)',
+      'Backups',
       'This install',
       { title: 'Storage', inside: 'Storage and machine usage' },
       { title: 'Machine usage', inside: 'Storage and machine usage' },

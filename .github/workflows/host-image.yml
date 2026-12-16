@@ -6,6 +6,8 @@
 #
 #   a commit on master        ghcr.io/<owner>/modbot:edge
 #                             ghcr.io/<owner>/modbot:sha-<short commit>
+#   a commit on staging       ghcr.io/<owner>/modbot:edge-preview
+#                             ghcr.io/<owner>/modbot:sha-<short commit>
 #   a tag host-vYYYY.M.PATCH  ghcr.io/<owner>/modbot:vYYYY.M.PATCH
 #                             ghcr.io/<owner>/modbot:latest
 #   a tag host-vYYYY.M.PATCH-preview.N
@@ -16,9 +18,13 @@
 # chose to name -- and a preview never lands there, because somebody pulling `latest` is asking for
 # the version that was deliberately called ready. Previews have their own moving tag,
 # `latest-preview`, the same separation the client keeps between its release and preview channels.
-# `edge` follows master. The version after `host-v` is stamped into the build (ModbotVersion.Release,
-# the assembly version, the Deployment card), the same way companion-v tags name the client, so the
-# tag is the one place a server release is named. The version shape here is the one
+# `edge` follows master and `edge-preview` follows staging, so the batch waiting to be merged can be
+# pulled and tried before it reaches master. Building staging costs one image build per push (no
+# tests run here; CI still runs on master only). `edge-preview` is not `latest-preview`: that one is
+# a named preview somebody tagged, this one is whatever staging holds now. The version after
+# `host-v` is stamped into the build (ModbotVersion.Release, the assembly version, the Deployment
+# card), the same way companion-v tags name the client, so the tag is the one place a server release
+# is named. The version shape here is the one
 # companion-release.yml already accepts, so both workflows agree on what a preview is called.
 #
 # Every tag serves both linux/amd64 and linux/arm64, so a pull on an Apple Silicon machine or an
@@ -43,7 +49,7 @@ name: Host image
 
 on:
   push:
-    branches: [master]
+    branches: [master, staging]
     tags:
       - 'host-v*'
     # A run costs Actions minutes, and nothing below builds, lints or tests any of these. The
@@ -63,6 +69,13 @@ on:
 permissions:
   contents: read
   packages: write
+
+# One build at a time per branch or tag. A newer push to a branch cancels the older build, so a
+# moving tag (`edge`, `edge-preview`) is never left on an older commit by a build that ended last.
+# A release tag is never cancelled.
+concurrency:
+  group: host-image-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
 
 jobs:
   # Read and check the tag once, before anything is built, and hand the answer to the two jobs
@@ -146,7 +159,8 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=raw,value=edge,enable=${{ github.ref_type == 'branch' }}
+            type=raw,value=edge,enable=${{ github.ref_type == 'branch' && github.ref_name == 'master' }}
+            type=raw,value=edge-preview,enable=${{ github.ref_type == 'branch' && github.ref_name == 'staging' }}
             type=sha,prefix=sha-,enable=${{ github.ref_type == 'branch' }}
             type=raw,value=v${{ needs.version.outputs.release }},enable=${{ github.ref_type == 'tag' }}
             type=raw,value=latest,enable=${{ github.ref_type == 'tag' && needs.version.outputs.preview != 'true' }}
@@ -216,7 +230,8 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=raw,value=edge,enable=${{ github.ref_type == 'branch' }}
+            type=raw,value=edge,enable=${{ github.ref_type == 'branch' && github.ref_name == 'master' }}
+            type=raw,value=edge-preview,enable=${{ github.ref_type == 'branch' && github.ref_name == 'staging' }}
             type=sha,prefix=sha-,enable=${{ github.ref_type == 'branch' }}
             type=raw,value=v${{ needs.version.outputs.release }},enable=${{ github.ref_type == 'tag' }}
             type=raw,value=latest,enable=${{ github.ref_type == 'tag' && needs.version.outputs.preview != 'true' }}

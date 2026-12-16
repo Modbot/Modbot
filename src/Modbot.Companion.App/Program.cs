@@ -52,7 +52,10 @@ namespace Modbot.Companion.App;
 /// you turn Clips on, two rolling recordings — VRChat's window and VRChat's sound — under
 /// <c>clips</c> that are deleted as they are replaced and when recording stops; and, once you turn
 /// Listening on, the small phrase model under <c>phrases</c>. No sound from your microphone is ever
-/// written anywhere. Plus
+/// written anywhere. And, once SteamVR is running, the picture on Modbot's button in the SteamVR
+/// dashboard, <c>dashboard-button.png</c>, written for SteamVR to read, and, on Windows,
+/// <c>modbot.vrmanifest</c>, which SteamVR is given so that its own list of apps gets an entry for
+/// Modbot (not one that starts with SteamVR). Plus
 /// one registry key under your own account saying that <c>modbot-companion://</c>
 /// links open this program, which is how pairing from the browser reaches it, and — in an installed
 /// copy, unless you turn it off — one value under your own account's startup list so Modbot starts
@@ -1255,6 +1258,8 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (_clipTest is not null)
             _ = CrashGuard.RunAsync("testing a clip", () => _clipTest.RunIfDueAsync(keeping, _clipTestStop.Token));
 
+        WriteOutClipSpeech(wanted);
+
         _clipSettingsFeed.Set(new ClipSettingsReport(
             settings.On, keeping, settings.Minutes, settings.SendForActions, settings.DiscordSound,
             _clipTest?.Passed == true));
@@ -1300,6 +1305,10 @@ internal sealed partial class CompanionHost : IOverlayListener
                 _clipSave = new ClipSave(_clock.UtcNow, true);
                 _clipAskedAt = null;
                 AnswerOutLoud(true);
+
+                // Its speech is written out later, when the recorder is not keeping the last few minutes.
+                if (_clipFolderAsked is { } savedInto)
+                    _clipTranscripts.Add(Path.Combine(savedInto, now));
 
                 if (_clipToTell is { } tell)
                 {
@@ -1448,6 +1457,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _clipSavedBefore = _recorder.LastSaved;
         _clipProblemBefore = _recorder.LastProblem;
         _clipAskedAt = _clock.UtcNow;
+        _clipFolderAsked = folder.Path;
         _clipSave = null;
 
         _recorder.AskToSave(Path.Combine(folder.Path, name));
@@ -1537,6 +1547,9 @@ internal sealed partial class CompanionHost : IOverlayListener
             tell.ModeratorId, tell.ModeratorName, tell.WorldId, tell.InstanceId, tell.GroupId,
             tell.SavedAt, found.Hash, found.Bytes);
 
+        // Kept so the text written out for this clip later can be sent with the same fingerprint.
+        _clipReports[path] = clip;
+
         // Put on the UI thread by name rather than trusted to come back there: the connections
         // and their buffers belong to the reading loop, which the window's timer runs on that
         // thread, and the line above may have finished on a worker.
@@ -1613,6 +1626,8 @@ internal sealed partial class CompanionHost : IOverlayListener
             _phrasePresent,
             _phraseDownload is not null,
             _listener?.IsListening);
+
+        FollowSession(settings.On, wanted);
 
         // A microphone picked while it was already listening, or one that came back after being
         // unplugged, means the open one is the wrong one. Closed here; opened again below.
@@ -1694,17 +1709,22 @@ internal sealed partial class CompanionHost : IOverlayListener
         _phraseProgress = 0;
         _listeningProblem = null;
 
-        // A test copy downloads nothing; it lists the model as missing and says why.
-        if (!_data.MayDownload)
+        // A model already on the disk only has its lists written again, after the things it can be
+        // asked to do changed. Nothing is fetched for that.
+        if (!model.IsDownloaded(folder))
         {
-            _phraseFailed = true;
-            _listeningProblem = DataFolder.NoDownloadInATestCopy;
-            Log.Information("Test copy: the phrase model is not downloaded");
-            return;
-        }
+            // A test copy downloads nothing; it lists the model as missing and says why.
+            if (!_data.MayDownload)
+            {
+                _phraseFailed = true;
+                _listeningProblem = DataFolder.NoDownloadInATestCopy;
+                Log.Information("Test copy: the phrase model is not downloaded");
+                return;
+            }
 
-        Log.Information(
-            "Downloading the phrase model {Name} from {Url} ({Size:N0} bytes)", model.Name, model.Url, model.Size);
+            Log.Information(
+                "Downloading the phrase model {Name} from {Url} ({Size:N0} bytes)", model.Name, model.Url, model.Size);
+        }
 
         var progress = new Progress<double>(p => _phraseProgress = p);
         _phraseDownload = Task.Run(() => new PhraseDownload(_http!).RunAsync(model, folder, progress));
@@ -1807,6 +1827,12 @@ internal sealed partial class CompanionHost : IOverlayListener
             return;
         }
 
+        if (command.Does is WhatToDo.StartListening or WhatToDo.StopListening or WhatToDo.SendDraft)
+        {
+            _ = CrashGuard.RunAsync("a listening session", () => HeardForTheSessionAsync(command.Does, said));
+            return;
+        }
+
         if (command.Does is not WhatToDo.SaveClip)
         {
             ShowOrHideTheOverlay(command.Does, said);
@@ -1819,7 +1845,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         {
             _journal?.RecordNote(
                 "this PC",
-                $"Heard “{said}” and saved a clip. Nothing of what was said was recorded or sent.");
+                $"Heard “{said}” and saved a clip.{NothingKept()}");
 
             _clipAskedBySpeaking = true;
             SaveClip();
@@ -1843,6 +1869,10 @@ internal sealed partial class CompanionHost : IOverlayListener
         AnswerOutLoud(false, why);
         Render();
     }
+
+    /// <summary>What a journal line says about a spoken command's words; nothing while a session records them.</summary>
+    private string NothingKept()
+        => _session?.State is ListeningSessionState.Listening ? "" : " Nothing of what was said was recorded or sent.";
 
     /// <summary>
     /// Somebody asked for the panel in front of them to be put up or taken away.
@@ -1899,8 +1929,7 @@ internal sealed partial class CompanionHost : IOverlayListener
 
         _journal?.RecordNote(
             "this PC",
-            $"Heard “{said}” and {(show ? "showed" : "hid")} the overlay. "
-            + "Nothing of what was said was recorded or sent.");
+            $"Heard “{said}” and {(show ? "showed" : "hid")} the overlay.{NothingKept()}");
 
         SayBack(show ? "Overlay shown." : "Overlay hidden.", worked: true);
         Render();
@@ -2684,11 +2713,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _buttonHost.PlacementChanged += ButtonPlacementChanged;
         _buttonHost.Shortcut = ButtonShortcutNow();
         _buttonHost.Pressed += TogglePanel;
-        _buttonHost.DictatePressed += () =>
-        {
-            if (DictateAvailable)
-                Dictation.Toggle();
-        };
+        _buttonHost.DictatePressed += ToggleDictateFromDesktop;
         _buttonHost.ShortcutHeld += TogglePanel;
         _buttonHost.Shown = _state?.Settings.SharedOverlay.ShowButton is not false;
     }
@@ -3474,7 +3499,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         var screen = new ButtonScreen(!_overlayHost.Hidden, ButtonShortcutNow().Text);
 
         // The Dictate row is there only while AI Chat is on and allowed; without it the card is as it was.
-        _buttonHost.Update(WithDictateIfOffered(screen, DictateAvailable, () => Dictation));
+        _buttonHost.Update(WithSessionShown(WithDictateIfOffered(screen, DictateAvailable, () => Dictation)));
     }
 
     /// <summary>
@@ -3487,9 +3512,9 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (_desktopOverlay is not { } overlay)
             return;
 
-        var card = WithDictateIfOffered(ButtonScreen.Shown, DictateAvailable, () => Dictation);
+        var card = WithSessionShown(WithDictateIfOffered(ButtonScreen.Shown, DictateAvailable, () => Dictation));
         overlay.SetDictate(card);
-        _escapeBubbleHost?.SetDictate(DictateAvailable ? card : null);
+        _escapeBubbleHost?.SetDictate(card.Dictate is DictateState.Off ? null : card);
     }
 
     /// <summary>
@@ -3501,7 +3526,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         if (_overlayHost is not { } panel)
             return;
 
-        panel.SetDictate(WithDictateIfOffered(ButtonScreen.Shown, DictateAvailable, () => Dictation));
+        panel.SetDictate(WithSessionShown(WithDictateIfOffered(ButtonScreen.Shown, DictateAvailable, () => Dictation)));
     }
 
     /// <summary>The button's stick shortcut as the settings have it.</summary>
@@ -4307,7 +4332,7 @@ internal sealed partial class CompanionHost : IOverlayListener
     {
         try
         {
-            _dashboard = DashboardHost.Create();
+            _dashboard = DashboardHost.Create(_data.Path, addToSteamVr: !_data.IsTestCopy);
         }
         catch (Exception ex) when (PanelRetries.IsPanelFailure(ex))
         {
@@ -4397,11 +4422,14 @@ internal sealed partial class CompanionHost : IOverlayListener
             // Not tried again: the tab is made once per SteamVR session and its loop is wired once,
             // so it stays away until Modbot restarts, as it always has.
             Log.Warning(ex, "The SteamVR dashboard tab could not start ({Reason}); the companion carries on without it", PanelRetries.ShortReason(ex));
+            LogDashboardReport();
             _dashboardLoop.Stop();
             _dashboard.Dispose();
             _dashboard = null;
             return;
         }
+
+        LogDashboardReport();
 
         if (status.State is OverlayRuntimeState.NoRuntime or OverlayRuntimeState.Refused)
             _dashboardLoop.Stop();
@@ -4413,6 +4441,13 @@ internal sealed partial class CompanionHost : IOverlayListener
             Log.Information("The SteamVR dashboard tab is up: {Detail}", status.Detail);
         else
             Log.Information("No SteamVR dashboard tab: {Detail}", status.Detail);
+    }
+
+    /// <summary>What SteamVR answered at each step of making the dashboard tab, into the log.</summary>
+    private void LogDashboardReport()
+    {
+        foreach (var step in _dashboard?.TakeReport() ?? [])
+            Log.Information("SteamVR dashboard tab: {Step}", step);
     }
 
     /// <summary>
@@ -4777,6 +4812,7 @@ internal sealed partial class CompanionHost : IOverlayListener
         _listeningLevel.Stop();
         StopTalk();
         StopOsc();
+        AbandonSession();
         StopFeedback();
         StopDictation();
         StopChat();
@@ -5129,6 +5165,7 @@ internal sealed partial class CompanionHost : IOverlayListener
                 SetSharedOverlay = SetSharedOverlay,
                 SetOverlayButtonShortcut = SetOverlayButtonShortcut,
                 PutOverlayBack = PutOverlayBack,
+                RunSelfTest = RunSelfTestAsync,
                 SetOverlayPushSpeed = SetOverlayPushSpeed,
                 SetOverlayGripSensitivity = SetOverlayGripSensitivity,
                 SetNotifications = SetNotifications,
@@ -5427,6 +5464,33 @@ internal sealed partial class CompanionHost : IOverlayListener
     {
         AttachOverlay();
         Render();
+    }
+
+    /// <summary>True while the self-test runs; there is one test panel, so one run at a time.</summary>
+    private bool _selfTesting;
+
+    /// <summary>
+    /// <strong>Test the panel</strong>, from the Overlay page and the Debug page, and the test remote's
+    /// <c>self-test</c>: one run of the self-test on the real SteamVR, UI thread only.
+    /// </summary>
+    private async Task<SelfTestReport> RunSelfTestAsync(Action<SelfTestProgress>? progress)
+    {
+        if (_selfTesting)
+            throw new RemoteRefusal("The test is already running.");
+
+        _selfTesting = true;
+        try
+        {
+            var test = OverlaySelfTest.ForThisPc(_clock);
+            if (progress is not null)
+                test.Progress += progress;
+
+            return await test.RunAsync();
+        }
+        finally
+        {
+            _selfTesting = false;
+        }
     }
 
     /// <summary>Opens, or brings back, the window that shows the overlay's last frame.</summary>

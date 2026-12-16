@@ -1,8 +1,8 @@
 using System.Numerics;
 using Modbot.Companion.Overlay;
 using Modbot.Overlay.Interaction;
-using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.Rendering;
+using Modbot.Overlay.Tests.OpenVr.StandIn;
 using Modbot.Overlay.Views;
 using Modbot.TestSupport;
 
@@ -33,39 +33,6 @@ public class PopUpClickThroughTests
         }
     }
 
-    private sealed class AttachedRuntime : IOverlayRuntime
-    {
-        public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted);
-
-        public OverlayTracking Tracking { get; set; } = OverlayTracking.None;
-
-        public OverlayRuntimeStatus Start() => Status = new(OverlayRuntimeState.Running, Detail: "Attached to a test.");
-
-        public void Poll()
-        {
-        }
-
-        public bool Submit(IOverlaySurface surface) => true;
-
-        public void Show()
-        {
-        }
-
-        public void Hide()
-        {
-        }
-
-        public OverlayTracking ReadTracking() => Tracking;
-
-        public void Place(OverlayPlacement placement)
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-    }
-
     private static (float Across, float Down) Middle(NotificationHost host, Func<OverlayTarget?, bool> wanted)
     {
         var hits = new List<(float Across, float Down)>();
@@ -83,7 +50,7 @@ public class PopUpClickThroughTests
         return (hits.Average(h => h.Across), hits.Average(h => h.Down));
     }
 
-    private static void Point(NotificationHost host, AttachedRuntime runtime, (float Across, float Down) spot, bool trigger, double ms)
+    private static void Point(NotificationHost host, StandInOverlayRuntime runtime, (float Across, float Down) spot, bool trigger, double ms)
     {
         var placement = host.Placement;
         var at = new Vector3(
@@ -115,7 +82,7 @@ public class PopUpClickThroughTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             using var host = new NotificationHost(
                 runtime,
                 new FakeSurface(texture),
@@ -151,7 +118,7 @@ public class PopUpClickThroughTests
         AvaloniaTestHost.Run(() =>
         {
             const int Texture = OverlayHost.NotificationTexture;
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             using var host = new NotificationHost(
                 runtime,
                 new FakeSurface(Texture),

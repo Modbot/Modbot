@@ -18,18 +18,30 @@ namespace Modbot.Overlay.OpenVr;
 /// made. That is what lets the companion start with the computer without dragging SteamVR up with
 /// it.</para>
 /// <para><strong>This talks to SteamVR on the same machine and to nothing else.</strong> No
-/// socket is opened and no file is read; what crosses it is a texture pointer, a position, the
-/// poses of the headset and controllers and which graphics card the headset is on, none of which
-/// is sent anywhere.</para>
+/// socket is opened; what crosses it is a texture pointer, a position, the path of the dashboard
+/// tab's button picture, Modbot's app key, process and app file path, the poses of the headset
+/// and controllers and which graphics card the headset is on, none of which is sent anywhere.</para>
 /// </remarks>
 public sealed class OpenVrSession
 {
     private readonly Lock _gate = new();
+    private readonly IOpenVrApi _api;
 
     private nint _table;
     private OpenVrSystem? _system;
     private int _users;
     private int _generation;
+
+    public OpenVrSession()
+        : this(NativeOpenVrApi.Instance)
+    {
+    }
+
+    /// <summary>A session on another <c>openvr_api</c>: the tests hand in a stand-in for SteamVR.</summary>
+    internal OpenVrSession(IOpenVrApi api)
+    {
+        _api = api;
+    }
 
     /// <summary>The session the client's overlays use. One process, one attachment.</summary>
     public static OpenVrSession Shared { get; } = new();
@@ -110,12 +122,12 @@ public sealed class OpenVrSession
 
             try
             {
-                if (!OpenVrInterop.IsRuntimeInstalled())
+                if (!_api.IsRuntimeInstalled())
                     return new(OverlayRuntimeState.NoRuntime, Detail: "SteamVR is not installed on this PC.");
 
                 // The knock on the door. A background application is refused unless SteamVR is
                 // already running, and refusing is all it does: nothing is launched.
-                OpenVrInterop.InitInternal(out var probeError, OpenVrInterop.ApplicationTypeBackground);
+                _api.Init(out var probeError, OpenVrInterop.ApplicationTypeBackground);
                 if (probeError != VrInitError.None)
                 {
                     var state = probeError is VrInitError.Init_NoServerForBackgroundApp
@@ -131,19 +143,19 @@ public sealed class OpenVrSession
                         state is OverlayRuntimeState.NotStarted ? "SteamVR is not running." : Refusal(probeError));
                 }
 
-                OpenVrInterop.ShutdownInternal();
+                _api.Shutdown();
 
-                OpenVrInterop.InitInternal(out var initError, OpenVrInterop.ApplicationTypeOverlay);
+                _api.Init(out var initError, OpenVrInterop.ApplicationTypeOverlay);
                 if (initError != VrInitError.None)
                     return new(OverlayRuntimeState.Refused, initError, Refusal(initError));
 
-                var table = OpenVrInterop.GetGenericInterface(OpenVrInterop.OverlayInterfaceVersion, out var interfaceError);
+                var table = _api.GetGenericInterface(OpenVrInterop.OverlayInterfaceVersion, out var interfaceError);
                 if (table == 0 || interfaceError != VrInitError.None)
                 {
                     // A SteamVR whose IVROverlay is a version this build was not written against.
                     // Refusing is the only safe answer: the function table is positional, so
                     // guessing would call the wrong function rather than fail.
-                    OpenVrInterop.ShutdownInternal();
+                    _api.Shutdown();
                     return new(
                         OverlayRuntimeState.Refused,
                         interfaceError,
@@ -155,7 +167,7 @@ public sealed class OpenVrSession
                 // The head and the controllers, for the cursor and for holding the panel. A
                 // SteamVR without this interface version still shows the panels; they just cannot
                 // be held.
-                _system = OpenVrSystem.Open();
+                _system = OpenVrSystem.Open(_api);
                 _users = 1;
 
                 return new(OverlayRuntimeState.Running, Detail: "Attached to SteamVR.");
@@ -195,6 +207,23 @@ public sealed class OpenVrSession
         {
             _users = 0;
             LetGo();
+        }
+    }
+
+    /// <summary>
+    /// <c>IVRApplications</c>' function table, SteamVR's app list. Zero when nothing is attached or
+    /// SteamVR has not got the version this build was written against.
+    /// </summary>
+    internal nint ApplicationsTable(out VrInitError error)
+    {
+        lock (_gate)
+        {
+            error = VrInitError.None;
+            if (_table == 0)
+                return 0;
+
+            var table = _api.GetGenericInterface(OpenVrInterop.ApplicationsInterfaceVersion, out error);
+            return error == VrInitError.None ? table : 0;
         }
     }
 
@@ -305,7 +334,7 @@ public sealed class OpenVrSession
 
         if (_table != 0)
         {
-            OpenVrInterop.ShutdownInternal();
+            _api.Shutdown();
             _table = 0;
         }
 

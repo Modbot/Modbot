@@ -63,6 +63,28 @@ public sealed class SavedClips
     }
 
     /// <summary>
+    /// The clip with this fingerprint that this account's device reported saving in this world and
+    /// instance since <paramref name="since"/>, or null. What lets the server keep a clip's text only
+    /// for a clip its sender really saved.
+    /// </summary>
+    public async Task<SavedClip?> FindByHashAsync(
+        string hash, string worldId, string instanceId, Guid ownerId, DateTimeOffset since, CancellationToken ct)
+    {
+        var facts = await _db.Events.AsNoTracking()
+            .Where(e => e.Type == FactType.InstanceClipSaved
+                && e.WorldId == worldId
+                && e.InstanceId == instanceId
+                && e.OccurredAt >= since)
+            .OrderByDescending(e => e.OccurredAt)
+            .ThenByDescending(e => e.Id)
+            .Take(MaxClips)
+            .ToListAsync(ct);
+
+        return facts.Select(Read).OfType<SavedClip>()
+            .FirstOrDefault(c => c.SavedByUserId == ownerId && string.Equals(c.Hash, hash, StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// The clips the person on this case file may be in, that it does not already hold, oldest first.
     /// </summary>
     /// <param name="caseFile">The case file.</param>

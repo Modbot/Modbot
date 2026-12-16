@@ -128,6 +128,11 @@ public class RoleMenuPressTests
         Assert.Equal(Member, fact.SubjectId);
         Assert.Equal(FactPlatform.Discord, fact.SubjectPlatform);
         Assert.Equal(Red, JsonDocument.Parse(fact.Data ?? "{}").RootElement.GetProperty("roleId").GetString());
+
+        var cause = Assert.Single(await services.CausesOfTypeAsync(FactType.RoleMenuRoleGiven, Ct));
+        Assert.Equal(CauseFeatures.RoleMenus, cause.Feature);
+        Assert.Equal(menu.ToString(), cause.RuleId);
+        Assert.Equal("Colours", cause.RuleName);
     }
 
     [Fact]
@@ -142,6 +147,11 @@ public class RoleMenuPressTests
         Assert.Equal([(false, SyncSetUp.Guild, Member, Red)], gateway.RoleChanges);
         Assert.Single(await services.FactsOfTypeAsync(FactType.RoleMenuRoleTaken, Ct));
         Assert.Empty(await services.FactsOfTypeAsync(FactType.RoleMenuRoleGiven, Ct));
+
+        var cause = Assert.Single(await services.CausesOfTypeAsync(FactType.RoleMenuRoleTaken, Ct));
+        Assert.Equal(CauseFeatures.RoleMenus, cause.Feature);
+        Assert.Equal(menu.ToString(), cause.RuleId);
+        Assert.Equal("Colours", cause.RuleName);
     }
 
     [Fact]

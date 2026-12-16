@@ -9,6 +9,7 @@ using Modbot.Api.Features.Onboarding.CreateAdmin;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Email;
+using Modbot.Core.Net;
 using Modbot.Core.Time;
 using Modbot.Core.Users;
 using Modbot.VRChat.RateLimiting;
@@ -145,7 +146,7 @@ public static class ResetEndpoints
             {
                 ArgumentNullException.ThrowIfNull(body);
 
-                var address = http.Connection.RemoteIpAddress?.ToString();
+                var address = VisitorAddress.From(http)?.ToString();
 
                 // Every request counts against the address, whatever comes of it, so a flood of
                 // them slows down rather than becoming a flood of messages.

@@ -158,6 +158,9 @@ public sealed class DatabaseEvidenceMetadata(ModbotContext db, IModbotClock cloc
                       .SetProperty(b => b.DestroyedReason, reason),
                 ct);
 
+        // The words go with the bytes: what was said in a clip is part of the clip, not of its record.
+        await db.EvidenceClipTexts.Where(t => t.Hash == key).ExecuteDeleteAsync(ct);
+
         return marked > 0;
     }
 }

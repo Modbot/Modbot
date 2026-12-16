@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Modbot.Api.Auth;
 using Modbot.Api.Features.Mcp;
+using Modbot.Api.Features.OutsideAccess;
 using Modbot.Api.Features.Users;
 using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
@@ -53,6 +54,9 @@ public static class VRChatProxySettingsEndpoints
                 ArgumentNullException.ThrowIfNull(body);
 
                 var row = await db.GetSettingsAsync(ct);
+                if (OutsideAccessWarning.Require(row, row.VRChatProxyEnabled, body.Enabled) is { } refused)
+                    return refused;
+
                 var proxyMoved = row.VRChatProxyEnabled != body.Enabled;
                 var imagesMoved = row.VRChatImagesProxied != body.ImagesProxied;
 
@@ -105,7 +109,8 @@ public static class VRChatProxySettingsEndpoints
             .WithSummary("Update proxy settings")
             .WithDescription("Turn the VRChat proxy on or off.")
             .Produces<VRChatProxySettingsResponse>()
-            .Produces(StatusCodes.Status403Forbidden);
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status409Conflict);
 
         return app;
     }

@@ -275,7 +275,24 @@ public sealed record SyncHealth(
     // when it is working, or the gate is not on or does not ask for the captcha.
     CaptchaHealth? Captcha = null,
     // Every VRChat request lane: how many requests wait in it and whether it has stopped.
-    IReadOnlyList<LaneHealth>? Lanes = null);
+    IReadOnlyList<LaneHealth>? Lanes = null,
+    // The Last backup line on the Database card (scheduled backups plan, Decided 13).
+    BackupHealth? Backups = null);
+
+/// <summary>The Last backup line.</summary>
+/// <param name="State"><c>off</c>, <c>noneYet</c>, <c>ok</c>, <c>old</c> or <c>failed</c>.</param>
+/// <param name="LastGoodAt">When the newest good backup was started.</param>
+/// <param name="LastGoodBytes">Its size.</param>
+/// <param name="Error">Why the last run failed, when it did and nothing newer passed.</param>
+/// <param name="SameDisk">Backups go only to a folder on this machine.</param>
+/// <param name="Running">A backup is being made right now.</param>
+public sealed record BackupHealth(
+    string State,
+    DateTimeOffset? LastGoodAt,
+    long? LastGoodBytes,
+    string? Error,
+    bool SameDisk,
+    bool Running);
 
 /// <param name="FailedAt">When the captcha check last failed. Null when the captcha is not set up.</param>
 /// <param name="NotSetUp">A Turnstile key or the public address is missing.</param>

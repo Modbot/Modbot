@@ -47,6 +47,7 @@ public class OnboardingSavesAreRecordedTests
             discord = new { botToken = token, guildId = "111", instanceChannelId = "222" },
             smtp = new { host = "mail.example.com", port = 465, username = "mailer", password, fromAddress = "modbot@example.com", useTls = true },
             publicAddress = "https://modbot.example.com",
+            acceptOutsideAccess = true,
         };
 
         Assert.Equal(HttpStatusCode.OK, (await host.PostAsync("/api/onboarding/integrations", Body("bot-token-one", "smtp-secret-one"), cookie, Ct)).StatusCode);

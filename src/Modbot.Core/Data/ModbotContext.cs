@@ -60,6 +60,7 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
     /// <see cref="Events"/> and rebuildable from them.
     /// </summary>
     public DbSet<LinkedFact> LinkedFacts => Set<LinkedFact>();
+    public DbSet<FactCause> FactCauses => Set<FactCause>();
 
     /// <summary>
     /// The other clients that reported a fact already recorded. Nothing counts from here; it only
@@ -101,6 +102,9 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
     public DbSet<CompanionHealthRecord> CompanionHealth => Set<CompanionHealthRecord>();
     public DbSet<CompanionErrorRecord> CompanionErrors => Set<CompanionErrorRecord>();
     public DbSet<EvidenceBlob> EvidenceBlobs => Set<EvidenceBlob>();
+
+    /// <summary>What was said in a saved clip, sent by the companion that saved it, found by the clip's hash.</summary>
+    public DbSet<EvidenceClipText> EvidenceClipTexts => Set<EvidenceClipText>();
 
     /// <summary>Which case files hold which evidence files, and which have been taken off.</summary>
     public DbSet<EvidenceAttachment> EvidenceAttachments => Set<EvidenceAttachment>();
@@ -323,11 +327,17 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
     /// <summary>The one link reminder each Discord member is ever sent.</summary>
     public DbSet<DiscordLinkNudge> DiscordLinkNudges => Set<DiscordLinkNudge>();
 
+    /// <summary>When each group of things that answer without a sign-in last answered somebody.</summary>
+    public DbSet<OutsideGroupUse> OutsideGroupUses => Set<OutsideGroupUse>();
+
     /// <summary>Messages with buttons or a drop-down list that give people roles.</summary>
     public DbSet<DiscordRoleMenu> DiscordRoleMenus => Set<DiscordRoleMenu>();
 
     /// <summary>The roles on each role menu.</summary>
     public DbSet<DiscordRoleMenuRole> DiscordRoleMenuRoles => Set<DiscordRoleMenuRole>();
+
+    /// <summary>The event alerts members can switch on from the sign-up page, each one a Discord role.</summary>
+    public DbSet<EventAlertOption> EventAlertOptions => Set<EventAlertOption>();
 
     /// <summary>The Discord server's invite links and its vanity link, with the use count Modbot last accounted for.</summary>
     public DbSet<DiscordInviteLink> DiscordInviteLinks => Set<DiscordInviteLink>();
@@ -544,6 +554,9 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
 
     public DbSet<HealthAlertSettings> HealthAlertSettings => Set<HealthAlertSettings>();
 
+    /// <summary>Every backup run, newest last (scheduled backups plan).</summary>
+    public DbSet<BackupRun> BackupRuns => Set<BackupRun>();
+
     /// <summary>The staff accounts the health emails go to.</summary>
     public DbSet<HealthAlertRecipient> HealthAlertRecipients => Set<HealthAlertRecipient>();
 
@@ -656,6 +669,20 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             // the column is added to a row that already exists, and without it every Modbot that
             // upgraded would silently have the listing off.
             entity.Property(e => e.SharePublicInstances).HasDefaultValue(true);
+
+            // Backups: off, but with the plan's defaults written into the row that exists already,
+            // so turning them on later starts from daily at 03:00, newest 14 kept.
+            entity.Property(e => e.BackupsWhere).HasMaxLength(16).HasDefaultValue(BackupPlaces.Automatic);
+            entity.Property(e => e.BackupsEvery).HasMaxLength(16).HasDefaultValue(BackupPeriods.Day);
+            entity.Property(e => e.BackupsAtHour).HasDefaultValue(Entities.Settings.DefaultBackupsAtHour);
+            entity.Property(e => e.BackupsKeep).HasDefaultValue(Entities.Settings.DefaultBackupsKeep);
+            entity.Property(e => e.BackupsFolder).HasMaxLength(500);
+            entity.Property(e => e.BackupsRecoveryPublicKey).HasMaxLength(200);
+            entity.Property(e => e.BackupsS3Bucket).HasMaxLength(200);
+            entity.Property(e => e.BackupsS3Endpoint).HasMaxLength(500);
+            entity.Property(e => e.BackupsS3AccessKeyId).HasMaxLength(200);
+            entity.Property(e => e.BackupsS3Region).HasMaxLength(64);
+            entity.Property(e => e.BackupsS3Prefix).HasMaxLength(200);
 
             // On for the row that exists already: nothing goes out without a person ticking it on
             // a post, and the calendar's one-off Discord posts were already on (posts design §4.6).
@@ -1040,6 +1067,18 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             entity.Property(e => e.ClipInstanceId).HasMaxLength(256);
             entity.Property(e => e.ClipSavedById).HasMaxLength(128);
             entity.Property(e => e.ClipSavedByName).HasMaxLength(128);
+        });
+
+        builder.Entity<EvidenceClipText>(entity =>
+        {
+            entity.ToTable("modbot_evidence_clip_text");
+
+            // One per clip, found by the clip's hash. Resending replaces the words.
+            entity.HasKey(e => e.Hash);
+            entity.Property(e => e.Hash).HasMaxLength(64);
+
+            // The most the server takes, kept as a column limit too.
+            entity.Property(e => e.Text).HasMaxLength(EvidenceClipText.MostCharacters);
         });
 
         builder.Entity<EvidenceAttachment>(entity =>
@@ -1586,6 +1625,35 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
                 .HasDatabaseName("ix_modbot_linked_fact_occurred");
         });
 
+        builder.Entity<FactCause>(entity =>
+        {
+            entity.ToTable("modbot_fact_cause");
+
+            // One row per fact, feature and rule: an action two rules asked for has two rows.
+            entity.HasKey(e => new { e.FactId, e.OccurredAt, e.Feature, e.RuleId })
+                .HasName("pk_modbot_fact_cause");
+
+            // The fact's own id, never one this table hands out.
+            entity.Property(e => e.FactId).ValueGeneratedNever();
+
+            // Which entries one rule caused, newest first.
+            entity.HasIndex(e => new { e.Feature, e.RuleId, e.OccurredAt })
+                .HasDatabaseName("ix_modbot_fact_cause_rule")
+                .IsDescending(false, false, true);
+
+            // Which causes one fact has, naming the partition.
+            entity.HasIndex(e => new { e.FactId, e.OccurredAt })
+                .HasDatabaseName("ix_modbot_fact_cause_fact");
+
+            // Which Modbot facts are already paired with an entry.
+            entity.HasIndex(e => e.SourceFactId)
+                .HasDatabaseName("ix_modbot_fact_cause_source");
+
+            // Deliberately no foreign key to modbot_event, for the reason LinkedFact gives: the
+            // fact log is partitioned and retention drops whole partitions, which a constraint
+            // would turn into a per-row cascade. Pruned with the facts, by occurred_at.
+        });
+
         builder.Entity<EventReport>(entity =>
         {
             entity.ToTable("modbot_event_report");
@@ -1741,6 +1809,23 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
 
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).ValueGeneratedNever();
+        });
+
+        builder.Entity<BackupRun>(entity =>
+        {
+            entity.ToTable("backup_run");
+
+            entity.Property(e => e.Outcome).HasMaxLength(16);
+            entity.Property(e => e.Place).HasMaxLength(16);
+            entity.Property(e => e.FileName).HasMaxLength(200);
+            entity.Property(e => e.CheckResult).HasMaxLength(300);
+            entity.Property(e => e.RestoreTestResult).HasMaxLength(300);
+            entity.Property(e => e.Error).HasMaxLength(512);
+            entity.Property(e => e.MigrationId).HasMaxLength(150);
+            entity.Property(e => e.AppVersion).HasMaxLength(64);
+
+            // The Health page and the schedule both ask for the newest runs.
+            entity.HasIndex(e => e.StartedAt).HasDatabaseName("ix_backup_run_started_at");
         });
 
         builder.Entity<StorageDay>(entity =>
@@ -2518,6 +2603,19 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             entity.HasIndex(e => new { e.MenuId, e.Position }).HasDatabaseName("ix_discord_role_menu_role_order");
         });
 
+        builder.Entity<EventAlertOption>(entity =>
+        {
+            entity.ToTable("event_alert_option");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Name).HasMaxLength(EventAlertLimits.MostNameLength);
+            entity.Property(e => e.RoleId).HasColumnType("text");
+
+            // A member's switch names the alert by its role; the page lists them in order.
+            entity.HasIndex(e => e.RoleId).IsUnique().HasDatabaseName("ux_event_alert_option_role");
+            entity.HasIndex(e => e.Position).HasDatabaseName("ix_event_alert_option_order");
+        });
+
         builder.Entity<DiscordInviteLink>(entity =>
         {
             entity.ToTable("discord_invite");
@@ -2757,6 +2855,15 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             entity.HasKey(e => e.DiscordUserId);
             entity.Property(e => e.DiscordUserId).HasColumnType("text");
             entity.Property(e => e.State).HasMaxLength(16);
+        });
+
+        builder.Entity<OutsideGroupUse>(entity =>
+        {
+            entity.ToTable("outside_group_use");
+
+            // One row per group: the key is what lets the filter update it in place.
+            entity.HasKey(e => e.GroupKey);
+            entity.Property(e => e.GroupKey).HasColumnType("text");
         });
 
         builder.Entity<DiscordLinkCode>(entity =>

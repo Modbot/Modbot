@@ -134,6 +134,50 @@ public class McpTests
         Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
     }
 
+    [Fact]
+    public async Task Registration_IsRefusedWith429_WhenTooManyAppsAreWaitingForASignIn_AndWorksAgainWhenOneGoes()
+    {
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await TurnOnAsync();
+        await using var host = await ApiTestHost.StartAsync(_db);
+
+        // The test's database is shared by the whole class, and the other tests leave the apps they
+        // registered behind. The limit counts every app nobody has signed in through, so start from
+        // none: with a few left over, taking one away would still leave the table full.
+        await using (var db = _db.NewContext())
+            await db.McpClients.ExecuteDeleteAsync(Ct);
+
+        try
+        {
+            await using (var db = _db.NewContext())
+            {
+                for (var i = 0; i < McpSecrets.MaxUnusedClients; i++)
+                    db.McpClients.Add(new Core.Data.Entities.McpClient { Name = $"Waiting {i}", CreatedAt = host.Clock.UtcNow });
+
+                await db.SaveChangesAsync(Ct);
+            }
+
+            var refused = await RegisterRawAsync(host, new { redirect_uris = new[] { Redirect }, client_name = "One too many", token_endpoint_auth_method = "none" });
+
+            Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+            Assert.Equal("temporarily_unavailable", (await ApiTestHost.BodyOf(refused, Ct)).GetProperty("error").GetString());
+
+            await using (var db = _db.NewContext())
+                await db.McpClients.Where(c => c.Name == "Waiting 0").ExecuteDeleteAsync(Ct);
+
+            var allowed = await RegisterRawAsync(host, new { redirect_uris = new[] { Redirect }, client_name = "Room again", token_endpoint_auth_method = "none" });
+
+            Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
+        }
+        finally
+        {
+            // The 200 waiting apps would refuse every later test that registers one, so they go even
+            // when an assertion above fails.
+            await using var db = _db.NewContext();
+            await db.McpClients.ExecuteDeleteAsync(Ct);
+        }
+    }
+
     // ── The sign-in flow ─────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -444,6 +488,63 @@ public class McpTests
         Assert.Contains("get_person", names);
     }
 
+    [Fact]
+    public async Task EveryTool_IsListedForAnAdministrator_AndRunsWithoutFailing_ExceptTheOneSwitchedOff()
+    {
+        await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await TurnOnAsync();
+        await using var host = await ApiTestHost.StartAsync(_db);
+        var (_, cookie) = await host.SignedInAsync(ModbotPermissions.Administrator, Ct);
+        var (_, key) = await CreateKeyAsync(host, cookie, ["Administrator"]);
+        await SeedPersonAsync(host, "usr_mcp_all", "Alex Example");
+
+        // One call for each tool, with the arguments it asks for. Nothing exists for most of them,
+        // so what is checked is that the tool is offered, that a call reaches it, and that it
+        // answers rather than failing.
+        var calls = new Dictionary<string, Dictionary<string, object?>>
+        {
+            ["find_person"] = new() { ["query"] = "Alex" },
+            ["get_person"] = new() { ["userId"] = "usr_mcp_all" },
+            ["get_person_history"] = new() { ["userId"] = "usr_mcp_all" },
+            ["get_person_cases"] = new() { ["userId"] = "usr_mcp_all" },
+            ["get_person_bans"] = new() { ["userId"] = "usr_mcp_all" },
+            ["get_person_flags"] = new() { ["userId"] = "usr_mcp_all" },
+            ["recent_flags"] = new(),
+            ["search_members"] = new() { ["query"] = "Alex" },
+            ["search_audit_log"] = new() { ["listTypes"] = true },
+            ["list_live_instances"] = new(),
+            ["find_world"] = new() { ["query"] = "wrld_none" },
+            ["get_world"] = new() { ["worldId"] = "wrld_none" },
+            ["get_instance"] = new() { ["instanceId"] = Guid.Empty.ToString() },
+            ["group_analytics"] = new(),
+            ["server_analytics"] = new(),
+            ["search_discord_messages"] = new() { ["query"] = "hello" },
+            ["discord_messages_around"] = new() { ["messageId"] = "1" },
+            ["get_discord_member"] = new() { ["discordUserId"] = "1" },
+            ["search_discord_members"] = new() { ["query"] = "Alex" },
+            ["discord_members_left"] = new(),
+            ["get_account_link"] = new() { ["userId"] = "usr_mcp_all" },
+            ["list_calendar_events"] = new(),
+            ["get_calendar_event"] = new() { ["eventId"] = Guid.Empty.ToString() },
+        };
+
+        await using var mcp = await ConnectAsync(host, key);
+        var names = (await mcp.ListToolsAsync(cancellationToken: Ct)).Select(t => t.Name).Order(StringComparer.Ordinal).ToList();
+
+        // File feedback starts off, so it is the one tool an administrator is not offered.
+        Assert.Equal([.. calls.Keys.Order(StringComparer.Ordinal)], names);
+        Assert.DoesNotContain("file_feedback", names);
+
+        foreach (var (tool, arguments) in calls)
+        {
+            var result = await mcp.CallToolAsync(tool, arguments, cancellationToken: Ct);
+            var text = Assert.IsType<TextContentBlock>(result.Content[0]).Text;
+
+            Assert.DoesNotContain("No such tool", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("The tool failed", text, StringComparison.Ordinal);
+        }
+    }
+
     // ── Disconnecting ────────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -523,6 +624,7 @@ public class McpTests
         Assert.Equal(["ViewProfile", "UseAiChat"], keyPermissions);
         Assert.NotEmpty(before.GetProperty("tools").EnumerateArray());
 
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         var after = await ApiTestHost.BodyOf(await host.SendJsonAsync(HttpMethod.Put, "/api/mcp/settings", new { enabled = true }, operatorCookie, Ct), Ct);
         Assert.True(after.GetProperty("enabled").GetBoolean());
         Assert.Equal(HttpStatusCode.OK, (await host.Client.GetAsync("/.well-known/oauth-authorization-server", Ct)).StatusCode);

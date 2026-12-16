@@ -1,0 +1,97 @@
+---
+title: Listening session
+description: Say "Modbot, start listening" and the companion writes out what you and the others in VRChat say, sums it up and offers it as feedback. No sound is saved or sent; the written words are sent to your group's Modbot.
+---
+
+Somebody is telling you about a problem, and you cannot type. Say **"Modbot, start listening"**, let
+them talk, then say **"Modbot, stop listening"**. The companion writes out what was said, your
+group's Modbot sums it up, and you get a draft to send as [feedback](/companion/feedback). It works
+in a headset and on the desktop.
+
+<Callout type="warn" title="It writes down what other people say">
+During a session the companion takes your microphone **and VRChat's own sound**, so it writes down
+the people you are talking with as well as you. No sound is saved or sent. **The written words are
+sent to your group's Modbot** to be summed up, and when AI is on there, on to its
+[AI provider](/ai/settings#what-is-sent-to-the-provider). Tell the people around you.
+</Callout>
+
+## What you need
+
+- **[Listening](/companion/listening) switched on.** A session is started by voice, the same way as
+  **"Modbot, clip that"**.
+- **A [paired](/companion/pairing) companion** and the **Send feedback** permission. They are what
+  the [Feedback](/companion/feedback) button needs too.
+- **VRChat running** on Windows.
+
+AI is not needed. [Without it](#without-ai) you get the words as they were said.
+
+## What you say
+
+Say **"Modbot"**, then within five seconds one of these.
+
+| What you say | What it does |
+|---|---|
+| **start listening** | Starts a session. The overlay shows an ear while it runs. |
+| **stop listening** | Ends the session and makes the draft. |
+| **send it** | Sends the draft. Nothing when there is no draft. |
+
+There is **no time limit**. A session runs until you say **"Modbot, stop listening"**, tap the ear,
+press your [Dictate](/companion/dictate) key or close VRChat.
+
+The first time, the companion may have to fetch its speech model, the same one
+[Dictate](/companion/dictate) uses, about 251 MB. It says **Getting the speech model ready.** and
+nothing is heard until you ask again.
+
+## The draft
+
+The words are written out on your PC while the session runs. Each line starts with **You**, for your
+microphone, or **Game**, for VRChat's sound. Your **"Modbot, stop listening"** is left off.
+
+Your group's Modbot sums the words up, and the summary shows as a draft in the chat overlay, with
+three buttons:
+
+| Button | What it does |
+|---|---|
+| **Send** | Files the draft as feedback. Saying **"Modbot, send it"** does the same. |
+| **Change** | Lets you change the words first. |
+| **Drop** | Throws the draft away. Nothing is filed. |
+
+The chat's **X** only puts the draft away. Saying **"Modbot, start listening"** or **"Modbot, stop
+listening"** brings it back.
+
+Nothing is filed until you send it. It then shows on the
+[Feedback page](/companion/feedback#the-feedback-page), with you as the sender. The AI picks the
+kind, **Bug**, **Idea** or **Change**; when it has not, it is filed as an **Idea**.
+
+The AI is told to take the names of people, worlds and groups out. Read the draft before you send
+it.
+
+## Without AI
+
+When AI is off, or it cannot answer, the draft is all the words as they were said, names included.
+A draft too long for one feedback item is filed as several, numbered **(1/3)**, **(2/3)** and so on.
+
+## What is kept and sent
+
+- **Sound is never saved and never sent.** It is thrown away as soon as it has been written out.
+- **The words are kept in the companion's memory only**, until the draft is sent or dropped.
+- **The words are sent to your group's Modbot** to be summed up, before you see the draft. **Drop**
+  does not call that back. Your Modbot saves only a draft you send.
+- **VRChat's sound is taken even when [Clips](/companion/clips) is off.** Nothing else your PC plays
+  is taken.
+
+## When it does not start, or stops early
+
+- **VRChat's sound cannot be opened**, or your microphone cannot: the session does not start.
+- **Dictate or Feedback is using your microphone**: stop that first. While a session runs, they wait
+  for it the same way.
+- **A draft is still up**: send or drop it before starting another.
+- **The microphone or VRChat's sound stops part way**: the session ends and makes the draft from what
+  it has.
+- **Nothing was said**: it says **Nothing was heard.** and there is no draft.
+
+Switching Listening off, quitting the companion or losing the **Send feedback** permission throws
+the session and its draft away.
+
+Each phrase is written into the companion's **Audit Log** page, with what came of it. The
+[voice](/companion/settings#voice) does not answer these three phrases.

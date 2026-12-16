@@ -229,6 +229,20 @@ public static class ButtonView
                 canvas.Children.Add(Faded(Dot(ink, 0), edge is { } rim ? Dot(rim.Brush, rim.Width) : null, 1 - (age * 0.11)));
             }
         }
+        else if (state is DictateState.Ear)
+        {
+            string[] ear =
+            [
+                "M6,9 A6,6 0 0 1 18,9 C18,13 14.5,13.5 14.5,17 A3.5,3.5 0 0 1 8,18.5",
+                "M9.5,9.5 A2.7,2.7 0 0 1 14.8,9.5 C14.8,11 13,11.5 12.5,13",
+            ];
+
+            // As the microphone: the whole edge first, then the drawing.
+            if (edge is { } around)
+                canvas.Children.AddRange(ear.Select(part => Stroke(part, around.Brush, 1.8 + (2 * around.Width))));
+
+            canvas.Children.AddRange(ear.Select(part => Stroke(part, bright)));
+        }
         else
         {
             var mic = state is DictateState.Listening ? bright : ink;

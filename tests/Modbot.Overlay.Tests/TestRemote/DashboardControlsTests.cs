@@ -47,6 +47,8 @@ public class DashboardControlsTests
 
         public bool SubmitThumbnail(IOverlaySurface surface) => true;
 
+        public IReadOnlyList<string> TakeReport() => [];
+
         public void Dispose()
         {
         }

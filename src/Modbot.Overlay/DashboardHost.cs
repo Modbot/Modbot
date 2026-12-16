@@ -43,6 +43,12 @@ public sealed class DashboardHost : IDisposable
     /// <summary>The picture on the tab's button, square.</summary>
     public const int ThumbnailSide = 256;
 
+    /// <summary>The button's picture as SteamVR reads it, in the client's data folder.</summary>
+    public const string ButtonPictureFile = "dashboard-button.png";
+
+    /// <summary>The app file SteamVR's app list reads, in the client's data folder.</summary>
+    public const string AppManifestFile = "modbot.vrmanifest";
+
     private readonly IDashboardRuntime _runtime;
     private readonly Func<OverlayCompositor>? _makeCompositor;
     private OverlayCompositor? _compositor;
@@ -105,9 +111,19 @@ public sealed class DashboardHost : IDisposable
     /// Windows and handed over as bytes elsewhere. Nothing touches a graphics card until SteamVR
     /// is found running.
     /// </summary>
-    public static DashboardHost Create()
+    /// <param name="dataFolder">The client's data folder, where the button's picture is written.</param>
+    /// <param name="addToSteamVr">
+    /// Whether to put this program in SteamVR's app list. That is a registration for the whole PC,
+    /// so a test copy passes false. Only done on Windows.
+    /// </param>
+    public static DashboardHost Create(string dataFolder, bool addToSteamVr)
         => new(
-            new OpenVrDashboardRuntime(PageWidth, PageHeight),
+            new OpenVrDashboardRuntime(
+                PageWidth,
+                PageHeight,
+                pictureFile: Path.Combine(dataFolder, ButtonPictureFile),
+                manifestFile: addToSteamVr && OperatingSystem.IsWindows() ? Path.Combine(dataFolder, AppManifestFile) : null,
+                programFile: Environment.ProcessPath),
             PageWidth,
             PageHeight,
             () => new AvaloniaFrameRenderer(PageWidth, PageHeight),
@@ -123,6 +139,9 @@ public sealed class DashboardHost : IDisposable
     public IImage? Mark { get; set; }
 
     public OverlayRuntimeStatus Status => _runtime.Status;
+
+    /// <summary>What SteamVR answered at each step of making the tab, since the last call.</summary>
+    public IReadOnlyList<string> TakeReport() => _runtime.TakeReport();
 
     public int FramesDrawn => _compositor?.FramesDrawn ?? 0;
 
@@ -180,6 +199,9 @@ public sealed class DashboardHost : IDisposable
     /// </summary>
     public OverlayRuntimeStatus Start()
     {
+        if (_runtime is OpenVrDashboardRuntime steamVr)
+            steamVr.ButtonPicture = ButtonPicture;
+
         var status = _runtime.Start();
         if (status.State is not OverlayRuntimeState.Running)
             return status;
@@ -406,10 +428,16 @@ public sealed class DashboardHost : IDisposable
         if (_thumbnailSent)
             return;
 
-        using var renderer = new AvaloniaFrameRenderer(ThumbnailSide, ThumbnailSide);
-        using var surface = new MemoryOverlaySurface(ThumbnailSide, ThumbnailSide);
-        surface.Upload(renderer.Render(Thumbnail(Mark)));
+        using var surface = ButtonPicture();
         _thumbnailSent = _runtime.SubmitThumbnail(surface);
+    }
+
+    private IOverlaySurface ButtonPicture()
+    {
+        using var renderer = new AvaloniaFrameRenderer(ThumbnailSide, ThumbnailSide);
+        var surface = new MemoryOverlaySurface(ThumbnailSide, ThumbnailSide);
+        surface.Upload(renderer.Render(Thumbnail(Mark)));
+        return surface;
     }
 
     /// <summary>The mark on a rounded square of the page's own colour, or the name where there is no mark.</summary>

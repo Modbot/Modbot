@@ -34,6 +34,15 @@ public enum WhatToDo
 
     /// <summary>Start VRChat straight back into the group instance it closed in.</summary>
     Rejoin,
+
+    /// <summary>Start a listening session: the microphone and VRChat's sound, until told to stop.</summary>
+    StartListening,
+
+    /// <summary>End the listening session and make a draft out of what was said.</summary>
+    StopListening,
+
+    /// <summary>File the draft a listening session left up. Nothing when there is no draft.</summary>
+    SendDraft,
 }
 
 /// <summary>
@@ -160,6 +169,9 @@ public sealed record PhraseModel(
         new("show overlay", "▁SHOW ▁OVER LA Y", WhatToDo.ShowOverlay),
         new("hide overlay", "▁HI DE ▁OVER LA Y", WhatToDo.HideOverlay),
         new("go back", "▁GO ▁BACK", WhatToDo.Rejoin),
+        new("start listening", "▁START ▁LI S T EN ING", WhatToDo.StartListening),
+        new("stop listening", "▁ST O P ▁LI S T EN ING", WhatToDo.StopListening),
+        new("send it", "▁S END ▁IT", WhatToDo.SendDraft),
     ];
 
     public static PhraseModel Default { get; } = new(
@@ -284,15 +296,27 @@ public sealed record PhraseModel(
     /// present.
     /// </summary>
     public bool IsPresent(string phrasesFolder)
+        => ReadDownload(phrasesFolder) is { } marker
+            && File.Exists(NamesPath(phrasesFolder))
+            && File.Exists(CommandsPath(phrasesFolder))
+            && string.Equals(marker.Names, NamesText(), StringComparison.Ordinal)
+            && string.Equals(marker.Commands, CommandsText(), StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether the downloaded half of this model is on disk, whatever lists were written beside it.
+    /// True with <see cref="IsPresent"/> false means an earlier version of the client wrote the
+    /// lists, and only they need writing again: nothing needs fetching.
+    /// </summary>
+    public bool IsDownloaded(string phrasesFolder) => ReadDownload(phrasesFolder) is not null;
+
+    private Marker? ReadDownload(string phrasesFolder)
     {
         if (!File.Exists(EncoderPath(phrasesFolder))
             || !File.Exists(DecoderPath(phrasesFolder))
             || !File.Exists(JoinerPath(phrasesFolder))
-            || !File.Exists(TokensPath(phrasesFolder))
-            || !File.Exists(NamesPath(phrasesFolder))
-            || !File.Exists(CommandsPath(phrasesFolder)))
+            || !File.Exists(TokensPath(phrasesFolder)))
         {
-            return false;
+            return null;
         }
 
         try
@@ -301,12 +325,12 @@ public sealed record PhraseModel(
             return marker is not null
                 && string.Equals(marker.Name, Name, StringComparison.Ordinal)
                 && string.Equals(marker.Sha256, Sha256, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(marker.Names, NamesText(), StringComparison.Ordinal)
-                && string.Equals(marker.Commands, CommandsText(), StringComparison.Ordinal);
+                    ? marker
+                    : null;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
-            return false;
+            return null;
         }
     }
 

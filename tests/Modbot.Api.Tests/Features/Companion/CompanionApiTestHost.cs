@@ -93,6 +93,7 @@ public sealed class CompanionApiTestHost : IAsyncDisposable
         // names count as seen the moment it is written, without the rest of that registration
         // (a gate, a limiter) that ingest never touches.
         builder.Services.AddScoped<ISightingRecorder, Modbot.VRChat.Users.FactSightings>();
+        builder.Services.AddSingleton<Modbot.Api.Features.OutsideAccess.RequestLimit>();
 
         configure?.Invoke(builder.Services);
 

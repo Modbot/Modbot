@@ -63,6 +63,10 @@ still shows as **Ended** on the **Supporters** page. The setting is Ko-fi's own;
 
 Modbot only takes back roles it gave itself. A role you gave by hand is never touched.
 
+Each role Modbot gives or takes back appears in the [audit log](/moderation/audit-log) as **Role given
+to a supporter** or **Role taken away from a supporter**, with a **Caused by** chip naming
+the tier.
+
 ## Matching a supporter to their Discord account
 
 Roles need a Discord account. Modbot finds it three ways:
@@ -119,6 +123,13 @@ and take away roles; a refusal from VRChat is shown on the supporter's row. The 
 Ko-fi or Patreon is on. A bot added earlier has to be added again from the new link.
 
 A role the bot cannot give is marked in the picker, and a refusal is shown on the supporter's row.
+
+## How often Ko-fi may call
+
+A message with the wrong verification token counts against whoever sent it. After 10 a minute from one
+address Modbot answers `429`, and Modbot also stops taking more than 300 messages a minute in all. A message
+with the right token is never counted against anybody. See
+[What answers without a sign-in](/self-hosting/outside-access).
 
 ## What Modbot keeps
 

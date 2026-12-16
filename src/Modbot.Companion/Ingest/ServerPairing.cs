@@ -133,6 +133,10 @@ public sealed record ServerPairing
     public Uri ProblemAvatarsEndpoint()
         => new(BaseUri, $"/api/v{ApiVersion}/companion/problem-avatars");
 
+    /// <summary>Where the written-out speech of a clip the moderator saved is sent, when they asked the group's Modbot to be told of their clips.</summary>
+    public Uri ClipTextsEndpoint()
+        => new(BaseUri, $"/api/v{ApiVersion}/companion/clip-texts");
+
     /// <summary>Where the clip for one clip request is sent, as the raw file.</summary>
     public Uri ClipUploadEndpoint(Guid requestId)
         => new(BaseUri, $"/api/v{ApiVersion}/companion/clip-requests/{requestId:D}/clip");

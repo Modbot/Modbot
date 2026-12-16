@@ -1,12 +1,13 @@
 ---
 title: Listening
-description: Say "Modbot" and then what you want — clip that, show overlay, hide overlay, go back — so you never have to reach a keyboard in a headset. Off unless you switch it on, and nothing it hears is recorded, kept or sent.
+description: Say "Modbot" and then what you want — clip that, show overlay, hide overlay, go back, start listening — so you never have to reach a keyboard in a headset. Off unless you switch it on, and no sound is ever saved or sent.
 ---
 
 You are in a headset, something happens, and **Clip** is on a panel you have to find and
 point at. **Listening** is the answer to that: with it on, you say the companion's name and then
 what you want — **"Modbot, clip that"**, **"Modbot, show overlay"**, **"Modbot, hide overlay"**,
-**"Modbot, go back"** — and it tells you whether it worked.
+**"Modbot, go back"** — and it tells you whether it worked. **"Modbot, start listening"** begins a
+[listening session](/companion/listening-session).
 
 <Callout type="warn" title="This narrows something the companion used to promise">
 Until 19 September 2026 the companion said, in its own source and on this site, that it **never**
@@ -15,14 +16,19 @@ appeared anywhere in it. That ban is now narrowed by one file for Listening (and
 for [Dictate](/companion/dictate)), and this page is the honest
 replacement rather than a patch over it.
 
-What has **not** changed: nothing your microphone hears is recorded, kept or sent — not to your
-group's server, not to Modbot Cloud, not anywhere. The microphone is never part of a clip, so the one
+Listening for the name and the commands records, keeps and sends nothing — not to your group's
+server, not to Modbot Cloud, not anywhere. **One command goes further.** **"Modbot, start
+listening"** begins a [listening session](/companion/listening-session), which writes down what you
+and VRChat's sound say and sends those words, never the sound, to your group's Modbot.
+
+The microphone is never part of a clip, so the one
 way the companion can send a clip, [as the answer to a request](/companion/clips#clips-for-your-own-actions-sent-automatically),
 cannot carry anything it heard.
 
 **Clips are not silent any more**, but that is nothing to do with your microphone: a clip carries
 the sound VRChat is playing, and [that page](/companion/clips#the-sound) says what is and is not in
-one. Your microphone is only ever opened by this switch, and only ever to hear one phrase.
+one. This switch opens your microphone to hear the phrases below, and to write down what is said only
+during a session you start.
 </Callout>
 
 ## It is off until you switch it on
@@ -58,6 +64,9 @@ two together. One name gets one command; say the name again for the next one.
 
 ## What happens to the sound
 
+This is about listening for the name and the commands. A
+[listening session](/companion/listening-session#what-is-kept-and-sent) is different.
+
 Sound arrives from Windows in fifths of a second, is checked against the name — and, in those five
 seconds, against the commands — and is thrown away. That is the whole of it.
 
@@ -73,12 +82,11 @@ seconds, against the commands — and is thrown away. That is the whole of it.
 
 The thing doing the checking is a **phrase matcher**, not a speech recogniser. It is a 3.3-megabyte
 model that is handed a short list of phrases and answers one question: *was one of those just
-said?* It has no ability to produce a transcript of anything else, and the companion does not ship a
-recogniser that could.
+said?* It has no ability to write down anything else.
 
-That is most of why it was chosen. The same library the companion already uses for the
-[voice](/companion/settings#voice) also offers a full speech recogniser; a program that runs
-unattended on your PC has no business carrying one.
+The companion does carry a speech recogniser for [Dictate](/companion/dictate),
+[Feedback](/companion/feedback) and [listening sessions](/companion/listening-session). It only
+writes words out when you start one of those.
 
 ## When the microphone is open
 
@@ -165,6 +173,9 @@ matcher hears sounds rather than spellings and "Modbot" is not a word it was tra
 | **show overlay** | Puts the headset panel back in front of you |
 | **hide overlay** | Takes the headset panel away |
 | **go back** | Starts VRChat straight back into the group instance it closed in, the same as pressing **Rejoin instance**. See [Getting back in](/moderation/possible-crash#getting-back-in) |
+| **start listening** | Starts a [listening session](/companion/listening-session) |
+| **stop listening** | Ends the session and makes its draft |
+| **send it** | Sends that draft. Nothing when there is no draft |
 
 So: *"Modbot, clip that"*, *"Modbot, show overlay"*, *"Modbot, hide overlay"*, *"Modbot, go back"*. Say it normally.
 "Clip this" means what "clip that" means.
@@ -208,6 +219,9 @@ One spoken sentence is one action, and there are two rules holding that:
   followed by *"Modbot, hide overlay"* does the first only — leave a few seconds between them.
 
 ## What it says back
+
+The voice does not answer **start listening**, **stop listening** or **send it**; the
+[listening session](/companion/listening-session) shows on the overlay. For the other commands:
 
 **If the [voice](/companion/settings#voice) is on**, it says it out loud:
 
@@ -274,7 +288,8 @@ says so on the card rather than quietly doing nothing.
 
 ## Turning it off
 
-Untick it. The microphone closes at once rather than at the next restart. Or set it in the
+Untick it. The microphone closes at once rather than at the next restart, and a listening session
+and its draft are thrown away. Or set it in the
 [settings file](/companion/settings#settings-in-the-settings-file):
 
 ```json

@@ -6,6 +6,7 @@
     <ProjectReference Include="..\Modbot.Analytics\Modbot.Analytics.csproj" />
     <ProjectReference Include="..\Modbot.Evidence\Modbot.Evidence.csproj" />
     <ProjectReference Include="..\Modbot.AI\Modbot.AI.csproj" />
+    <ProjectReference Include="..\Modbot.Backups\Modbot.Backups.csproj" />
   </ItemGroup>
 
   <ItemGroup>

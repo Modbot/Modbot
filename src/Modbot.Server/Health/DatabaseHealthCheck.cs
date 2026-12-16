@@ -28,16 +28,26 @@ public sealed class DatabaseHealthCheck : IHealthCheck
     public const string ReadyTag = "ready";
 
     private readonly ModbotContext _db;
+    private readonly DatabaseHealthCache _cache;
 
-    public DatabaseHealthCheck(ModbotContext db)
+    public DatabaseHealthCheck(ModbotContext db, DatabaseHealthCache cache)
     {
         ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(cache);
         _db = db;
+        _cache = cache;
     }
 
-    public async Task<HealthCheckResult> CheckHealthAsync(
+    /// <summary>
+    /// The address is open to anyone, so the database is asked at most once every few seconds
+    /// (<see cref="DatabaseHealthCache"/>) and the answer is shared.
+    /// </summary>
+    public Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
         CancellationToken cancellationToken = default)
+        => _cache.GetAsync(CheckDatabaseAsync, cancellationToken);
+
+    private async Task<HealthCheckResult> CheckDatabaseAsync(CancellationToken cancellationToken)
     {
         try
         {

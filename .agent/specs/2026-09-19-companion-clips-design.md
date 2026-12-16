@@ -487,6 +487,20 @@ device token has two endpoints for this, `POST /api/v1/companion/clip-requests/{
 `/answer`, and nothing else. Point 2 still decides the shape: a stolen sign-in cannot upload at will,
 only answer a request for an action its moderator made. The earlier text stays as the reasoning.)*
 
+*(2026-12-08: narrowed once more, by owner decision. The companion may send one more thing of its
+own: the **text** of a saved clip, the words written out on the PC after the clip was saved (Dictate's
+speech model, on that PC's processor; nothing goes to an outside service to get them). It goes with
+`POST /api/v1/companion/clip-texts`, to the paired server whose group owns the instance and no other,
+only while **Tell the group's Modbot when I save a clip** is ticked, once per clip, as text only: the
+clip's SHA-256, the world, the instance and the words, up to 60,000 characters. The server keeps it
+only when the device's owner reported saving a clip with that hash in that world and instance
+(`InstanceClipSaved`), so a stolen token cannot put words under a clip nobody reported, or under
+somebody else's. It is stored under the hash (`evidence_clip_texts`) and shown on a case file that
+holds that clip, to people who may see evidence; it is deleted when the clip's bytes are destroyed.
+It does not make the device token able to upload a clip, a frame or any sound, or to touch evidence,
+and point 2 still decides the shape. The declared outbound senders are now eighteen, the new one
+being `ClipTexts.cs`.)*
+
 **No clip, no frame, and no fact that a clip exists is sent anywhere.** Not to a paired server, not
 to Modbot Cloud. The client's eight declared outbound senders are unchanged and no ninth was added;
 `OnlyTheEightDeclaredPlacesMakeOutboundRequests` still passes.

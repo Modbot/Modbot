@@ -1,8 +1,8 @@
 using System.Numerics;
 using Modbot.Companion.Overlay;
 using Modbot.Overlay.Interaction;
-using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.Rendering;
+using Modbot.Overlay.Tests.OpenVr.StandIn;
 using Modbot.Overlay.Views;
 
 namespace Modbot.Overlay.Tests.Interaction;
@@ -41,40 +41,6 @@ public class OverlayHostInputTests
         }
     }
 
-    /// <summary>Attached, with whatever tracking a test sets.</summary>
-    private sealed class AttachedRuntime : IOverlayRuntime
-    {
-        public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted);
-
-        public OverlayTracking Tracking { get; set; } = OverlayTracking.None;
-
-        public List<OverlayPlacement> Placed { get; } = [];
-
-        public OverlayRuntimeStatus Start() => Status = new(OverlayRuntimeState.Running, Detail: "Attached to a test.");
-
-        public void Poll()
-        {
-        }
-
-        public bool Submit(IOverlaySurface surface) => true;
-
-        public void Show()
-        {
-        }
-
-        public void Hide()
-        {
-        }
-
-        public OverlayTracking ReadTracking() => Tracking;
-
-        public void Place(OverlayPlacement placement) => Placed.Add(placement);
-
-        public void Dispose()
-        {
-        }
-    }
-
     private static OverlayScreen Roster(int people) => new(
         "Cat Lounge",
         new Cached<InstanceContext>(
@@ -83,9 +49,9 @@ public class OverlayHostInputTests
             TimeSpan.Zero),
         Freshness.Fresh);
 
-    private static (OverlayHost Host, AttachedRuntime Runtime) Build(int people = 3)
+    private static (OverlayHost Host, StandInOverlayRuntime Runtime) Build(int people = 3)
     {
-        var runtime = new AttachedRuntime();
+        var runtime = new StandInOverlayRuntime();
         var host = new OverlayHost(runtime, new FakeSurface(), new AvaloniaFrameRenderer(Size, Size));
         runtime.Start();
         host.Start();
@@ -318,7 +284,7 @@ public class OverlayHostInputTests
         });
     }
 
-    private static (float Across, float Down) ScrollDownAndFindArrow(OverlayHost host, AttachedRuntime runtime)
+    private static (float Across, float Down) ScrollDownAndFindArrow(OverlayHost host, StandInOverlayRuntime runtime)
     {
         runtime.Tracking = Hands.RightOnly(Hands.Hand(Aim(Centre)));
         host.PollInput(TimeSpan.Zero);
@@ -896,7 +862,7 @@ public class OverlayHostInputTests
     }
 
     /// <summary>The right stick held down over the open card until it is at its end, then let go.</summary>
-    private static void ScrollToTheEnd(OverlayHost host, AttachedRuntime runtime)
+    private static void ScrollToTheEnd(OverlayHost host, StandInOverlayRuntime runtime)
     {
         runtime.Tracking = Hands.RightOnly(Hands.Hand(Aim(Centre)));
         host.PollInput(TimeSpan.Zero);

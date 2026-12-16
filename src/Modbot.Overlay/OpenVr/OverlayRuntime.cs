@@ -144,6 +144,9 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard, IK
     /// <summary>The chat panel's own key, for the same reason and with the same promise.</summary>
     public const string ChatOverlayKey = "moe.bin.modbot.chat";
 
+    /// <summary>The key of the test panel the self-test puts up.</summary>
+    public const string SelfTestOverlayKey = "moe.bin.modbot.selftest";
+
     /// <summary>
     /// Where the panel sits relative to the headset, in metres: right of centre, below the eye
     /// line, and an arm's length forward. Out of the middle of the view, where the instance is,
@@ -171,6 +174,7 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard, IK
     private readonly string _overlayName;
     private readonly float _widthInMetres;
     private readonly int _chatNumber;
+    private readonly string? _overlayKey;
 
     private ulong _handle;
     private int _generation;
@@ -195,14 +199,17 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard, IK
     /// <param name="widthInMetres">The starting width, until a placement says otherwise.</param>
     /// <param name="session">The attachment to share. Null takes the client's one.</param>
     /// <param name="chatNumber">Which pop-up chat a <see cref="OverlayKind.Chat"/> overlay is, from 1. Number 1 keeps the key and name the one chat panel always had; each other number gets its own, so the pop-ups are separate overlays in SteamVR.</param>
+    /// <param name="overlayKey">A key of its own, for the test panel. Null takes the kind's key.</param>
     public OpenVrOverlayRuntime(
         OverlayKind kind = OverlayKind.Main,
         string? overlayName = null,
         float widthInMetres = DefaultWidthInMetres,
         OpenVrSession? session = null,
-        int chatNumber = 1)
+        int chatNumber = 1,
+        string? overlayKey = null)
     {
         _kind = kind;
+        _overlayKey = overlayKey;
         _session = session ?? OpenVrSession.Shared;
         _chatNumber = kind is OverlayKind.Chat ? Math.Max(chatNumber, 1) : 1;
         _overlayName = overlayName ?? kind switch
@@ -216,11 +223,15 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard, IK
         _placement = OverlayPlacement.Default with { Width = widthInMetres };
     }
 
+    /// <summary>The overlay the self-test draws, so the real panels are never touched.</summary>
+    public static OpenVrOverlayRuntime ForSelfTest(OpenVrSession? session = null)
+        => new(OverlayKind.Main, "Modbot test panel", session: session, overlayKey: SelfTestOverlayKey);
+
     /// <summary>Which panel this overlay draws.</summary>
     public OverlayKind Kind => _kind;
 
     /// <summary>The key SteamVR knows this overlay by.</summary>
-    public string Key => _kind switch
+    public string Key => _overlayKey ?? _kind switch
     {
         OverlayKind.Notification => NotificationOverlayKey,
         OverlayKind.Button => ButtonOverlayKey,
@@ -615,7 +626,11 @@ public sealed class OpenVrOverlayRuntime : IOverlayRuntime, IOverlayKeyboard, IK
 internal static class OpenVrPicture
 {
     /// <param name="rgba">The overlay's own buffer for the byte path, made on first use and kept.</param>
-    internal static unsafe bool Hand(OpenVrSession session, ulong handle, IOverlaySurface surface, ref byte[]? rgba)
+    internal static bool Hand(OpenVrSession session, ulong handle, IOverlaySurface surface, ref byte[]? rgba)
+        => Send(session, handle, surface, ref rgba) == 0;
+
+    /// <summary>As <see cref="Hand"/>, answering SteamVR's error number, or null where nothing was sent.</summary>
+    internal static unsafe int? Send(OpenVrSession session, ulong handle, IOverlaySurface surface, ref byte[]? rgba)
     {
         if (surface.TextureHandle != 0)
         {
@@ -627,14 +642,14 @@ internal static class OpenVrPicture
             };
 
             var setTexture = (delegate* unmanaged[Stdcall]<ulong, VrTexture*, int>)session.Slot(OverlaySlot.SetOverlayTexture);
-            return setTexture(handle, &texture) == 0;
+            return setTexture(handle, &texture);
         }
 
         // No graphics device to share: the picture goes over as bytes. SteamVR reads them as
         // RGBA, and Avalonia hands them out as BGRA, so the two colour channels swap on the way.
         var pixels = surface.Pixels.Span;
         if (pixels.Length != surface.Width * surface.Height * 4)
-            return false;
+            return null;
 
         if (rgba is null || rgba.Length != pixels.Length)
             rgba = new byte[pixels.Length];
@@ -644,7 +659,7 @@ internal static class OpenVrPicture
         fixed (byte* raw = rgba)
         {
             var setRaw = (delegate* unmanaged[Stdcall]<ulong, void*, uint, uint, uint, int>)session.Slot(OverlaySlot.SetOverlayRaw);
-            return setRaw(handle, raw, (uint)surface.Width, (uint)surface.Height, 4) == 0;
+            return setRaw(handle, raw, (uint)surface.Width, (uint)surface.Height, 4);
         }
     }
 }

@@ -349,8 +349,8 @@ Info = Info; `MW:787-792`).
 
 | Trigger | Severity | Text starts |
 |---|---|---|
-| name heard, waiting for a command | Info | "Modbot heard its name and is listening for what to do. Nothing is recorded or sent; …" |
-| microphone open | Info | "Modbot is listening for “{Called}”. Nothing is recorded or sent; the microphone closes when VRChat does." |
+| name heard, waiting for a command | Info | "Modbot heard its name and is listening for what to do. The microphone closes when VRChat does." |
+| microphone open | Info | "Modbot is listening for “{Called}”. The microphone closes when VRChat does." |
 | log reading threw | Critical | "Reading VRChat's log failed: {fault}. Nothing is being recorded until this is fixed. …" |
 | log `NotUnderstood` | Critical | "VRChat is writing the lines Modbot reads and it has recognised none of them recently. …" |
 | stored pairing can't be decrypted | Critical | "The saved credential for “{id}” cannot be decrypted on this account. …" |

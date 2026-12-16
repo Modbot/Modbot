@@ -43,9 +43,12 @@ public static class HealthChecks
     /// <summary>Sending logs to Modbot Cloud has been failing for hours.</summary>
     public const string LogShipping = "log-shipping";
 
+    /// <summary>Backups are on and the newest good one is too old, or the last one failed.</summary>
+    public const string Backups = "backups";
+
     /// <summary>In the order the settings card lists them.</summary>
     public static IReadOnlyList<string> All { get; } =
-        [VRChat, DiscordBot, Sync, Storage, AiSpend, Email, LogShipping];
+        [VRChat, DiscordBot, Sync, Storage, Backups, AiSpend, Email, LogShipping];
 
     public static string LabelOf(string check) => check switch
     {
@@ -53,6 +56,7 @@ public static class HealthChecks
         DiscordBot => "Discord bot",
         Sync => "Sync",
         Storage => "Storage",
+        Backups => "Backups",
         AiSpend => "AI spend",
         Email => "Email",
         LogShipping => "Logs to Modbot Cloud",

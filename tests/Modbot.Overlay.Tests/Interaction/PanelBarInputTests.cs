@@ -1,8 +1,8 @@
 using System.Numerics;
 using Modbot.Companion.Overlay;
 using Modbot.Overlay.Interaction;
-using Modbot.Overlay.OpenVr;
 using Modbot.Overlay.Rendering;
+using Modbot.Overlay.Tests.OpenVr.StandIn;
 using Modbot.Overlay.Views;
 
 namespace Modbot.Overlay.Tests.Interaction;
@@ -29,39 +29,6 @@ public class PanelBarInputTests
         public ReadOnlyMemory<byte> Pixels => ReadOnlyMemory<byte>.Empty;
 
         public void Upload(ReadOnlySpan<byte> bgra)
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-    }
-
-    private sealed class AttachedRuntime : IOverlayRuntime
-    {
-        public OverlayRuntimeStatus Status { get; private set; } = new(OverlayRuntimeState.NotStarted);
-
-        public OverlayTracking Tracking { get; set; } = OverlayTracking.None;
-
-        public OverlayRuntimeStatus Start() => Status = new(OverlayRuntimeState.Running, Detail: "Attached to a test.");
-
-        public void Poll()
-        {
-        }
-
-        public bool Submit(IOverlaySurface surface) => true;
-
-        public void Show()
-        {
-        }
-
-        public void Hide()
-        {
-        }
-
-        public OverlayTracking ReadTracking() => Tracking;
-
-        public void Place(OverlayPlacement placement)
         {
         }
 
@@ -126,7 +93,7 @@ public class PanelBarInputTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             using var host = new OverlayHost(runtime, new FakeSurface(MainSize), new AvaloniaFrameRenderer(MainSize, MainSize));
             runtime.Start();
             host.Start();
@@ -164,7 +131,7 @@ public class PanelBarInputTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             using var host = new OverlayHost(runtime, new FakeSurface(MainSize), new AvaloniaFrameRenderer(MainSize, MainSize));
             runtime.Start();
             host.Start();
@@ -202,7 +169,7 @@ public class PanelBarInputTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             using var host = new NotificationHost(
                 runtime, new FakeSurface(PopUpSize), new AvaloniaFrameRenderer(PopUpSize, PopUpSize), NotifyOverlaySettings.Default.ToPlacement());
             runtime.Start();
@@ -244,7 +211,7 @@ public class PanelBarInputTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             using var host = new OverlayHost(runtime, new FakeSurface(MainSize), new AvaloniaFrameRenderer(MainSize, MainSize));
             runtime.Start();
             host.Start();
@@ -274,7 +241,7 @@ public class PanelBarInputTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             using var host = new NotificationHost(
                 runtime, new FakeSurface(PopUpSize), new AvaloniaFrameRenderer(PopUpSize, PopUpSize), NotifyOverlaySettings.Default.ToPlacement());
             runtime.Start();
@@ -305,7 +272,7 @@ public class PanelBarInputTests
     {
         AvaloniaTestHost.Run(() =>
         {
-            var runtime = new AttachedRuntime();
+            var runtime = new StandInOverlayRuntime();
             using var host = new NotificationHost(
                 runtime, new FakeSurface(PopUpSize), new AvaloniaFrameRenderer(PopUpSize, PopUpSize), NotifyOverlaySettings.Default.ToPlacement());
             runtime.Start();

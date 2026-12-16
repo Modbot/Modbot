@@ -90,6 +90,7 @@ public class DiscordGateSettingsTests
         string? siteKey, string? secret, string? publicAddress)
     {
         await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         await using var host = await ApiTestHost.StartAsync(_db);
         var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
         await SetPublicAddressAsync(host, publicAddress);
@@ -107,6 +108,7 @@ public class DiscordGateSettingsTests
     public async Task AGateThatIsOff_SavesTheCaptchaStepWithoutKeys_AndCannotThenBeTurnedOn()
     {
         await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         await using var host = await ApiTestHost.StartAsync(_db);
         var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
         await SetPublicAddressAsync(host, null);
@@ -124,6 +126,7 @@ public class DiscordGateSettingsTests
     public async Task TheTurnstileSecret_IsNeverReturned_AndIsKeptWhenLeftOut()
     {
         await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         await using var host = await ApiTestHost.StartAsync(_db);
         var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
         await SetPublicAddressAsync(host, "https://modbot.example.com");
@@ -157,6 +160,7 @@ public class DiscordGateSettingsTests
     public async Task ARememberedCaptchaFailure_GoesOnlyWhenTheKeysOrTheStepChange()
     {
         await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         await using var host = await ApiTestHost.StartAsync(_db);
         var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
         await SetPublicAddressAsync(host, "https://modbot.example.com");
@@ -193,6 +197,7 @@ public class DiscordGateSettingsTests
     public async Task TurningTheCaptchaStepOn_PutsEverybodyBackToHalfway_AndWarnsThemAgain()
     {
         await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         await using var host = await ApiTestHost.StartAsync(_db);
         var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
         await SetPublicAddressAsync(host, "https://modbot.example.com");
@@ -267,6 +272,7 @@ public class DiscordGateSettingsTests
     public async Task ALockRoleAlone_IsEnough_AndComesBackWithTheSwitch()
     {
         await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         await using var host = await ApiTestHost.StartAsync(_db);
         var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
 
@@ -283,6 +289,7 @@ public class DiscordGateSettingsTests
     public async Task TheSameRoleForBoth_IsRefused()
     {
         await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         await using var host = await ApiTestHost.StartAsync(_db);
         var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
 
@@ -295,6 +302,7 @@ public class DiscordGateSettingsTests
     public async Task AGateThatIsNotOff_NeedsTheMemberRoleOrTheLockRole()
     {
         await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         await using var host = await ApiTestHost.StartAsync(_db);
         var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
 
@@ -307,6 +315,7 @@ public class DiscordGateSettingsTests
     public async Task TheSwitch_IsOffWithoutALockRole_AndEmptyClearsTheLockRole()
     {
         await ApiTestHost.ResetDeploymentAsync(_db, Ct);
+        await ApiTestHost.AcceptOutsideAccessAsync(_db, Ct);
         await using var host = await ApiTestHost.StartAsync(_db);
         var (_, cookie) = await host.SignedInAsync(ModbotPermissions.ManageSettings, Ct);
 

@@ -1,6 +1,6 @@
 # Scheduled backups (GitHub issue #17)
 
-Status: plan, not built. Written 2026-12-05 on staging. No code changed.
+Status: built on staging 2026-12-15, steps 1-9 (8a and 8b included). Step 10, the testing pass, is still to do. Design note: `.agent/specs/2026-12-15-scheduled-backups-design.md`.
 
 ## Goal
 
@@ -382,3 +382,31 @@ commands only.
 - A: no button, ever
 - B: later, only into an empty database during the setup wizard (new server from backup)
 Recommendation: B, as its own plan after v1.
+
+## Owner's answers (2026-12-15)
+
+The owner accepted every recommendation:
+
+- **Q1: A.** Folder on disk by default until a bucket is added ("Automatic"), with a "same disk" line
+  on Health while the folder is the only place.
+- **Q2: A.** Reuse the evidence bucket first; a separate backup bucket as step 8b, built in the same
+  run.
+- **Q3.** Pin `postgresql-client-18` and rely on the run-time version check.
+- **Q4: A.** Always include evidence stored in PostgreSQL.
+- **Q5: A.** Keep the newest 14.
+- **Q6: A.** The backups check is on by default for the accounts that already get health alert emails
+  (the watch is created the first time backups are turned on; one turned off stays off).
+- **Q7.** No Restore button in v1.
+
+## What was built differently from the plan
+
+- Table `backup_run` (singular like the other tables) rather than `backup_runs`.
+- Free space needed is 2.5 × the last backup, not 1.5: the unlocked dump and the locked copy are both
+  in the work folder for a moment.
+- The old-backup warning fires after one period plus 12 hours (36 hours daily, 7.5 days weekly),
+  keeping the plan's 36 hours for daily while making a missed weekly backup show the same day.
+- The first backup is made as soon as backups are turned on; the full test restore runs on the first
+  good backup and every seventh after it.
+- The base image is Ubuntu 24.04, not Debian; `age` is in its own repository, so no static binary was
+  needed. The image grows by about 17 MB.
+

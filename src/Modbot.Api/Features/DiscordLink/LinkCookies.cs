@@ -10,7 +10,11 @@ namespace Modbot.Api.Features.DiscordLink;
 /// The Modbot account a Connect Discord was started for, from its account page (accounts and access
 /// design §4.6). Null for the member link page's own sign-in.
 /// </param>
-public sealed record SignInAttempt(string State, string Verifier, DateTimeOffset CreatedAt, Guid? AccountId = null);
+/// <param name="Page">
+/// The member page the sign-in came from and goes back to: <see cref="DiscordLinkEndpoints.AlertsPage"/>,
+/// or null for the link page. Only ever one of those two, never an address taken from the request.
+/// </param>
+public sealed record SignInAttempt(string State, string Verifier, DateTimeOffset CreatedAt, Guid? AccountId = null, string? Page = null);
 
 /// <summary>
 /// The link page's own session: who signed in with Discord, and a VRChat code handed out before

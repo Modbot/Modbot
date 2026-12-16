@@ -37,6 +37,18 @@ export const SELF_HOSTING_GUIDE = `${DOCS}/self-hosting/`
 export const INSTALL_SCRIPT = `${SITE}/get.sh`
 export const INSTALL_GUIDE = `${DOCS}/self-hosting/install-script`
 
+/**
+ * The companion's installers, from its GitHub release. Pinned to the release's own tag rather than
+ * GitHub's `releases/latest`: the server's releases share the repository, so "latest" can be a
+ * server release with no installer attached, and the link would break. Change the tag when a new
+ * companion release goes out.
+ */
+export const COMPANION_RELEASE = 'companion-v2026.12.0'
+const COMPANION_FILES = `https://github.com/Modbot/Modbot/releases/download/${COMPANION_RELEASE}`
+export const COMPANION_WINDOWS = `${COMPANION_FILES}/Modbot-win-Setup.exe`
+export const COMPANION_LINUX = `${COMPANION_FILES}/Modbot.AppImage`
+export const COMPANION_INSTALL_GUIDE = `${DOCS}/companion/install`
+
 /** Railway's one-click deploy for Modbot, behind their own button. */
 export const DEPLOY_ON_RAILWAY = 'https://railway.com/deploy/modbot'
 

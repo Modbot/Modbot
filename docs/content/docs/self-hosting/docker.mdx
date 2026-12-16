@@ -39,6 +39,7 @@ Every named release is published to GitHub's container registry as
 | `latest-preview` | The newest preview: a build handed out for testing before it is released. Try it on a spare Modbot, not on the one your group depends on. `latest` never points at a preview. |
 | `v2026.9.1` | One release, by its [version](/self-hosting/updating#version-numbers). A preview version has `-preview.1` on the end, as in `v2026.9.3-preview.1`. |
 | `edge` | The newest commit on `master`, ahead of any release. |
+| `edge-preview` | The newest commit on `staging`, the changes waiting to be merged into `master`. Not tested yet. |
 | `sha-1af5e1a` | One commit. |
 
 ```bash
@@ -173,6 +174,20 @@ docker logs modbot | grep "Setup code"           # docker run
 The container prints its log to the console, so `docker logs modbot` shows it. It also writes log
 files to `/app/logs`. With the volume above, those files survive when the container is replaced.
 See [Checking a deployment](/self-hosting/health#log-files).
+
+## Backups
+
+[Backups](/self-hosting/backups) go to `/app/data/backups` unless you choose a bucket, so they are in
+the `modbot-data` volume, on the same drive as the database. To keep them somewhere that survives
+that drive, mount another drive or a network share there:
+
+```yaml
+    volumes:
+      - modbot-data:/app/data
+      - /mnt/backup-drive/modbot:/app/data/backups
+```
+
+The image has `pg_dump`, `pg_restore` and `age`, so restoring needs nothing installed on the host.
 
 ## Keeping evidence on disk
 

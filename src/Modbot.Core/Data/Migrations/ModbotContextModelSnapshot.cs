@@ -1080,6 +1080,89 @@ namespace Modbot.Core.Data.Migrations
                     b.ToTable("automatic_role_grant", (string)null);
                 });
 
+            modelBuilder.Entity("Modbot.Core.Data.Entities.BackupRun", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AppVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("app_version");
+
+                    b.Property<long?>("Bytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bytes");
+
+                    b.Property<string>("CheckResult")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("check_result");
+
+                    b.Property<DateTimeOffset?>("CheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("error");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("file_name");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<bool>("Manual")
+                        .HasColumnType("boolean")
+                        .HasColumnName("manual");
+
+                    b.Property<string>("MigrationId")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("migration_id");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("outcome");
+
+                    b.Property<string>("Place")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("place");
+
+                    b.Property<bool?>("RestoreTestPassed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("restore_test_passed");
+
+                    b.Property<string>("RestoreTestResult")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("restore_test_result");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_backup_run");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("ix_backup_run_started_at");
+
+                    b.ToTable("backup_run", (string)null);
+                });
+
             modelBuilder.Entity("Modbot.Core.Data.Entities.BanReason", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4815,6 +4898,40 @@ namespace Modbot.Core.Data.Migrations
                     b.ToTable("event_alert_member", (string)null);
                 });
 
+            modelBuilder.Entity("Modbot.Core.Data.Entities.EventAlertOption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("RoleId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("role_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_event_alert_option");
+
+                    b.HasIndex("Position")
+                        .HasDatabaseName("ix_event_alert_option_order");
+
+                    b.HasIndex("RoleId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_event_alert_option_role");
+
+                    b.ToTable("event_alert_option", (string)null);
+                });
+
             modelBuilder.Entity("Modbot.Core.Data.Entities.EventAlertSignup", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5172,6 +5289,84 @@ namespace Modbot.Core.Data.Migrations
                         .HasName("pk_modbot_evidence_blob");
 
                     b.ToTable("modbot_evidence_blob", (string)null);
+                });
+
+            modelBuilder.Entity("Modbot.Core.Data.Entities.EvidenceClipText", b =>
+                {
+                    b.Property<string>("Hash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("hash");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<Guid>("SavedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("saved_by_user_id");
+
+                    b.Property<DateTimeOffset>("StoredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stored_at");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(60000)
+                        .HasColumnType("character varying(60000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Hash")
+                        .HasName("pk_modbot_evidence_clip_text");
+
+                    b.ToTable("modbot_evidence_clip_text", (string)null);
+                });
+
+            modelBuilder.Entity("Modbot.Core.Data.Entities.FactCause", b =>
+                {
+                    b.Property<long>("FactId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("fact_id");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("Feature")
+                        .HasColumnType("text")
+                        .HasColumnName("feature");
+
+                    b.Property<string>("RuleId")
+                        .HasColumnType("text")
+                        .HasColumnName("rule_id");
+
+                    b.Property<DateTimeOffset>("FoundAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("found_at");
+
+                    b.Property<string>("RuleName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("rule_name");
+
+                    b.Property<long?>("SourceFactId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("source_fact_id");
+
+                    b.HasKey("FactId", "OccurredAt", "Feature", "RuleId")
+                        .HasName("pk_modbot_fact_cause");
+
+                    b.HasIndex("SourceFactId")
+                        .HasDatabaseName("ix_modbot_fact_cause_source");
+
+                    b.HasIndex("FactId", "OccurredAt")
+                        .HasDatabaseName("ix_modbot_fact_cause_fact");
+
+                    b.HasIndex("Feature", "RuleId", "OccurredAt")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("ix_modbot_fact_cause_rule");
+
+                    b.ToTable("modbot_fact_cause", (string)null);
                 });
 
             modelBuilder.Entity("Modbot.Core.Data.Entities.FeedbackItem", b =>
@@ -8543,6 +8738,22 @@ namespace Modbot.Core.Data.Migrations
                     b.ToTable("other_instance_name", (string)null);
                 });
 
+            modelBuilder.Entity("Modbot.Core.Data.Entities.OutsideGroupUse", b =>
+                {
+                    b.Property<string>("GroupKey")
+                        .HasColumnType("text")
+                        .HasColumnName("group_key");
+
+                    b.Property<DateTimeOffset>("LastAnsweredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_answered_at");
+
+                    b.HasKey("GroupKey")
+                        .HasName("pk_outside_group_use");
+
+                    b.ToTable("outside_group_use", (string)null);
+                });
+
             modelBuilder.Entity("Modbot.Core.Data.Entities.Partner", b =>
                 {
                     b.Property<Guid>("Id")
@@ -9401,6 +9612,10 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("id");
 
+                    b.Property<int>("CauseVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("cause_version");
+
                     b.Property<int>("LinkVersion")
                         .HasColumnType("integer")
                         .HasColumnName("link_version");
@@ -9667,6 +9882,97 @@ namespace Modbot.Core.Data.Migrations
                     b.Property<long>("AutoModProfileFactsReadThrough")
                         .HasColumnType("bigint")
                         .HasColumnName("automod_profile_facts_read_through");
+
+                    b.Property<int>("BackupsAtHour")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(3)
+                        .HasColumnName("backups_at_hour");
+
+                    b.Property<string>("BackupsEvery")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("day")
+                        .HasColumnName("backups_every");
+
+                    b.Property<string>("BackupsFolder")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("backups_folder");
+
+                    b.Property<int>("BackupsKeep")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(14)
+                        .HasColumnName("backups_keep");
+
+                    b.Property<bool>("BackupsOn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("backups_on");
+
+                    b.Property<DateTimeOffset?>("BackupsOnSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("backups_on_since");
+
+                    b.Property<DateTimeOffset?>("BackupsRecoveryKeyMadeAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("backups_recovery_key_made_at");
+
+                    b.Property<DateTimeOffset?>("BackupsRecoveryKeySavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("backups_recovery_key_saved_at");
+
+                    b.Property<Guid?>("BackupsRecoveryKeySavedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("backups_recovery_key_saved_by");
+
+                    b.Property<string>("BackupsRecoveryPublicKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("backups_recovery_public_key");
+
+                    b.Property<string>("BackupsS3AccessKeyId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("backups_s3access_key_id");
+
+                    b.Property<string>("BackupsS3Bucket")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("backups_s3bucket");
+
+                    b.Property<string>("BackupsS3Endpoint")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("backups_s3endpoint");
+
+                    b.Property<string>("BackupsS3Prefix")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("backups_s3prefix");
+
+                    b.Property<string>("BackupsS3Region")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("backups_s3region");
+
+                    b.Property<string>("BackupsS3SecretAccessKeyEncrypted")
+                        .HasColumnType("text")
+                        .HasColumnName("backups_s3secret_access_key_encrypted");
+
+                    b.Property<bool>("BackupsS3UsePathStyle")
+                        .HasColumnType("boolean")
+                        .HasColumnName("backups_s3use_path_style");
+
+                    b.Property<string>("BackupsWhere")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("automatic")
+                        .HasColumnName("backups_where");
 
                     b.Property<DateTimeOffset?>("BanSweepCompletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -10666,6 +10972,18 @@ namespace Modbot.Core.Data.Migrations
                     b.Property<bool>("OnboardingComplete")
                         .HasColumnType("boolean")
                         .HasColumnName("onboarding_complete");
+
+                    b.Property<DateTimeOffset?>("OutsideAccessAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("outside_access_accepted_at");
+
+                    b.Property<Guid?>("OutsideAccessAcceptedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("outside_access_accepted_by_user_id");
+
+                    b.Property<int?>("OutsideAccessWarningVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("outside_access_warning_version");
 
                     b.Property<string>("PatreonAccessTokenEncrypted")
                         .HasColumnType("text")

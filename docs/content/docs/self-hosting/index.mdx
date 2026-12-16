@@ -32,7 +32,8 @@ The server listens on the port in `PORT` (8080 if you do not set one) and answer
 
 The database holds everything: settings, staff accounts, the history Modbot records, and the keys
 Modbot uses to protect stored passwords and keep people signed in. Modbot creates and updates its
-own tables every time it starts. See [PostgreSQL](/self-hosting/postgres).
+own tables every time it starts. See [PostgreSQL](/self-hosting/postgres), and
+[Backups](/self-hosting/backups) for backing it up on a schedule.
 
 ## What is optional
 
@@ -75,6 +76,10 @@ curl -fsSL https://modbot.co/get.sh | sh
 
 After it is running, open its address in a browser. A new Modbot sends every visitor to the
 [setup wizard](/setup-wizard).
+
+A few pages and calls answer without a sign-in, each with a limit on how often one visitor may ask
+and a cap on how big a request may be. [What answers without a sign-in](/self-hosting/outside-access)
+lists them all, and the warning an Administrator accepts before the first of them is turned on.
 
 ## The project's central services
 
@@ -185,6 +190,7 @@ Modbot Cloud also keeps two things your Modbot does not:
 ## More pages
 
 - **[Alerts by email](/self-hosting/alerts)** tells you when Modbot stops working.
+- **[Backups](/self-hosting/backups)** backs up the whole database on a schedule, locked with a recovery key, to a folder or a bucket, and says how to restore one.
 - **[Data and retention](/self-hosting/data-retention)** covers what Modbot keeps, and for how long.
 - **[Demo mode](/self-hosting/demo-mode)** runs Modbot as a public demo with a made-up group.
 - **[Importing old data](/self-hosting/importing-old-data)** brings bans, warnings and notes from an older platform.

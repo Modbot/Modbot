@@ -432,7 +432,7 @@ internal sealed class EscapeBubbleWindow : Window
         _eye.Label.Foreground = _lit ? white : new SolidColorBrush(PillText);
         PaintEye();
 
-        var listening = _dictate?.Dictate is DictateState.Listening;
+        var listening = _dictate?.Dictate is DictateState.Listening or DictateState.Ear;
         _mic.Pill.Background = new SolidColorBrush(listening ? palette.Accent : PillOff);
         _mic.Label.Foreground = listening ? white : new SolidColorBrush(PillText);
         PaintMic();

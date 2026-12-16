@@ -30,6 +30,9 @@ public class BlueskyOAuthTests(PostgresFixture db)
     {
         await ApiTestHost.ResetDeploymentAsync(db, Ct);
 
+        // Turning Bluesky sign-in on answers without a sign-in, so it needs the outside access warning accepted first.
+        await ApiTestHost.AcceptOutsideAccessAsync(db, Ct);
+
         await using (var context = db.NewContext())
         {
             var settings = await context.GetSettingsAsync(Ct);

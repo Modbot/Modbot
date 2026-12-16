@@ -62,7 +62,10 @@ internal sealed partial class CompanionHost
     {
         // Speaking or editing while the button goes away would still send what was said.
         if (!FeedbackAvailable)
+        {
             _feedback?.Abandon();
+            AbandonSession();
+        }
 
         ShowButton();
     }

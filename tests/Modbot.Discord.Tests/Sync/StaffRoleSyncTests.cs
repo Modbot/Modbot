@@ -131,6 +131,70 @@ public class StaffRoleSyncTests
     }
 
     [Fact]
+    public async Task AGiveFromDiscordNamesTheMapping()
+    {
+        await using var services = await OnAsync(_db);
+        var mappingId = await MapAsync(services, SyncSetUp.DiscordRole, Moderator);
+        await AccountAsync(services, Member);
+        await InServerAsync(services, Member, SyncSetUp.DiscordRole);
+
+        await PassAsync(services);
+
+        await using var db = services.Database.NewContext();
+        var role = await db.Roles.AsNoTracking().SingleAsync(r => r.Id == Moderator, Ct);
+
+        var cause = Assert.Single(await services.CausesOfTypeAsync(FactType.UserRolesChanged, Ct));
+        Assert.Equal(CauseFeatures.StaffRoles, cause.Feature);
+        Assert.Equal(mappingId.ToString(), cause.RuleId);
+        Assert.Equal($"Staff gives {role.Name}", cause.RuleName);
+    }
+
+    /// <summary>A copy toward Discord names the same mapping as one toward Modbot.</summary>
+    [Fact]
+    public async Task ACopyTowardDiscordNamesTheMapping()
+    {
+        await using var services = await OnAsync(_db);
+        var mappingId = await MapAsync(services, SyncSetUp.DiscordRole, Moderator, StaffRoleDirections.Both);
+        var account = await AccountAsync(services, Member);
+        await GiveByHandAsync(services, account.Id, Moderator);
+        await InServerAsync(services, Member);
+
+        await PassAsync(services, new FakeGateway());
+
+        await using var db = services.Database.NewContext();
+        var role = await db.Roles.AsNoTracking().SingleAsync(r => r.Id == Moderator, Ct);
+
+        var cause = Assert.Single(await services.CausesOfTypeAsync(FactType.CopiedRoleGiven, Ct));
+        Assert.Equal(CauseFeatures.StaffRoles, cause.Feature);
+        Assert.Equal(mappingId.ToString(), cause.RuleId);
+        Assert.Equal($"Staff gives {role.Name}", cause.RuleName);
+    }
+
+    [Fact]
+    public async Task ATakeWithNoMappingBehindItNamesTheFeatureOnly()
+    {
+        await using var services = await OnAsync(_db);
+        await MapAsync(services, SyncSetUp.DiscordRole, Moderator);
+        var account = await AccountAsync(services, Member);
+        await InServerAsync(services, Member, SyncSetUp.DiscordRole);
+        await PassAsync(services);
+
+        await using (var db = services.Database.NewContext())
+        {
+            await db.Users.Where(u => u.Id == account.Id)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.DiscordUserId, (string?)null).SetProperty(x => x.DiscordVerifiedAt, (DateTimeOffset?)null), Ct);
+        }
+
+        await PassAsync(services);
+
+        var causes = await services.CausesOfTypeAsync(FactType.UserRolesChanged, Ct);
+        Assert.Equal(2, causes.Count);
+        Assert.All(causes, c => Assert.Equal(CauseFeatures.StaffRoles, c.Feature));
+        Assert.Equal(string.Empty, causes[1].RuleId);
+        Assert.Equal(string.Empty, causes[1].RuleName);
+    }
+
+    [Fact]
     public async Task LosingTheDiscordRoleTakesTheModbotRoleAwayAndLeavesTheAccount()
     {
         await using var services = await OnAsync(_db);
@@ -394,6 +458,10 @@ public class StaffRoleSyncTests
             Assert.NotNull(await HeldAsync(services, a.Id, Moderator));
 
         Assert.Single(await services.FactsOfTypeAsync(FactType.StaffRolesHeld, Ct));
+
+        var stopped = Assert.Single(await services.CausesOfTypeAsync(FactType.StaffRolesHeld, Ct));
+        Assert.Equal(CauseFeatures.StaffRoles, stopped.Feature);
+        Assert.Equal(string.Empty, stopped.RuleId);
 
         var applied = await PassAsync(services, pastBrake: true);
 

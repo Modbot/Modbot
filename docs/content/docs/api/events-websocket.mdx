@@ -283,6 +283,9 @@ stands for:
   **See the operational log**.
 - **Presence** events, which say where somebody is right now, also need **See live instances**.
   These are the types starting `vrchat.instance.`, `vrchat.avatar.` and `discord.voice.`.
+- **Evidence** events (attached, detached, viewed, downloaded, destroyed) also need
+  **View evidence**, because the line names the file.
+- A **member report** event about a staff account also needs **Review tickets**.
 - **Administrator** receives everything.
 
 A key or person with neither **See the audit log** nor **See the operational log** cannot connect:

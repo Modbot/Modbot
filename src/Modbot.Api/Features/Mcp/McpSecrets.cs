@@ -38,6 +38,12 @@ public static class McpSecrets
     /// <summary>A registered app nobody signed in through is deleted after this.</summary>
     public static readonly TimeSpan UnusedClientLife = TimeSpan.FromDays(1);
 
+    /// <summary>
+    /// The most registered apps nobody has signed in through that are kept at once. Past this,
+    /// registering is refused until the old ones are swept, so the table cannot be filled.
+    /// </summary>
+    public const int MaxUnusedClients = 200;
+
     public static string NewAccessToken() => AccessPrefix + Random();
 
     public static string NewRefreshToken() => RefreshPrefix + Random();

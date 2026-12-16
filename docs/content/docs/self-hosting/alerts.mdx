@@ -8,7 +8,7 @@ see different things.
 
 | Half | Watches | Sends through | Sees |
 |---|---|---|---|
-| **In Modbot** | VRChat, the Discord bot, sync, storage, AI spend, email, logs to Cloud | your own SMTP | everything a running Modbot knows about itself |
+| **In Modbot** | VRChat, the Discord bot, sync, storage, backups, AI spend, email, logs to Cloud | your own SMTP | everything a running Modbot knows about itself |
 | **In Modbot Cloud** | whether your Modbot has gone quiet, and errors in its log | Modbot Cloud's own mail | the one thing Modbot cannot report: that it is not running |
 
 <Callout type="info" title="Why two">
@@ -22,7 +22,8 @@ reached. That is the whole reason the Cloud half exists.
 **Settings**, **Email and alerts**, **Health alerts**. You need the **Change settings** permission, and
 [email set up](/self-hosting/environment-variables) — the same SMTP the reset links use.
 
-Everything is off until you turn it on.
+Everything is off until you turn it on, except **Backups**, which is turned on the first time
+backups are.
 
 ### What it can watch
 
@@ -32,6 +33,7 @@ Everything is off until you turn it on.
 | **Discord bot** | the bot is disconnected or stopped |
 | **Sync** | the group's audit log has not been read for three hours, and a group is set up |
 | **Storage** | the database has grown past the size you asked to be told about |
+| **Backups** | backups are on and the newest good one is more than a period and half a day old, or the last one failed. Turned on by itself the first time backups are turned on. See [Backups](/self-hosting/backups#on-health). |
 | **AI spend** | a spending limit has been reached |
 | **Email** | an email could not be sent, or one has been waiting more than three hours |
 | **Logs to Modbot Cloud** | sending has been failing for more than three hours |

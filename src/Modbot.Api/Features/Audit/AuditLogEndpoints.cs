@@ -46,6 +46,8 @@ public static class AuditLogEndpoints
                 [FromQuery(Name = "type")] string[]? types,
                 [FromQuery(Name = "notType")] string[]? notTypes,
                 [FromQuery(Name = "source")] string[]? sources,
+                [FromQuery(Name = "causedBy")] string[]? causedBy,
+                [FromQuery(Name = "rule")] string[]? rules,
                 [FromQuery] string? subject,
                 [FromQuery] string? subjectPlatform,
                 [FromQuery] string? actor,
@@ -119,7 +121,9 @@ public static class AuditLogEndpoints
                     hasActor,
                     Trimmed(q),
                     account?.ToString(),
-                    whose);
+                    whose,
+                    AuditCauses.ParseFeatures(causedBy),
+                    AuditCauses.ParseRules(rules));
 
                 // Nothing visible left after the intersection: an honest empty page with the
                 // coverage still attached, not a 403 for asking.
@@ -160,6 +164,11 @@ public static class AuditLogEndpoints
                 + "the two platforms). Leave it out, or send `everything`, for all of it. "
                 + "`GET /api/audit/filters` lists which of the three each type is in.\n\n"
                 + "`notType` leaves out the types it names, and can be combined with `type`.\n\n"
+                + "`causedBy` (feature keys) and `rule` (rule ids) narrow to entries an automatic "
+                + "feature caused, including VRChat's and Discord's own entries for the same act; "
+                + "both can be repeated, and together the one cause must be both. A feature key "
+                + "this build does not know is left out. `GET /api/audit/filters` lists the "
+                + "features and their rules.\n\n"
                 + "`world` and `instance` narrow to one world or one VRChat instance number; "
                 + "`category` to Moderation or Operational; `precision` to Exact or Window; "
                 + "`hasActor` to facts somebody is named for, or not; `q` finds a word in the "
@@ -249,7 +258,8 @@ public static class AuditLogEndpoints
                     Enum.GetValues<FactSource>().Select(s => s.ToString()).ToList(),
                     actors,
                     AuditVisibility.CanSee(held, AuditCategory.Moderation),
-                    AuditVisibility.CanSee(held, AuditCategory.Operational)));
+                    AuditVisibility.CanSee(held, AuditCategory.Operational),
+                    await AuditCauses.OptionsAsync(db, held, ct)));
             })
             .WithName("GetAuditFilters")
             .WithSummary("Get audit log filters")
