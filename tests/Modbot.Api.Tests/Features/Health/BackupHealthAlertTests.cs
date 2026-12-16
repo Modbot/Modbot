@@ -66,6 +66,15 @@ public sealed class BackupHealthAlertTests
 
         db.Users.Add(user);
         db.HealthAlertRecipients.Add(new HealthAlertRecipient { UserId = user.Id });
+
+        // The backups check is a warning, and email carries only critical things as they happen unless
+        // the person asks for warnings too. This recipient has.
+        db.NotificationChoices.Add(new NotificationChoice
+        {
+            UserId = user.Id,
+            Channel = NotificationChannels.Email,
+            Level = NotificationLevels.Warning,
+        });
         db.HealthWatches.Add(new HealthWatch { Check = HealthChecks.Backups, On = true });
         db.HealthAlertSettings.Add(new HealthAlertSettings { Id = 1, QuietHours = 6 });
 
