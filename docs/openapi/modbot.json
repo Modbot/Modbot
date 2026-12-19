@@ -15288,6 +15288,197 @@
         ]
       }
     },
+    "/api/settings/ban-limits": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Get ban limit settings",
+        "description": "How many bans one person may make in an hour and in a day, the channel staff are told in, and who is locked now.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "GetBanLimitSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BanLimitSettingsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Update ban limit settings",
+        "description": "Save the ban limits. Raising a limit is recorded in the audit log like any other settings change.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "SetBanLimitSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BanLimitSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BanLimitSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/settings/ban-limits/unlock": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Unlock somebody who reached the ban limit",
+        "description": "Lets somebody who reached the limit ban again, counting from now. Refused when the person unlocking is the person who is locked.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "UnlockBanLimit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BanLimitUnlockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
     "/api/settings/discord-message-log": {
       "get": {
         "tags": [
@@ -48334,6 +48525,125 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "BanLimitLockedResponse": {
+        "required": [
+          "personKey",
+          "displayName",
+          "lockedAt",
+          "window",
+          "count",
+          "freeAt"
+        ],
+        "type": "object",
+        "properties": {
+          "personKey": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "lockedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "window": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "freeAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "BanLimitSettingsResponse": {
+        "required": [
+          "on",
+          "perHour",
+          "perDay",
+          "channelId",
+          "removesRoles",
+          "locked"
+        ],
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "perHour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "perDay": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "channelId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "removesRoles": {
+            "type": "boolean"
+          },
+          "locked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BanLimitLockedResponse"
+            }
+          }
+        }
+      },
+      "BanLimitSettingsUpdate": {
+        "required": [
+          "on",
+          "perHour",
+          "perDay",
+          "channelId",
+          "removesRoles"
+        ],
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "perHour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "perDay": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "channelId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "removesRoles": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BanLimitUnlockRequest": {
+        "required": [
+          "personKey"
+        ],
+        "type": "object",
+        "properties": {
+          "personKey": {
+            "type": "string"
           }
         }
       },
