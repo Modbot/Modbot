@@ -79,7 +79,8 @@ public static class DiscordMemberActionEndpoints
                 + "default 0) has Discord delete that many days of their messages too. One request, "
                 + "never retried. Once Discord accepts, the audit log records who asked. `changed` is "
                 + "false when they were already banned."
-                + " Never the bot's own account, the server's owner or a Discord account linked to a Modbot staff account: those answer 403 `refused`.")
+                + " Never the bot's own account, the server's owner or a Discord account linked to a Modbot staff account: those answer 403 `refused`."
+                + " So does a ban from somebody who has reached the ban limit; the answer says how many they banned and when it ends.")
             .Produces<DiscordActionDone>()
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden)

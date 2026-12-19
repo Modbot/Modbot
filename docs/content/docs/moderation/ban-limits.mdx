@@ -1,0 +1,100 @@
+---
+title: Ban limits
+description: Stop one moderator who can ban from banning your whole group. Each person gets a number of bans an hour and a day, and Modbot refuses their bans once they reach it.
+---
+
+A moderator who can ban can ban a lot of people very quickly, by mistake, with a stolen sign-in or
+out of spite. Ban limits put a ceiling on that. Each person may make a set number of bans an hour
+and a day. When they reach it, Modbot refuses their bans and tells your staff.
+
+Ban limits are **on by default**. You set them in **Settings → Moderation**, on the **Ban limits**
+card. You need the **Change settings** permission to see the card and change it.
+
+## The limits
+
+| Setting | What it does |
+|---|---|
+| **Limit bans per person** | The switch for the whole feature. On by default. |
+| **Bans an hour** | How many people one person may ban in any one hour. 10 by default. |
+| **Bans a day** | How many people one person may ban in any one day. 30 by default. |
+| **Staff channel** | The Discord channel that gets a message when somebody reaches a limit. The bot needs to see the channel, send messages and embed links. Leave it empty and nobody is messaged. |
+| **Remove VRChat roles that can ban** | Off by default. See [Bans made in VRChat](#bans-made-in-vrchat). |
+
+Each limit is a number from 1 to 1000. Press **Save ban limits** to keep your changes.
+
+## What counts
+
+- **Group bans and Discord bans together.** One person who bans five people in the group and five in
+  Discord has made ten bans.
+- **Wherever the ban was made.** A ban from Modbot, a ban from Discord and a ban made in VRChat
+  itself all count for the person who made it.
+- **One ban that hits both counts once.** When a ban lands in the group and in Discord at the same
+  time, it is one ban.
+- **It is counted for a person, not an account.** A moderator's Modbot account, their Discord
+  account and their VRChat account that are linked count as the same person.
+
+The count looks back over a sliding hour and a sliding day, not clock hours. A ban stops counting an
+hour after it was made, and its place comes back.
+
+## At the limit
+
+When a person has banned as many people as a limit allows:
+
+1. **Their bans are refused**, before anything is sent to VRChat or Discord. The message says how
+   many people they banned, which limit they reached, and when it ends by itself.
+2. **Staff are told** in the staff channel, once. The message names the person and says how many
+   people they banned.
+3. **The lock is recorded** in the [audit log](/moderation/audit-log) as **Ban limit reached**.
+
+The lock ends when the time passes, or when somebody unlocks the person.
+
+## Unlocking someone
+
+On the **Ban limits** card, everybody who is locked is listed under **Locked**, with how many bans
+they made and in which window. Press **Unlock** next to a name.
+
+- **You need the Change settings permission.**
+- **You cannot unlock yourself.** Somebody else with settings access has to do it. This is the whole
+  point: a moderator who has gone too far, or whose sign-in was taken, cannot lift their own lock.
+- Unlocking clears their count, so they can ban again straight away. It is recorded in the audit log
+  as **Ban limit lifted**, with your name.
+
+## Bans made in VRChat
+
+A moderator can also ban from the VRChat app or website, without Modbot. Modbot cannot stop that
+ban, but it sees it in the group's audit log and counts it for the person who made it, by the time
+the ban happened. When that puts them over the limit, staff are told and the person is locked, so
+their bans through Modbot are refused too.
+
+Bans made before Modbot first read the group's log lock nobody.
+
+**Remove VRChat roles that can ban** goes one step further. It is off by default. When it is on,
+and somebody passes the limit with bans made directly in VRChat, Modbot takes away their group roles
+that can ban people. Their other roles are left alone. It is recorded in the audit log as **Ban
+roles taken after ban limit**, and the staff message says which roles went, or why one could not
+be taken.
+
+- **The group's owner only gets an alert.** Their permissions do not come from roles, so there is
+  nothing to take.
+- While somebody is locked, an [automatic role](/moderation/automatic-roles) will not give a VRChat
+  role that can ban back to them.
+- If VRChat refuses to take a role away, Modbot does not try again. The staff message says so.
+
+## The audit log
+
+The [audit log](/moderation/audit-log) records:
+
+- **Ban limit reached**, each time somebody is locked.
+- **Ban limit lifted**, each time somebody is unlocked, and by whom.
+- **Ban roles taken after ban limit**, when the role switch took roles away.
+- Every change to the limits.
+
+## What it does not cover
+
+- **Kicks.** Only bans count.
+- **AutoMod bans.** [AutoMod](/moderation/automod) acts on rules you wrote, not on a person's
+  decision.
+- **Bans copied between VRChat and Discord by [role and ban sync](/discord/role-and-ban-sync).**
+  They copy a ban that someone already made, and do not count again.
+- **Someone with settings access who raises the limit first.** They can, and that change is recorded
+  in the audit log.

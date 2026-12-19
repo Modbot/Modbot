@@ -35,6 +35,7 @@
     "problem-avatars",
     "possible-crash",
     "auto-invites",
-    "automatic-roles"
+    "automatic-roles",
+    "ban-limits"
   ]
 }

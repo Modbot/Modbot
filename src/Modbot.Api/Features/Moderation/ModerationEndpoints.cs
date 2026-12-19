@@ -69,7 +69,9 @@ public static class ModerationEndpoints
                 + "and the note. Nothing is recorded as done unless VRChat accepted it. When "
                 + "Discord is set up and the person has linked their Discord account, that "
                 + "account is banned too, whatever the ban sync switches say; if Discord "
-                + "refuses, the VRChat ban stands and the answer says what Discord said. The key "
+                + "refuses, the VRChat ban stands and the answer says what Discord said. A person "
+                + "who has reached the ban limit is refused with 409 before anything is sent; the "
+                + "answer says how many they banned and when it ends. The key "
                 + "makes one confirmation act once.");
 
         Map(group, ModerationActionService.Unban, ModbotPermissions.Unban)
