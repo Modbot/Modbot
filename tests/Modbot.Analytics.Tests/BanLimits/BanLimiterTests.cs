@@ -325,6 +325,165 @@ public class BanLimiterTests : AnalyticsTestBase
     }
 
     [Fact]
+    public async Task RefusedInModbot_ThenABanMadeInVRChat_AlertsAndFiresTheHook_OncePerStretch()
+    {
+        var alice = await NewAccountAsync("alice");
+        await ConfigureAsync(_ => { });
+        var poster = new RecordingPoster();
+        var hook = new RecordingHook();
+
+        await using var context = Database.NewContext();
+        var limiter = NewLimiter(context, poster, hook);
+
+        await ReserveManyAsync(limiter, alice, 10, "ban");
+        Assert.False((await limiter.ReserveAsync(Who(alice), "refused", "modbot", Ct)).Allowed);
+
+        var refusal = Assert.Single(hook.Passed);
+        Assert.True(refusal.Refused);
+        Assert.Single(poster.Posts);
+
+        var vrchatWho = new BanLimitWho(null, alice.VRChatUserId, null, alice.Username);
+        Clock.Advance(TimeSpan.FromMinutes(1));
+
+        var first = await limiter.RecordAsync(vrchatWho, Clock.UtcNow - TimeSpan.FromSeconds(10), "vrchat-0", "vrchat", Ct);
+        Assert.True(first.Allowed);
+        Assert.True(first.PassedNow);
+
+        Assert.Equal(2, hook.Passed.Count);
+        var made = hook.Passed[1];
+        Assert.False(made.Refused);
+        Assert.Equal(KeyOf(alice), made.PersonKey);
+        Assert.Equal(11, made.Count);
+        Assert.Equal("hour", made.Window);
+        Assert.Equal(2, poster.Posts.Count);
+        Assert.Equal(2, await FactCountAsync(FactType.BanLimitLocked, KeyOf(alice)));
+
+        // The same stretch: more bans made in VRChat tell nobody again.
+        var second = await limiter.RecordAsync(vrchatWho, Clock.UtcNow - TimeSpan.FromSeconds(5), "vrchat-1", "vrchat", Ct);
+        Assert.False(second.PassedNow);
+        Assert.Equal(2, hook.Passed.Count);
+        Assert.Equal(2, poster.Posts.Count);
+        Assert.Equal(2, await FactCountAsync(FactType.BanLimitLocked, KeyOf(alice)));
+    }
+
+    [Fact]
+    public async Task RefusedInModbot_ThenABanMadeInVRChat_WithTheRoleSwitchOff_StillAlerts()
+    {
+        var alice = await NewAccountAsync("alice");
+        await ConfigureAsync(s => s.BanLimitsRemovesRoles = false);
+        var poster = new RecordingPoster();
+        var hook = new RecordingHook();
+
+        await using var context = Database.NewContext();
+        var limiter = NewLimiter(context, poster, hook);
+
+        await ReserveManyAsync(limiter, alice, 10, "ban");
+        await limiter.ReserveAsync(Who(alice), "refused", "modbot", Ct);
+
+        var vrchatWho = new BanLimitWho(null, alice.VRChatUserId, null, alice.Username);
+        var made = await limiter.RecordAsync(vrchatWho, Clock.UtcNow - TimeSpan.FromSeconds(10), "vrchat-0", "vrchat", Ct);
+
+        // The limiter does not know the role switch: it tells staff and the hook, and the hook decides.
+        Assert.True(made.PassedNow);
+        Assert.Equal(2, poster.Posts.Count);
+        Assert.False(hook.Passed[^1].Refused);
+    }
+
+    [Fact]
+    public async Task TheSameVRChatBanTwice_ActsOnce_AlsoWhenTwoArriveTogether()
+    {
+        var alice = await NewAccountAsync("alice");
+        await ConfigureAsync(_ => { });
+        var hookA = new RecordingHook();
+        var hookB = new RecordingHook();
+
+        await using (var first = Database.NewContext())
+        {
+            var limiter = NewLimiter(first, new RecordingPoster());
+            await ReserveManyAsync(limiter, alice, 10, "ban");
+            await limiter.ReserveAsync(Who(alice), "refused", "modbot", Ct);
+        }
+
+        var vrchatWho = new BanLimitWho(null, alice.VRChatUserId, null, alice.Username);
+        var madeAt = Clock.UtcNow - TimeSpan.FromSeconds(10);
+
+        await using var contextA = Database.NewContext();
+        await using var contextB = Database.NewContext();
+        var limiterA = NewLimiter(contextA, new RecordingPoster(), hookA);
+        var limiterB = NewLimiter(contextB, new RecordingPoster(), hookB);
+
+        var decisions = await Task.WhenAll(
+            Task.Run(() => limiterA.RecordAsync(vrchatWho, madeAt, "vrchat-same", "vrchat", Ct), Ct),
+            Task.Run(() => limiterB.RecordAsync(vrchatWho, madeAt, "vrchat-same", "vrchat", Ct), Ct));
+
+        Assert.Equal(1, decisions.Count(d => d.PassedNow));
+        Assert.Equal(1, hookA.Passed.Count + hookB.Passed.Count);
+
+        await using var check = Database.NewContext();
+        Assert.Equal(11, await check.BanLimitBans.CountAsync(b => b.PersonKey == KeyOf(alice), Ct));
+
+        var again = await limiterA.RecordAsync(vrchatWho, madeAt, "vrchat-same", "vrchat", Ct);
+        Assert.True(again.AlreadyCounted);
+        Assert.False(again.PassedNow);
+        Assert.Equal(1, hookA.Passed.Count + hookB.Passed.Count);
+    }
+
+    [Fact]
+    public async Task AfterAnUnlock_ANewStretchActsAgain()
+    {
+        var alice = await NewAccountAsync("alice");
+        var bob = await NewAccountAsync("bob", ModbotPermissions.ManageSettings);
+        await ConfigureAsync(_ => { });
+        var hook = new RecordingHook();
+
+        await using var context = Database.NewContext();
+        var limiter = NewLimiter(context, new RecordingPoster(), hook);
+
+        var vrchatWho = new BanLimitWho(null, alice.VRChatUserId, null, alice.Username);
+
+        await ReserveManyAsync(limiter, alice, 10, "ban");
+        await limiter.ReserveAsync(Who(alice), "refused", "modbot", Ct);
+        Clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.True((await limiter.RecordAsync(vrchatWho, Clock.UtcNow - TimeSpan.FromSeconds(10), "vrchat-0", "vrchat", Ct)).PassedNow);
+        Assert.Equal(2, hook.Passed.Count);
+
+        Assert.Equal(BanLimitUnlockResult.Unlocked, await limiter.UnlockAsync(KeyOf(alice), bob.Id, bob.Username, Ct));
+
+        // A new stretch: ten more in Modbot, refused, then one made in VRChat.
+        Clock.Advance(TimeSpan.FromSeconds(1));
+        await ReserveManyAsync(limiter, alice, 10, "again");
+        Assert.False((await limiter.ReserveAsync(Who(alice), "refused-again", "modbot", Ct)).Allowed);
+        Assert.Equal(3, hook.Passed.Count);
+
+        Clock.Advance(TimeSpan.FromSeconds(30));
+        var made = await limiter.RecordAsync(vrchatWho, Clock.UtcNow - TimeSpan.FromSeconds(5), "vrchat-1", "vrchat", Ct);
+
+        Assert.True(made.PassedNow);
+        Assert.Equal(4, hook.Passed.Count);
+        Assert.False(hook.Passed[3].Refused);
+    }
+
+    [Fact]
+    public async Task RefusedInModbot_ThenAnOldBanReadFromVRChat_TellsNobody()
+    {
+        var alice = await NewAccountAsync("alice");
+        await ConfigureAsync(_ => { });
+        var hook = new RecordingHook();
+
+        await using var context = Database.NewContext();
+        var limiter = NewLimiter(context, new RecordingPoster(), hook);
+
+        await ReserveManyAsync(limiter, alice, 10, "ban");
+        await limiter.ReserveAsync(Who(alice), "refused", "modbot", Ct);
+
+        var vrchatWho = new BanLimitWho(null, alice.VRChatUserId, null, alice.Username);
+        var old = await limiter.RecordAsync(vrchatWho, Clock.UtcNow - TimeSpan.FromHours(25), "vrchat-old", "vrchat", Ct);
+
+        Assert.False(old.PassedNow);
+        Assert.Single(hook.Passed);
+    }
+
+    [Fact]
     public async Task ABanOlderThanADay_IsNotCounted()
     {
         var alice = await NewAccountAsync("alice");

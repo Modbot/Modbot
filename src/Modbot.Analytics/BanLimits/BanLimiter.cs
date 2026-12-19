@@ -272,6 +272,7 @@ public sealed class BanLimiter
         person.LockedAt = null;
         person.LockedWhy = null;
         person.LockedCount = null;
+        person.MadeInVRChatAt = null;
         await _db.SaveChangesAsync(ct).ConfigureAwait(false);
 
         await WriteFactAsync(
@@ -363,8 +364,13 @@ public sealed class BanLimiter
             counts = await CountAsync(key, person?.ClearedAt, now, settings, ct).ConfigureAwait(false);
 
             // Over, not just at: the ban that reaches the limit exactly is still a ban they were allowed.
-            if (counts.OverWindow is { } over && person?.LockedAt is null)
-                passed = await LockPersonAsync(who, key, person, over, counts, settings, now, refused: false, ct).ConfigureAwait(false);
+            if (counts.OverWindow is { } over)
+            {
+                if (person?.LockedAt is null)
+                    passed = await LockPersonAsync(who, key, person, over, counts, settings, now, refused: false, ct).ConfigureAwait(false);
+                else if (person.MadeInVRChatAt is null && CountedIn(madeAt.Value, over, person.ClearedAt, now))
+                    passed = await MarkMadeInVRChatAsync(who, key, person, over, counts, settings, now, ct).ConfigureAwait(false);
+            }
         }
 
         await _db.SaveChangesAsync(ct).ConfigureAwait(false);
@@ -428,6 +434,7 @@ public sealed class BanLimiter
         person.LockedAt = now;
         person.LockedWhy = window;
         person.LockedCount = count;
+        person.MadeInVRChatAt = refused ? null : now;
         await _db.SaveChangesAsync(ct).ConfigureAwait(false);
 
         var limit = window == "hour" ? settings.BanLimitsPerHour : settings.BanLimitsPerDay;
@@ -449,6 +456,51 @@ public sealed class BanLimiter
             ct).ConfigureAwait(false);
 
         return new BanLimitPassed(who, key, refused, count, window, limit, counts.FreeAt);
+    }
+
+    /// <summary>
+    /// Whether a ban made at this time is one of the bans in that window, after the last unlock.
+    /// </summary>
+    private static bool CountedIn(DateTimeOffset madeAt, string window, DateTimeOffset? clearedAt, DateTimeOffset now)
+        => madeAt > now - (window == "hour" ? Hour : Day) && (clearedAt is null || madeAt > clearedAt);
+
+    /// <summary>
+    /// A ban made in VRChat while the person was already locked by a refusal here: the lock stays as
+    /// it is, and staff are told once for the stretch, so the hooks can act on what VRChat allowed.
+    /// </summary>
+    private async Task<BanLimitPassed> MarkMadeInVRChatAsync(
+        BanLimitWho who,
+        string key,
+        BanLimitPerson person,
+        string window,
+        Counts counts,
+        Settings settings,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        person.MadeInVRChatAt = now;
+        await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+
+        var count = counts.CountOf(window);
+        var limit = window == "hour" ? settings.BanLimitsPerHour : settings.BanLimitsPerDay;
+
+        await WriteFactAsync(
+            FactType.BanLimitLocked,
+            key,
+            now,
+            actorId: null,
+            new JsonObject
+            {
+                ["name"] = person.DisplayName,
+                ["count"] = count,
+                ["window"] = window,
+                ["limit"] = limit,
+                ["refused"] = false,
+                ["freeAt"] = counts.FreeAt?.ToString("O"),
+            },
+            ct).ConfigureAwait(false);
+
+        return new BanLimitPassed(who, key, false, count, window, limit, counts.FreeAt);
     }
 
     /// <summary>The staff alert, then the hooks. After the lock is saved, and never able to undo it.</summary>
@@ -526,6 +578,7 @@ public sealed class BanLimiter
         person.LockedAt = null;
         person.LockedWhy = null;
         person.LockedCount = null;
+        person.MadeInVRChatAt = null;
     }
 
     private static BanLimitDecision Decision(

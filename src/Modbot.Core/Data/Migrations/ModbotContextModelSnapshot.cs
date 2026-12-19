@@ -1237,6 +1237,10 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("character varying(8)")
                         .HasColumnName("locked_why");
 
+                    b.Property<DateTimeOffset?>("MadeInVRChatAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("made_in_vrchat_at");
+
                     b.HasKey("PersonKey")
                         .HasName("pk_ban_limit_person");
 

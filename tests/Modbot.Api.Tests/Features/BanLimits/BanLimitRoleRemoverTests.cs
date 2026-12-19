@@ -232,6 +232,70 @@ public class BanLimitRoleRemoverTests
         Assert.Empty(await FactsAsync(scene, ct));
     }
 
+    /// <summary>
+    /// The whole way: ten bans made in Modbot, the eleventh refused, then a ban made directly in
+    /// VRChat, with the role remover as the limiter's hook. Returns how many calls VRChat got after.
+    /// </summary>
+    private async Task<(int FirstCalls, int AllCalls)> RefusedThenMadeInVRChatAsync(Scene scene, CancellationToken ct)
+    {
+        await using var db = _db.NewContext();
+        var limiter = new BanLimiter(
+            db,
+            new FactWriter(db, scene.Clock),
+            new EventPartitionMaintainer(db, scene.Clock),
+            scene.Clock,
+            scene.Poster,
+            [new BanLimitRoleRemover(db, new GroupRoles(scene.Gate), new FactWriter(db, scene.Clock), new EventPartitionMaintainer(db, scene.Clock), scene.Clock, scene.Poster)],
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<BanLimiter>.Instance);
+
+        var who = new BanLimitWho(null, scene.UserId, null, "Alex");
+
+        for (var i = 0; i < 10; i++)
+            await limiter.ReserveAsync(who, $"modbot-{i}", "modbot", ct);
+
+        Assert.False((await limiter.ReserveAsync(who, "modbot-refused", "modbot", ct)).Allowed);
+        Assert.Empty(scene.Gate.Calls);
+
+        scene.Clock.Advance(TimeSpan.FromMinutes(1));
+        var first = await limiter.RecordAsync(who, scene.Clock.UtcNow - TimeSpan.FromSeconds(10), "vrchat-0", "vrchat", ct);
+        Assert.True(first.PassedNow);
+        var firstCalls = scene.Gate.Calls.Count;
+
+        await limiter.RecordAsync(who, scene.Clock.UtcNow - TimeSpan.FromSeconds(5), "vrchat-1", "vrchat", ct);
+
+        return (firstCalls, scene.Gate.Calls.Count);
+    }
+
+    [Fact]
+    public async Task A_VRChat_ban_after_a_refusal_in_Modbot_takes_the_roles_once_when_the_switch_is_on()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scene = await StartAsync(switchOn: true, ct);
+        scene.Gate.Returns("RemoveGroupMemberRole", VRChatResult<List<string>>.Ok([], 200, "[]"));
+
+        var (firstCalls, allCalls) = await RefusedThenMadeInVRChatAsync(scene, ct);
+
+        // The role that can ban and the one with every permission, and nothing more for the second ban.
+        Assert.Equal(2, firstCalls);
+        Assert.Equal(2, allCalls);
+        Assert.Single(await FactsAsync(scene, ct));
+    }
+
+    [Fact]
+    public async Task A_VRChat_ban_after_a_refusal_in_Modbot_only_alerts_when_the_switch_is_off()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scene = await StartAsync(switchOn: false, ct);
+
+        var (_, allCalls) = await RefusedThenMadeInVRChatAsync(scene, ct);
+
+        Assert.Equal(0, allCalls);
+        Assert.Empty(await FactsAsync(scene, ct));
+
+        // One alert for the refusal and one for the ban made in VRChat.
+        Assert.Equal(2, scene.Poster.Posts.Count);
+    }
+
     [Fact]
     public async Task Somebody_with_no_VRChat_account_and_no_Modbot_account_is_left_alone()
     {

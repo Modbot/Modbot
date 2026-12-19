@@ -30,4 +30,11 @@ public class BanLimitPerson
 
     /// <summary>How many bans they had made in that window when they reached it.</summary>
     public int? LockedCount { get; set; }
+
+    /// <summary>
+    /// When a ban made directly in VRChat was first counted while this person was over the limit in
+    /// this locked stretch, and staff were told. Null until then, and cleared with the lock, so each
+    /// stretch tells staff about VRChat bans once.
+    /// </summary>
+    public DateTimeOffset? MadeInVRChatAt { get; set; }
 }

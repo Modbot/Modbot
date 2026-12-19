@@ -1863,6 +1863,7 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             entity.Property(e => e.PersonKey).HasMaxLength(100);
             entity.Property(e => e.DisplayName).HasMaxLength(100);
             entity.Property(e => e.LockedWhy).HasMaxLength(8);
+            entity.Property(e => e.MadeInVRChatAt).HasColumnName("made_in_vrchat_at");
         });
 
         builder.Entity<StorageDay>(entity =>

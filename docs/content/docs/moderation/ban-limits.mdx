@@ -66,6 +66,11 @@ ban, but it sees it in the group's audit log and counts it for the person who ma
 the ban happened. When that puts them over the limit, staff are told and the person is locked, so
 their bans through Modbot are refused too.
 
+The same goes for somebody who was already locked because Modbot refused a ban. The first ban they
+then make directly in VRChat that takes them over the limit tells staff again, and the role switch
+below acts on it. After that, more bans in the same lock tell nobody again. Unlocking them, or the
+lock ending, starts a new lock that can tell staff again.
+
 Bans made before Modbot first read the group's log lock nobody.
 
 **Remove VRChat roles that can ban** goes one step further. It is off by default. When it is on,
