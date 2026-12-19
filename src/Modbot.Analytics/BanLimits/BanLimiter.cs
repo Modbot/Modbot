@@ -190,10 +190,13 @@ public sealed class BanLimiter
         return _db.BanLimitBans.Where(b => b.SourceKey == sourceKey).ExecuteDeleteAsync(ct);
     }
 
-    /// <summary>Everyone who cannot ban right now.</summary>
+    /// <summary>Everyone who cannot ban right now. Nobody, while the limits are off.</summary>
     public async Task<IReadOnlyList<BanLimitLockedPerson>> LockedAsync(CancellationToken ct)
     {
         var settings = await _db.GetSettingsAsync(ct).ConfigureAwait(false);
+        if (!settings.BanLimitsOn)
+            return [];
+
         var now = _clock.UtcNow;
 
         var people = await _db.BanLimitPeople.AsNoTracking()

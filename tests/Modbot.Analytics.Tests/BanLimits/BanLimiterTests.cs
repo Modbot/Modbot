@@ -652,4 +652,28 @@ public class BanLimiterTests : AnalyticsTestBase
         await using var fresh = Database.NewContext();
         Assert.False(await NewLimiter(fresh, new RecordingPoster()).IsLockedAsync(Who(alice), Ct));
     }
+
+    [Fact]
+    public async Task Locked_ListsNobodyOnceTheLimitsAreOff_AndHerAgainWhenTheyAreBackOn()
+    {
+        var alice = await NewAccountAsync("alice");
+        await ConfigureAsync(_ => { });
+
+        await using var context = Database.NewContext();
+        var limiter = NewLimiter(context, new RecordingPoster());
+
+        await ReserveManyAsync(limiter, alice, 10, "ban");
+        Assert.False((await limiter.ReserveAsync(Who(alice), "refused", "modbot", Ct)).Allowed);
+        Assert.Single(await limiter.LockedAsync(Ct));
+
+        await ConfigureAsync(s => s.BanLimitsOn = false);
+
+        await using var off = Database.NewContext();
+        Assert.Empty(await NewLimiter(off, new RecordingPoster()).LockedAsync(Ct));
+
+        await ConfigureAsync(s => s.BanLimitsOn = true);
+
+        await using var on = Database.NewContext();
+        Assert.Single(await NewLimiter(on, new RecordingPoster()).LockedAsync(Ct));
+    }
 }
