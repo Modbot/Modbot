@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Modbot.Analytics.BanLimits;
 using Modbot.Analytics.Facts;
 using Modbot.Api.Features.Cases;
 using Modbot.Core.Data;
@@ -98,6 +99,7 @@ public sealed class ModerationActionService
     private readonly GroupJoinRequests? _requests;
     private readonly VRChatUserProfiles? _profiles;
     private readonly ILinkedDiscordBans? _discord;
+    private readonly BanLimiter? _banLimits;
 
     public ModerationActionService(
         ModbotContext db,
@@ -108,7 +110,8 @@ public sealed class ModerationActionService
         CaseFileService? cases = null,
         GroupJoinRequests? requests = null,
         VRChatUserProfiles? profiles = null,
-        ILinkedDiscordBans? discord = null)
+        ILinkedDiscordBans? discord = null,
+        BanLimiter? banLimits = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(clock);
@@ -125,6 +128,7 @@ public sealed class ModerationActionService
         _requests = requests;
         _profiles = profiles;
         _discord = discord;
+        _banLimits = banLimits;
     }
 
     public async Task<ModerationActionResult> RunAsync(
@@ -151,7 +155,7 @@ public sealed class ModerationActionService
         if (note.Length > MaxNoteLength)
             throw new ModerationRefused(400, $"The note is too long (at most {MaxNoteLength} characters).");
 
-        var (settings, groupId, reasons) = await PrepareAsync(action, userId, request.ReasonIds, note, ct);
+        var (settings, groupId, reasons) = await PrepareAsync(action, userId, request.ReasonIds, note, caller, key, ct);
 
         // The key is claimed before anything is sent. Whatever happens next -- a timeout, a second
         // click, a browser that retried -- there is exactly one row and therefore one action.
@@ -160,7 +164,9 @@ public sealed class ModerationActionService
         if (alreadyRan)
             return Describe(row, repeat: true, MissingPermissionOf(row, settings));
 
-        return await SendAsync(row, action, userId, groupId, caller, reasons, note, settings, ct);
+        var banReservation = await ReserveBanAsync(row, action, caller, ct);
+
+        return await SendAsync(row, action, userId, groupId, caller, reasons, note, settings, banReservation, ct);
     }
 
     /// <summary>
@@ -173,7 +179,7 @@ public sealed class ModerationActionService
     /// a missing reason or a group that is not set up is said before the moderator confirms, not
     /// after. <see cref="RunAsync"/> checks it all again, because things change between the two.
     /// </remarks>
-    public async Task CheckAsync(string action, ModerationActionRequest request, CancellationToken ct)
+    public async Task CheckAsync(string action, ModerationActionRequest request, CancellationToken ct, Caller? caller = null)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -189,12 +195,12 @@ public sealed class ModerationActionService
         if (action is not (Kick or Ban or Unban or Approve or Reject))
             throw new ModerationRefused(400, $"'{action}' is not something Modbot can do.");
 
-        await PrepareAsync(action, userId, request.ReasonIds, note, ct);
+        await PrepareAsync(action, userId, request.ReasonIds, note, caller, key: null, ct);
     }
 
     /// <summary>The group to act in and the reasons picked, refusing anything that must not be sent.</summary>
     private async Task<(Modbot.Core.Data.Entities.Settings Settings, string GroupId, IReadOnlyList<BanReason> Reasons)> PrepareAsync(
-        string action, string userId, IReadOnlyList<Guid>? reasonIds, string note, CancellationToken ct)
+        string action, string userId, IReadOnlyList<Guid>? reasonIds, string note, Caller? caller, string? key, CancellationToken ct)
     {
         var settings = await _db.Settings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct);
 
@@ -213,7 +219,65 @@ public sealed class ModerationActionService
 
         var reasons = await ReasonsAsync(action, reasonIds, note, settings.RequireModerationClassification, ct);
 
+        // A person at the ban limit is refused here, before a key is claimed or anything is sent,
+        // and CheckAsync says the same. This looks without counting; the count is taken by
+        // ReserveBanAsync, so two bans at once cannot both take the last place. A key that was
+        // already claimed is a repeated confirmation and gets its first answer back, not a refusal.
+        if (action == Ban && _banLimits is not null && caller is not null
+            && !(key is not null && await _db.ModerationActions.AsNoTracking().AnyAsync(a => a.Key == key, ct)))
+        {
+            var decision = await _banLimits.CheckAsync(BanLimitWhoOf(caller), ct);
+            if (!decision.Allowed)
+                throw new ModerationRefused(409, decision.RefusalText());
+        }
+
         return (settings, groupId, reasons);
+    }
+
+    private static BanLimitWho BanLimitWhoOf(Caller caller) => new(caller.UserId, null, null, caller.Username);
+
+    /// <summary>
+    /// Counts a ban against its moderator, now, and says no when that was the place that was not
+    /// there: the claimed row is taken back so the key can be used again, and nothing is sent.
+    /// Returns the name of the count to take back if VRChat refuses, or null when nothing was counted.
+    /// </summary>
+    /// <remarks>
+    /// The name is <c>moderation-ban:&lt;id of the claimed row&gt;</c>. The audit log of VRChat does not
+    /// carry it; whatever reads that log back matches the ban to the row by the person banned, the
+    /// moderator and the time, and counts it under this name so it is not counted twice. The linked
+    /// Discord ban that follows is part of the same ban and is not counted again.
+    /// </remarks>
+    private async Task<string?> ReserveBanAsync(ModerationAction row, string action, Caller caller, CancellationToken ct)
+    {
+        if (action != Ban || _banLimits is null)
+            return null;
+
+        var sourceKey = $"moderation-ban:{row.Id:D}";
+
+        BanLimitDecision decision;
+        try
+        {
+            decision = await _banLimits.ReserveAsync(BanLimitWhoOf(caller), sourceKey, "modbot", ct);
+        }
+        catch
+        {
+            await DropClaimAsync(row);
+            throw;
+        }
+
+        if (!decision.Allowed)
+        {
+            await DropClaimAsync(row);
+            throw new ModerationRefused(409, decision.RefusalText());
+        }
+
+        return decision.PersonKey is null ? null : sourceKey;
+    }
+
+    private async Task DropClaimAsync(ModerationAction row)
+    {
+        _db.ModerationActions.Remove(row);
+        await _db.SaveChangesAsync(CancellationToken.None);
     }
 
     // ── The outbound call, and everything that follows from its answer ──────────────────────
@@ -227,9 +291,26 @@ public sealed class ModerationActionService
         IReadOnlyList<BanReason> reasons,
         string note,
         Modbot.Core.Data.Entities.Settings settings,
+        string? banReservation,
         CancellationToken ct)
     {
-        var (accepted, statusCode, message, rateLimited, missing) = await AskVRChatAsync(action, groupId, userId, settings, ct);
+        (bool accepted, int statusCode, string? message, bool rateLimited, MissingGroupPermission? missing) answer;
+
+        try
+        {
+            answer = await AskVRChatAsync(action, groupId, userId, settings, ct);
+        }
+        catch when (banReservation is not null)
+        {
+            await _banLimits!.ReleaseAsync(banReservation, CancellationToken.None);
+            throw;
+        }
+
+        var (accepted, statusCode, message, rateLimited, missing) = answer;
+
+        // A ban VRChat did not take is not a ban: it must not use up one of the person's places.
+        if (!accepted && banReservation is not null)
+            await _banLimits!.ReleaseAsync(banReservation, ct);
 
         var now = _clock.UtcNow;
 

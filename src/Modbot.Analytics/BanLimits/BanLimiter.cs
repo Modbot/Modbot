@@ -6,6 +6,7 @@ using Modbot.Core.Data;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Discord;
 using Modbot.Core.Time;
+using Npgsql;
 
 namespace Modbot.Analytics.BanLimits;
 
@@ -26,7 +27,21 @@ public sealed record BanLimitDecision(
     int PerDay,
     bool PassedNow,
     DateTimeOffset? FreeAt,
-    bool AlreadyCounted);
+    bool AlreadyCounted)
+{
+    /// <summary>What to tell the person whose ban was refused.</summary>
+    public string RefusalText()
+    {
+        var hour = InHour >= PerHour;
+        var text = hour
+            ? $"You have banned {InHour} people in the last hour, which is the limit of {PerHour}. Your bans are refused"
+            : $"You have banned {InDay} people in the last day, which is the limit of {PerDay}. Your bans are refused";
+
+        return FreeAt is { } free
+            ? $"{text} until {free.UtcDateTime:yyyy-MM-dd HH:mm} UTC, or until someone else with settings access unlocks you."
+            : $"{text} until someone else with settings access unlocks you.";
+    }
+}
 
 /// <summary>Somebody who cannot ban right now.</summary>
 public sealed record BanLimitLockedPerson(
@@ -123,6 +138,54 @@ public sealed class BanLimiter
     /// </summary>
     public Task<BanLimitDecision> RecordAsync(BanLimitWho who, DateTimeOffset madeAt, string sourceKey, string source, CancellationToken ct)
         => RunAsync(who, sourceKey, source, madeAt, ct);
+
+    /// <summary>
+    /// Whether this person could ban right now, without counting a ban. The refusal is the one
+    /// <see cref="ReserveAsync"/> gives: reaching the limit locks the person and alerts staff, once.
+    /// </summary>
+    public async Task<BanLimitDecision> CheckAsync(BanLimitWho who, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(who);
+
+        var settings = await _db.GetSettingsAsync(ct).ConfigureAwait(false);
+        if (!settings.BanLimitsOn)
+            return new BanLimitDecision(true, null, 0, 0, settings.BanLimitsPerHour, settings.BanLimitsPerDay, false, null, false);
+
+        var now = _clock.UtcNow;
+        var key = await BanLimitPeople.KeyOfAsync(_db, who, now, ct).ConfigureAwait(false);
+
+        var ownsTransaction = _db.Database.CurrentTransaction is null;
+        await using var transaction = ownsTransaction ? await _db.Database.BeginTransactionAsync(ct).ConfigureAwait(false) : null;
+        await LockAsync(key, ct).ConfigureAwait(false);
+
+        var person = await _db.BanLimitPeople.FirstOrDefaultAsync(p => p.PersonKey == key, ct).ConfigureAwait(false);
+        var counts = await CountAsync(key, person?.ClearedAt, now, settings, ct).ConfigureAwait(false);
+
+        if (person?.LockedAt is not null && counts.FullWindow is null)
+            ClearLock(person);
+
+        BanLimitPassed? passed = null;
+        if (counts.FullWindow is { } full && person?.LockedAt is null)
+            passed = await LockPersonAsync(who, key, person, full, counts, settings, now, refused: true, ct).ConfigureAwait(false);
+
+        await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+        if (transaction is not null)
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+
+        await TellAsync(passed, settings, ct).ConfigureAwait(false);
+        return Decision(counts.FullWindow is null, key, counts, settings, passed is not null, alreadyCounted: false);
+    }
+
+    /// <summary>
+    /// Takes back a ban that <see cref="ReserveAsync"/> counted but that was never made (VRChat or
+    /// Discord refused it), so a failed ban does not use up a place.
+    /// </summary>
+    public Task ReleaseAsync(string sourceKey, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(sourceKey);
+
+        return _db.BanLimitBans.Where(b => b.SourceKey == sourceKey).ExecuteDeleteAsync(ct);
+    }
 
     /// <summary>Everyone who cannot ban right now.</summary>
     public async Task<IReadOnlyList<BanLimitLockedPerson>> LockedAsync(CancellationToken ct)
@@ -257,15 +320,17 @@ public sealed class BanLimiter
                 return Decision(false, key, counts, settings, passed is not null, alreadyCounted: false);
             }
 
-            _db.BanLimitBans.Add(new BanLimitBan { PersonKey = key, At = now, SourceKey = sourceKey, Source = source });
-            await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+            if (!await TryAddBanAsync(
+                    new BanLimitBan { PersonKey = key, At = now, SourceKey = sourceKey, Source = source }, transaction is not null, ct).ConfigureAwait(false))
+                return await AlreadyCountedAsync(transaction, key, counts, settings, ct).ConfigureAwait(false);
 
             counts = await CountAsync(key, person?.ClearedAt, now, settings, ct).ConfigureAwait(false);
         }
         else
         {
-            _db.BanLimitBans.Add(new BanLimitBan { PersonKey = key, At = madeAt.Value, SourceKey = sourceKey, Source = source });
-            await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+            if (!await TryAddBanAsync(
+                    new BanLimitBan { PersonKey = key, At = madeAt.Value, SourceKey = sourceKey, Source = source }, transaction is not null, ct).ConfigureAwait(false))
+                return await AlreadyCountedAsync(transaction, key, counts, settings, ct).ConfigureAwait(false);
 
             counts = await CountAsync(key, person?.ClearedAt, now, settings, ct).ConfigureAwait(false);
 
@@ -280,6 +345,35 @@ public sealed class BanLimiter
 
         await TellAsync(passed, settings, ct).ConfigureAwait(false);
         return Decision(true, key, counts, settings, passed is not null, alreadyCounted: false);
+    }
+
+    /// <summary>
+    /// Adds the ban. False when the same ban was counted a moment ago by a call for another person
+    /// (the person's lock does not cover the source key's unique index), so it counts once.
+    /// </summary>
+    private async Task<bool> TryAddBanAsync(BanLimitBan ban, bool canRecover, CancellationToken ct)
+    {
+        _db.BanLimitBans.Add(ban);
+        try
+        {
+            await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (DbUpdateException e) when (canRecover && e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            _db.Entry(ban).State = EntityState.Detached;
+            return false;
+        }
+    }
+
+    private async Task<BanLimitDecision> AlreadyCountedAsync(
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? transaction,
+        string key, Counts counts, Settings settings, CancellationToken ct)
+    {
+        if (transaction is not null)
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+
+        return Decision(true, key, counts, settings, passedNow: false, alreadyCounted: true);
     }
 
     private async Task<BanLimitPassed> LockPersonAsync(

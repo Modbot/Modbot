@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Modbot.Analytics.BanLimits;
 using Modbot.Analytics.Facts;
 using Modbot.Api.Features.Cases;
 using Modbot.Api.Features.DiscordMembers;
@@ -107,7 +108,7 @@ public sealed class StaffActionsForDiscord : IStaffActions
 
         try
         {
-            await service.CheckAsync(action, new ModerationActionRequest(vrchatUserId, string.Empty, reasonIds, note), ct);
+            await service.CheckAsync(action, new ModerationActionRequest(vrchatUserId, string.Empty, reasonIds, note), ct, new Caller(by.UserId, by.Username, by.Held));
             return null;
         }
         catch (ModerationRefused refused)
@@ -237,7 +238,9 @@ public sealed class StaffActionsForDiscord : IStaffActions
         if (DiscordService() is not { } service)
             return NotSetUpOnDiscord;
 
-        return (await service.CheckAsync(discordUserId, ct))?.Message;
+        var verb = action == ModerationActionService.Ban ? DiscordMemberVerb.Ban : DiscordMemberVerb.Kick;
+
+        return (await service.CheckAsync(discordUserId, verb, by.UserId, by.Username, ct))?.Message;
     }
 
     public async Task<StaffActionAnswer> DiscordBanAsync(
@@ -310,7 +313,8 @@ public sealed class StaffActionsForDiscord : IStaffActions
                 _clock,
                 discord,
                 _services.GetService<IFactWriter>(),
-                _services.GetService<EventPartitionMaintainer>());
+                _services.GetService<EventPartitionMaintainer>(),
+                _services.GetService<BanLimiter>());
     }
 
     /// <summary>The web app's permission rule for this action, or the sentence for a refusal.</summary>
@@ -358,6 +362,7 @@ public sealed class StaffActionsForDiscord : IStaffActions
         return new ModerationActionService(
             _db, _clock, vrchat, facts, partitions, cases,
             profiles: profiles,
-            discord: _services.GetService<ILinkedDiscordBans>());
+            discord: _services.GetService<ILinkedDiscordBans>(),
+            banLimits: _services.GetService<BanLimiter>());
     }
 }

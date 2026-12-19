@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Modbot.Analytics.BanLimits;
 using Modbot.Analytics.Facts;
 using Modbot.Api.Auth;
 using Modbot.Api.Features.Cases;
@@ -103,6 +104,7 @@ public static class ModerationEndpoints
                 [FromServices] IEvidenceStore? store,
                 [FromServices] EvidenceStoreMonitor? monitor,
                 [FromServices] ILinkedDiscordBans? discord,
+                [FromServices] BanLimiter? banLimits,
                 CancellationToken ct) =>
             {
                 ArgumentNullException.ThrowIfNull(body);
@@ -123,7 +125,7 @@ public static class ModerationEndpoints
 
                 var caller = new Caller(actor, http.User.Identity?.Name ?? string.Empty, ModbotAuth.PermissionsOf(http.User));
                 var cases = new CaseFileService(db, clock, facts, partitions, profiles, evidenceOptions, store, monitor);
-                var service = new ModerationActionService(db, clock, vrchat, facts, partitions, cases, profiles: profiles, discord: discord);
+                var service = new ModerationActionService(db, clock, vrchat, facts, partitions, cases, profiles: profiles, discord: discord, banLimits: banLimits);
 
                 try
                 {

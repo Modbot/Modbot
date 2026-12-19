@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Modbot.Analytics.BanLimits;
 using Modbot.Analytics.Facts;
 using Modbot.Api.Conventions;
 using Modbot.Core.Data;
@@ -43,6 +44,9 @@ public enum DiscordMemberActionStatus
 
     /// <summary>Discord was asked and refused. 502.</summary>
     DiscordRefused = 6,
+
+    /// <summary>The account asking has banned as many people as the ban limit allows. 403.</summary>
+    AtBanLimit = 7,
 }
 
 /// <summary>
@@ -63,6 +67,7 @@ public sealed record DiscordMemberActionResult(DiscordMemberActionStatus Status,
         DiscordMemberActionStatus.NoServer => StatusCodes.Status409Conflict,
         DiscordMemberActionStatus.OffLimits => StatusCodes.Status403Forbidden,
         DiscordMemberActionStatus.BotOffline => StatusCodes.Status503ServiceUnavailable,
+        DiscordMemberActionStatus.AtBanLimit => StatusCodes.Status403Forbidden,
         _ => StatusCodes.Status502BadGateway,
     };
 
@@ -75,6 +80,7 @@ public sealed record DiscordMemberActionResult(DiscordMemberActionStatus Status,
         DiscordMemberActionStatus.NoServer => Problems.NotSetUp,
         DiscordMemberActionStatus.OffLimits => Problems.Refused,
         DiscordMemberActionStatus.BotOffline => Problems.Unavailable,
+        DiscordMemberActionStatus.AtBanLimit => Problems.Refused,
         _ => Problems.DiscordRefused,
     };
 }
@@ -116,13 +122,15 @@ public sealed class DiscordMemberActionService
     private readonly IDiscordMemberActions _discord;
     private readonly IFactWriter? _facts;
     private readonly EventPartitionMaintainer? _partitions;
+    private readonly BanLimiter? _banLimits;
 
     public DiscordMemberActionService(
         ModbotContext db,
         IModbotClock clock,
         IDiscordMemberActions discord,
         IFactWriter? facts,
-        EventPartitionMaintainer? partitions)
+        EventPartitionMaintainer? partitions,
+        BanLimiter? banLimits = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(clock);
@@ -133,6 +141,7 @@ public sealed class DiscordMemberActionService
         _discord = discord;
         _facts = facts;
         _partitions = partitions;
+        _banLimits = banLimits;
     }
 
     /// <summary>The permission each action needs, apart from the VRChat one of the same name.</summary>
@@ -196,12 +205,38 @@ public sealed class DiscordMemberActionService
 
         var data = new JsonObject();
 
+        // A ban counts against the person making it, in one step with the check, before Discord is
+        // asked. The name is only for this ban: the bans Discord's own audit log shows are not read
+        // back, so nothing matches it later. Taken back below when the ban was not made.
+        string? banReservation = null;
+        if (verb == DiscordMemberVerb.Ban && _banLimits is not null)
+        {
+            var sourceKey = $"discord-ban:{Guid.NewGuid():D}";
+            var decision = await _banLimits.ReserveAsync(
+                new BanLimitWho(actor, null, null, actorName ?? string.Empty), sourceKey, "discord", ct).ConfigureAwait(false);
+
+            if (!decision.Allowed)
+                return new(DiscordMemberActionStatus.AtBanLimit, decision.RefusalText());
+
+            if (decision.PersonKey is not null)
+                banReservation = sourceKey;
+        }
+
         DiscordMemberOutcome outcome;
 
         switch (verb)
         {
             case DiscordMemberVerb.Ban:
-                outcome = await _discord.BanAsync(guildId, userId, reason, deleteMessageDays, ct).ConfigureAwait(false);
+                try
+                {
+                    outcome = await _discord.BanAsync(guildId, userId, reason, deleteMessageDays, ct).ConfigureAwait(false);
+                }
+                catch when (banReservation is not null)
+                {
+                    await _banLimits!.ReleaseAsync(banReservation, CancellationToken.None).ConfigureAwait(false);
+                    throw;
+                }
+
                 data["deleteMessageDays"] = deleteMessageDays;
                 break;
             case DiscordMemberVerb.Unban:
@@ -219,6 +254,10 @@ public sealed class DiscordMemberActionService
                 break;
             }
         }
+
+        // No ban was made, so none is counted: Discord said no, was not reached, or had them banned already.
+        if (banReservation is not null && (!outcome.Done || outcome.NothingToDo))
+            await _banLimits!.ReleaseAsync(banReservation, ct).ConfigureAwait(false);
 
         if (outcome.BotOffline)
             return new(DiscordMemberActionStatus.BotOffline, outcome.Error);
@@ -268,7 +307,8 @@ public sealed class DiscordMemberActionService
     /// Only the checks of <see cref="ActAsync"/> that do not depend on the verb: no server, then the
     /// three off-limits accounts.
     /// </remarks>
-    public async Task<DiscordMemberActionResult?> CheckAsync(string? userId, CancellationToken ct)
+    public async Task<DiscordMemberActionResult?> CheckAsync(
+        string? userId, DiscordMemberVerb verb, Guid actor, string? actorName, CancellationToken ct)
     {
         if (_facts is null || _partitions is null)
             return new(DiscordMemberActionStatus.CannotRecord, "This deployment cannot record actions.");
@@ -281,7 +321,18 @@ public sealed class DiscordMemberActionService
         if (string.IsNullOrWhiteSpace(guildId))
             return new(DiscordMemberActionStatus.NoServer, "No Discord server is set up yet.");
 
-        return await OffLimitsAsync(guildId, userId, ct).ConfigureAwait(false);
+        if (await OffLimitsAsync(guildId, userId, ct).ConfigureAwait(false) is { } refusal)
+            return refusal;
+
+        // The same refusal ActAsync gives a person at the ban limit, without counting a ban.
+        if (verb == DiscordMemberVerb.Ban && _banLimits is not null)
+        {
+            var decision = await _banLimits.CheckAsync(new BanLimitWho(actor, null, null, actorName ?? string.Empty), ct).ConfigureAwait(false);
+            if (!decision.Allowed)
+                return new(DiscordMemberActionStatus.AtBanLimit, decision.RefusalText());
+        }
+
+        return null;
     }
 
     private async Task<string?> GuildIdAsync(CancellationToken ct)
