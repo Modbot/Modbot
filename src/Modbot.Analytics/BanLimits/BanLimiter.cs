@@ -218,11 +218,14 @@ public sealed class BanLimiter
 
     /// <summary>
     /// Whether this person cannot ban right now, under any key they could be counted under. Counts
-    /// nothing and alerts nobody.
+    /// nothing and alerts nobody. Nobody is locked while the limits are off.
     /// </summary>
     public async Task<bool> IsLockedAsync(BanLimitWho who, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(who);
+
+        if (!(await _db.GetSettingsAsync(ct).ConfigureAwait(false)).BanLimitsOn)
+            return false;
 
         var locked = await LockedAsync(ct).ConfigureAwait(false);
         if (locked.Count == 0)

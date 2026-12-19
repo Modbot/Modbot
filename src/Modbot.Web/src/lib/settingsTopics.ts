@@ -55,7 +55,7 @@ export const TOPICS = [
     label: 'Moderation',
     group: 'Your group',
     needs: ['ManageSettings'],
-    cards: ['Ban reasons', 'Repeat offenders', 'Flagged', 'Problem avatars'],
+    cards: ['Ban reasons', 'Ban limits', 'Repeat offenders', 'Flagged', 'Problem avatars'],
   },
   {
     value: 'automod',

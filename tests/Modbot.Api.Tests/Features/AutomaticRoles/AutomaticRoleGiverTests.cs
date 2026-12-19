@@ -370,6 +370,25 @@ public class AutomaticRoleGiverTests
     }
 
     [Fact]
+    public async Task ALockedPersonIsGivenARoleThatCanBanOnceTheLimitsAreSwitchedOff()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scene = await StartAsync(ct);
+        await SetRolesAsync(scene, holds: false, ct);
+        await StoreRolePermissionsAsync(scene, ["group_bans_manage"], ct);
+        await LockTheModeratorAsync(scene, ct);
+        await using (var db = _db.NewContext())
+        {
+            (await db.GetSettingsAsync(ct)).BanLimitsOn = false;
+            await db.SaveChangesAsync(ct);
+        }
+
+        await RunAsync(scene, LongAgo, ct, withBanLimits: true);
+
+        Assert.Equal([("give", scene.Moderator.VRChatUserId!, scene.Role)], scene.VRChat.Attempts);
+    }
+
+    [Fact]
     public async Task APersonWhoIsNotLockedIsGivenARoleThatCanBan()
     {
         var ct = TestContext.Current.CancellationToken;

@@ -4039,7 +4039,29 @@ export type RepeatOffenderRules = {
   lastRunAt: string | null
 }
 
-export type FlagRuleAutoModOption = { id: string; kind: 'termList' | 'topic'; name: string; counts: boolean }
+/** Somebody who has reached the ban limit; `personKey` is what unlocking sends. */
+export type BanLimitLocked = {
+  personKey: string
+  displayName: string
+  lockedAt: string
+  window: 'hour' | 'day'
+  count: number
+  freeAt: string | null
+}
+
+/** Settings → Moderation → Ban limits. */
+export type BanLimitSettings = {
+  on: boolean
+  perHour: number
+  perDay: number
+  channelId: string | null
+  removesRoles: boolean
+  locked: BanLimitLocked[]
+}
+
+export type BanLimitSettingsInput = Omit<BanLimitSettings, 'locked'>
+
+export type FlagRuleAutoModOption ={ id: string; kind: 'termList' | 'topic'; name: string; counts: boolean }
 
 /** Settings → Moderation → Flagged: which rules make a person Flagged on the companion and Live. */
 export type FlagRules = {
@@ -7165,6 +7187,12 @@ export const api = {
   /** Rebuilds every person's counts before it answers, because both are rules they are computed under. */
   setRepeatOffenderRules: (threshold: number, types: string[]) =>
     put<RepeatOffenderRules>('/api/settings/repeat-offenders', { threshold, types }),
+
+  banLimitSettings: () => request<BanLimitSettings>('/api/settings/ban-limits'),
+
+  setBanLimitSettings: (body: BanLimitSettingsInput) => put<BanLimitSettings>('/api/settings/ban-limits', body),
+
+  unlockBanLimit: (personKey: string) => post<void>('/api/settings/ban-limits/unlock', { personKey }),
 
   flagRules: () => request<FlagRules>('/api/settings/flag-rules'),
 
