@@ -399,4 +399,98 @@ public class BanLimiterTests : AnalyticsTestBase
         await using var check = Database.NewContext();
         Assert.Equal(0, await check.BanLimitBans.CountAsync(Ct));
     }
+
+    [Fact]
+    public async Task Check_CountsNothing_AndRefusesOnlyAtTheLimit_AlertingOnce()
+    {
+        var alice = await NewAccountAsync("alice");
+        await ConfigureAsync(_ => { });
+        var poster = new RecordingPoster();
+
+        await using var context = Database.NewContext();
+        var limiter = NewLimiter(context, poster);
+
+        await ReserveManyAsync(limiter, alice, 9, "ban");
+
+        var below = await limiter.CheckAsync(Who(alice), Ct);
+        Assert.True(below.Allowed);
+        Assert.Equal(9, below.InHour);
+
+        await limiter.ReserveAsync(Who(alice), "ban-9", "modbot", Ct);
+
+        var at = await limiter.CheckAsync(Who(alice), Ct);
+        Assert.False(at.Allowed);
+        Assert.True(at.PassedNow);
+        Assert.Equal(10, at.InHour);
+        Assert.NotNull(at.FreeAt);
+
+        var again = await limiter.CheckAsync(Who(alice), Ct);
+        Assert.False(again.Allowed);
+        Assert.False(again.PassedNow);
+
+        Assert.Single(poster.Posts);
+        Assert.Equal(1, await FactCountAsync(FactType.BanLimitLocked, KeyOf(alice)));
+
+        await using var check = Database.NewContext();
+        Assert.Equal(10, await check.BanLimitBans.CountAsync(b => b.PersonKey == KeyOf(alice), Ct));
+    }
+
+    [Fact]
+    public async Task Check_WithTheLimitsOff_AllowsAndCountsNothing()
+    {
+        var alice = await NewAccountAsync("alice");
+        await ConfigureAsync(s => s.BanLimitsOn = false);
+
+        await using var context = Database.NewContext();
+        var decision = await NewLimiter(context, new RecordingPoster()).CheckAsync(Who(alice), Ct);
+
+        Assert.True(decision.Allowed);
+        Assert.Null(decision.PersonKey);
+    }
+
+    [Fact]
+    public async Task Release_GivesBackThePlaceOfABanThatWasNeverMade()
+    {
+        var alice = await NewAccountAsync("alice");
+        await ConfigureAsync(_ => { });
+
+        await using var context = Database.NewContext();
+        var limiter = NewLimiter(context, new RecordingPoster());
+
+        await ReserveManyAsync(limiter, alice, 10, "ban");
+        await limiter.ReleaseAsync("ban-9", Ct);
+
+        var next = await limiter.ReserveAsync(Who(alice), "replacement", "modbot", Ct);
+
+        Assert.True(next.Allowed);
+        Assert.Equal(10, next.InHour);
+
+        await using var check = Database.NewContext();
+        Assert.Equal(0, await check.BanLimitBans.CountAsync(b => b.SourceKey == "ban-9", Ct));
+    }
+
+    [Fact]
+    public async Task IsLocked_IsTrueOnlyForTheLockedPerson_AndFalseOnceTheLimitsAreOff()
+    {
+        var alice = await NewAccountAsync("alice");
+        var bob = await NewAccountAsync("bob");
+        await ConfigureAsync(_ => { });
+
+        await using var context = Database.NewContext();
+        var limiter = NewLimiter(context, new RecordingPoster());
+
+        await ReserveManyAsync(limiter, alice, 10, "ban");
+        Assert.False((await limiter.ReserveAsync(Who(alice), "refused", "modbot", Ct)).Allowed);
+
+        Assert.True(await limiter.IsLockedAsync(Who(alice), Ct));
+        Assert.False(await limiter.IsLockedAsync(Who(bob), Ct));
+
+        // Her VRChat id reaches the same person, so the role switch finds her under it too.
+        Assert.True(await limiter.IsLockedAsync(new BanLimitWho(null, alice.VRChatUserId, null, alice.Username), Ct));
+
+        await ConfigureAsync(s => s.BanLimitsOn = false);
+
+        await using var fresh = Database.NewContext();
+        Assert.False(await NewLimiter(fresh, new RecordingPoster()).IsLockedAsync(Who(alice), Ct));
+    }
 }

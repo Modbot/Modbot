@@ -59,6 +59,21 @@ public class DemoContainerTests
     }
 
     /// <summary>
+    /// The ban limit's role switch has a hook to run: the limiter takes whatever is registered, and
+    /// with none registered it would alert and take no roles, silently.
+    /// </summary>
+    [Fact]
+    public void TheBanLimitHasTheRoleRemoverRegistered()
+    {
+        using var app = DemoShapedHost();
+        using var scope = app.Services.CreateScope();
+
+        var hooks = scope.ServiceProvider.GetServices<Modbot.Analytics.BanLimits.IBanLimitHook>();
+
+        Assert.Single(hooks, hook => hook is Modbot.VRChat.Moderation.BanLimitRoleRemover);
+    }
+
+    /// <summary>
     /// The pieces the host composes on a demo, with validation on: no VRChat sync, and the demo's
     /// own gate, Discord messenger and mail relay in place of the real ones.
     /// </summary>
