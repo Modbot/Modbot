@@ -1163,6 +1163,86 @@ namespace Modbot.Core.Data.Migrations
                     b.ToTable("backup_run", (string)null);
                 });
 
+            modelBuilder.Entity("Modbot.Core.Data.Entities.BanLimitBan", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("PersonKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("person_key");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("source_key");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ban_limit_ban");
+
+                    b.HasIndex("SourceKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_ban_limit_ban_source_key");
+
+                    b.HasIndex("PersonKey", "At")
+                        .HasDatabaseName("ix_ban_limit_ban_person_at");
+
+                    b.ToTable("ban_limit_ban", (string)null);
+                });
+
+            modelBuilder.Entity("Modbot.Core.Data.Entities.BanLimitPerson", b =>
+                {
+                    b.Property<string>("PersonKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("person_key");
+
+                    b.Property<DateTimeOffset?>("ClearedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cleared_at");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("display_name");
+
+                    b.Property<DateTimeOffset?>("LockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_at");
+
+                    b.Property<int?>("LockedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("locked_count");
+
+                    b.Property<string>("LockedWhy")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("locked_why");
+
+                    b.HasKey("PersonKey")
+                        .HasName("pk_ban_limit_person");
+
+                    b.ToTable("ban_limit_person", (string)null);
+                });
+
             modelBuilder.Entity("Modbot.Core.Data.Entities.BanReason", b =>
                 {
                     b.Property<Guid>("Id")
@@ -9973,6 +10053,33 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("character varying(16)")
                         .HasDefaultValue("automatic")
                         .HasColumnName("backups_where");
+
+                    b.Property<string>("BanLimitsChannelId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("ban_limits_channel_id");
+
+                    b.Property<bool>("BanLimitsOn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("ban_limits_on");
+
+                    b.Property<int>("BanLimitsPerDay")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(30)
+                        .HasColumnName("ban_limits_per_day");
+
+                    b.Property<int>("BanLimitsPerHour")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(10)
+                        .HasColumnName("ban_limits_per_hour");
+
+                    b.Property<bool>("BanLimitsRemovesRoles")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ban_limits_removes_roles");
 
                     b.Property<DateTimeOffset?>("BanSweepCompletedAt")
                         .HasColumnType("timestamp with time zone")
