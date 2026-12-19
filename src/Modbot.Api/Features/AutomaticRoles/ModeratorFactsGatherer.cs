@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Modbot.Analytics.BanLimits;
 using Modbot.Api.Features.Companion.Alerts;
 using Modbot.Api.Features.Companion.ClipRequests;
 using Modbot.Api.Features.Companion.Live;
@@ -246,8 +247,8 @@ public sealed class ModeratorFactsGatherer
             if (platform == FactPlatform.Modbot)
                 return ByModbotId.TryGetValue(actorId, out var user) ? user : null;
 
-            if (platform == FactPlatform.VRChat && !string.Equals(actorId, ServiceAccountId, StringComparison.Ordinal))
-                return ByVRChatId.TryGetValue(actorId, out var linked) ? linked : null;
+            if (BanAuthors.VRChatPersonOf(platform, actorId, ServiceAccountId) is { } person)
+                return ByVRChatId.TryGetValue(person, out var linked) ? linked : null;
 
             return null;
         }
@@ -314,7 +315,7 @@ public sealed class ModeratorFactsGatherer
 
         var byPerson = bansOfThem
             .Where(b => b.ActorPlatform == FactPlatform.Modbot
-                || (b.ActorPlatform == FactPlatform.VRChat && !string.Equals(b.ActorId, owners.ServiceAccountId, StringComparison.Ordinal)))
+                || BanAuthors.VRChatPersonOf(b.ActorPlatform, b.ActorId, owners.ServiceAccountId) is not null)
             .ToLookup(b => b.SubjectId, StringComparer.Ordinal);
 
         return appeals

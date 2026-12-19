@@ -87,6 +87,7 @@ public sealed class GroupAuditLogSync
     private readonly SyncDiagnostics _diagnostics;
     private readonly AuditLogSyncOptions _options;
     private readonly ILogger _log;
+    private readonly VRChatBanCounter? _bans;
 
     /// <summary>
     /// Months this run has already made room for. The maintainer is idempotent but not free --
@@ -103,7 +104,8 @@ public sealed class GroupAuditLogSync
         IModbotClock clock,
         SyncDiagnostics diagnostics,
         AuditLogSyncOptions? options = null,
-        ILogger? log = null)
+        ILogger? log = null,
+        VRChatBanCounter? bans = null)
     {
         ArgumentNullException.ThrowIfNull(gate);
         ArgumentNullException.ThrowIfNull(facts);
@@ -120,6 +122,7 @@ public sealed class GroupAuditLogSync
         _diagnostics = diagnostics;
         _options = (options ?? new AuditLogSyncOptions()).Clamped();
         _log = (log ?? Log.Logger).ForContext(LogArea.Name, LogArea.Sync);
+        _bans = bans;
     }
 
     public async Task<AuditLogRunResult> RunOnceAsync(CancellationToken ct = default)
@@ -602,6 +605,9 @@ public sealed class GroupAuditLogSync
 
             await _facts.WriteAsync(fact, ct).ConfigureAwait(false);
             totals.FactsWritten++;
+
+            if (_bans is not null)
+                await _bans.NoteAsync(fact, ct).ConfigureAwait(false);
         }
 
         return totals;

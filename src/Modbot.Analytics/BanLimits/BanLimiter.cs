@@ -89,6 +89,9 @@ public sealed class BanLimiter
     private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
     private static readonly TimeSpan Day = TimeSpan.FromDays(1);
 
+    /// <summary>How far back a ban can still count: a ban older than this lifts nobody into a limit.</summary>
+    public static TimeSpan LongestWindow => Day;
+
     private readonly ModbotContext _db;
     private readonly IFactWriter _facts;
     private readonly EventPartitionMaintainer _partitions;

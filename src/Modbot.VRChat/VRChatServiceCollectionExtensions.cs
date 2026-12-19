@@ -229,7 +229,13 @@ public static class VRChatServiceCollectionExtensions
             provider.GetRequiredService<Core.Data.ModbotContext>(),
             provider.GetRequiredService<Core.Time.IModbotClock>(),
             provider.GetRequiredService<SyncDiagnostics>(),
-            provider.GetRequiredService<ISyncPacingSource>().Snapshot.AuditLog));
+            provider.GetRequiredService<ISyncPacingSource>().Snapshot.AuditLog,
+            bans: provider.GetService<VRChatBanCounter>()));
+
+        services.AddScoped<VRChatBanCounter>(provider => new VRChatBanCounter(
+            provider.GetRequiredService<Analytics.BanLimits.BanLimiter>(),
+            provider.GetRequiredService<Core.Data.ModbotContext>(),
+            provider.GetRequiredService<Core.Time.IModbotClock>()));
 
         services.AddScoped<GroupInfoSync>(provider => new GroupInfoSync(
             provider.GetRequiredService<IVRChatGate>(),
