@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Modbot.Analytics.BanLimits;
 using Modbot.Analytics.Facts;
 using Modbot.Core.AutomaticRoles;
 using Modbot.Core.Data;
@@ -8,6 +9,7 @@ using Modbot.Core.Discord;
 using Modbot.Core.Moderation;
 using Modbot.Core.Time;
 using Modbot.Core.Users;
+using Modbot.VRChat;
 using Modbot.VRChat.Sync;
 using Serilog;
 
@@ -59,6 +61,7 @@ public sealed class AutomaticRoleGiver
     private readonly IDiscordAutomaticRoleActions _discord;
     private readonly IFactWriter _facts;
     private readonly EventPartitionMaintainer _partitions;
+    private readonly BanLimiter? _banLimits;
 
     // Set after a VRChat call fails; the giver lives for one pass.
     private bool _vrchatStopped;
@@ -74,7 +77,8 @@ public sealed class AutomaticRoleGiver
         IVRChatModerationActions vrchat,
         IDiscordAutomaticRoleActions discord,
         IFactWriter facts,
-        EventPartitionMaintainer partitions)
+        EventPartitionMaintainer partitions,
+        BanLimiter? banLimits = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(clock);
@@ -93,6 +97,7 @@ public sealed class AutomaticRoleGiver
         _discord = discord;
         _facts = facts;
         _partitions = partitions;
+        _banLimits = banLimits;
     }
 
     private readonly record struct RolePair(AutomaticRoleKind Kind, string RoleId);
@@ -144,6 +149,11 @@ public sealed class AutomaticRoleGiver
             .GroupBy(r => r.Id, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.First().Name!, StringComparer.Ordinal);
 
+        // Who cannot ban right now. A role that can ban is not given to them until the lock ends.
+        var lockedKeys = _banLimits is null
+            ? new HashSet<string>()
+            : (await _banLimits.LockedAsync(ct)).Select(p => p.PersonKey).ToHashSet(StringComparer.Ordinal);
+
         var openByKey = openGrants.ToDictionary(g => (g.ModbotUserId, new RolePair(g.Kind, g.RoleId)));
         var discordRoleNames = await DiscordRoleNamesAsync(settings.DiscordGuildId, pairsByUser, ct);
 
@@ -161,6 +171,8 @@ public sealed class AutomaticRoleGiver
             List<string>? discordHeld = null;
             if (discordId is not null)
                 discordRoles.TryGetValue(discordId, out discordHeld);
+
+            IReadOnlySet<string>? accountKeys = null;
 
             foreach (var pair in pairsByUser[account.Id].OrderBy(p => p.Kind).ThenBy(p => p.RoleId, StringComparer.Ordinal))
             {
@@ -189,6 +201,13 @@ public sealed class AutomaticRoleGiver
                 if (checks.Any(c => c.Holds) && !holds)
                     lastTaken = await _grants.LastTakenAsync(account.Id, pair.Kind, pair.RoleId, ct);
 
+                var banBlocked = false;
+                if (isVRChat && lockedKeys.Count > 0 && RoleCanBan(groupInfo, pair.RoleId))
+                {
+                    accountKeys ??= await BanLimitPeople.KeysOfAccountAsync(_db, account.Id, now, ct);
+                    banBlocked = accountKeys.Overlaps(lockedKeys);
+                }
+
                 var decision = AutomaticRoleDecider.Decide(new RoleDecisionInput(
                     checks,
                     holds,
@@ -196,7 +215,8 @@ public sealed class AutomaticRoleGiver
                     OnTakeBackList: applicable.Any(r => r.TakeBackUserIds.Contains(account.Id)),
                     lastTaken,
                     now,
-                    modbotStartedAt));
+                    modbotStartedAt,
+                    GiveBlockedByBanLimit: banBlocked));
 
                 switch (decision.Action)
                 {
@@ -222,6 +242,11 @@ public sealed class AutomaticRoleGiver
             }
         }
     }
+
+    /// <summary>Whether the stored group says this role can ban. False when the group's roles are not stored.</summary>
+    private static bool RoleCanBan(GroupInfoSnapshot? group, string roleId)
+        => group?.Roles.FirstOrDefault(r => string.Equals(r.Id, roleId, StringComparison.Ordinal)) is { } role
+           && VRChatGroupPermissions.CanBan(role.Permissions);
 
     private async Task GiveAsync(
         Guid userId, RolePair pair, string targetId, string? guildId, AutomaticRole rule, string reason,

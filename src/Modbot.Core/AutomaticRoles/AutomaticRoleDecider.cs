@@ -32,6 +32,10 @@ public readonly record struct RoleDecision(RoleAction Action, string Reason)
 /// <param name="LastTakenAt">The last time Modbot took this role from them, if it ever did.</param>
 /// <param name="Now">The moment of the decision.</param>
 /// <param name="ModbotStartedAt">When Modbot started.</param>
+/// <param name="GiveBlockedByBanLimit">
+/// The role can ban and the person cannot ban right now (the ban limit). The role is not given
+/// until the lock ends; taking and keeping are not affected.
+/// </param>
 public sealed record RoleDecisionInput(
     IReadOnlyList<RoleCheck> Checks,
     bool HoldsRole,
@@ -39,7 +43,8 @@ public sealed record RoleDecisionInput(
     bool OnTakeBackList,
     DateTimeOffset? LastTakenAt,
     DateTimeOffset Now,
-    DateTimeOffset ModbotStartedAt);
+    DateTimeOffset ModbotStartedAt,
+    bool GiveBlockedByBanLimit = false);
 
 /// <summary>
 /// Decides whether Modbot gives a role, takes it or leaves it alone. Pure: the caller does the
@@ -70,7 +75,8 @@ public static class AutomaticRoleDecider
 
     public const string AlreadyHolds = "Already holds the role";
     public const string WaitingToGiveBack = "Waiting a minute after the role was taken";
-    public const string NotHeld = "Does not hold the role";
+    public const string BanLimitReached = "Ban limit reached";
+    public const string NotHeld ="Does not hold the role";
     public const string GivenByHand = "Role was not given by Modbot";
     public const string JustStarted = "Modbot has only just started";
 
@@ -82,6 +88,9 @@ public static class AutomaticRoleDecider
         {
             if (input.HoldsRole)
                 return RoleDecision.Nothing(AlreadyHolds);
+
+            if (input.GiveBlockedByBanLimit)
+                return RoleDecision.Nothing(BanLimitReached);
 
             if (input.LastTakenAt is { } taken && input.Now - taken < GiveBackWait)
                 return RoleDecision.Nothing(WaitingToGiveBack);

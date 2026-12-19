@@ -135,6 +135,20 @@ public static class VRChatGroupPermissions
         return member?.Value ?? sdkName;
     }
 
+    /// <summary>
+    /// Whether a role with these permissions can ban: it names <see cref="ManageBans"/> or
+    /// <see cref="Every"/>. Takes the permissions as the group snapshot records them (the SDK's
+    /// names) and also as VRChat's ids.
+    /// </summary>
+    public static bool CanBan(IEnumerable<string> permissions)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+
+        return permissions
+            .Select(IdOf)
+            .Any(id => string.Equals(id, ManageBans, StringComparison.Ordinal) || string.Equals(id, Every, StringComparison.Ordinal));
+    }
+
     /// <summary>The permission an operation needs, or null when no source settles it.</summary>
     public static string? NeededFor(string? operation) =>
         operation is not null && Needed.TryGetValue(operation, out var permission) ? permission : null;

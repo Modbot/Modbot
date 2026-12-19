@@ -120,7 +120,7 @@ public sealed class BanLimitRoleRemover : IBanLimitHook
 
         var held = await HeldRolesAsync(groupId, userId, ct).ConfigureAwait(false);
         var canBan = group.Roles
-            .Where(r => held.Contains(r.Id) && CanBan(r))
+            .Where(r => held.Contains(r.Id) && VRChatGroupPermissions.CanBan(r.Permissions))
             .OrderBy(r => r.Id, StringComparer.Ordinal)
             .ToList();
 
@@ -151,12 +151,6 @@ public sealed class BanLimitRoleRemover : IBanLimitHook
 
         return new RolesOutcome(RolesStop.Done, removed, [], null, null);
     }
-
-    /// <summary>Whether the role can ban: it names the ban permission, or every permission.</summary>
-    internal static bool CanBan(GroupRoleSnapshot role)
-        => role.Permissions.Any(p =>
-            string.Equals(p, VRChatGroupPermissions.ManageBans, StringComparison.Ordinal)
-            || string.Equals(p, VRChatGroupPermissions.Every, StringComparison.Ordinal));
 
     private static string NameOf(GroupRoleSnapshot role) => string.IsNullOrWhiteSpace(role.Name) ? role.Id : role.Name;
 
