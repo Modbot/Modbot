@@ -2182,4 +2182,31 @@ public class Settings
     public const int DefaultBackupsKeep = 14;
     public const int MinBackupsKeep = 2;
     public const int MaxBackupsKeep = 90;
+
+    // ── Ban limits ───────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Whether Modbot refuses the bans of a person who has banned too many. On unless somebody turns
+    /// it off, the existing row included.
+    /// </summary>
+    public bool BanLimitsOn { get; set; } = true;
+
+    /// <summary>The most bans one person may make in an hour.</summary>
+    public int BanLimitsPerHour { get; set; } = DefaultBanLimitsPerHour;
+
+    /// <summary>The most bans one person may make in a day.</summary>
+    public int BanLimitsPerDay { get; set; } = DefaultBanLimitsPerDay;
+
+    /// <summary>The Discord channel staff are told in when somebody reaches the limit. Null means nobody is told.</summary>
+    public string? BanLimitsChannelId { get; set; }
+
+    /// <summary>
+    /// Also take away the VRChat roles that can ban from somebody who passed the limit by banning in
+    /// VRChat itself, where Modbot cannot refuse. Off unless somebody turns it on.
+    /// </summary>
+    public bool BanLimitsRemovesRoles { get; set; }
+
+    public const int DefaultBanLimitsPerHour = 10;
+    public const int DefaultBanLimitsPerDay = 30;
+    public const int MaxBanLimit = 1000;
 }

@@ -278,6 +278,8 @@ public static class AuditVisibility
         // to the internet, and by whom.
         [FactType.OutsideAccessAccepted] = AuditCategory.Moderation,
         [FactType.OutsideAccessWithdrawn] = AuditCategory.Moderation,
+        [FactType.BanLimitLocked] = AuditCategory.Moderation,
+        [FactType.BanLimitUnlocked] = AuditCategory.Moderation,
         [FactType.PlannedEventCreated] = AuditCategory.Operational,
         [FactType.PlannedEventChanged] = AuditCategory.Operational,
         [FactType.PlannedEventCancelled] = AuditCategory.Operational,

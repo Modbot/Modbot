@@ -125,6 +125,8 @@ public static class FactSubjects
         [FactType.SettingsChanged] = SubjectKind.Other,
         [FactType.OutsideAccessAccepted] = SubjectKind.Other,
         [FactType.OutsideAccessWithdrawn] = SubjectKind.Other,
+        [FactType.BanLimitLocked] = SubjectKind.Other,
+        [FactType.BanLimitUnlocked] = SubjectKind.Other,
         [FactType.PlannedEventCreated] = SubjectKind.Other,
         [FactType.PlannedEventChanged] = SubjectKind.Other,
         [FactType.PlannedEventCancelled] = SubjectKind.Other,

@@ -609,6 +609,17 @@ public static class FactType
     /// <summary>The owner took the acceptance back, and every feature it covered was turned off.</summary>
     public const string OutsideAccessWithdrawn = "modbot.outside-access.withdraw";
 
+    // Ban limits. The subject is the person key (see BanLimitPeople), so the lock and the unlock of
+    // one person sit together. Changes to the limits themselves are an ordinary SettingsChanged.
+    /// <summary>
+    /// Somebody passed the ban limit and Modbot refuses their bans. No actor. Payload: the person's
+    /// name, how many they banned, in which window, and when it ends by itself.
+    /// </summary>
+    public const string BanLimitLocked = "modbot.ban-limit.lock";
+
+    /// <summary>Somebody else with settings access lifted the lock. The actor is who did it.</summary>
+    public const string BanLimitUnlocked = "modbot.ban-limit.unlock";
+
     // ── Auto-invites (auto-invites design §9.1) ────────────────────────────────────────────
     //
     // The subject is the person invited, on the VRChat platform, so it lands in their history

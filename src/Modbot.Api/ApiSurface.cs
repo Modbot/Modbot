@@ -669,6 +669,7 @@ public static class ApiSurface
 
         // Who is told when a Discord role or member gains a dangerous permission, and whether it is removed.
         app.MapDiscordPermissionWatchSettings();
+        app.MapBanLimitSettings();
 
         // The staff channel Discord message edits and deletes are posted in.
         app.MapDiscordMessageLogSettings();

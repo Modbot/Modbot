@@ -66,6 +66,11 @@ public static class AnalyticsServiceCollectionExtensions
         // (Discord commands design §3.4).
         services.AddScoped<Reports.MemberReports>();
 
+        // How many bans one person may make, counted across group and Discord bans. Here because the
+        // API refuses the ban, the Discord bot refuses its own, and the VRChat loop counts the ones
+        // made in VRChat itself, and all three must be one count.
+        services.AddScoped<BanLimits.BanLimiter>();
+
         services.AddScoped<RetentionPruner>();
         services.AddScoped<IUserPurger, UserPurger>();
         services.AddScoped<Repairs.FalseLeaveRepair>();

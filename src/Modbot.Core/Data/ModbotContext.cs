@@ -557,6 +557,12 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
     /// <summary>Every backup run, newest last (scheduled backups plan).</summary>
     public DbSet<BackupRun> BackupRuns => Set<BackupRun>();
 
+    /// <summary>The bans that count towards a person's ban limit.</summary>
+    public DbSet<BanLimitBan> BanLimitBans => Set<BanLimitBan>();
+
+    /// <summary>Who is locked by the ban limit, and from when their bans count again.</summary>
+    public DbSet<BanLimitPerson> BanLimitPeople => Set<BanLimitPerson>();
+
     /// <summary>The staff accounts the health emails go to.</summary>
     public DbSet<HealthAlertRecipient> HealthAlertRecipients => Set<HealthAlertRecipient>();
 
@@ -683,6 +689,12 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
             entity.Property(e => e.BackupsS3AccessKeyId).HasMaxLength(200);
             entity.Property(e => e.BackupsS3Region).HasMaxLength(64);
             entity.Property(e => e.BackupsS3Prefix).HasMaxLength(200);
+
+            // Ban limits are on for the row that exists already, with the plan's numbers.
+            entity.Property(e => e.BanLimitsOn).HasDefaultValue(true);
+            entity.Property(e => e.BanLimitsPerHour).HasDefaultValue(Entities.Settings.DefaultBanLimitsPerHour);
+            entity.Property(e => e.BanLimitsPerDay).HasDefaultValue(Entities.Settings.DefaultBanLimitsPerDay);
+            entity.Property(e => e.BanLimitsChannelId).HasMaxLength(32);
 
             // On for the row that exists already: nothing goes out without a person ticking it on
             // a post, and the calendar's one-off Discord posts were already on (posts design §4.6).
@@ -1826,6 +1838,31 @@ public class ModbotContext : DbContext, IDataProtectionKeyContext
 
             // The Health page and the schedule both ask for the newest runs.
             entity.HasIndex(e => e.StartedAt).HasDatabaseName("ix_backup_run_started_at");
+        });
+
+        builder.Entity<BanLimitBan>(entity =>
+        {
+            entity.ToTable("ban_limit_ban");
+
+            entity.Property(e => e.PersonKey).HasMaxLength(100);
+            entity.Property(e => e.SourceKey).HasMaxLength(200);
+            entity.Property(e => e.Source).HasMaxLength(16);
+
+            // One ban counts once, whichever way it reaches the table.
+            entity.HasIndex(e => e.SourceKey).IsUnique().HasDatabaseName("ux_ban_limit_ban_source_key");
+
+            // The two windows ask for one person's newest bans.
+            entity.HasIndex(e => new { e.PersonKey, e.At }).HasDatabaseName("ix_ban_limit_ban_person_at");
+        });
+
+        builder.Entity<BanLimitPerson>(entity =>
+        {
+            entity.ToTable("ban_limit_person");
+
+            entity.HasKey(e => e.PersonKey);
+            entity.Property(e => e.PersonKey).HasMaxLength(100);
+            entity.Property(e => e.DisplayName).HasMaxLength(100);
+            entity.Property(e => e.LockedWhy).HasMaxLength(8);
         });
 
         builder.Entity<StorageDay>(entity =>

@@ -170,6 +170,8 @@ public static class FactLabels
         [FactType.SettingsChanged] = "Settings changed",
         [FactType.OutsideAccessAccepted] = "Opened Modbot to the internet",
         [FactType.OutsideAccessWithdrawn] = "Took back outside access",
+        [FactType.BanLimitLocked] = "Ban limit reached",
+        [FactType.BanLimitUnlocked] = "Ban limit lifted",
         [FactType.InstanceEndedOnItsOwn] = "Group instance ended on its own",
         [FactType.PlannedEventCreated] = "Event planned",
         [FactType.PlannedEventChanged] = "Planned event changed",
