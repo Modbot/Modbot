@@ -4061,7 +4061,7 @@ export type BanLimitSettings = {
 
 export type BanLimitSettingsInput = Omit<BanLimitSettings, 'locked'>
 
-export type FlagRuleAutoModOption ={ id: string; kind: 'termList' | 'topic'; name: string; counts: boolean }
+export type FlagRuleAutoModOption = { id: string; kind: 'termList' | 'topic'; name: string; counts: boolean }
 
 /** Settings → Moderation → Flagged: which rules make a person Flagged on the companion and Live. */
 export type FlagRules = {
