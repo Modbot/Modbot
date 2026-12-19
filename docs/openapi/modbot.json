@@ -431,7 +431,7 @@
           "Discord"
         ],
         "summary": "Ban on Discord",
-        "description": "Ban one person from the Discord server. `userId` is their Discord id; `reason` goes to Discord's audit log with your account's name; `deleteMessageDays` (0 to 7, default 0) has Discord delete that many days of their messages too. One request, never retried. Once Discord accepts, the audit log records who asked. `changed` is false when they were already banned. Never the bot's own account, the server's owner or a Discord account linked to a Modbot staff account: those answer 403 `refused`.\n\nNeeds the `DiscordBan` permission.",
+        "description": "Ban one person from the Discord server. `userId` is their Discord id; `reason` goes to Discord's audit log with your account's name; `deleteMessageDays` (0 to 7, default 0) has Discord delete that many days of their messages too. One request, never retried. Once Discord accepts, the audit log records who asked. `changed` is false when they were already banned. Never the bot's own account, the server's owner or a Discord account linked to a Modbot staff account: those answer 403 `refused`. So does a ban from somebody who has reached the ban limit; the answer says how many they banned and when it ends.\n\nNeeds the `DiscordBan` permission.",
         "operationId": "BanDiscordMember",
         "requestBody": {
           "content": {
@@ -30737,7 +30737,7 @@
           "Moderation"
         ],
         "summary": "Ban a person",
-        "description": "Works on anybody, member or not: VRChat's group ban takes a user id, so somebody who has never joined can be kept out before they arrive. A person Modbot has never seen is recorded as a person by the ban, and their profile is fetched afterwards. A reason is required, and the ban's case file is written from it and the note. Nothing is recorded as done unless VRChat accepted it. When Discord is set up and the person has linked their Discord account, that account is banned too, whatever the ban sync switches say; if Discord refuses, the VRChat ban stands and the answer says what Discord said. The key makes one confirmation act once.\n\nNeeds the `Ban` permission.",
+        "description": "Works on anybody, member or not: VRChat's group ban takes a user id, so somebody who has never joined can be kept out before they arrive. A person Modbot has never seen is recorded as a person by the ban, and their profile is fetched afterwards. A reason is required, and the ban's case file is written from it and the note. Nothing is recorded as done unless VRChat accepted it. When Discord is set up and the person has linked their Discord account, that account is banned too, whatever the ban sync switches say; if Discord refuses, the VRChat ban stands and the answer says what Discord said. A person who has reached the ban limit is refused with 409 before anything is sent; the answer says how many they banned and when it ends. The key makes one confirmation act once.\n\nNeeds the `Ban` permission.",
         "operationId": "BanPerson",
         "requestBody": {
           "content": {
