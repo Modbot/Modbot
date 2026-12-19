@@ -62,6 +62,22 @@ public class VRChatGroupPermissionsTests
     public void ThePermissionIdComesFromTheSdksOwnMapping(string sdkName, string id)
         => Assert.Equal(id, VRChatGroupPermissions.IdOf(sdkName));
 
+    /// <summary>A role can ban when it holds the ban permission or every permission, by SDK name or by id.</summary>
+    [Theory]
+    [InlineData("group_bans_manage", true)]
+    [InlineData("group_all", true)]
+    [InlineData("group-bans-manage", true)]
+    [InlineData("*", true)]
+    [InlineData("group_members_remove", false)]
+    [InlineData("group_roles_assign", false)]
+    [InlineData("group_instance_moderate", false)]
+    public void ARoleCanBanWhenItHoldsTheBanPermissionOrEveryPermission(string permission, bool canBan)
+        => Assert.Equal(canBan, VRChatGroupPermissions.CanBan(["group_calendar_manage", permission]));
+
+    [Fact]
+    public void ARoleWithNoPermissionsCannotBan()
+        => Assert.False(VRChatGroupPermissions.CanBan([]));
+
     [Theory]
     [InlineData("group-data-manage", "Manage Group Data")]
     [InlineData("group-announcement-manage", "Manage Group Announcement")]

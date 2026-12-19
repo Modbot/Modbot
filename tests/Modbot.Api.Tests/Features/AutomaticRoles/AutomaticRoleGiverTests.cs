@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Modbot.Analytics.BanLimits;
 using Modbot.Analytics.Facts;
 using Modbot.Api.Features.AutomaticRoles;
 using Modbot.Api.Features.Companion.Alerts;
@@ -164,7 +166,48 @@ public class AutomaticRoleGiverTests
         await db.SaveChangesAsync(ct);
     }
 
-    private async Task RunAsync(Scene scene, DateTimeOffset startedAt, CancellationToken ct, IDiscordAutomaticRoleActions? discord = null)
+    /// <summary>The group's stored roles say the scene's role holds these permissions (the SDK's names, as stored).</summary>
+    private async Task StoreRolePermissionsAsync(Scene scene, string[] permissions, CancellationToken ct)
+    {
+        await using var db = _db.NewContext();
+        var settings = await db.GetSettingsAsync(ct);
+        settings.GroupInfoSnapshot = new GroupInfoSnapshot(
+            "Test group", null, null, null, null, "usr_somebody_else", null, null, false, 1, 0,
+            [new GroupRoleSnapshot(scene.Role, "Moderator", null, 1, false, false, false, false, permissions)]).ToJson();
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Puts the scene's moderator at the ban limit: one ban an hour, one made, the second refused and locked.</summary>
+    private async Task LockTheModeratorAsync(Scene scene, CancellationToken ct)
+    {
+        await using var db = _db.NewContext();
+        await db.BanLimitBans.ExecuteDeleteAsync(ct);
+        await db.BanLimitPeople.ExecuteDeleteAsync(ct);
+
+        var settings = await db.GetSettingsAsync(ct);
+        settings.BanLimitsOn = true;
+        settings.BanLimitsPerHour = 1;
+        settings.BanLimitsPerDay = 30;
+        await db.SaveChangesAsync(ct);
+
+        var limiter = NewBanLimiter(db, scene);
+        var who = new BanLimitWho(scene.Moderator.Id, null, null, scene.Moderator.Username);
+        Assert.True((await limiter.ReserveAsync(who, $"giver-{scene.Role}-0", "modbot", ct)).Allowed);
+        Assert.False((await limiter.ReserveAsync(who, $"giver-{scene.Role}-1", "modbot", ct)).Allowed);
+    }
+
+    private static BanLimiter NewBanLimiter(ModbotContext db, Scene scene)
+        => new(
+            db,
+            new FactWriter(db, scene.Clock),
+            new EventPartitionMaintainer(db, scene.Clock),
+            scene.Clock,
+            new NoDiscordChannelPoster(),
+            [],
+            NullLogger<BanLimiter>.Instance);
+
+    private async Task RunAsync(
+        Scene scene, DateTimeOffset startedAt, CancellationToken ct, IDiscordAutomaticRoleActions? discord = null, bool withBanLimits = false)
     {
         await using var db = _db.NewContext();
         var giver = new AutomaticRoleGiver(
@@ -176,7 +219,8 @@ public class AutomaticRoleGiverTests
             scene.VRChat,
             discord ?? new NoDiscordAutomaticRoleActions(),
             new FactWriter(db, scene.Clock),
-            new EventPartitionMaintainer(db, scene.Clock));
+            new EventPartitionMaintainer(db, scene.Clock),
+            withBanLimits ? NewBanLimiter(db, scene) : null);
 
         await giver.RunOnceAsync(startedAt, ct);
     }
@@ -280,6 +324,85 @@ public class AutomaticRoleGiverTests
         var cause = await CauseAsync(scene, FactType.AutomaticRoleTaken, ct);
         Assert.Equal(scene.Rule.Id.ToString(), cause.RuleId);
         Assert.Equal($"Rule for {scene.Role}", cause.RuleName);
+    }
+
+    [Fact]
+    public async Task ALockedPersonIsNotGivenARoleThatCanBan()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scene = await StartAsync(ct);
+        await SetRolesAsync(scene, holds: false, ct);
+        await StoreRolePermissionsAsync(scene, ["group_bans_manage"], ct);
+        await LockTheModeratorAsync(scene, ct);
+
+        await RunAsync(scene, LongAgo, ct, withBanLimits: true);
+
+        Assert.Empty(scene.VRChat.Attempts);
+        Assert.Equal(0, await FactsAsync(scene, FactType.AutomaticRoleGiven, ct));
+    }
+
+    [Fact]
+    public async Task ARoleWithEveryPermissionCountsAsABanRole()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scene = await StartAsync(ct);
+        await SetRolesAsync(scene, holds: false, ct);
+        await StoreRolePermissionsAsync(scene, ["group_all"], ct);
+        await LockTheModeratorAsync(scene, ct);
+
+        await RunAsync(scene, LongAgo, ct, withBanLimits: true);
+
+        Assert.Empty(scene.VRChat.Attempts);
+    }
+
+    [Fact]
+    public async Task ALockedPersonIsStillGivenARoleThatCannotBan()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scene = await StartAsync(ct);
+        await SetRolesAsync(scene, holds: false, ct);
+        await StoreRolePermissionsAsync(scene, ["group_instance_moderate"], ct);
+        await LockTheModeratorAsync(scene, ct);
+
+        await RunAsync(scene, LongAgo, ct, withBanLimits: true);
+
+        Assert.Equal([("give", scene.Moderator.VRChatUserId!, scene.Role)], scene.VRChat.Attempts);
+    }
+
+    [Fact]
+    public async Task APersonWhoIsNotLockedIsGivenARoleThatCanBan()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scene = await StartAsync(ct);
+        await SetRolesAsync(scene, holds: false, ct);
+        await StoreRolePermissionsAsync(scene, ["group_bans_manage"], ct);
+        await using (var db = _db.NewContext())
+        {
+            await db.BanLimitBans.ExecuteDeleteAsync(ct);
+            await db.BanLimitPeople.ExecuteDeleteAsync(ct);
+        }
+
+        await RunAsync(scene, LongAgo, ct, withBanLimits: true);
+
+        Assert.Equal([("give", scene.Moderator.VRChatUserId!, scene.Role)], scene.VRChat.Attempts);
+    }
+
+    [Fact]
+    public async Task TheRoleIsGivenOnceTheLockEnds()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scene = await StartAsync(ct);
+        await SetRolesAsync(scene, holds: false, ct);
+        await StoreRolePermissionsAsync(scene, ["group_bans_manage"], ct);
+        await LockTheModeratorAsync(scene, ct);
+
+        await RunAsync(scene, LongAgo, ct, withBanLimits: true);
+        Assert.Empty(scene.VRChat.Attempts);
+
+        scene.Clock.Advance(TimeSpan.FromMinutes(61));
+        await RunAsync(scene, LongAgo, ct, withBanLimits: true);
+
+        Assert.Equal([("give", scene.Moderator.VRChatUserId!, scene.Role)], scene.VRChat.Attempts);
     }
 
     [Fact]

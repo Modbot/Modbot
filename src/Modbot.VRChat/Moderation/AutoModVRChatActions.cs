@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Modbot.Analytics.BanLimits;
 using Modbot.Core.Data;
 using Modbot.Core.Moderation;
+using Modbot.VRChat.Sync;
 
 namespace Modbot.VRChat.Moderation;
 
@@ -27,8 +29,9 @@ public sealed class AutoModVRChatActions : IVRChatModerationActions
     private readonly ModbotContext _db;
     private readonly GroupModeration _vrchat;
     private readonly GroupRoles _roles;
+    private readonly BanLimiter? _banLimits;
 
-    public AutoModVRChatActions(ModbotContext db, GroupModeration vrchat, GroupRoles roles)
+    public AutoModVRChatActions(ModbotContext db, GroupModeration vrchat, GroupRoles roles, BanLimiter? banLimits = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(vrchat);
@@ -37,6 +40,7 @@ public sealed class AutoModVRChatActions : IVRChatModerationActions
         _db = db;
         _vrchat = vrchat;
         _roles = roles;
+        _banLimits = banLimits;
     }
 
     public Task<VRChatActionOutcome> BanFromGroupAsync(string userId, string reason, CancellationToken ct = default)
@@ -48,11 +52,43 @@ public sealed class AutoModVRChatActions : IVRChatModerationActions
     public Task<VRChatActionOutcome> UnbanFromGroupAsync(string userId, string reason, CancellationToken ct = default)
         => ActAsync(userId, (group, ct2) => Outcome(_vrchat.UnbanAsync(group, userId, ct2)), ct);
 
-    public Task<VRChatActionOutcome> GiveGroupRoleAsync(string userId, string roleId, CancellationToken ct = default)
-        => ActAsync(userId, (group, ct2) => Outcome(_roles.GiveAsync(group, userId, roleId, ct2)), ct);
+    public async Task<VRChatActionOutcome> GiveGroupRoleAsync(string userId, string roleId, CancellationToken ct = default)
+    {
+        // The role sync, the supporter roles and the automatic roles all give through here, so this
+        // is the one place that keeps a role that can ban from somebody the ban limit has locked.
+        if (await RoleWithheldByBanLimitAsync(userId, roleId, ct).ConfigureAwait(false) is { } withheld)
+            return VRChatActionOutcome.Failed(withheld);
+
+        return await ActAsync(userId, (group, ct2) => Outcome(_roles.GiveAsync(group, userId, roleId, ct2)), ct).ConfigureAwait(false);
+    }
 
     public Task<VRChatActionOutcome> TakeGroupRoleAsync(string userId, string roleId, CancellationToken ct = default)
         => ActAsync(userId, (group, ct2) => Outcome(_roles.TakeAsync(group, userId, roleId, ct2)), ct);
+
+    /// <summary>
+    /// The reason a role is not given, or null. Only a role the stored group says can ban, and only
+    /// while the person is locked; a group whose roles are not stored blocks nothing.
+    /// </summary>
+    private async Task<string?> RoleWithheldByBanLimitAsync(string userId, string roleId, CancellationToken ct)
+    {
+        if (_banLimits is null || string.IsNullOrWhiteSpace(userId))
+            return null;
+
+        var snapshot = await _db.Settings.AsNoTracking()
+            .Where(s => s.Id == 1)
+            .Select(s => s.GroupInfoSnapshot)
+            .FirstOrDefaultAsync(ct).ConfigureAwait(false);
+
+        var role = GroupInfoSnapshot.Parse(snapshot)?.Roles
+            .FirstOrDefault(r => string.Equals(r.Id, roleId, StringComparison.Ordinal));
+
+        if (role is null || !VRChatGroupPermissions.CanBan(role.Permissions))
+            return null;
+
+        return await _banLimits.IsLockedAsync(new BanLimitWho(null, userId, null, userId), ct).ConfigureAwait(false)
+            ? "Not given: this person has reached the ban limit, and that role can ban."
+            : null;
+    }
 
     private async Task<VRChatActionOutcome> ActAsync(
         string userId, Func<string, CancellationToken, Task<VRChatActionOutcome>> act, CancellationToken ct)

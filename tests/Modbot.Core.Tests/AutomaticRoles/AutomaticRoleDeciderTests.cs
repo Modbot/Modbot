@@ -19,9 +19,10 @@ public class AutomaticRoleDeciderTests
         bool onTakeBackList = false,
         DateTimeOffset? lastTakenAt = null,
         DateTimeOffset? now = null,
-        DateTimeOffset? startedAt = null)
+        DateTimeOffset? startedAt = null,
+        bool giveBlockedByBanLimit = false)
         => AutomaticRoleDecider.Decide(new RoleDecisionInput(
-            checks, holdsRole, modbotGaveIt, onTakeBackList, lastTakenAt, now ?? Later, startedAt ?? Started));
+            checks, holdsRole, modbotGaveIt, onTakeBackList, lastTakenAt, now ?? Later, startedAt ?? Started, giveBlockedByBanLimit));
 
     [Fact]
     public void ARuleThatHoldsGivesARoleThePersonLacks()
@@ -156,6 +157,28 @@ public class AutomaticRoleDeciderTests
     public void NothingIsGivenWhenNoRuleIsForThePerson()
     {
         Assert.Equal(RoleAction.Nothing, Decide([]).Action);
+    }
+
+    [Fact]
+    public void ARoleThatCanBanIsNotGivenWhileThePersonIsAtTheBanLimit()
+    {
+        var decision = Decide([Holds], giveBlockedByBanLimit: true);
+
+        Assert.Equal(RoleAction.Nothing, decision.Action);
+        Assert.Equal("Ban limit reached", decision.Reason);
+    }
+
+    [Fact]
+    public void ARoleIsGivenWhenThePersonIsNotBlockedByTheBanLimit()
+    {
+        Assert.Equal(RoleAction.Give, Decide([Holds], giveBlockedByBanLimit: false).Action);
+    }
+
+    [Fact]
+    public void TheBanLimitDoesNotStopARoleBeingTakenOrKept()
+    {
+        Assert.Equal(RoleAction.Take, Decide([ClipsOff], holdsRole: true, modbotGaveIt: true, giveBlockedByBanLimit: true).Action);
+        Assert.Equal(RoleAction.Nothing, Decide([Holds], holdsRole: true, modbotGaveIt: true, giveBlockedByBanLimit: true).Action);
     }
 
     [Fact]

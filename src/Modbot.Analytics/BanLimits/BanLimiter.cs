@@ -217,6 +217,28 @@ public sealed class BanLimiter
     }
 
     /// <summary>
+    /// Whether this person cannot ban right now, under any key they could be counted under. Counts
+    /// nothing and alerts nobody.
+    /// </summary>
+    public async Task<bool> IsLockedAsync(BanLimitWho who, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(who);
+
+        var locked = await LockedAsync(ct).ConfigureAwait(false);
+        if (locked.Count == 0)
+            return false;
+
+        var now = _clock.UtcNow;
+        var key = await BanLimitPeople.KeyOfAsync(_db, who, now, ct).ConfigureAwait(false);
+
+        IReadOnlySet<string> keys = key.StartsWith("modbot:", StringComparison.Ordinal) && Guid.TryParse(key.AsSpan("modbot:".Length), out var account)
+            ? await BanLimitPeople.KeysOfAccountAsync(_db, account, now, ct).ConfigureAwait(false)
+            : new HashSet<string>(StringComparer.Ordinal) { key };
+
+        return locked.Any(p => keys.Contains(p.PersonKey));
+    }
+
+    /// <summary>
     /// Lifts a lock: from now on the person starts again from nothing. Refused when the account
     /// lifting it is the person who is locked, whichever of their ids the ban was counted under.
     /// </summary>

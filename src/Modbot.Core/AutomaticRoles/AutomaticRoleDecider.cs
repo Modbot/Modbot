@@ -76,7 +76,7 @@ public static class AutomaticRoleDecider
     public const string AlreadyHolds = "Already holds the role";
     public const string WaitingToGiveBack = "Waiting a minute after the role was taken";
     public const string BanLimitReached = "Ban limit reached";
-    public const string NotHeld ="Does not hold the role";
+    public const string NotHeld = "Does not hold the role";
     public const string GivenByHand = "Role was not given by Modbot";
     public const string JustStarted = "Modbot has only just started";
 
