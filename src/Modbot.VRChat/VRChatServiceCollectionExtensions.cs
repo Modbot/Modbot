@@ -237,6 +237,16 @@ public static class VRChatServiceCollectionExtensions
             provider.GetRequiredService<Core.Data.ModbotContext>(),
             provider.GetRequiredService<Core.Time.IModbotClock>()));
 
+        // Takes the roles that can ban from somebody who banned past the limit in VRChat itself.
+        // Scoped: BanLimiter, which runs it, is.
+        services.AddScoped<Analytics.BanLimits.IBanLimitHook, Moderation.BanLimitRoleRemover>(provider => new Moderation.BanLimitRoleRemover(
+            provider.GetRequiredService<Core.Data.ModbotContext>(),
+            provider.GetRequiredService<Moderation.GroupRoles>(),
+            provider.GetRequiredService<Analytics.Facts.IFactWriter>(),
+            provider.GetRequiredService<Analytics.Facts.EventPartitionMaintainer>(),
+            provider.GetRequiredService<Core.Time.IModbotClock>(),
+            provider.GetRequiredService<Core.Discord.IDiscordChannelPoster>()));
+
         services.AddScoped<GroupInfoSync>(provider => new GroupInfoSync(
             provider.GetRequiredService<IVRChatGate>(),
             provider.GetRequiredService<Analytics.Facts.IFactWriter>(),

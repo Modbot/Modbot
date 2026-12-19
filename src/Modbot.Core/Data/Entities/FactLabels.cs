@@ -172,6 +172,7 @@ public static class FactLabels
         [FactType.OutsideAccessWithdrawn] = "Took back outside access",
         [FactType.BanLimitLocked] = "Ban limit reached",
         [FactType.BanLimitUnlocked] = "Ban limit lifted",
+        [FactType.BanLimitRolesRemoved] = "Ban roles taken after ban limit",
         [FactType.InstanceEndedOnItsOwn] = "Group instance ended on its own",
         [FactType.PlannedEventCreated] = "Event planned",
         [FactType.PlannedEventChanged] = "Planned event changed",

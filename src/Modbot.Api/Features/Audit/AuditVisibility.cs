@@ -280,6 +280,7 @@ public static class AuditVisibility
         [FactType.OutsideAccessWithdrawn] = AuditCategory.Moderation,
         [FactType.BanLimitLocked] = AuditCategory.Moderation,
         [FactType.BanLimitUnlocked] = AuditCategory.Moderation,
+        [FactType.BanLimitRolesRemoved] = AuditCategory.Moderation,
         [FactType.PlannedEventCreated] = AuditCategory.Operational,
         [FactType.PlannedEventChanged] = AuditCategory.Operational,
         [FactType.PlannedEventCancelled] = AuditCategory.Operational,

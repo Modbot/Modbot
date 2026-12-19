@@ -620,6 +620,12 @@ public static class FactType
     /// <summary>Somebody else with settings access lifted the lock. The actor is who did it.</summary>
     public const string BanLimitUnlocked = "modbot.ban-limit.unlock";
 
+    /// <summary>
+    /// Somebody banned in VRChat past the limit and Modbot took their VRChat roles that can ban, or
+    /// tried to. No actor. Payload: the person's name, the roles taken, and what was refused or left alone.
+    /// </summary>
+    public const string BanLimitRolesRemoved = "modbot.ban-limit.roles";
+
     // ── Auto-invites (auto-invites design §9.1) ────────────────────────────────────────────
     //
     // The subject is the person invited, on the VRChat platform, so it lands in their history
