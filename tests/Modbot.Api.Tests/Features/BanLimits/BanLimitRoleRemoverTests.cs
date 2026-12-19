@@ -250,18 +250,20 @@ public class BanLimitRoleRemoverTests
 
         var who = new BanLimitWho(null, scene.UserId, null, "Alex");
 
+        // The limiter counts one source key once for everybody and the tests share one database, so
+        // every scene gets keys of its own.
         for (var i = 0; i < 10; i++)
-            await limiter.ReserveAsync(who, $"modbot-{i}", "modbot", ct);
+            await limiter.ReserveAsync(who, $"modbot-{scene.UserId}-{i}", "modbot", ct);
 
-        Assert.False((await limiter.ReserveAsync(who, "modbot-refused", "modbot", ct)).Allowed);
+        Assert.False((await limiter.ReserveAsync(who, $"modbot-{scene.UserId}-refused", "modbot", ct)).Allowed);
         Assert.Empty(scene.Gate.Calls);
 
         scene.Clock.Advance(TimeSpan.FromMinutes(1));
-        var first = await limiter.RecordAsync(who, scene.Clock.UtcNow - TimeSpan.FromSeconds(10), "vrchat-0", "vrchat", ct);
+        var first = await limiter.RecordAsync(who, scene.Clock.UtcNow - TimeSpan.FromSeconds(10), $"vrchat-{scene.UserId}-0", "vrchat", ct);
         Assert.True(first.PassedNow);
         var firstCalls = scene.Gate.Calls.Count;
 
-        await limiter.RecordAsync(who, scene.Clock.UtcNow - TimeSpan.FromSeconds(5), "vrchat-1", "vrchat", ct);
+        await limiter.RecordAsync(who, scene.Clock.UtcNow - TimeSpan.FromSeconds(5), $"vrchat-{scene.UserId}-1", "vrchat", ct);
 
         return (firstCalls, scene.Gate.Calls.Count);
     }
