@@ -8,6 +8,7 @@ import {
   countedGraphemes,
   DEFAULT_BLUESKY_BEFORE,
   DESCRIPTION_LIMIT,
+  discordIsOn,
   DESTINATION_LABEL,
   DESTINATIONS,
   googleChip,
@@ -17,10 +18,15 @@ import {
   missingChannel,
   notSetUp,
   placeLines,
+  placeReady,
+  startingPlaces,
+  switchLabel,
   TAB_LABEL,
   tabsFor,
+  tabSwitch,
   TITLE_LIMIT,
   wantedPlaces,
+  withPlaceSwitched,
 } from '../src/lib/calendarPlaces.ts'
 
 /**
@@ -294,4 +300,127 @@ test('the tabs are named Shared info, VRChat, Discord event, Discord post, Googl
     tabsFor(() => true).map((tab) => TAB_LABEL[tab]),
     ['Shared info', 'VRChat', 'Discord event', 'Discord post', 'Google Calendar', 'Bluesky', 'Twitch schedule'],
   )
+})
+
+const EVERYTHING_READY = { vrChat: true, discord: true, google: true, bluesky: true, twitch: true }
+
+test('a new event starts with every place that is set up on, and opening the instance off', () => {
+  assert.deepEqual(startingPlaces(EVERYTHING_READY), {
+    publishToVRChat: true,
+    publishToDiscord: true,
+    postToChannel: true,
+    autoOpen: false,
+    publishToBluesky: true,
+    publishToGoogle: null,
+    publishToTwitch: null,
+  })
+  assert.equal(startingPlaces(null).publishToVRChat, true)
+})
+
+test('a new event starts with a place that is not set up off, Discord as one switch', () => {
+  const start = startingPlaces({ vrChat: false, discord: false, bluesky: false })
+
+  assert.equal(start.publishToVRChat, false)
+  assert.equal(start.publishToDiscord, false)
+  assert.equal(start.postToChannel, false)
+  assert.equal(start.publishToBluesky, false)
+  assert.equal(start.autoOpen, false)
+})
+
+test('Google Calendar and the Twitch schedule start by their own rules: on when set up and public', () => {
+  const start = startingPlaces(EVERYTHING_READY)
+
+  assert.equal(googleTicked({ ...start, visibility: 'public' }, null, EVERYTHING_READY, true), true)
+  assert.equal(googleTicked({ ...start, visibility: 'group' }, null, EVERYTHING_READY, true), false)
+  assert.equal(googleTicked({ ...start, visibility: 'public' }, null, { vrChat: true, discord: true, google: false }, true), false)
+})
+
+test('a switch turned off and on writes the real setting', () => {
+  const input = { ...startingPlaces(EVERYTHING_READY) }
+
+  assert.equal(withPlaceSwitched(input, 'vrchat', false).publishToVRChat, false)
+  assert.equal(withPlaceSwitched(input, 'bluesky', false).publishToBluesky, false)
+  assert.equal(withPlaceSwitched(input, 'googleCalendar', false).publishToGoogle, false)
+  assert.equal(withPlaceSwitched(input, 'googleCalendar', true).publishToGoogle, true)
+  assert.equal(withPlaceSwitched(input, 'twitchSchedule', true).publishToTwitch, true)
+  assert.equal(withPlaceSwitched(input, 'vrchat', false).publishToBluesky, true)
+})
+
+test('the Discord switch sets the event and the channel post together', () => {
+  const input = { ...startingPlaces(EVERYTHING_READY) }
+  const off = withPlaceSwitched(input, 'discordEvent', false)
+
+  assert.equal(off.publishToDiscord, false)
+  assert.equal(off.postToChannel, false)
+
+  const on = withPlaceSwitched(off, 'channelPost', true)
+
+  assert.equal(on.publishToDiscord, true)
+  assert.equal(on.postToChannel, true)
+})
+
+test('an event with only one Discord part on shows Discord on, and is unchanged until the switch is flipped', () => {
+  const input = { publishToDiscord: true, postToChannel: false, visibility: 'group' }
+
+  assert.equal(discordIsOn(input), true)
+  assert.equal(discordIsOn({ publishToDiscord: false, postToChannel: true }), true)
+  assert.equal(discordIsOn({ publishToDiscord: false, postToChannel: false }), false)
+  assert.equal(tabSwitch('discordEvent', input, EVERYTHING_READY, { dated: false, isNew: false, roleIds: null }).on, true)
+  assert.equal(input.postToChannel, false)
+  assert.deepEqual(withPlaceSwitched(input, 'discordEvent', false), { publishToDiscord: false, postToChannel: false, visibility: 'group' })
+})
+
+test('a tab switch is off for a place that is off, and enabled for a place that is set up', () => {
+  const input = { ...startingPlaces(EVERYTHING_READY), publishToVRChat: false, visibility: 'public' }
+  const context = { dated: false, isNew: true, roleIds: null }
+
+  assert.deepEqual(tabSwitch('vrchat', input, EVERYTHING_READY, context), { on: false, disabled: false })
+  assert.deepEqual(tabSwitch('bluesky', input, EVERYTHING_READY, context), { on: true, disabled: false })
+  assert.deepEqual(tabSwitch('googleCalendar', input, EVERYTHING_READY, context), { on: true, disabled: false })
+  assert.deepEqual(tabSwitch('twitchSchedule', input, EVERYTHING_READY, context), { on: true, disabled: false })
+})
+
+test('a tab switch is disabled for a place that is not set up', () => {
+  const ready = { vrChat: false, discord: false, google: false, bluesky: false, twitch: false }
+  const input = { ...startingPlaces(null), publishToVRChat: true, publishToDiscord: true, postToChannel: true, publishToBluesky: true, publishToGoogle: true, publishToTwitch: true, visibility: 'public' }
+  const context = { dated: false, isNew: false, roleIds: null }
+
+  for (const tab of ['vrchat', 'discordEvent', 'channelPost', 'bluesky', 'googleCalendar', 'twitchSchedule'] as const)
+    assert.equal(tabSwitch(tab, input, ready, context).disabled, true, tab)
+})
+
+test('Google Calendar and the Twitch schedule switches are disabled, and off, for a members-only event', () => {
+  const input = { ...startingPlaces(EVERYTHING_READY), visibility: 'group' }
+  const context = { dated: false, isNew: true, roleIds: null }
+
+  assert.deepEqual(tabSwitch('googleCalendar', input, EVERYTHING_READY, context), { on: false, disabled: true })
+  assert.deepEqual(tabSwitch('twitchSchedule', input, EVERYTHING_READY, context), { on: false, disabled: true })
+  assert.equal(tabSwitch('bluesky', input, EVERYTHING_READY, context).disabled, false)
+
+  const roles = { ...input, visibility: 'public' }
+
+  assert.equal(tabSwitch('googleCalendar', roles, EVERYTHING_READY, { ...context, roleIds: ['role'] }).disabled, true)
+})
+
+test('every switch is disabled on a date of a series', () => {
+  const input = { ...startingPlaces(EVERYTHING_READY), visibility: 'public' }
+  const context = { dated: true, isNew: false, roleIds: null }
+
+  for (const tab of ['vrchat', 'discordEvent', 'channelPost', 'bluesky', 'googleCalendar', 'twitchSchedule'] as const)
+    assert.equal(tabSwitch(tab, input, EVERYTHING_READY, context).disabled, true, tab)
+})
+
+test('a switch is named by its place, with Discord one name for the event and the post', () => {
+  assert.equal(switchLabel('discordEvent'), 'Discord on')
+  assert.equal(switchLabel('channelPost'), 'Discord on')
+  assert.equal(switchLabel('vrchat'), 'VRChat on')
+  assert.equal(switchLabel('googleCalendar'), 'Google Calendar on')
+  assert.equal(switchLabel('twitchSchedule'), 'Twitch schedule on')
+})
+
+test('a place is ready for its tab when it is set up, and every one is for an older server', () => {
+  assert.equal(placeReady('vrchat', { vrChat: false, discord: true }), false)
+  assert.equal(placeReady('discordEvent', { vrChat: false, discord: true }), true)
+  assert.equal(placeReady('twitchSchedule', { vrChat: true, discord: true, twitch: false }), false)
+  assert.equal(placeReady('googleCalendar', undefined), true)
 })

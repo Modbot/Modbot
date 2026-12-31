@@ -328,6 +328,93 @@ export function anySending(lines: readonly PlaceLine[]): boolean {
   return lines.some((l) => l.state === 'waiting' && !(l.place === 'twitchSchedule' && l.row))
 }
 
+/** Whether a place's tab is shown for an event not using it: the place is set up. An older server says nothing, and every tab shows. */
+export function placeReady(place: CalendarServiceTab | 'twitchSchedule', ready: CalendarReady | null | undefined): boolean {
+  if (!ready) return true
+  if (place === 'vrchat') return ready.vrChat
+  if (place === 'googleCalendar') return ready.google !== false
+  if (place === 'bluesky') return ready.bluesky !== false
+  if (place === 'twitchSchedule') return ready.twitch !== false
+  return ready.discord
+}
+
+/** The input's switches for places. Google Calendar and the Twitch schedule are null until someone clicks them (`googleTicked`, `twitchTicked`). */
+export type PlaceSwitches = Pick<
+  CalendarEventInput,
+  'publishToVRChat' | 'publishToDiscord' | 'postToChannel' | 'autoOpen' | 'publishToBluesky' | 'publishToGoogle' | 'publishToTwitch'
+>
+
+/**
+ * Where a new event made from nothing starts: every place that is set up is on, and opening the instance
+ * is off. Google Calendar and the Twitch schedule start null, so their own rules decide (set up, and the
+ * event not for members only). Discord is one switch for the event and the channel post.
+ */
+export function startingPlaces(ready: CalendarReady | null | undefined): PlaceSwitches {
+  const discord = isSetUp('discordEvent', ready)
+
+  return {
+    publishToVRChat: isSetUp('vrchat', ready),
+    publishToDiscord: discord,
+    postToChannel: discord,
+    autoOpen: false,
+    publishToBluesky: isSetUp('bluesky', ready),
+    publishToGoogle: null,
+    publishToTwitch: null,
+  }
+}
+
+/** Whether the Discord switch shows on: the event or the channel post is on. One of the two alone still shows on. */
+export function discordIsOn(e: { publishToDiscord?: boolean | null; postToChannel?: boolean | null }): boolean {
+  return !!e.publishToDiscord || !!e.postToChannel
+}
+
+/** A tab that has a switch in the tab row: every service's, and the Twitch schedule's. */
+export type CalendarSwitchTab = CalendarServiceTab | 'twitchSchedule'
+
+/** The input with a tab's place switched. The Discord switch sets the event and the channel post together. */
+export function withPlaceSwitched<T extends Partial<PlaceSwitches>>(input: T, tab: CalendarSwitchTab, on: boolean): T {
+  switch (tab) {
+    case 'vrchat':
+      return { ...input, publishToVRChat: on }
+    case 'discordEvent':
+    case 'channelPost':
+      return { ...input, publishToDiscord: on, postToChannel: on }
+    case 'googleCalendar':
+      return { ...input, publishToGoogle: on }
+    case 'bluesky':
+      return { ...input, publishToBluesky: on }
+    case 'twitchSchedule':
+      return { ...input, publishToTwitch: on }
+  }
+}
+
+/**
+ * The switch in a tab's row: whether its place is on, and whether it cannot be clicked. It is disabled
+ * for a date (a date goes where its series goes), for a place that is not set up, and for Google
+ * Calendar and the Twitch schedule on an event only members see.
+ */
+export function tabSwitch(
+  tab: CalendarSwitchTab,
+  input: Partial<PlaceSwitches> & { visibility: string },
+  ready: CalendarReady | null | undefined,
+  context: { dated: boolean; isNew: boolean; roleIds: readonly string[] | null | undefined },
+): { on: boolean; disabled: boolean } {
+  const { dated, isNew, roleIds } = context
+
+  if (tab === 'googleCalendar' || tab === 'twitchSchedule') {
+    const chip = (tab === 'googleCalendar' ? googleChip : twitchChip)(input, roleIds, ready, isNew)
+    return { on: chip.on, disabled: dated || chip.disabled || chip.note === 'notSetUp' }
+  }
+
+  const on = tab === 'vrchat' ? !!input.publishToVRChat : tab === 'bluesky' ? !!input.publishToBluesky : discordIsOn(input)
+  return { on, disabled: dated || !isSetUp(tab === 'channelPost' ? 'discordEvent' : tab, ready) }
+}
+
+/** What a tab's switch is called to a screen reader: "Discord on". */
+export function switchLabel(tab: CalendarSwitchTab): string {
+  return `${tab === 'discordEvent' || tab === 'channelPost' ? 'Discord' : TAB_LABEL[tab]} on`
+}
+
 /** The form's own missing piece: a channel post with no channel picked. */
 export function missingChannel(e: Pick<CalendarEventInput, 'postToChannel' | 'channelId'>): boolean {
   return e.postToChannel && !e.channelId
