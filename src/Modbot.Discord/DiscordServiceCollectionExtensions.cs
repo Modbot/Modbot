@@ -93,6 +93,13 @@ public static class DiscordServiceCollectionExtensions
             p => new Snapshots.DiscordSnapshotActions(
                 () => p.GetRequiredService<DiscordBotService>().ReadyGateway,
                 p.GetRequiredService<IServiceScopeFactory>()));
+        // The API's channel writes and live reads of messages and server events: one class, two faces.
+        services.AddSingleton(
+            p => new Channels.DiscordChannelActions(
+                () => p.GetRequiredService<DiscordBotService>().ReadyGateway,
+                p.GetRequiredService<IServiceScopeFactory>()));
+        services.AddSingleton<Core.Discord.IDiscordChannelActions>(p => p.GetRequiredService<Channels.DiscordChannelActions>());
+        services.AddSingleton<Core.Discord.IDiscordLiveReads>(p => p.GetRequiredService<Channels.DiscordChannelActions>());
         services.AddSingleton<Core.Discord.IDiscordRoleMenuActions>(
             p => new RoleMenus.DiscordRoleMenuActions(() => p.GetRequiredService<DiscordBotService>().ReadyGateway));
 

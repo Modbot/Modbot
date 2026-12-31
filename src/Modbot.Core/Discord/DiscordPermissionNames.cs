@@ -67,6 +67,61 @@ public static class DiscordPermissionNames
         (52, "Bypass Slowmode"),
     ];
 
+    /// <summary>
+    /// Permissions Discord only gives server-wide (kick, ban, manage server, administrator and the
+    /// like). A channel's own settings cannot allow or deny them.
+    /// </summary>
+    private static readonly int[] ServerWideOnly = [1, 2, 3, 5, 7, 19, 26, 27, 30, 40, 41, 43];
+
+    /// <summary>Shorter words people use for a permission, besides its Discord name.</summary>
+    private static readonly (string Alias, int Bit)[] Aliases =
+    [
+        ("view", 10),
+        ("send", 11),
+        ("history", 16),
+        ("managepermissions", 28),
+    ];
+
+    /// <summary>The names a channel's settings can use, in Discord's own order.</summary>
+    public static IReadOnlyList<string> ChannelNames { get; } =
+        [.. Known.Where(k => !ServerWideOnly.Contains(k.Bit)).Select(k => k.Name)];
+
+    /// <summary>
+    /// The permission a name stands for, for a channel's own settings. Case, spaces, dashes and
+    /// underscores do not matter: "view channel", "ViewChannel" and "view" all mean View Channel.
+    /// False for a name Discord does not know, and for one that only works server-wide.
+    /// </summary>
+    public static bool TryParseForChannel(string? name, out long bit)
+    {
+        bit = 0;
+        var wanted = Normalise(name);
+        if (wanted.Length == 0)
+            return false;
+
+        foreach (var known in Known)
+        {
+            if (!ServerWideOnly.Contains(known.Bit) && Normalise(known.Name) == wanted)
+            {
+                bit = 1L << known.Bit;
+                return true;
+            }
+        }
+
+        foreach (var (alias, aliasBit) in Aliases)
+        {
+            if (alias == wanted)
+            {
+                bit = 1L << aliasBit;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string Normalise(string? name)
+        => string.Concat((name ?? string.Empty).Where(char.IsLetterOrDigit)).ToLowerInvariant();
+
     /// <summary>The names of the permissions in this set, in Discord's own order.</summary>
     public static IReadOnlyList<string> Of(long permissions)
     {

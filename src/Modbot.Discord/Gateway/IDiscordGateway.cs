@@ -1490,6 +1490,56 @@ public interface IDiscordGateway : IAsyncDisposable
         string reason,
         CancellationToken ct);
 
+    // ── Channels, live messages and server events, for the API ───────────────────────────
+    //
+    // Every call is one or a few REST requests; the library waits Discord's own limits out and a
+    // 429 is never retried here. Modbot sets no limit of its own for Discord: NOT MEASURED.
+
+    /// <summary>Makes a channel or category. Needs Manage Channels.</summary>
+    Task<Core.Discord.DiscordCall<Core.Discord.DiscordChannelView>> CreateChannelAsync(
+        string guildId, Core.Discord.DiscordChannelMake make, string reason, CancellationToken ct);
+
+    /// <summary>Renames a channel, moves it or changes its topic. Needs Manage Channels.</summary>
+    Task<Core.Discord.DiscordCall<Core.Discord.DiscordChannelView>> ChangeChannelAsync(
+        string guildId, string channelId, Core.Discord.DiscordChannelChange change, string reason, CancellationToken ct);
+
+    /// <summary>
+    /// Deletes a channel. A category that still holds channels is not deleted: the answer lists them.
+    /// Needs Manage Channels.
+    /// </summary>
+    Task<Core.Discord.DiscordCall<Core.Discord.DiscordChannelView>> DeleteChannelAsync(
+        string guildId, string channelId, string reason, CancellationToken ct);
+
+    /// <summary>
+    /// Makes the channel's own role and member settings exactly <paramref name="set"/>, removing the
+    /// others it had. Needs Manage Roles.
+    /// </summary>
+    Task<Core.Discord.DiscordCall<Core.Discord.DiscordChannelView>> SetChannelPermissionsAsync(
+        string guildId,
+        string channelId,
+        IReadOnlyList<Core.Discord.DiscordOverwriteSet> set,
+        string reason,
+        CancellationToken ct);
+
+    /// <summary>
+    /// One page of a channel's messages read from Discord, newest first, with their embeds. Apart
+    /// from <see cref="ReadMessagesAsync"/>, which the message log's catch-up uses.
+    /// </summary>
+    Task<Core.Discord.DiscordCall<IReadOnlyList<Core.Discord.DiscordLiveMessage>>> ReadLiveMessagesAsync(
+        string guildId, string channelId, int limit, string? beforeId, string? afterId, CancellationToken ct);
+
+    /// <summary>One message of a channel read from Discord.</summary>
+    Task<Core.Discord.DiscordCall<Core.Discord.DiscordLiveMessage>> ReadLiveMessageAsync(
+        string guildId, string channelId, string messageId, CancellationToken ct);
+
+    /// <summary>Every scheduled event of the server, whatever its status, read from Discord.</summary>
+    Task<Core.Discord.DiscordCall<IReadOnlyList<Core.Discord.DiscordLiveEvent>>> ReadLiveEventsAsync(
+        string guildId, CancellationToken ct);
+
+    /// <summary>One scheduled event of the server read from Discord.</summary>
+    Task<Core.Discord.DiscordCall<Core.Discord.DiscordLiveEvent>> ReadLiveEventAsync(
+        string guildId, string eventId, CancellationToken ct);
+
     // ── Server events (calendar design §3.2) ─────────────────────────────────────────────
     //
     // All three need Manage Events. The outcome's MessageId carries Discord's event id.
