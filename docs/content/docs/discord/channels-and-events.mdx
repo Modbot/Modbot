@@ -67,9 +67,30 @@ Every change is written to the [audit log](/moderation/audit-log), and Discord's
 | `GET /api/discord/channels/{id}/messages` | A page of the channel's messages, newest first. `limit` is 1 to 100 (50 if left out). `before` or `after` is a message id to page from, not both; one that is not a number is a 400. |
 | `GET /api/discord/channels/{id}/messages/{messageId}` | One message. |
 
-The messages are read from Discord each time and are not kept. Each has its author (a bot or a person,
-with name and id), its text, its embeds and attached files, when it was made and last edited, and its
-link. `text` is empty when the bot's Message Content setting is off.
+The messages are read from Discord each time and are not kept. Each one carries every part Discord
+gives, and a part Discord has none of is null or an empty list. Modbot leaves nothing out: choosing what
+matters is up to whoever reads it. `text` is empty when the bot's Message Content setting is off.
+
+- The message itself: `id`, `channelId`, `author` (`kind` is `bot` or `person`, with `id` and `name`), `text`,
+  `createdAt`, `editedAt`, `link`, `kind` (Discord's type, such as `default`, `reply` or
+  `guildMemberJoin`), `flags` (such as `suppressEmbeds`) and `pinned`.
+- `replyTo`: set when it answers or forwards another message, with `kind` (`reply` or `forward`),
+  `messageId` and `channelId`.
+- `mentions`: `userIds`, `roleIds`, `channelIds` and `everyone`.
+- `reactions`: each `emoji` (`name`, and an `id` for a server's own emoji) with its `count`.
+- `stickers`: `id`, `name` and `format`.
+- `thread`: the thread started from the message, with `id` and `name`.
+- `attachments`: `name`, `url`, `size` in bytes, `contentType`, and `width` and `height` for a picture or video.
+- `embeds`: `kind`, `title`, `description`, `url`, `colour` (as `#rrggbb`), `timestamp`, `footer`
+  (`text`, `iconUrl`), `author` (`name`, `url`, `iconUrl`), `image`, `thumbnail` and `video` (each with
+  `url`, `width` and `height`), `provider` (`name`, `url`) and every field (`name`, `value`, `inline`).
+- `components`: the message's buttons and menus, as rows. A `row` holds `components`; a `button` has
+  `label`, `style` (`primary`, `secondary`, `success`, `danger`, `link` or `premium`), `emoji`, `url`,
+  `customId` and `disabled`; a `menu` has `placeholder`, `minValues`, `maxValues`, `customId`, `disabled`
+  and its `options` (`label`, `value`, `description`, `emoji`, `isDefault`).
+
+The footer, colour and components are how to tell that a card changed, such as an event card that now
+says it is cancelled and has lost its Join button.
 
 ## Discord events
 
@@ -79,7 +100,22 @@ link. `text` is empty when the bot's Message Content setting is off.
 | `GET /api/discord/events/{id}` | One of them. |
 | `GET /api/calendar/events/{id}/discord-check` | The Discord event Modbot sent for one calendar event. |
 
-Events are read from Discord each time. An event that Modbot's own bot made never names a person.
+Events are read from Discord each time, with every part Discord gives, and a part Discord has none of
+is null. An event that Modbot's own bot made never names a person, and neither does any other: `madeBy`
+says `modbot`, `bot`, `person` or `unknown`, with `botName` for a bot. Each has:
+
+- `id`, `name`, `description`, `startsAt`, `endsAt`, `status` (`scheduled`, `active`, `completed` or
+  `cancelled`) and `link`.
+- `kind`: `stage`, `voice`, `external` (a place in words) or `none`.
+- `placeKind` (`channel` or `location`), with `channelId` or `location`.
+- `privacy`: `public`, or `private` when only the server's members can see it.
+- `coverImageUrl`: the cover picture's address, or null.
+- `interestedCount`: how many people marked themselves interested.
+- `repeat`: how it repeats, or null when it happens once, with `startsAt`, `endsAt`, `frequency` (`yearly`,
+  `monthly`, `weekly` or `daily`), `interval`, `weekdays`, `nthWeekdays` (`week` and `day`), `months`,
+  `monthDays`, `yearDays` and `count`.
+- `madeBy`, `botName` and `ours`, as above.
+
 These fields are the ones Modbot adds:
 
 - `calendarEventId`: the Modbot calendar event it was sent for, or null.

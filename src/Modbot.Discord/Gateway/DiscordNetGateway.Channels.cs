@@ -471,15 +471,100 @@ public sealed partial class DiscordNetGateway
                 Text(message.Author.Id),
                 message.Author.GlobalName ?? message.Author.Username),
             message.Content,
-            [.. message.Embeds.Select(e => new DiscordLiveEmbed(
-                e.Title,
-                e.Description,
-                e.Url,
-                [.. e.Fields.Select(f => new DiscordLiveEmbedField(f.Name, f.Value))]))],
-            [.. message.Attachments.Select(a => new DiscordLiveAttachment(a.Filename, a.Url))],
+            [.. message.Embeds.Select(LiveEmbed)],
+            [.. message.Attachments.Select(a => new DiscordLiveAttachment(
+                a.Filename,
+                a.Url,
+                a.Size,
+                a.ContentType,
+                a.Width,
+                a.Height))],
             message.CreatedAt,
             message.EditedTimestamp,
-            $"https://discord.com/channels/{Text(guildId)}/{Text(channel.Id)}/{Text(message.Id)}");
+            $"https://discord.com/channels/{Text(guildId)}/{Text(channel.Id)}/{Text(message.Id)}",
+            Camel(message.Type.ToString()),
+            MessageFlagNames(message.Flags),
+            message.IsPinned,
+            message.Reference is { } reference
+                ? new DiscordLiveReplyTo(
+                    reference.ReferenceType is { IsSpecified: true, Value: MessageReferenceType.Forward } ? "forward" : "reply",
+                    reference.MessageId.IsSpecified ? Text(reference.MessageId.Value) : null,
+                    reference.ChannelId is { } referenceChannel ? Text(referenceChannel) : null)
+                : null,
+            new DiscordLiveMentions(
+                [.. message.MentionedUserIds.Select(Text)],
+                [.. message.MentionedRoleIds.Select(Text)],
+                [.. message.MentionedChannelIds.Select(Text)],
+                message.MentionedEveryone),
+            [.. message.Reactions.Select(r => new DiscordLiveReaction(LiveEmoji(r.Key), r.Value.ReactionCount))],
+            [.. message.Stickers.Select(s => new DiscordLiveSticker(Text(s.Id), s.Name, Camel(s.Format.ToString())))],
+            message.Thread is { } thread ? new DiscordLiveThread(Text(thread.Id), thread.Name) : null,
+            [.. message.Components.Select(LiveComponent)]);
+
+    private static DiscordLiveEmbed LiveEmbed(IEmbed e)
+        => new(
+            Camel(e.Type.ToString()),
+            e.Title,
+            e.Description,
+            e.Url,
+            e.Color is { } colour ? $"#{colour.RawValue & 0xFFFFFF:x6}" : null,
+            e.Timestamp,
+            e.Footer is { } footer ? new DiscordLiveEmbedFooter(footer.Text, footer.IconUrl) : null,
+            e.Author is { } author ? new DiscordLiveEmbedAuthor(author.Name, author.Url, author.IconUrl) : null,
+            e.Image is { } image ? new DiscordLiveEmbedMedia(image.Url, image.Width, image.Height) : null,
+            e.Thumbnail is { } thumbnail ? new DiscordLiveEmbedMedia(thumbnail.Url, thumbnail.Width, thumbnail.Height) : null,
+            e.Video is { } video ? new DiscordLiveEmbedMedia(video.Url, video.Width, video.Height) : null,
+            e.Provider is { } provider ? new DiscordLiveEmbedProvider(provider.Name, provider.Url) : null,
+            [.. e.Fields.Select(f => new DiscordLiveEmbedField(f.Name, f.Value, f.Inline))]);
+
+    private static DiscordLiveEmoji LiveEmoji(IEmote emote)
+        => emote is Emote custom
+            ? new DiscordLiveEmoji(custom.Name, Text(custom.Id), custom.Animated)
+            : new DiscordLiveEmoji(emote.Name, null, false);
+
+    private static DiscordLiveComponent LiveComponent(IMessageComponent component)
+        => component switch
+        {
+            ActionRowComponent row => new DiscordLiveComponent(
+                "row", null, null, null, null, null, null, null, null, null, [],
+                [.. row.Components.Select(LiveComponent)]),
+            ButtonComponent button => new DiscordLiveComponent(
+                "button",
+                button.Label,
+                Camel(button.Style.ToString()),
+                button.Emote is { } emote ? LiveEmoji(emote) : null,
+                button.Url,
+                button.CustomId,
+                button.IsDisabled,
+                null, null, null, [], []),
+            SelectMenuComponent menu => new DiscordLiveComponent(
+                component.Type == ComponentType.SelectMenu ? "menu" : Camel(component.Type.ToString()),
+                null,
+                null,
+                null,
+                null,
+                menu.CustomId,
+                menu.IsDisabled,
+                menu.Placeholder,
+                menu.MinValues,
+                menu.MaxValues,
+                [.. menu.Options.Select(o => new DiscordLiveMenuOption(
+                    o.Label,
+                    o.Value,
+                    o.Description,
+                    o.Emote is { } optionEmote ? LiveEmoji(optionEmote) : null,
+                    o.IsDefault ?? false))],
+                []),
+            _ => new DiscordLiveComponent(
+                Camel(component.Type.ToString()), null, null, null, null, null, null, null, null, null, [], []),
+        };
+
+    private static List<string> MessageFlagNames(MessageFlags? flags)
+        => flags is not { } set
+            ? []
+            : [.. Enum.GetValues<MessageFlags>().Where(f => f != MessageFlags.None && set.HasFlag(f)).Select(f => Camel(f.ToString()))];
+
+    private static string Camel(string name) => name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name[1..];
 
     private static DiscordLiveEvent LiveEvent(RestGuildEvent e, ulong guildId, ulong? me)
     {
@@ -509,6 +594,32 @@ public sealed partial class DiscordNetGateway
             madeBy,
             e.Creator is { IsBot: true } bot ? bot.GlobalName ?? bot.Username : null,
             madeBy == DiscordEventMakers.Modbot,
-            $"https://discord.com/events/{Text(guildId)}/{Text(e.Id)}");
+            $"https://discord.com/events/{Text(guildId)}/{Text(e.Id)}",
+            e.Type switch
+            {
+                GuildScheduledEventType.Stage => "stage",
+                GuildScheduledEventType.Voice => "voice",
+                GuildScheduledEventType.External => "external",
+                _ => "none",
+            },
+            e.PrivacyLevel == GuildScheduledEventPrivacyLevel.Private ? "private" : "public",
+            string.IsNullOrEmpty(e.CoverImageId)
+                ? null
+                : $"https://cdn.discordapp.com/guild-events/{Text(e.Id)}/{e.CoverImageId}.png?size=1024",
+            e.UserCount,
+            e.RecurrenceRule is { } rule ? LiveRepeat(rule) : null);
     }
+
+    private static DiscordLiveRepeat LiveRepeat(GuildScheduledEventRecurrenceRule rule)
+        => new(
+            rule.StartsAt,
+            rule.EndsAt,
+            Camel(rule.Frequency.ToString()),
+            rule.Interval,
+            [.. (rule.ByWeekday ?? []).Select(d => Camel(d.ToString()))],
+            [.. (rule.ByNWeekday ?? []).Select(n => new DiscordLiveNthWeekday(n.Week, Camel(n.Day.ToString())))],
+            [.. (rule.ByMonth ?? []).Select(m => (int)m)],
+            [.. (rule.ByMonthDay ?? []).Select(d => (int)d)],
+            [.. (rule.ByYearDay ?? []).Select(d => (int)d)],
+            rule.Count);
 }

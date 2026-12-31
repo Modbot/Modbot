@@ -53,6 +53,11 @@ public sealed record DiscordChannelResult(
 /// <param name="PlaceKind">"channel", "location" or null.</param>
 /// <param name="MadeBy">"modbot", "bot", "person" or "unknown"; a person is never named.</param>
 /// <param name="Ours">Modbot's own bot made it.</param>
+/// <param name="Kind">"stage", "voice" or "external" (a place in words); "none" if Discord gives none.</param>
+/// <param name="Privacy">"public" or "private" (only the server's members can see it).</param>
+/// <param name="CoverImageUrl">The cover picture's address, or null when it has none.</param>
+/// <param name="InterestedCount">How many people marked themselves interested, or null when Discord does not say.</param>
+/// <param name="Repeat">How it repeats, or null when it happens once.</param>
 /// <param name="CalendarEventId">The Modbot calendar event it was sent for, or null.</param>
 /// <param name="Matches">
 /// For an event Modbot sent: whether Discord holds what Modbot's calendar says it sent. Null when
@@ -73,6 +78,11 @@ public sealed record DiscordEventResult(
     string? BotName,
     bool Ours,
     string Link,
+    string Kind,
+    string Privacy,
+    string? CoverImageUrl,
+    int? InterestedCount,
+    DiscordLiveRepeat? Repeat,
     Guid? CalendarEventId,
     bool? Matches,
     IReadOnlyList<string> Differs);
@@ -362,8 +372,12 @@ public static class DiscordChannelEndpoints
             .WithName("ListDiscordChannelMessages")
             .WithSummary("Read a channel's messages from Discord")
             .WithDescription(
-                "The channel's messages read from Discord just now, newest first: author (a bot or a person, "
-                + "with name and id), text, embeds, attachments, when it was made and last edited, and its link. "
+                "The channel's messages read from Discord just now, newest first, with every part Discord gives: "
+                + "author (a bot or a person, with name and id), text, kind, flags, pinned, who it replies to, "
+                + "who it mentions, reactions, stickers, the thread started from it, attachments (with size, type "
+                + "and measurements), embeds (with colour, footer, author, pictures and every field) and "
+                + "components (rows of buttons and menus), when it was made and last edited, and its link. "
+                + "Anything Discord has none of is null or empty. "
                 + "`limit` is 1 to 100 (default 50); `before` and `after` are message ids to page from, not both; "
                 + "one that is not a number is a 400. "
                 + "`text` is empty for a message when the bot's Message Content intent is off. Needs "
@@ -435,8 +449,9 @@ public static class DiscordChannelEndpoints
             .WithName("ListDiscordEvents")
             .WithSummary("List the server's scheduled events from Discord")
             .WithDescription(
-                "Every scheduled event of the Discord server, whoever made it, read from Discord just now: "
-                + "name, description, start, end, status, place (a channel or a location), who made it "
+                "Every scheduled event of the Discord server, whoever made it, read from Discord just now, with every part Discord gives: "
+                + "name, description, start, end, status, kind, privacy, place (a channel or a location), cover picture, "
+                + "how many are interested, how it repeats, who made it "
                 + "(`madeBy`, never naming a person), whether Modbot's own bot did (`ours`) and its link. "
                 + "`calendarEventId` is the Modbot calendar event an event was sent for, or null. For one "
                 + "Modbot sent, `matches` says whether Discord holds what the calendar says it sent, and "
@@ -640,6 +655,11 @@ internal static class DiscordEventCheck
             e.BotName,
             e.Ours,
             e.Link,
+            e.Kind,
+            e.Privacy,
+            e.CoverImageUrl,
+            e.InterestedCount,
+            e.Repeat,
             calendarEventId,
             matches,
             differs);

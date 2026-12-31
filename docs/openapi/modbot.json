@@ -13574,7 +13574,7 @@
           "Discord"
         ],
         "summary": "Read a channel's messages from Discord",
-        "description": "The channel's messages read from Discord just now, newest first: author (a bot or a person, with name and id), text, embeds, attachments, when it was made and last edited, and its link. `limit` is 1 to 100 (default 50); `before` and `after` are message ids to page from, not both; one that is not a number is a 400. `text` is empty for a message when the bot's Message Content intent is off. Needs Read Discord messages, and View Channel and Read Message History for the bot in that channel.\n\nNeeds the `ReadDiscordMessages` permission.",
+        "description": "The channel's messages read from Discord just now, newest first, with every part Discord gives: author (a bot or a person, with name and id), text, kind, flags, pinned, who it replies to, who it mentions, reactions, stickers, the thread started from it, attachments (with size, type and measurements), embeds (with colour, footer, author, pictures and every field) and components (rows of buttons and menus), when it was made and last edited, and its link. Anything Discord has none of is null or empty. `limit` is 1 to 100 (default 50); `before` and `after` are message ids to page from, not both; one that is not a number is a 400. `text` is empty for a message when the bot's Message Content intent is off. Needs Read Discord messages, and View Channel and Read Message History for the bot in that channel.\n\nNeeds the `ReadDiscordMessages` permission.",
         "operationId": "ListDiscordChannelMessages",
         "parameters": [
           {
@@ -13827,7 +13827,7 @@
           "Discord"
         ],
         "summary": "List the server's scheduled events from Discord",
-        "description": "Every scheduled event of the Discord server, whoever made it, read from Discord just now: name, description, start, end, status, place (a channel or a location), who made it (`madeBy`, never naming a person), whether Modbot's own bot did (`ours`) and its link. `calendarEventId` is the Modbot calendar event an event was sent for, or null. For one Modbot sent, `matches` says whether Discord holds what the calendar says it sent, and `differs` lists which of name, description, start, end and place do not. An event that is over or cancelled is not compared, and a start already past is not compared, since Discord refuses one. Needs See calendar.\n\nNeeds the `ViewCalendar` permission.",
+        "description": "Every scheduled event of the Discord server, whoever made it, read from Discord just now, with every part Discord gives: name, description, start, end, status, kind, privacy, place (a channel or a location), cover picture, how many are interested, how it repeats, who made it (`madeBy`, never naming a person), whether Modbot's own bot did (`ours`) and its link. `calendarEventId` is the Modbot calendar event an event was sent for, or null. For one Modbot sent, `matches` says whether Discord holds what the calendar says it sent, and `differs` lists which of name, description, start, end and place do not. An event that is over or cancelled is not compared, and a start already past is not compared, since Discord refuses one. Needs See calendar.\n\nNeeds the `ViewCalendar` permission.",
         "operationId": "ListDiscordEvents",
         "responses": {
           "200": {
@@ -56404,6 +56404,11 @@
           "botName",
           "ours",
           "link",
+          "kind",
+          "privacy",
+          "coverImageUrl",
+          "interestedCount",
+          "repeat",
           "calendarEventId",
           "matches",
           "differs"
@@ -56468,6 +56473,35 @@
           },
           "link": {
             "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "privacy": {
+            "type": "string"
+          },
+          "coverImageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "interestedCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "repeat": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordLiveRepeat"
+              }
+            ]
           },
           "calendarEventId": {
             "type": [
@@ -57475,7 +57509,11 @@
       "DiscordLiveAttachment": {
         "required": [
           "name",
-          "url"
+          "url",
+          "size",
+          "contentType",
+          "width",
+          "height"
         ],
         "type": "object",
         "properties": {
@@ -57484,6 +57522,30 @@
           },
           "url": {
             "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "contentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "width": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -57506,15 +57568,121 @@
           }
         }
       },
+      "DiscordLiveComponent": {
+        "required": [
+          "kind",
+          "label",
+          "style",
+          "emoji",
+          "url",
+          "customId",
+          "disabled",
+          "placeholder",
+          "minValues",
+          "maxValues",
+          "options",
+          "components"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "style": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "emoji": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordLiveEmoji"
+              }
+            ]
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "disabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "placeholder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "minValues": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "maxValues": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscordLiveMenuOption"
+            }
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscordLiveComponent"
+            }
+          }
+        }
+      },
       "DiscordLiveEmbed": {
         "required": [
+          "kind",
           "title",
           "description",
           "url",
+          "colour",
+          "timestamp",
+          "footer",
+          "author",
+          "image",
+          "thumbnail",
+          "video",
+          "provider",
           "fields"
         ],
         "type": "object",
         "properties": {
+          "kind": {
+            "type": "string"
+          },
           "title": {
             "type": [
               "null",
@@ -57533,6 +57701,79 @@
               "string"
             ]
           },
+          "colour": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "timestamp": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "footer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordLiveEmbedFooter"
+              }
+            ]
+          },
+          "author": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordLiveEmbedAuthor"
+              }
+            ]
+          },
+          "image": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordLiveEmbedMedia"
+              }
+            ]
+          },
+          "thumbnail": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordLiveEmbedMedia"
+              }
+            ]
+          },
+          "video": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordLiveEmbedMedia"
+              }
+            ]
+          },
+          "provider": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordLiveEmbedProvider"
+              }
+            ]
+          },
           "fields": {
             "type": "array",
             "items": {
@@ -57541,10 +57782,39 @@
           }
         }
       },
+      "DiscordLiveEmbedAuthor": {
+        "required": [
+          "name",
+          "url",
+          "iconUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iconUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "DiscordLiveEmbedField": {
         "required": [
           "name",
-          "value"
+          "value",
+          "inline"
         ],
         "type": "object",
         "properties": {
@@ -57553,6 +57823,169 @@
           },
           "value": {
             "type": "string"
+          },
+          "inline": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DiscordLiveEmbedFooter": {
+        "required": [
+          "text",
+          "iconUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iconUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DiscordLiveEmbedMedia": {
+        "required": [
+          "url",
+          "width",
+          "height"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "DiscordLiveEmbedProvider": {
+        "required": [
+          "name",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DiscordLiveEmoji": {
+        "required": [
+          "name",
+          "id",
+          "animated"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "animated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DiscordLiveMentions": {
+        "required": [
+          "userIds",
+          "roleIds",
+          "channelIds",
+          "everyone"
+        ],
+        "type": "object",
+        "properties": {
+          "userIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "roleIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "channelIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "everyone": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DiscordLiveMenuOption": {
+        "required": [
+          "label",
+          "value",
+          "description",
+          "emoji",
+          "isDefault"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "emoji": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordLiveEmoji"
+              }
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
           }
         }
       },
@@ -57566,7 +57999,16 @@
           "attachments",
           "createdAt",
           "editedAt",
-          "link"
+          "link",
+          "kind",
+          "flags",
+          "pinned",
+          "replyTo",
+          "mentions",
+          "reactions",
+          "stickers",
+          "thread",
+          "components"
         ],
         "type": "object",
         "properties": {
@@ -57606,6 +58048,225 @@
             "format": "date-time"
           },
           "link": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "replyTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordLiveReplyTo"
+              }
+            ]
+          },
+          "mentions": {
+            "$ref": "#/components/schemas/DiscordLiveMentions"
+          },
+          "reactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscordLiveReaction"
+            }
+          },
+          "stickers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscordLiveSticker"
+            }
+          },
+          "thread": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordLiveThread"
+              }
+            ]
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscordLiveComponent"
+            }
+          }
+        }
+      },
+      "DiscordLiveNthWeekday": {
+        "required": [
+          "week",
+          "day"
+        ],
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "day": {
+            "type": "string"
+          }
+        }
+      },
+      "DiscordLiveReaction": {
+        "required": [
+          "emoji",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "emoji": {
+            "$ref": "#/components/schemas/DiscordLiveEmoji"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DiscordLiveRepeat": {
+        "required": [
+          "startsAt",
+          "endsAt",
+          "frequency",
+          "interval",
+          "weekdays",
+          "nthWeekdays",
+          "months",
+          "monthDays",
+          "yearDays",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "frequency": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "weekdays": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nthWeekdays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscordLiveNthWeekday"
+            }
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "monthDays": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "yearDays": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "count": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "DiscordLiveReplyTo": {
+        "required": [
+          "kind",
+          "messageId",
+          "channelId"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "messageId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "channelId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DiscordLiveSticker": {
+        "required": [
+          "id",
+          "name",
+          "format"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          }
+        }
+      },
+      "DiscordLiveThread": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
             "type": "string"
           }
         }

@@ -70,12 +70,16 @@ public class DiscordChannelTests
 
         public DiscordCall<IReadOnlyList<DiscordLiveMessage>>? MessagesAnswer { get; set; }
 
+        public List<DiscordLiveMessage> Messages { get; } = [];
+
         public Task<DiscordCall<IReadOnlyList<DiscordLiveMessage>>> ReadMessagesAsync(
             string channelId, int limit, string? beforeId, string? afterId, CancellationToken ct = default)
-            => Task.FromResult(MessagesAnswer ?? DiscordCall<IReadOnlyList<DiscordLiveMessage>>.Ok([]));
+            => Task.FromResult(MessagesAnswer ?? DiscordCall<IReadOnlyList<DiscordLiveMessage>>.Ok([.. Messages]));
 
         public Task<DiscordCall<DiscordLiveMessage>> ReadMessageAsync(string channelId, string messageId, CancellationToken ct = default)
-            => Task.FromResult(DiscordCall<DiscordLiveMessage>.Missing("No such message."));
+            => Task.FromResult(Messages.FirstOrDefault(m => m.Id == messageId) is { } found
+                ? DiscordCall<DiscordLiveMessage>.Ok(found)
+                : DiscordCall<DiscordLiveMessage>.Missing("No such message."));
 
         public Task<DiscordCall<IReadOnlyList<DiscordLiveEvent>>> ReadEventsAsync(CancellationToken ct = default)
             => Task.FromResult(DiscordCall<IReadOnlyList<DiscordLiveEvent>>.Ok([.. Events]));
@@ -238,6 +242,126 @@ public class DiscordChannelTests
         var messages = await host.GetAsync("/api/discord/channels/10/messages", reader, Ct);
         Assert.Equal(HttpStatusCode.Conflict, messages.StatusCode);
         Assert.Contains("Read Message History", (await BodyAsync(messages)).GetProperty("error").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AMessage_CarriesItsFooterColourAndButtons_AndEveryOtherPartDiscordGives()
+    {
+        var (host, _, reads) = await StartAsync(_db);
+        await using var _ = host;
+        var cookie = await host.SignedInAsync(ModbotPermissions.ReadDiscordMessages, Ct);
+
+        var made = new DateTimeOffset(2026, 12, 31, 8, 0, 0, TimeSpan.Zero);
+        var button = new DiscordLiveComponent(
+            "button", "Join", "link", new DiscordLiveEmoji("🎉", null, false), "https://example.test/join", null, true,
+            null, null, null, [], []);
+
+        reads.Messages.Add(new DiscordLiveMessage(
+            "500",
+            "10",
+            new DiscordLiveAuthor("bot", "7", "Modbot"),
+            "",
+            [
+                new DiscordLiveEmbed(
+                    "rich",
+                    "Watch Party",
+                    "Tonight",
+                    "https://example.test/event",
+                    "#e74c3c",
+                    made,
+                    new DiscordLiveEmbedFooter("Cancelled", "https://example.test/footer.png"),
+                    new DiscordLiveEmbedAuthor("Modbot", "https://example.test/author", "https://example.test/author.png"),
+                    new DiscordLiveEmbedMedia("https://example.test/image.png", 640, 360),
+                    new DiscordLiveEmbedMedia("https://example.test/thumb.png", 80, 80),
+                    null,
+                    new DiscordLiveEmbedProvider("Example", "https://example.test"),
+                    [new DiscordLiveEmbedField("When", "Tonight", true)]),
+            ],
+            [new DiscordLiveAttachment("poster.png", "https://example.test/poster.png", 2048, "image/png", 640, 360)],
+            made,
+            made.AddMinutes(5),
+            "https://discord.com/channels/1/10/500",
+            "reply",
+            ["suppressNotification"],
+            true,
+            new DiscordLiveReplyTo("reply", "400", "10"),
+            new DiscordLiveMentions(["21"], ["31"], ["41"], true),
+            [new DiscordLiveReaction(new DiscordLiveEmoji("party", "51", true), 3)],
+            [new DiscordLiveSticker("61", "Wave", "png")],
+            new DiscordLiveThread("71", "Talk"),
+            [new DiscordLiveComponent("row", null, null, null, null, null, null, null, null, null, [], [button])]));
+
+        var one = await BodyAsync(await host.GetAsync("/api/discord/channels/10/messages/500", cookie, Ct));
+        var listed = (await BodyAsync(await host.GetAsync("/api/discord/channels/10/messages", cookie, Ct)))[0];
+
+        foreach (var message in new[] { one, listed })
+        {
+            var embed = message.GetProperty("embeds")[0];
+            Assert.Equal("rich", embed.GetProperty("kind").GetString());
+            Assert.Equal("#e74c3c", embed.GetProperty("colour").GetString());
+            Assert.Equal("Cancelled", embed.GetProperty("footer").GetProperty("text").GetString());
+            Assert.Equal("https://example.test/footer.png", embed.GetProperty("footer").GetProperty("iconUrl").GetString());
+            Assert.Equal("Modbot", embed.GetProperty("author").GetProperty("name").GetString());
+            Assert.Equal(640, embed.GetProperty("image").GetProperty("width").GetInt32());
+            Assert.Equal("https://example.test/thumb.png", embed.GetProperty("thumbnail").GetProperty("url").GetString());
+            Assert.Equal(JsonValueKind.Null, embed.GetProperty("video").ValueKind);
+            Assert.Equal("Example", embed.GetProperty("provider").GetProperty("name").GetString());
+            Assert.True(embed.GetProperty("fields")[0].GetProperty("inline").GetBoolean());
+            Assert.Equal(made, embed.GetProperty("timestamp").GetDateTimeOffset());
+
+            var row = message.GetProperty("components")[0];
+            Assert.Equal("row", row.GetProperty("kind").GetString());
+            var join = row.GetProperty("components")[0];
+            Assert.Equal("button", join.GetProperty("kind").GetString());
+            Assert.Equal("Join", join.GetProperty("label").GetString());
+            Assert.Equal("link", join.GetProperty("style").GetString());
+            Assert.Equal("https://example.test/join", join.GetProperty("url").GetString());
+            Assert.True(join.GetProperty("disabled").GetBoolean());
+
+            var file = message.GetProperty("attachments")[0];
+            Assert.Equal(2048, file.GetProperty("size").GetInt64());
+            Assert.Equal("image/png", file.GetProperty("contentType").GetString());
+
+            Assert.Equal("reply", message.GetProperty("kind").GetString());
+            Assert.True(message.GetProperty("pinned").GetBoolean());
+            Assert.Equal("400", message.GetProperty("replyTo").GetProperty("messageId").GetString());
+            Assert.True(message.GetProperty("mentions").GetProperty("everyone").GetBoolean());
+            Assert.Equal(3, message.GetProperty("reactions")[0].GetProperty("count").GetInt32());
+            Assert.Equal("Wave", message.GetProperty("stickers")[0].GetProperty("name").GetString());
+            Assert.Equal("Talk", message.GetProperty("thread").GetProperty("name").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task AnEvent_CarriesItsCoverPictureAndInterestedCount()
+    {
+        var (host, _, reads) = await StartAsync(_db);
+        await using var _ = host;
+        var cookie = await host.SignedInAsync(ModbotPermissions.ViewCalendar, Ct);
+
+        var start = host.Clock.UtcNow.AddDays(2);
+        reads.Events.Add(LiveEvent("910", "Karaoke", start, start.AddHours(1)) with
+        {
+            Ours = false,
+            MadeBy = DiscordEventMakers.Bot,
+            Privacy = "private",
+            CoverImageUrl = "https://cdn.example.test/cover.png",
+            InterestedCount = 12,
+            Repeat = new DiscordLiveRepeat(start, null, "weekly", 1, ["friday"], [], [], [], [], null),
+        });
+
+        var listed = await host.GetJsonAsync<List<DiscordEventResult>>("/api/discord/events", cookie, Ct);
+        var one = Assert.Single(listed);
+        Assert.Equal("https://cdn.example.test/cover.png", one.CoverImageUrl);
+        Assert.Equal(12, one.InterestedCount);
+        Assert.Equal("private", one.Privacy);
+        Assert.Equal("external", one.Kind);
+        Assert.Equal("weekly", one.Repeat!.Frequency);
+        Assert.Contains("friday", one.Repeat.Weekdays);
+
+        var single = await host.GetJsonAsync<DiscordEventResult>("/api/discord/events/910", cookie, Ct);
+        Assert.Equal(12, single.InterestedCount);
+        Assert.Equal("https://cdn.example.test/cover.png", single.CoverImageUrl);
     }
 
     [Fact]
@@ -427,7 +551,12 @@ public class DiscordChannelTests
             DiscordEventMakers.Modbot,
             "Modbot",
             true,
-            $"https://discord.com/events/1/{id}");
+            $"https://discord.com/events/1/{id}",
+            "external",
+            "public",
+            null,
+            null,
+            null);
 
     /// <summary>A scheduled calendar event called "Watch Party" two days on, sent to Discord as <paramref name="discordEventId"/>.</summary>
     private static async Task<Guid> SeedCalendarEventAsync(ReadSurfaceTestHost host, string? discordEventId)
