@@ -1201,8 +1201,9 @@ public interface IDiscordGateway : IAsyncDisposable
     /// Rewrites a message the bot posted earlier.
     /// </summary>
     /// <remarks>
-    /// A message somebody deleted comes back as a permanent failure, which is the caller's signal
-    /// to forget the id rather than to keep trying. An edit never pings anybody, whatever its text.
+    /// A message somebody deleted comes back as a permanent failure with
+    /// <see cref="DiscordPostOutcome.NotFound"/>, which is the caller's signal to forget the id rather
+    /// than to keep trying. An edit never pings anybody, whatever its text.
     /// </remarks>
     /// <param name="links">
     /// The buttons the message should have after the edit. Null or empty removes any it had.

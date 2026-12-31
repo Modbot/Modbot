@@ -795,16 +795,14 @@ public sealed class CalendarDiscordPublisher
         if (await FilesAsync(onDate, picture, pass.Ct).ConfigureAwait(false) is not { } files)
             return;
 
-        DiscordPostOutcome outcome;
-
-        if (first)
+        async Task<DiscordPostOutcome> PostNewCardAsync()
         {
             // Pinged once per date: a post made again for a date that has pinged shows the role and
             // pings nobody.
             var date = current.PlannedStartsAt;
             var ping = mention is not null && !pass.Mentioned.Contains((e.Id, date));
 
-            outcome = ping
+            var posting = ping
                 ? await pass
                     .Call(g => g.PostMentioningRoleAsync(channelId!, onDate.MentionRoleId!.Trim(), [embed], links, files, actions, pass.Ct))
                     .ConfigureAwait(false)
@@ -812,7 +810,7 @@ public sealed class CalendarDiscordPublisher
                     .Call(g => g.PostAsync(channelId!, mention, [embed], links, files, actions, pass.Ct))
                     .ConfigureAwait(false);
 
-            if (outcome is { Sent: true, MessageId: { } posted })
+            if (posting is { Sent: true, MessageId: { } posted })
             {
                 place.ExternalId = posted;
                 place.ChannelId = channelId;
@@ -824,6 +822,15 @@ public sealed class CalendarDiscordPublisher
                     pass.Mentioned.Add((e.Id, date));
                 }
             }
+
+            return posting;
+        }
+
+        DiscordPostOutcome outcome;
+
+        if (first)
+        {
+            outcome = await PostNewCardAsync().ConfigureAwait(false);
         }
         else
         {
@@ -833,13 +840,19 @@ public sealed class CalendarDiscordPublisher
                 .Call(g => g.EditAsync(inChannel, id, mention, [embed], links, files, actions, pass.Ct))
                 .ConfigureAwait(false);
 
-            // Somebody deleted the post. Not posted again until the event changes, so a moderator who
-            // deleted it on purpose is not argued with every twenty seconds.
+            // A permanent refusal: the id is forgotten, so the card is not edited again.
             if (!outcome.Sent && outcome.Permanent)
             {
                 place.ExternalId = null;
                 place.SentFingerprint = null;
             }
+
+            // Somebody deleted the post and the event has changed since (this edit only runs when
+            // the fingerprint differs), so a new card goes up in this same pass. It is the normal
+            // first post: the role is pinged only if this date has not pinged it already. Any other
+            // permanent refusal (a missing permission, say) stays a failure.
+            if (outcome is { Sent: false, NotFound: true })
+                outcome = await PostNewCardAsync().ConfigureAwait(false);
         }
 
         if (!outcome.Sent)

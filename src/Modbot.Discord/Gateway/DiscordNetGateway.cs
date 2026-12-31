@@ -495,7 +495,7 @@ public sealed partial class DiscordNetGateway : IDiscordGateway
             if (await channel.GetMessageAsync(message).ConfigureAwait(false) is not IUserMessage mine)
             {
                 return DiscordPostOutcome.Failed(
-                    "That message is gone, or was not posted by the bot.", permanent: true);
+                    "That message is gone, or was not posted by the bot.", permanent: true, notFound: true);
             }
 
             // Somebody acted on this card since it was posted (its line is the message's text):

@@ -497,6 +497,71 @@ public class CalendarDiscordPublisherTests(PostgresFixture db)
     }
 
     /// <summary>
+    /// A card somebody deleted in Discord is posted again in the same pass as the edit of its event
+    /// (seen live 2026-12-31: it stayed failed until the event changed a second time).
+    /// </summary>
+    [Fact]
+    public async Task ACardDeletedInDiscord_IsPostedAgainInTheSamePassAsTheEventsEdit()
+    {
+        await using var services = await TestServices.CreateAsync(db, Ct);
+        await services.ConfigureAsync(s => s.DiscordGuildId = Guild, Ct);
+        var gateway = new FakeGateway();
+
+        var e = await AddEventAsync(services, TimeSpan.FromDays(1));
+        await RunAsync(services, gateway);
+        var first = Assert.Single(gateway.Messages);
+
+        gateway.FailNextEdit("That message is gone, or was not posted by the bot.", permanent: true, notFound: true);
+        await ChangeAsync(services, e.Id, x => x.Title = "Movie night: Alien");
+        await RunAsync(services, gateway);
+
+        Assert.Equal(2, gateway.Messages.Count);
+        var second = gateway.Messages[1];
+        Assert.NotEqual(first.MessageId, second.MessageId);
+        Assert.Equal("Movie night: Alien", second.Embeds[0].Title);
+
+        await using var context = services.Database.NewContext();
+        var place = await context.CalendarEventPlaces.AsNoTracking()
+            .SingleAsync(p => p.EventId == e.Id && p.Place == CalendarPlaces.ChannelPost, Ct);
+        Assert.Equal(CalendarPlaceStates.Published, place.State);
+        Assert.Equal(second.MessageId, place.ExternalId);
+        Assert.Null(place.Error);
+
+        // Nothing more to say afterwards.
+        await RunAsync(services, gateway);
+        Assert.Equal(2, gateway.Messages.Count);
+    }
+
+    /// <summary>
+    /// Only a message that is gone is posted again: a refusal such as a missing permission stays
+    /// failed, and the same edit is not tried again until the event changes.
+    /// </summary>
+    [Fact]
+    public async Task AnEditRefusedForAMissingPermission_StaysFailed_AndPostsNoNewCard()
+    {
+        await using var services = await TestServices.CreateAsync(db, Ct);
+        await services.ConfigureAsync(s => s.DiscordGuildId = Guild, Ct);
+        var gateway = new FakeGateway();
+
+        var e = await AddEventAsync(services, TimeSpan.FromDays(1));
+        await RunAsync(services, gateway);
+        Assert.Single(gateway.Messages);
+
+        gateway.FailNextEdit("Discord refused: the bot needs Manage Messages.", permanent: true);
+        await ChangeAsync(services, e.Id, x => x.Title = "Movie night: Alien");
+        await RunAsync(services, gateway);
+        await RunAsync(services, gateway);
+
+        Assert.Single(gateway.Messages);
+
+        await using var context = services.Database.NewContext();
+        var place = await context.CalendarEventPlaces.AsNoTracking()
+            .SingleAsync(p => p.EventId == e.Id && p.Place == CalendarPlaces.ChannelPost, Ct);
+        Assert.Equal(CalendarPlaceStates.Failed, place.State);
+        Assert.Contains("Manage Messages", place.Error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Moving a repeating event's start moves the current date with it: its server event and post stay.
     /// The date that is over later still moves on to a server event and post of its own.
     /// </summary>
