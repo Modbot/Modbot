@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -93,7 +94,8 @@ public sealed record DiscordEventCheckResponse(Guid CalendarEventId, string Stat
 
 /// <summary>
 /// Making, changing and deleting channels and categories, setting who can use them, reading a
-/// channel's messages from Discord and listing the server's scheduled events.
+/// channel's messages from Discord, deleting one message, and listing and deleting the server's
+/// scheduled events.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -488,6 +490,59 @@ public static class DiscordChannelEndpoints
             .ProducesDiscordFailures()
             .RequiresFlag(ModbotPermissions.ViewCalendar);
 
+        group.MapDelete("/channels/{id}/messages/{messageId}", async (
+                HttpContext http,
+                string id,
+                string messageId,
+                [FromServices] ModbotContext db,
+                [FromServices] IDiscordChannelActions discord,
+                CancellationToken ct) =>
+            {
+                var call = await discord.DeleteMessageAsync(id.Trim(), messageId.Trim(), Reason("deleted a message", http), ct);
+
+                if (!call.Done)
+                    return Fail(call);
+
+                await RecordAsync(http, db, "message deleted", [Describe(call.Value!)], [], ct);
+                return Results.NoContent();
+            })
+            .WithName("DeleteDiscordChannelMessage")
+            .WithSummary("Delete one message")
+            .WithDescription(
+                "Delete one message of the channel through the bot, whoever wrote it. The audit log keeps the "
+                + "channel, the message id and the first 100 characters of its text (or its first embed's title). "
+                + "A message that is not there is a 404; a bot without Manage Messages in that channel is a 409 "
+                + "that names it; a bot that is offline is a 503. Needs Manage Discord channels.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesDiscordFailures()
+            .RequiresFlag(ModbotPermissions.ManageDiscordChannels);
+
+        group.MapDelete("/events/{id}", async (
+                HttpContext http,
+                string id,
+                [FromServices] ModbotContext db,
+                [FromServices] IDiscordChannelActions discord,
+                CancellationToken ct) =>
+            {
+                var call = await discord.DeleteEventAsync(id.Trim(), Reason("deleted an event", http), ct);
+
+                if (!call.Done)
+                    return Fail(call);
+
+                await RecordAsync(http, db, "event deleted", [Describe(call.Value!)], [], ct);
+                return Results.NoContent();
+            })
+            .WithName("DeleteDiscordEvent")
+            .WithSummary("Delete one scheduled event")
+            .WithDescription(
+                "Delete one scheduled event of the Discord server through the bot, whoever made it. "
+                + "The audit log keeps its name and id. An event that is not there is a 404; a bot without "
+                + "Manage Events in the server is a 409 that names it; a bot that is offline is a 503. "
+                + "Needs Manage Discord channels.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesDiscordFailures()
+            .RequiresFlag(ModbotPermissions.ManageDiscordChannels);
+
         app.MapGet("/api/calendar/events/{id:guid}/discord-check", async (
                 Guid id,
                 [FromServices] ModbotContext db,
@@ -607,6 +662,41 @@ public static class DiscordChannelEndpoints
     }
 
     private static string Describe(DiscordChannelView channel) => $"{channel.Kind} {channel.Name} ({channel.Id})";
+
+    private const int MostPreviewCharacters = 100;
+
+    private static string Describe(DiscordLiveMessage message)
+    {
+        var line = $"message {message.Id} in channel {message.ChannelId}";
+        var preview = Preview(message);
+        return preview is null ? line : $"{line}: {preview}";
+    }
+
+    private static string Describe(DiscordLiveEvent live) => $"event {live.Name} ({live.Id})";
+
+    /// <summary>The first 100 characters of the text (or else the first embed's title), cut on whole characters.</summary>
+    private static string? Preview(DiscordLiveMessage message)
+    {
+        var source = !string.IsNullOrWhiteSpace(message.Text)
+            ? message.Text
+            : message.Embeds.Select(e => e.Title).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
+
+        if (string.IsNullOrWhiteSpace(source))
+            return null;
+
+        var flat = source.Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ').Trim();
+        var elements = StringInfo.GetTextElementEnumerator(flat);
+        var result = new StringBuilder();
+        var count = 0;
+
+        while (count < MostPreviewCharacters && elements.MoveNext())
+        {
+            result.Append(elements.GetTextElement());
+            count++;
+        }
+
+        return result.ToString();
+    }
 
     /// <summary>Writes the audit entry, in a transaction like the other settings screens.</summary>
     private static async Task RecordAsync(

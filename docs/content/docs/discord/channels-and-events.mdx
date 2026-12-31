@@ -1,10 +1,10 @@
 ---
 title: Channels, messages and events
-description: Make, change and delete Discord channels and categories through the API, set who can use them, read a channel's messages, and list the server's events with a check against Modbot's calendar.
+description: Make, change and delete Discord channels and categories through the API, set who can use them, read a channel's messages, delete one message, and list the server's events with a check against Modbot's calendar, or delete one.
 ---
 
 Modbot's [API](/api) can make, rename, move and delete the Discord server's channels and categories,
-set who can see and use them, read the messages in a channel, and list the server's Discord events.
+set who can see and use them, read the messages in a channel, delete one message, list the server's Discord events and delete one.
 Every route needs a signed-in account or an [API key](/api/keys), and the permission named for it.
 Nothing here has a page of its own in the app.
 
@@ -16,8 +16,13 @@ Nothing here has a page of its own in the app.
 | Set who can see and use a channel | Manage Discord channels | Manage Roles |
 | Read messages | [Read Discord messages](/accounts/roles-and-permissions#read-discord-messages) | View Channel and Read Message History, in that channel |
 | List events and check one against the calendar | See calendar | Nothing beyond being in the server |
+| Delete one message | Manage Discord channels | Manage Messages, in that channel |
+| Delete one scheduled event | Manage Discord channels | Manage Events |
 
-Manage Events, which the calendar needs to send events, is not needed to list them. When
+Manage Events, which the calendar needs to send events, is not needed to list them. Deleting a message
+or an event needs Manage Discord channels, the permission for changing the server's setup, and not Read
+Discord messages or See calendar: those only read, and would otherwise let an account that manages the
+calendar delete any event or message in the server, including ones Modbot never made. When
 the bot lacks a permission the answer is 409 and names it. It is never a 500. When the bot is not
 connected the answer is 503.
 
@@ -92,12 +97,24 @@ matters is up to whoever reads it. `text` is empty when the bot's Message Conten
 The footer, colour and components are how to tell that a card changed, such as an event card that now
 says it is cancelled and has lost its Join button.
 
+## Deleting a message
+
+| Route | What it does |
+|---|---|
+| `DELETE /api/discord/channels/{id}/messages/{messageId}` | Deletes one message of the channel through the bot, whoever wrote it. |
+
+The answer is 204 with no body. A message that is not there is a 404, a bot without Manage Messages in
+that channel is a 409 that names it, and a bot that is not connected is a 503. Discord's own log shows who
+asked. The [audit log](/moderation/audit-log) keeps the channel, the message id and the first 100 characters of
+the message's text, or its first embed's title when it has no text. A message cannot be put back.
+
 ## Discord events
 
 | Route | What it does |
 |---|---|
 | `GET /api/discord/events` | Every scheduled event of the server, whoever made it. |
 | `GET /api/discord/events/{id}` | One of them. |
+| `DELETE /api/discord/events/{id}` | Deletes one scheduled event, whoever made it. |
 | `GET /api/calendar/events/{id}/discord-check` | The Discord event Modbot sent for one calendar event. |
 
 Events are read from Discord each time, with every part Discord gives, and a part Discord has none of
@@ -126,6 +143,16 @@ These fields are the ones Modbot adds:
 
 A start that has already passed is not compared, because Discord refuses one, so Modbot sent it
 as it was before.
+
+### Deleting an event
+
+`DELETE /api/discord/events/{id}` answers 204 with no body. An event that is not there is a 404, a bot
+without Manage Events is a 409 that names it, and a bot that is not connected is a 503. The
+[audit log](/moderation/audit-log) keeps its name and id. An event cannot be put back.
+
+If Modbot's calendar sent the event, the calendar treats the delete as it treats a person deleting it in
+Discord: nothing special happens, and the calendar event finds it gone the next time it looks. See
+[the calendar](/moderation/calendar).
 
 ### Checking one calendar event
 

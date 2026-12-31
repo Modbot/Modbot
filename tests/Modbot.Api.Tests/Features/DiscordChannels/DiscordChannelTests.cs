@@ -62,6 +62,53 @@ public class DiscordChannelTests
             LastSet.AddRange(set);
             return Task.FromResult(Reply("permissions", channelId));
         }
+
+        public DiscordCall<DiscordLiveMessage>? MessageAnswer { get; set; }
+
+        public DiscordCall<DiscordLiveEvent>? EventAnswer { get; set; }
+
+        public Task<DiscordCall<DiscordLiveMessage>> DeleteMessageAsync(
+            string channelId, string messageId, string reason, CancellationToken ct = default)
+        {
+            Calls.Add($"delete message {channelId}/{messageId}");
+            return Task.FromResult(MessageAnswer ?? DiscordCall<DiscordLiveMessage>.Ok(LiveMessage(messageId, channelId, "hello")));
+        }
+
+        public Task<DiscordCall<DiscordLiveEvent>> DeleteEventAsync(string eventId, string reason, CancellationToken ct = default)
+        {
+            Calls.Add($"delete event {eventId}");
+            var now = new DateTimeOffset(2027, 1, 5, 20, 0, 0, TimeSpan.Zero);
+            return Task.FromResult(EventAnswer ?? DiscordCall<DiscordLiveEvent>.Ok(LiveEvent(eventId, "Karaoke", now, now.AddHours(1))));
+        }
+    }
+
+    private static DiscordLiveMessage LiveMessage(string id, string channelId, string text, string? embedTitle = null)
+    {
+        var made = new DateTimeOffset(2026, 12, 31, 8, 0, 0, TimeSpan.Zero);
+        List<DiscordLiveEmbed> embeds = [];
+
+        if (embedTitle is not null)
+            embeds.Add(new DiscordLiveEmbed("rich", embedTitle, null, null, null, null, null, null, null, null, null, null, []));
+
+        return new DiscordLiveMessage(
+            id,
+            channelId,
+            new DiscordLiveAuthor("person", "7", "Someone"),
+            text,
+            embeds,
+            [],
+            made,
+            null,
+            $"https://discord.com/channels/1/{channelId}/{id}",
+            "default",
+            [],
+            false,
+            null,
+            new DiscordLiveMentions([], [], [], false),
+            [],
+            [],
+            null,
+            []);
     }
 
     private sealed class FakeLiveReads : IDiscordLiveReads
@@ -154,6 +201,8 @@ public class DiscordChannelTests
             (HttpMethod.Patch, "/api/discord/channels/10", new { name = "news" }),
             (HttpMethod.Delete, "/api/discord/channels/10", null),
             (HttpMethod.Put, "/api/discord/channels/10/permissions", Array.Empty<object>()),
+            (HttpMethod.Delete, "/api/discord/channels/10/messages/20", null),
+            (HttpMethod.Delete, "/api/discord/events/30", null),
         };
 
         foreach (var (method, path, body) in writes)
@@ -178,6 +227,11 @@ public class DiscordChannelTests
 
         var calendar = await host.SignedInAsync(ModbotPermissions.ViewCalendar, Ct);
         Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/api/discord/events", calendar, Ct)).StatusCode);
+
+        // Reading a message or the calendar is not the right to delete one.
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(host, HttpMethod.Delete, "/api/discord/channels/10/messages/20", null, reader)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(host, HttpMethod.Delete, "/api/discord/events/30", null, calendar)).StatusCode);
+        Assert.Empty(channels.Calls);
     }
 
     [Fact]
@@ -427,6 +481,136 @@ public class DiscordChannelTests
         using var scope = host.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<ModbotContext>();
         Assert.Equal(2, (await ChannelChangesAsync(context)).Count);
+    }
+
+    [Fact]
+    public async Task ADeletedMessage_IsA204_AndAuditedWithItsFirst100Characters()
+    {
+        var (host, channels, _) = await StartAsync(_db);
+        await using var _ = host;
+        var cookie = await host.SignedInAsync(ModbotPermissions.ManageDiscordChannels, Ct);
+
+        // 99 plain letters, then a pair that is one character on screen but two in the text, then more.
+        var text = new string('a', 99) + "\U0001F389" + "tail\nsecond line";
+        channels.MessageAnswer = DiscordCall<DiscordLiveMessage>.Ok(LiveMessage("20", "10", text));
+
+        var response = await SendAsync(host, HttpMethod.Delete, "/api/discord/channels/10/messages/20", null, cookie);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(["delete message 10/20"], channels.Calls);
+
+        using var scope = host.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+        var entry = Assert.Single(await ChannelChangesAsync(context));
+        var was = ApiTestHost.DataOf(entry).GetProperty("changed").GetProperty("message deleted").GetProperty("old")[0].GetString();
+
+        Assert.Equal("message 20 in channel 10: " + new string('a', 99) + "\U0001F389", was);
+    }
+
+    [Fact]
+    public async Task ADeletedMessageWithNoText_IsAuditedWithItsFirstEmbedTitle()
+    {
+        var (host, channels, _) = await StartAsync(_db);
+        await using var _ = host;
+        var cookie = await host.SignedInAsync(ModbotPermissions.ManageDiscordChannels, Ct);
+
+        channels.MessageAnswer = DiscordCall<DiscordLiveMessage>.Ok(LiveMessage("20", "10", "", "Watch Party"));
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await SendAsync(host, HttpMethod.Delete, "/api/discord/channels/10/messages/20", null, cookie)).StatusCode);
+
+        using var scope = host.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+        var entry = Assert.Single(await ChannelChangesAsync(context));
+        var was = ApiTestHost.DataOf(entry).GetProperty("changed").GetProperty("message deleted").GetProperty("old")[0].GetString();
+
+        Assert.Equal("message 20 in channel 10: Watch Party", was);
+    }
+
+    [Fact]
+    public async Task ADeletedEvent_IsA204_AndAuditedWithItsNameAndId()
+    {
+        var (host, channels, _) = await StartAsync(_db);
+        await using var _ = host;
+        var cookie = await host.SignedInAsync(ModbotPermissions.ManageDiscordChannels, Ct);
+
+        var response = await SendAsync(host, HttpMethod.Delete, "/api/discord/events/910", null, cookie);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(["delete event 910"], channels.Calls);
+
+        using var scope = host.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+        var entry = Assert.Single(await ChannelChangesAsync(context));
+        var was = ApiTestHost.DataOf(entry).GetProperty("changed").GetProperty("event deleted").GetProperty("old")[0].GetString();
+
+        Assert.Equal("event Karaoke (910)", was);
+    }
+
+    [Fact]
+    public async Task ADeleteOfAMessageOrEventThatIsNotThere_IsA404_AndNotAudited()
+    {
+        var (host, channels, _) = await StartAsync(_db);
+        await using var _ = host;
+        var cookie = await host.SignedInAsync(ModbotPermissions.ManageDiscordChannels, Ct);
+
+        channels.MessageAnswer = DiscordCall<DiscordLiveMessage>.Missing("No such message.");
+        channels.EventAnswer = DiscordCall<DiscordLiveEvent>.Missing("No such event.");
+
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await SendAsync(host, HttpMethod.Delete, "/api/discord/channels/10/messages/20", null, cookie)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(host, HttpMethod.Delete, "/api/discord/events/30", null, cookie)).StatusCode);
+
+        using var scope = host.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+        Assert.Empty(await ChannelChangesAsync(context));
+    }
+
+    [Fact]
+    public async Task ADeleteTheBotLacksThePermissionFor_IsA409ThatNamesIt_AndNotAudited()
+    {
+        var (host, channels, _) = await StartAsync(_db);
+        await using var _ = host;
+        var cookie = await host.SignedInAsync(ModbotPermissions.ManageDiscordChannels, Ct);
+
+        channels.MessageAnswer = DiscordCall<DiscordLiveMessage>.Refused("The bot needs the Manage Messages permission in that channel.");
+        channels.EventAnswer = DiscordCall<DiscordLiveEvent>.Refused("The bot needs the Manage Events permission in the server.");
+
+        var message = await SendAsync(host, HttpMethod.Delete, "/api/discord/channels/10/messages/20", null, cookie);
+        Assert.Equal(HttpStatusCode.Conflict, message.StatusCode);
+        Assert.Contains("Manage Messages", (await BodyAsync(message)).GetProperty("error").GetString(), StringComparison.Ordinal);
+
+        var scheduled = await SendAsync(host, HttpMethod.Delete, "/api/discord/events/30", null, cookie);
+        Assert.Equal(HttpStatusCode.Conflict, scheduled.StatusCode);
+        Assert.Contains("Manage Events", (await BodyAsync(scheduled)).GetProperty("error").GetString(), StringComparison.Ordinal);
+
+        using var scope = host.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+        Assert.Empty(await ChannelChangesAsync(context));
+    }
+
+    [Fact]
+    public async Task ADeleteWhileTheBotIsOffline_IsA503_AndNotAudited()
+    {
+        var (host, channels, _) = await StartAsync(_db);
+        await using var _ = host;
+        var cookie = await host.SignedInAsync(ModbotPermissions.ManageDiscordChannels, Ct);
+
+        channels.MessageAnswer = DiscordCall<DiscordLiveMessage>.Offline;
+        channels.EventAnswer = DiscordCall<DiscordLiveEvent>.Offline;
+
+        Assert.Equal(
+            HttpStatusCode.ServiceUnavailable,
+            (await SendAsync(host, HttpMethod.Delete, "/api/discord/channels/10/messages/20", null, cookie)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.ServiceUnavailable,
+            (await SendAsync(host, HttpMethod.Delete, "/api/discord/events/30", null, cookie)).StatusCode);
+
+        using var scope = host.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+        Assert.Empty(await ChannelChangesAsync(context));
     }
 
     [Fact]
