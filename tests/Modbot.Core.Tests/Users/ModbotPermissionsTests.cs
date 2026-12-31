@@ -41,6 +41,7 @@ public class ModbotPermissionsTests
         Assert.Equal(1L << 42, (long)ModbotPermissions.ManageGroupGallery);
         Assert.Equal(1L << 43, (long)ModbotPermissions.PairCompanion);
         Assert.Equal(1L << 44, (long)ModbotPermissions.ManageLists);
+        Assert.Equal(1L << 45, (long)ModbotPermissions.ManageDiscordChannels);
         Assert.Equal(1L << 51, (long)ModbotPermissions.ManageJoinGate);
         Assert.Equal(1L << 52, (long)ModbotPermissions.ViewPosts);
         Assert.Equal(1L << 53, (long)ModbotPermissions.ManagePosts);

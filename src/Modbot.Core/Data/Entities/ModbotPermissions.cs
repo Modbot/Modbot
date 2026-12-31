@@ -402,7 +402,14 @@ public enum ModbotPermissions : long
     /// </remarks>
     ManageLists = 1L << 44,
 
-    // 45 and 46 are kept for opening and closing group instances.
+    /// <summary>
+    /// Make, change, move and delete Discord channels and categories, and set who can see and use
+    /// them, from Modbot. Its own flag: it changes the server's layout and who sees what, which
+    /// no other flag covers. Not in the built-in Moderator or Viewer roles; Administrator holds it.
+    /// </summary>
+    ManageDiscordChannels = 1L << 45,
+
+    // 46 is kept for opening and closing group instances.
 
     /// <summary>
     /// Remove somebody from the Discord server from Modbot (API conventions design §8). Its own
