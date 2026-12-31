@@ -42,6 +42,13 @@ public sealed class DiscordChannelActions(Func<IDiscordGateway?> readyGateway, I
         return InServerAsync((gateway, guildId) => gateway.SetChannelPermissionsAsync(guildId, channelId, set, reason, ct), ct);
     }
 
+    public Task<DiscordCall<DiscordLiveMessage>> DeleteMessageAsync(
+        string channelId, string messageId, string reason, CancellationToken ct = default)
+        => InServerAsync((gateway, guildId) => gateway.DeleteLiveMessageAsync(guildId, channelId, messageId, reason, ct), ct);
+
+    public Task<DiscordCall<DiscordLiveEvent>> DeleteEventAsync(string eventId, string reason, CancellationToken ct = default)
+        => InServerAsync((gateway, guildId) => gateway.DeleteLiveEventAsync(guildId, eventId, reason, ct), ct);
+
     public Task<DiscordCall<IReadOnlyList<DiscordLiveMessage>>> ReadMessagesAsync(
         string channelId, int limit, string? beforeId, string? afterId, CancellationToken ct = default)
         => InServerAsync((gateway, guildId) => gateway.ReadLiveMessagesAsync(guildId, channelId, limit, beforeId, afterId, ct), ct);

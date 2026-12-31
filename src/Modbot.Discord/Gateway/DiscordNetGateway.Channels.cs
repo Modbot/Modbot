@@ -247,6 +247,83 @@ public sealed partial class DiscordNetGateway
         }
     }
 
+    public async Task<DiscordCall<DiscordLiveMessage>> DeleteLiveMessageAsync(
+        string guildId, string channelId, string messageId, string reason, CancellationToken ct)
+    {
+        var found = LiveChannel(guildId, channelId);
+        if (found.Status != DiscordCallStatus.Done)
+            return new DiscordCall<DiscordLiveMessage>(found.Status, Error: found.Error);
+
+        var (gid, channel) = found.Value;
+        if (ParseId(messageId) is not { } mid)
+            return DiscordCall<DiscordLiveMessage>.Missing("That is not a message id.");
+
+        // Read first, so the answer (and the audit entry) can say which message went. A message
+        // that is already gone is a 404, not a success.
+        DiscordLiveMessage view;
+
+        try
+        {
+            if (await channel.GetMessageAsync(mid, CacheMode.AllowDownload, Request(ct)).ConfigureAwait(false) is not { } message)
+                return DiscordCall<DiscordLiveMessage>.Missing("That message is not in the channel.");
+
+            view = LiveMessage(message, gid, channel);
+        }
+        catch (HttpException e)
+        {
+            return Refusal<DiscordLiveMessage>(e, "find the message", "View Channel and Read Message History in that channel");
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _log.Warning(e, "Could not find the message to delete");
+            return DiscordCall<DiscordLiveMessage>.Failed("Could not find the message to delete.");
+        }
+
+        try
+        {
+            await channel.DeleteMessageAsync(mid, Options(reason, ct)).ConfigureAwait(false);
+            return DiscordCall<DiscordLiveMessage>.Ok(view);
+        }
+        catch (HttpException e)
+        {
+            return Refusal<DiscordLiveMessage>(e, "delete the message", "Manage Messages in that channel");
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _log.Warning(e, "Could not delete the message");
+            return DiscordCall<DiscordLiveMessage>.Failed("Could not delete the message.");
+        }
+    }
+
+    public async Task<DiscordCall<DiscordLiveEvent>> DeleteLiveEventAsync(
+        string guildId, string eventId, string reason, CancellationToken ct)
+    {
+        if (ParseId(guildId) is not { } gid || _client.GetGuild(gid) is not { } guild)
+            return DiscordCall<DiscordLiveEvent>.Failed(NoBotInServer);
+
+        if (ParseId(eventId) is not { } id)
+            return DiscordCall<DiscordLiveEvent>.Missing("That is not an event id.");
+
+        try
+        {
+            if (await guild.GetEventAsync(id, Request(ct)).ConfigureAwait(false) is not { } found)
+                return DiscordCall<DiscordLiveEvent>.Missing("That event is not in the server.");
+
+            var view = LiveEvent(found, gid, _client.CurrentUser?.Id);
+            await found.DeleteAsync(Options(reason, ct)).ConfigureAwait(false);
+            return DiscordCall<DiscordLiveEvent>.Ok(view);
+        }
+        catch (HttpException e)
+        {
+            return Refusal<DiscordLiveEvent>(e, "delete the event", "Manage Events in the server");
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _log.Warning(e, "Could not delete the event");
+            return DiscordCall<DiscordLiveEvent>.Failed("Could not delete the event.");
+        }
+    }
+
     public async Task<DiscordCall<IReadOnlyList<DiscordLiveMessage>>> ReadLiveMessagesAsync(
         string guildId, string channelId, int limit, string? beforeId, string? afterId, CancellationToken ct)
     {

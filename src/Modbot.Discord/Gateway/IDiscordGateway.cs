@@ -1522,6 +1522,20 @@ public interface IDiscordGateway : IAsyncDisposable
         CancellationToken ct);
 
     /// <summary>
+    /// Deletes one message of a channel and answers with it as it was just before. Needs Manage Messages
+    /// in the channel.
+    /// </summary>
+    Task<Core.Discord.DiscordCall<Core.Discord.DiscordLiveMessage>> DeleteLiveMessageAsync(
+        string guildId, string channelId, string messageId, string reason, CancellationToken ct);
+
+    /// <summary>
+    /// Deletes one scheduled event of the server and answers with it as it was just before. Needs
+    /// Manage Events.
+    /// </summary>
+    Task<Core.Discord.DiscordCall<Core.Discord.DiscordLiveEvent>> DeleteLiveEventAsync(
+        string guildId, string eventId, string reason, CancellationToken ct);
+
+    /// <summary>
     /// One page of a channel's messages read from Discord, newest first, with their embeds. Apart
     /// from <see cref="ReadMessagesAsync"/>, which the message log's catch-up uses.
     /// </summary>

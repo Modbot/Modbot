@@ -1346,6 +1346,14 @@ public sealed class FakeGateway : IDiscordGateway
         CancellationToken ct) =>
         Task.FromResult(Core.Discord.DiscordCall<Core.Discord.DiscordChannelView>.Offline);
 
+    public Task<Core.Discord.DiscordCall<Core.Discord.DiscordLiveMessage>> DeleteLiveMessageAsync(
+        string guildId, string channelId, string messageId, string reason, CancellationToken ct) =>
+        Task.FromResult(Core.Discord.DiscordCall<Core.Discord.DiscordLiveMessage>.Offline);
+
+    public Task<Core.Discord.DiscordCall<Core.Discord.DiscordLiveEvent>> DeleteLiveEventAsync(
+        string guildId, string eventId, string reason, CancellationToken ct) =>
+        Task.FromResult(Core.Discord.DiscordCall<Core.Discord.DiscordLiveEvent>.Offline);
+
     public Task<Core.Discord.DiscordCall<IReadOnlyList<Core.Discord.DiscordLiveMessage>>> ReadLiveMessagesAsync(
         string guildId, string channelId, int limit, string? beforeId, string? afterId, CancellationToken ct) =>
         Task.FromResult(Core.Discord.DiscordCall<IReadOnlyList<Core.Discord.DiscordLiveMessage>>.Offline);

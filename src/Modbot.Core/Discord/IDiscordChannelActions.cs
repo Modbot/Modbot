@@ -124,6 +124,19 @@ public interface IDiscordChannelActions
     /// </summary>
     Task<DiscordCall<DiscordChannelView>> SetPermissionsAsync(
         string channelId, IReadOnlyList<DiscordOverwriteSet> set, string reason, CancellationToken ct = default);
+
+    /// <summary>
+    /// Deletes one message of a channel and answers with the message as it was just before. Needs
+    /// Manage Messages in the channel.
+    /// </summary>
+    Task<DiscordCall<DiscordLiveMessage>> DeleteMessageAsync(
+        string channelId, string messageId, string reason, CancellationToken ct = default);
+
+    /// <summary>
+    /// Deletes one scheduled event of the server, whoever made it, and answers with the event as it was
+    /// just before. Needs Manage Events.
+    /// </summary>
+    Task<DiscordCall<DiscordLiveEvent>> DeleteEventAsync(string eventId, string reason, CancellationToken ct = default);
 }
 
 /// <summary>A process with no Discord bot. Every action answers that the bot is not connected.</summary>
@@ -141,4 +154,11 @@ public sealed class NoDiscordChannelActions : IDiscordChannelActions
     public Task<DiscordCall<DiscordChannelView>> SetPermissionsAsync(
         string channelId, IReadOnlyList<DiscordOverwriteSet> set, string reason, CancellationToken ct = default)
         => Task.FromResult(DiscordCall<DiscordChannelView>.Offline);
+
+    public Task<DiscordCall<DiscordLiveMessage>> DeleteMessageAsync(
+        string channelId, string messageId, string reason, CancellationToken ct = default)
+        => Task.FromResult(DiscordCall<DiscordLiveMessage>.Offline);
+
+    public Task<DiscordCall<DiscordLiveEvent>> DeleteEventAsync(string eventId, string reason, CancellationToken ct = default)
+        => Task.FromResult(DiscordCall<DiscordLiveEvent>.Offline);
 }
