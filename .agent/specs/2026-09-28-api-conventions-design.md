@@ -162,8 +162,8 @@ none: it asks VRChat to give or take the role, and VRChat's answer is passed on 
 account may not hand out is a refusal, 502 `vrchat-refused`, naming the missing group permission when
 that is why; a role or member VRChat does not have is 404 `not-found`).
 
-**Discord.** Four new permissions (bits 47 to 50; 45 and 46 are kept for opening and closing
-instances), apart from the VRChat `Kick`, `Ban` and `Unban`, because acting on one platform is not
+**Discord.** Four new permissions (bits 47 to 50; bit 45 has since gone to Manage Discord channels,
+and only 46 is kept, for opening and closing instances), apart from the VRChat `Kick`, `Ban` and `Unban`, because acting on one platform is not
 permission to act on the other and Discord keeps its own apart the same way. The calls are the
 gateway's existing by-id REST ones (ban sync's ban, unban and remove; AutoMod's timeout), through a
 new Core interface, `IDiscordMemberActions`, so the API does not depend on the bot. The audit log

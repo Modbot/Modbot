@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -298,7 +299,22 @@ public static class DiscordChannelEndpoints
                 var call = await discord.SetPermissionsAsync(id.Trim(), set, Reason("changed permissions", http), ct);
 
                 if (!call.Done)
+                {
+                    // Every lookup that can fail cleanly comes before the first write, so a refusal or a
+                    // failure may have come after some were already set, and Modbot cannot undo them.
+                    if (call.Status is DiscordCallStatus.MissingPermission or DiscordCallStatus.Failed)
+                    {
+                        await RecordAsync(
+                            http, db, "permissions set, partly applied", [], [$"channel {id.Trim()}, {set.Count} listed, may be only partly set"], ct);
+
+                        return Fail(call with
+                        {
+                            Error = $"{call.Error} The permissions may be only partly applied: read the channel again, or send the same list again.",
+                        });
+                    }
+
                     return Fail(call);
+                }
 
                 await RecordAsync(http, db, "permissions set", [], [Describe(call.Value!) + $", {set.Count} set"], ct);
                 return Results.Ok(Result(call.Value!));
@@ -311,7 +327,10 @@ public static class DiscordChannelEndpoints
                 + "has a `target` (\"role\" or \"member\"), the `id`, and the permission names it is allowed "
                 + "(`allow`) and refused (`deny`), for example \"view channel\" or \"send messages\"; case, spaces and "
                 + "underscores do not matter. A name is not in both lists, and a name Discord does not have "
-                + "for channels is a 400. Needs Manage Discord channels, and Manage Roles for the bot.")
+                + "for channels is a 400. Discord is called once per entry, so a refusal partway may leave the "
+                + "channel only partly changed: the answer then says so, an audit entry is still written, and "
+                + "sending the same list again finishes it. A member who has left the server and still has settings "
+                + "on the channel is not removed. Needs Manage Discord channels, and Manage Roles for the bot.")
             .Produces<DiscordChannelResult>()
             .ProducesDiscordFailures()
             .RequiresFlag(ModbotPermissions.ManageDiscordChannels);
@@ -331,6 +350,12 @@ public static class DiscordChannelEndpoints
                 if (Blank(before) is not null && Blank(after) is not null)
                     return Problem("Give before or after, not both.");
 
+                if (Blank(before) is { } badBefore && !ulong.TryParse(badBefore, NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                    return Problem("before is a message id, a number.");
+
+                if (Blank(after) is { } badAfter && !ulong.TryParse(badAfter, NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                    return Problem("after is a message id, a number.");
+
                 var call = await discord.ReadMessagesAsync(id.Trim(), count, Blank(before), Blank(after), ct);
                 return call.Done ? Results.Ok(call.Value) : Fail(call);
             })
@@ -339,7 +364,8 @@ public static class DiscordChannelEndpoints
             .WithDescription(
                 "The channel's messages read from Discord just now, newest first: author (a bot or a person, "
                 + "with name and id), text, embeds, attachments, when it was made and last edited, and its link. "
-                + "`limit` is 1 to 100 (default 50); `before` and `after` are message ids to page from. "
+                + "`limit` is 1 to 100 (default 50); `before` and `after` are message ids to page from, not both; "
+                + "one that is not a number is a 400. "
                 + "`text` is empty for a message when the bot's Message Content intent is off. Needs "
                 + "Read Discord messages, and View Channel and Read Message History for the bot in that channel.")
             .Produces<IReadOnlyList<DiscordLiveMessage>>()

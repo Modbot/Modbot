@@ -67,7 +67,8 @@ public sealed partial class DiscordNetGateway
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            return DiscordCall<DiscordChannelView>.Failed($"Could not make the channel: {e.Message}");
+            _log.Warning(e, "Could not make the channel");
+            return DiscordCall<DiscordChannelView>.Failed("Could not make the channel.");
         }
     }
 
@@ -123,7 +124,8 @@ public sealed partial class DiscordNetGateway
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            return DiscordCall<DiscordChannelView>.Failed($"Could not change the channel: {e.Message}");
+            _log.Warning(e, "Could not change the channel");
+            return DiscordCall<DiscordChannelView>.Failed("Could not change the channel.");
         }
     }
 
@@ -165,7 +167,8 @@ public sealed partial class DiscordNetGateway
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            return DiscordCall<DiscordChannelView>.Failed($"Could not delete the channel: {e.Message}");
+            _log.Warning(e, "Could not delete the channel");
+            return DiscordCall<DiscordChannelView>.Failed("Could not delete the channel.");
         }
     }
 
@@ -239,7 +242,8 @@ public sealed partial class DiscordNetGateway
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            return DiscordCall<DiscordChannelView>.Failed($"Could not set the channel's permissions: {e.Message}");
+            _log.Warning(e, "Could not set the channel's permissions");
+            return DiscordCall<DiscordChannelView>.Failed("Could not set the channel's permissions.");
         }
     }
 
@@ -277,7 +281,8 @@ public sealed partial class DiscordNetGateway
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            return DiscordCall<IReadOnlyList<DiscordLiveMessage>>.Failed($"Could not read the messages: {e.Message}");
+            _log.Warning(e, "Could not read the messages");
+            return DiscordCall<IReadOnlyList<DiscordLiveMessage>>.Failed("Could not read the messages.");
         }
     }
 
@@ -304,7 +309,8 @@ public sealed partial class DiscordNetGateway
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            return DiscordCall<DiscordLiveMessage>.Failed($"Could not read the message: {e.Message}");
+            _log.Warning(e, "Could not read the message");
+            return DiscordCall<DiscordLiveMessage>.Failed("Could not read the message.");
         }
     }
 
@@ -327,7 +333,8 @@ public sealed partial class DiscordNetGateway
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            return DiscordCall<IReadOnlyList<DiscordLiveEvent>>.Failed($"Could not read the events: {e.Message}");
+            _log.Warning(e, "Could not read the events");
+            return DiscordCall<IReadOnlyList<DiscordLiveEvent>>.Failed("Could not read the events.");
         }
     }
 
@@ -351,7 +358,8 @@ public sealed partial class DiscordNetGateway
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            return DiscordCall<DiscordLiveEvent>.Failed($"Could not read the event: {e.Message}");
+            _log.Warning(e, "Could not read the event");
+            return DiscordCall<DiscordLiveEvent>.Failed("Could not read the event.");
         }
     }
 

@@ -34,7 +34,7 @@ public static class PermissionCatalog
         Describe(ModbotPermissions.ViewAuditLog, "See the audit log", "Bans, kicks, role changes and other moderation history.", "Reading"),
         Describe(ModbotPermissions.UseAiChat, "Use AI chat", "Ask questions in Chat. Answers only use what this person can already see.", "Reading"),
         Describe(ModbotPermissions.UseAiPastLimits, "Use AI in excess of usage limits", "Not stopped by spend limits on this person or their roles, or by the monthly AI allowance. The limit for everyone still applies.", "Reading"),
-        Describe(ModbotPermissions.ReadDiscordMessages, "Read Discord messages", "A member's stored Discord messages, deleted ones included.", "Reading"),
+        Describe(ModbotPermissions.ReadDiscordMessages, "Read Discord messages", "A member's stored Discord messages, deleted ones included, and reading a channel's messages live from Discord.", "Reading"),
         Describe(ModbotPermissions.ViewOperationalLog, "See the operational log", "Sign-ins, settings changes, sync problems and account changes.", "Reading"),
         Describe(ModbotPermissions.ViewEvidence, "View evidence", "Open the screenshots and video attached to a case.", "Evidence"),
         Describe(ModbotPermissions.UploadEvidence, "Upload evidence", "Attach screenshots and video to a case.", "Evidence"),
@@ -83,7 +83,7 @@ public static class PermissionCatalog
         Describe(ModbotPermissions.ImportOldData, "Import old data", "Upload another platform's records and write them into the log as history.", "Administration"),
         Describe(ModbotPermissions.ManageDiscordSync, "Manage role and ban sync", "Pair group roles with Discord roles, choose which side decides, give Discord roles from lists, and switch ban sync on.", "Administration"),
         Describe(ModbotPermissions.ManageDiscordChannels, "Manage Discord channels", "Make, rename, move and delete Discord channels and categories, and set who can see and use them.", "Administration"),
-        Describe(ModbotPermissions.RunDiscordSync,"Run role and ban sync", "Copy the roles and bans that are already different between the two platforms, and let a list take its role from many people at once.", "Administration"),
+        Describe(ModbotPermissions.RunDiscordSync, "Run role and ban sync", "Copy the roles and bans that are already different between the two platforms, and let a list take its role from many people at once.", "Administration"),
         Describe(ModbotPermissions.Administrator, "Administrator", "Everything, including things added in future versions.", "Administration"),
     ];
 

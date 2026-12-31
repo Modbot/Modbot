@@ -49,6 +49,12 @@ Names are Discord's own, as its screens spell them, such as `view channel`, `sen
 gives for the whole server, such as `ban members`, is refused with a 400, and so is a name that does not
 exist.
 
+Modbot calls Discord once for each entry, then once for each setting it removes. If Discord refuses one
+partway, some entries may already be set and the rest not. The answer then says so, an entry is still
+written to the audit log, and sending the same list again finishes the job. A member who has left the
+server and still has their own settings on the channel is not removed by `PUT`: Modbot can only remove
+settings for a member it can find in the server.
+
 To put a channel back the way it was on a given day, use
 [server snapshots](/discord/snapshots), which show what changed and restore one channel's permissions.
 
@@ -58,7 +64,7 @@ Every change is written to the [audit log](/moderation/audit-log), and Discord's
 
 | Route | What it does |
 |---|---|
-| `GET /api/discord/channels/{id}/messages` | A page of the channel's messages, newest first. `limit` is 1 to 100 (50 if left out). `before` or `after` is a message id to page from, not both. |
+| `GET /api/discord/channels/{id}/messages` | A page of the channel's messages, newest first. `limit` is 1 to 100 (50 if left out). `before` or `after` is a message id to page from, not both; one that is not a number is a 400. |
 | `GET /api/discord/channels/{id}/messages/{messageId}` | One message. |
 
 The messages are read from Discord each time and are not kept. Each has its author (a bot or a person,

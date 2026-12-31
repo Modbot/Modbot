@@ -273,6 +273,51 @@ public class DiscordChannelTests
     }
 
     [Fact]
+    public async Task APermissionsPutThatDiscordRefusesPartway_IsAudited_AndTheAnswerSaysItMayBePartlyApplied()
+    {
+        var (host, channels, _) = await StartAsync(_db);
+        await using var _ = host;
+        var cookie = await host.SignedInAsync(ModbotPermissions.ManageDiscordChannels, Ct);
+
+        var body = new[]
+        {
+            new { target = "role", id = "111", allow = new[] { "view channel" }, deny = Array.Empty<string>() },
+        };
+
+        channels.Answer = DiscordCall<DiscordChannelView>.Refused("Discord refused: the bot needs Manage Roles.");
+        var refused = await SendAsync(host, HttpMethod.Put, "/api/discord/channels/10/permissions", body, cookie);
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Contains("partly applied", (await BodyAsync(refused)).GetProperty("error").GetString(), StringComparison.Ordinal);
+
+        channels.Answer = DiscordCall<DiscordChannelView>.Failed("Could not set the channel's permissions.");
+        var failed = await SendAsync(host, HttpMethod.Put, "/api/discord/channels/10/permissions", body, cookie);
+        Assert.Equal(HttpStatusCode.BadGateway, failed.StatusCode);
+        Assert.Contains("partly applied", (await BodyAsync(failed)).GetProperty("error").GetString(), StringComparison.Ordinal);
+
+        // A lookup that failed before any write (no such role) changes nothing, so nothing is audited.
+        channels.Answer = DiscordCall<DiscordChannelView>.Missing("The role 111 is not in the server.");
+        var missing = await SendAsync(host, HttpMethod.Put, "/api/discord/channels/10/permissions", body, cookie);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.DoesNotContain("partly applied", (await BodyAsync(missing)).GetProperty("error").GetString(), StringComparison.Ordinal);
+
+        using var scope = host.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ModbotContext>();
+        Assert.Equal(2, (await ChannelChangesAsync(context)).Count);
+    }
+
+    [Fact]
+    public async Task AMessageListWithABeforeOrAfterThatIsNotANumber_IsA400()
+    {
+        var (host, _, _) = await StartAsync(_db);
+        await using var _ = host;
+        var reader = await host.SignedInAsync(ModbotPermissions.ReadDiscordMessages, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await host.GetAsync("/api/discord/channels/10/messages?before=abc", reader, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await host.GetAsync("/api/discord/channels/10/messages?after=12x", reader, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/api/discord/channels/10/messages?before=123456789012345678", reader, Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task AnEventModbotSentThatDiscordHasNot_IsMissing()
     {
         var (host, _, _) = await StartAsync(_db);

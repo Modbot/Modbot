@@ -174,7 +174,8 @@ public enum ModbotPermissions : long
     // --- Discord messages (M5 spec §5.1) ---
 
     /// <summary>
-    /// Read the Discord messages Modbot has stored, deleted ones included.
+    /// Read the Discord messages Modbot has stored, deleted ones included, and a channel's messages
+    /// live from Discord through the API.
     /// </summary>
     /// <remarks>
     /// Its own flag rather than part of <see cref="ViewProfile"/> or <see cref="ViewAnalytics"/>.
@@ -409,7 +410,7 @@ public enum ModbotPermissions : long
     /// </summary>
     ManageDiscordChannels = 1L << 45,
 
-    // 46 is kept for opening and closing group instances.
+    // Only 46 is still kept (for opening and closing group instances); 45 is Manage Discord channels above.
 
     /// <summary>
     /// Remove somebody from the Discord server from Modbot (API conventions design §8). Its own
