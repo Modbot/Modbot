@@ -13451,7 +13451,7 @@
           "Discord"
         ],
         "summary": "Set who can see and use a channel",
-        "description": "Replace the channel's own role and member settings with exactly the list given: each one is set, and any other the channel had is removed, so an empty list clears them all. Each entry has a `target` (\"role\" or \"member\"), the `id`, and the permission names it is allowed (`allow`) and refused (`deny`), for example \"view channel\" or \"send messages\"; case, spaces and underscores do not matter. A name is not in both lists, and a name Discord does not have for channels is a 400. Needs Manage Discord channels, and Manage Roles for the bot.\n\nNeeds the `ManageDiscordChannels` permission.",
+        "description": "Replace the channel's own role and member settings with exactly the list given: each one is set, and any other the channel had is removed, so an empty list clears them all. Each entry has a `target` (\"role\" or \"member\"), the `id`, and the permission names it is allowed (`allow`) and refused (`deny`), for example \"view channel\" or \"send messages\"; case, spaces and underscores do not matter. A name is not in both lists, and a name Discord does not have for channels is a 400. Discord is called once per entry, so a refusal partway may leave the channel only partly changed: the answer then says so, an audit entry is still written, and sending the same list again finishes it. A member who has left the server and still has settings on the channel is not removed. Needs Manage Discord channels, and Manage Roles for the bot.\n\nNeeds the `ManageDiscordChannels` permission.",
         "operationId": "SetDiscordChannelPermissions",
         "parameters": [
           {
@@ -13574,7 +13574,7 @@
           "Discord"
         ],
         "summary": "Read a channel's messages from Discord",
-        "description": "The channel's messages read from Discord just now, newest first: author (a bot or a person, with name and id), text, embeds, attachments, when it was made and last edited, and its link. `limit` is 1 to 100 (default 50); `before` and `after` are message ids to page from. `text` is empty for a message when the bot's Message Content intent is off. Needs Read Discord messages, and View Channel and Read Message History for the bot in that channel.\n\nNeeds the `ReadDiscordMessages` permission.",
+        "description": "The channel's messages read from Discord just now, newest first: author (a bot or a person, with name and id), text, embeds, attachments, when it was made and last edited, and its link. `limit` is 1 to 100 (default 50); `before` and `after` are message ids to page from, not both; one that is not a number is a 400. `text` is empty for a message when the bot's Message Content intent is off. Needs Read Discord messages, and View Channel and Read Message History for the bot in that channel.\n\nNeeds the `ReadDiscordMessages` permission.",
         "operationId": "ListDiscordChannelMessages",
         "parameters": [
           {
