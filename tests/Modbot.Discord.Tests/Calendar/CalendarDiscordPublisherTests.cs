@@ -456,6 +456,93 @@ public class CalendarDiscordPublisherTests(PostgresFixture db)
         Assert.Equal("Movie night, late", gateway.Edits[^1].Embeds[0].Title);
     }
 
+    /// <summary>
+    /// Moving a single event's start moves the same date, so the server event (and the people
+    /// Interested in it) and the post stay, changed in place: no Finished card, no second post (seen live 2026-12-31).
+    /// </summary>
+    [Fact]
+    public async Task MovingASingleEventsStart_KeepsItsServerEvent_AndEditsItsPostInPlace()
+    {
+        await using var services = await TestServices.CreateAsync(db, Ct);
+        await services.ConfigureAsync(s => s.DiscordGuildId = Guild, Ct);
+        var gateway = new FakeGateway();
+
+        var e = await AddEventAsync(services, TimeSpan.FromDays(1));
+        await RunAsync(services, gateway);
+        var created = Assert.Single(gateway.ServerEvents.Values);
+
+        var later = e.StartsAt + TimeSpan.FromHours(1);
+        await ChangeAsync(services, e.Id, x =>
+        {
+            x.StartsAt = later;
+            x.EndsAt = later + TimeSpan.FromHours(2);
+            x.OccurrenceStartsAt = null;
+            CalendarTimeline.Advance(x, services.Clock.UtcNow);
+        });
+
+        await RunAsync(services, gateway);
+
+        var serverEvent = Assert.Single(gateway.ServerEvents.Values);
+        Assert.Equal(created.Id, serverEvent.Id);
+        Assert.False(serverEvent.Ended);
+        Assert.Equal(later, serverEvent.Details.StartsAt);
+
+        Assert.Single(gateway.Messages);
+        var edit = Assert.Single(gateway.Edits);
+        Assert.Equal("Scheduled", edit.Embeds[0].Footer);
+
+        // Nothing more to say afterwards.
+        await RunAsync(services, gateway);
+        Assert.Single(gateway.Edits);
+    }
+
+    /// <summary>
+    /// Moving a repeating event's start moves the current date with it: its server event and post stay.
+    /// The date that is over later still moves on to a server event and post of its own.
+    /// </summary>
+    [Fact]
+    public async Task MovingASeriesStart_KeepsTheCurrentDatesServerEventAndPost_AndALaterFinishStillMovesOn()
+    {
+        await using var services = await TestServices.CreateAsync(db, Ct);
+        await services.ConfigureAsync(s => s.DiscordGuildId = Guild, Ct);
+        var gateway = new FakeGateway();
+
+        var e = await AddEventAsync(services, TimeSpan.FromDays(1), x => x.Repeat = CalendarRepeats.Weekly);
+        await RunAsync(services, gateway);
+        var created = Assert.Single(gateway.ServerEvents.Values);
+
+        var later = e.StartsAt + TimeSpan.FromMinutes(30);
+        await ChangeAsync(services, e.Id, x =>
+        {
+            x.StartsAt = later;
+            x.EndsAt = later + TimeSpan.FromHours(2);
+            x.OccurrenceStartsAt = null;
+            CalendarTimeline.Advance(x, services.Clock.UtcNow);
+        });
+
+        await RunAsync(services, gateway);
+
+        var serverEvent = Assert.Single(gateway.ServerEvents.Values);
+        Assert.Equal(created.Id, serverEvent.Id);
+        Assert.False(serverEvent.Ended);
+        Assert.Equal(later, serverEvent.Details.StartsAt);
+
+        Assert.Single(gateway.Messages);
+        Assert.Equal("Scheduled", Assert.Single(gateway.Edits).Embeds[0].Footer);
+
+        // The edited date is over: the next one gets its own event and card, the old card its last word.
+        services.Clock.Advance(TimeSpan.FromDays(1) + TimeSpan.FromHours(4));
+        await ChangeAsync(services, e.Id, x => CalendarTimeline.Advance(x, services.Clock.UtcNow));
+
+        await RunAsync(services, gateway);
+
+        Assert.Equal(2, gateway.ServerEvents.Count);
+        Assert.True(gateway.ServerEvents[created.Id].Ended);
+        Assert.Single(gateway.ServerEvents.Values, s => !s.Ended);
+        Assert.Equal(2, gateway.Messages.Count);
+        Assert.Equal("Finished", gateway.Edits[^1].Embeds[0].Footer);
+    }
+
     [Fact]
     public async Task EachOccurrenceOfARepeatingEventGetsItsOwnServerEventAndPost()
     {

@@ -319,9 +319,14 @@ public sealed class CalendarDiscordPublisher
         // What the date says for itself (its own world, picture and the like); the series' own otherwise.
         var date = CalendarDateValues.OnDate(e, occurrence);
 
+        // The same date after an edit of its start keeps its Discord event, so the people Interested
+        // in it are not lost (CalendarRepeat.IsSameDateAfterEdit).
+        var sameDate = place?.OccurrenceStartsAt is { } postedFor
+            && CalendarRepeat.IsSameDateAfterEdit(e, postedFor, occurrence);
+
         // The occurrence moved on -- or the date was cancelled on its own, which moves it on too --
         // or the event is not wanted in Discord any more: end the one there is.
-        if (place?.ExternalId is { } existing && (!wants || place.OccurrenceStartsAt != occurrence.PlannedStartsAt))
+        if (place?.ExternalId is { } existing && (!wants || !sameDate))
         {
             var guild = place.ChannelId ?? pass.GuildId ?? string.Empty;
             var ended = await pass.Call(g => g.EndEventAsync(guild, existing, pass.Ct)).ConfigureAwait(false);
@@ -351,6 +356,10 @@ public sealed class CalendarDiscordPublisher
 
             return;
         }
+
+        // An event still held here is the same date, edited: it stands for the date's new planned start.
+        if (place is { ExternalId: not null })
+            place.OccurrenceStartsAt = occurrence.PlannedStartsAt;
 
         if (pass.Calls >= CallsPerPass)
             return;
@@ -639,7 +648,10 @@ public sealed class CalendarDiscordPublisher
 
         if (place?.ExternalId is { } messageId && place.ChannelId is { } postedIn)
         {
-            var movedOn = CalendarEventStates.IsLive(e.State) && place.OccurrenceStartsAt != current.PlannedStartsAt;
+            // Moved on to another date; the same date edited keeps its card, changed in place with
+            // no new ping and no last word (CalendarRepeat.IsSameDateAfterEdit).
+            var movedOn = CalendarEventStates.IsLive(e.State)
+                && !(place.OccurrenceStartsAt is { } postedFor && CalendarRepeat.IsSameDateAfterEdit(e, postedFor, current));
             var ended = e.State == CalendarEventStates.Finished || removedInModbot || movedOn;
             var unticked = !removedInModbot && (!e.PostToChannel || channelId != postedIn || e.State == CalendarEventStates.Draft);
 
@@ -739,6 +751,10 @@ public sealed class CalendarDiscordPublisher
             return;
 
         place ??= AddPlace(e, CalendarPlaces.ChannelPost);
+
+        // A card still held here is the same date, edited: it stands for the date's new planned start.
+        if (place.ExternalId is not null)
+            place.OccurrenceStartsAt = current.PlannedStartsAt;
 
         var world = pass.WorldOf(onDate);
         var first = place.ExternalId is null;

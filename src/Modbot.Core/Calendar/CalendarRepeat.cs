@@ -257,6 +257,31 @@ public static class CalendarRepeat
         return false;
     }
 
+    /// <summary>
+    /// Whether a Discord event or card made for the date planned at <paramref name="postedFor"/> is
+    /// about the same date as <paramref name="current"/> now: the date was edited, not moved on from.
+    /// </summary>
+    /// <remarks>
+    /// Saving an event works the current date out again from the new times, so editing the start
+    /// changes the date's planned start with it, and "the planned start differs" cannot tell an edit
+    /// from a date that finished, was cancelled on its own, or gave way to the series' next date.
+    /// A single event has one date, so it is always the same date. For a repeating event the plain
+    /// rule is that a date that was moved on from is still a date of the repeat (or holds a change of
+    /// its own, such as a cancel), while a date the edit took out of the repeat can only have been
+    /// edited: the old date is the same date as the new current one. Not mapped by index in the
+    /// repeat, which would need the series' old start; saving did not keep it, and this needs none.
+    /// </remarks>
+    public static bool IsSameDateAfterEdit(CalendarEvent calendarEvent, DateTimeOffset postedFor, CalendarOccurrence current)
+    {
+        ArgumentNullException.ThrowIfNull(calendarEvent);
+
+        if (postedFor == current.PlannedStartsAt || calendarEvent.Repeat == CalendarRepeats.None)
+            return true;
+
+        return !IsPlannedDate(calendarEvent, postedFor)
+            && calendarEvent.DateChanges.All(c => c.PlannedStartsAt != postedFor);
+    }
+
     /// <summary>The dates cancelled on their own whose planned time falls in the range, earliest first.</summary>
     public static IEnumerable<CalendarOccurrence> CancelledBetween(
         CalendarEvent calendarEvent, DateTimeOffset from, DateTimeOffset to)
