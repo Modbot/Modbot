@@ -26,6 +26,7 @@ using Modbot.Api.Features.DiscordStaffRoles;
 using Modbot.Api.Features.DiscordLists;
 using Modbot.Api.Features.DiscordMembers;
 using Modbot.Api.Features.DiscordReports;
+using Modbot.Api.Features.DiscordChannels;
 using Modbot.Api.Features.DiscordInvites;
 using Modbot.Api.Features.DiscordSnapshots;
 using Modbot.Api.Features.Supporters;
@@ -216,6 +217,8 @@ public static class ApiSurface
         services.TryAddSingleton<Core.Posts.IDiscordPostActions, Core.Posts.NoDiscordPostActions>();
         services.TryAddSingleton<Core.Discord.IDiscordRoleMenuActions, Core.Discord.NoDiscordRoleMenuActions>();
         services.TryAddSingleton<Core.Discord.IDiscordInviteActions, Core.Discord.NoDiscordInviteActions>();
+        services.TryAddSingleton<Core.Discord.IDiscordChannelActions, Core.Discord.NoDiscordChannelActions>();
+        services.TryAddSingleton<Core.Discord.IDiscordLiveReads, Core.Discord.NoDiscordLiveReads>();
         services.TryAddSingleton<Core.Discord.IDiscordSnapshotActions, Core.Discord.NoDiscordSnapshotActions>();
         services.TryAddSingleton<Core.Discord.IDiscordVoteActions, Core.Discord.NoDiscordVoteActions>();
         services.TryAddScoped<Core.Votes.VoteService>();
@@ -638,6 +641,10 @@ public static class ApiSurface
         // The Discord server's channels and roles as the bot last stored them, so a setting picks
         // a channel by name and sees which permission the bot lacks there (M5 spec §7).
         app.MapDiscordLists();
+
+        // Making and changing channels and categories, reading their messages live, and the
+        // server's scheduled events as Discord holds them.
+        app.MapDiscordChannels();
         app.MapDiscordRoutes();
 
         // The Discord server's members, current and past, as the bot keeps them.
