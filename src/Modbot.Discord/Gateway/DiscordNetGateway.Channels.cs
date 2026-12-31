@@ -1,6 +1,7 @@
 using System.Net;
 using Discord;
 using Discord.Net;
+using Discord.Rest;
 using Discord.WebSocket;
 using Modbot.Core.Data.Entities;
 using Modbot.Core.Discord;
@@ -54,7 +55,7 @@ public sealed partial class DiscordNetGateway
                 DiscordChannelTypes.Voice => await guild.CreateVoiceChannelAsync(make.Name, p => Place(p, make, parent), options).ConfigureAwait(false),
                 DiscordChannelTypes.Stage => await guild.CreateStageChannelAsync(make.Name, p => Place(p, make, parent), options).ConfigureAwait(false),
                 DiscordChannelTypes.Forum => await guild.CreateForumChannelAsync(make.Name, p => Place(p, make, parent), options).ConfigureAwait(false),
-                DiscordChannelTypes.Category => await guild.CreateCategoryAsync(make.Name, p => Place(p, make, parent), options).ConfigureAwait(false),
+                DiscordChannelTypes.Category => await guild.CreateCategoryChannelAsync(make.Name, p => Place(p, make, parent), options).ConfigureAwait(false),
                 _ => throw new ArgumentOutOfRangeException(nameof(make), make.Kind, "Not a kind of channel Modbot makes."),
             };
 

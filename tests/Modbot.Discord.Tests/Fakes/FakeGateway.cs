@@ -1324,6 +1324,44 @@ public sealed class FakeGateway : IDiscordGateway
         return Task.FromResult<IReadOnlyList<Core.Discord.DiscordServerEvent>?>(ServerEventList?.ToList());
     }
 
+    // Channels, live messages and live events: these tests never use them, so each says Discord is offline.
+
+    public Task<Core.Discord.DiscordCall<Core.Discord.DiscordChannelView>> CreateChannelAsync(
+        string guildId, Core.Discord.DiscordChannelMake make, string reason, CancellationToken ct) =>
+        Task.FromResult(Core.Discord.DiscordCall<Core.Discord.DiscordChannelView>.Offline);
+
+    public Task<Core.Discord.DiscordCall<Core.Discord.DiscordChannelView>> ChangeChannelAsync(
+        string guildId, string channelId, Core.Discord.DiscordChannelChange change, string reason, CancellationToken ct) =>
+        Task.FromResult(Core.Discord.DiscordCall<Core.Discord.DiscordChannelView>.Offline);
+
+    public Task<Core.Discord.DiscordCall<Core.Discord.DiscordChannelView>> DeleteChannelAsync(
+        string guildId, string channelId, string reason, CancellationToken ct) =>
+        Task.FromResult(Core.Discord.DiscordCall<Core.Discord.DiscordChannelView>.Offline);
+
+    public Task<Core.Discord.DiscordCall<Core.Discord.DiscordChannelView>> SetChannelPermissionsAsync(
+        string guildId,
+        string channelId,
+        IReadOnlyList<Core.Discord.DiscordOverwriteSet> set,
+        string reason,
+        CancellationToken ct) =>
+        Task.FromResult(Core.Discord.DiscordCall<Core.Discord.DiscordChannelView>.Offline);
+
+    public Task<Core.Discord.DiscordCall<IReadOnlyList<Core.Discord.DiscordLiveMessage>>> ReadLiveMessagesAsync(
+        string guildId, string channelId, int limit, string? beforeId, string? afterId, CancellationToken ct) =>
+        Task.FromResult(Core.Discord.DiscordCall<IReadOnlyList<Core.Discord.DiscordLiveMessage>>.Offline);
+
+    public Task<Core.Discord.DiscordCall<Core.Discord.DiscordLiveMessage>> ReadLiveMessageAsync(
+        string guildId, string channelId, string messageId, CancellationToken ct) =>
+        Task.FromResult(Core.Discord.DiscordCall<Core.Discord.DiscordLiveMessage>.Offline);
+
+    public Task<Core.Discord.DiscordCall<IReadOnlyList<Core.Discord.DiscordLiveEvent>>> ReadLiveEventsAsync(
+        string guildId, CancellationToken ct) =>
+        Task.FromResult(Core.Discord.DiscordCall<IReadOnlyList<Core.Discord.DiscordLiveEvent>>.Offline);
+
+    public Task<Core.Discord.DiscordCall<Core.Discord.DiscordLiveEvent>> ReadLiveEventAsync(
+        string guildId, string eventId, CancellationToken ct) =>
+        Task.FromResult(Core.Discord.DiscordCall<Core.Discord.DiscordLiveEvent>.Offline);
+
     public Task RaiseMemberJoinedAsync(string guildId, DiscordMemberSnapshot member)
     {
         Members?.Add(member);
