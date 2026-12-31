@@ -1,0 +1,97 @@
+---
+title: Channels, messages and events
+description: Make, change and delete Discord channels and categories through the API, set who can use them, read a channel's messages, and list the server's events with a check against Modbot's calendar.
+---
+
+Modbot's [API](/api) can make, rename, move and delete the Discord server's channels and categories,
+set who can see and use them, read the messages in a channel, and list the server's Discord events.
+Every route needs a signed-in account or an [API key](/api/keys), and the permission named for it.
+Nothing here has a page of its own in the app.
+
+## Permissions
+
+| What | Modbot permission | What the bot needs in Discord |
+|---|---|---|
+| Make, change and delete channels and categories | [Manage Discord channels](/accounts/roles-and-permissions#manage-discord-channels) | Manage Channels |
+| Set who can see and use a channel | Manage Discord channels | Manage Roles |
+| Read messages | [Read Discord messages](/accounts/roles-and-permissions#read-discord-messages) | View Channel and Read Message History, in that channel |
+| List events and check one against the calendar | See calendar | Nothing beyond being in the server |
+
+Manage Events, which the calendar needs to send events, is not needed to list them. When
+the bot lacks a permission the answer is 409 and names it. It is never a 500. When the bot is not
+connected the answer is 503.
+
+## Channels and categories
+
+| Route | What it does |
+|---|---|
+| `POST /api/discord/channels` | Makes a channel or category. `kind` is `text`, `announcement`, `voice`, `forum`, `stage` or `category`. `parentId` puts it under a category, `topic` sets a topic and `position` places it among its neighbours. |
+| `PATCH /api/discord/channels/{id}` | Renames, moves or changes the topic. Only the fields you give change. `removeFromCategory` takes it out of its category. An empty `topic` clears it. |
+| `DELETE /api/discord/channels/{id}` | Deletes a channel, or a category that is empty. |
+| `PUT /api/discord/channels/{id}/permissions` | Sets who can see and use a channel. |
+
+A category with channels still in it is not deleted. The answer is 409, with the names of what is in it
+under `contents`: move or delete those first.
+
+### Who can see and use a channel
+
+`PUT` takes the whole list of the channel's own role and member settings, and **replaces** what the
+channel had: each entry is set, and any role or member the channel had that is not in your list loses its
+own settings. An empty list clears them all. Each entry is:
+
+- `target`: `role` or `member`.
+- `id`: the role's or member's Discord id.
+- `allow`: permission names it is allowed.
+- `deny`: permission names it is refused. A name is never in both lists.
+
+Names are Discord's own, as its screens spell them, such as `view channel`, `send messages` or
+`read message history`. Capital letters, spaces and underscores do not matter. A name that Discord only
+gives for the whole server, such as `ban members`, is refused with a 400, and so is a name that does not
+exist.
+
+To put a channel back the way it was on a given day, use
+[server snapshots](/discord/snapshots), which show what changed and restore one channel's permissions.
+
+Every change is written to the [audit log](/moderation/audit-log), and Discord's own log shows who asked.
+
+## Reading messages
+
+| Route | What it does |
+|---|---|
+| `GET /api/discord/channels/{id}/messages` | A page of the channel's messages, newest first. `limit` is 1 to 100 (50 if left out). `before` or `after` is a message id to page from, not both. |
+| `GET /api/discord/channels/{id}/messages/{messageId}` | One message. |
+
+The messages are read from Discord each time and are not kept. Each has its author (a bot or a person,
+with name and id), its text, its embeds and attached files, when it was made and last edited, and its
+link. `text` is empty when the bot's Message Content setting is off.
+
+## Discord events
+
+| Route | What it does |
+|---|---|
+| `GET /api/discord/events` | Every scheduled event of the server, whoever made it. |
+| `GET /api/discord/events/{id}` | One of them. |
+| `GET /api/calendar/events/{id}/discord-check` | The Discord event Modbot sent for one calendar event. |
+
+Events are read from Discord each time. An event that Modbot's own bot made never names a person.
+These fields are the ones Modbot adds:
+
+- `calendarEventId`: the Modbot calendar event it was sent for, or null.
+- `matches`: `true` when Discord holds what the calendar says it sent, `false` when it does not, and
+  null when there is nothing to compare: the event is not Modbot's, it is over or cancelled, or the
+  calendar no longer sends it to Discord.
+- `differs`: which of `name`, `description`, `start`, `end` and `place` are different.
+
+A start that has already passed is not compared, because Discord refuses one, so Modbot sent it
+as it was before.
+
+### Checking one calendar event
+
+`discord-check` answers with a `state`:
+
+- `found`: the event is on Discord, in `event`, with `matches` and `differs` as above.
+- `missing`: Modbot sent it and Discord has none. Someone deleted it on Discord.
+- `not sent`: Modbot has not sent this calendar event to Discord.
+
+Needs **See calendar**. The calendar page and [event channels](/discord/event-channels) say how events
+are sent.
