@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { Fragment, useId } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
@@ -24,7 +24,13 @@ export function Tabs<T extends string>({
 }: {
   value: T
   onChange: (next: T) => void
-  tabs: { value: T; label: string; badge?: number | null; mark?: boolean }[]
+  tabs: {
+    value: T
+    label: string
+    badge?: number | null
+    /** A switch before the name, for a tab that is a place that can be turned on or off. Clicking it does not open the tab. */
+    toggle?: { on: boolean; label: string; disabled?: boolean; onChange: (on: boolean) => void }
+  }[]
   children: React.ReactNode
   className?: string
   /** Every tab in sight on more than one line, rather than a row that scrolls sideways. */
@@ -56,33 +62,65 @@ export function Tabs<T extends string>({
           role="tablist"
           className={cn('flex items-stretch', wrap ? 'flex-wrap' : 'overflow-x-auto [scrollbar-width:thin]')}
         >
-          {tabs.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              id={`${id}-${tab.value}`}
-              aria-selected={value === tab.value}
-              aria-controls={`${id}-panel`}
-              onClick={() => onChange(tab.value)}
-              className={cn(
-                'relative flex shrink-0 items-center px-2 py-2 sm:px-3 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                value === tab.value
-                  ? 'text-foreground'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-              style={{ fontSize: 'var(--text-small)', minHeight: 'var(--control-h)' }}
-            >
-              {tab.mark && <span aria-hidden className="mr-1.5 size-1.5 rounded-full bg-primary" />}
-              {tab.label}
-              {typeof tab.badge === 'number' && tab.badge > 0 && (
-                <span className="ml-1.5 font-mono text-muted-foreground">{tab.badge}</span>
-              )}
-              {value === tab.value && (
-                <span className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" />
-              )}
-            </button>
-          ))}
+          {tabs.map((tab) => {
+            const selected = value === tab.value
+            const underline = selected && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" />
+            const button = (
+              <button
+                type="button"
+                role="tab"
+                id={`${id}-${tab.value}`}
+                aria-selected={selected}
+                aria-controls={`${id}-panel`}
+                onClick={() => onChange(tab.value)}
+                className={cn(
+                  'flex shrink-0 items-center py-2 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                  tab.toggle ? 'pr-2 pl-2 sm:pr-3' : 'relative px-2 sm:px-3',
+                  selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                )}
+                style={{ fontSize: 'var(--text-small)', minHeight: 'var(--control-h)' }}
+              >
+                {tab.label}
+                {typeof tab.badge === 'number' && tab.badge > 0 && (
+                  <span className="ml-1.5 font-mono text-muted-foreground">{tab.badge}</span>
+                )}
+                {!tab.toggle && underline}
+              </button>
+            )
+
+            if (!tab.toggle) return <Fragment key={tab.value}>{button}</Fragment>
+
+            // The switch and the name are two buttons side by side that look like one tab: a button
+            // inside a button is not allowed, and each needs its own stop for the keyboard.
+            const toggle = tab.toggle
+
+            return (
+              <div key={tab.value} role="presentation" className="relative flex shrink-0 items-stretch">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={toggle.on}
+                  aria-label={toggle.label}
+                  disabled={toggle.disabled}
+                  onClick={() => toggle.onChange(!toggle.on)}
+                  className={cn(
+                    'my-auto ml-2 inline-flex h-4 w-7 shrink-0 items-center rounded-sm transition-colors sm:ml-3',
+                    'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:opacity-50',
+                    toggle.on ? 'bg-primary' : 'bg-input',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'inline-block size-3 rounded-xs bg-background transition-transform',
+                      toggle.on ? 'translate-x-3.5' : 'translate-x-0.5',
+                    )}
+                  />
+                </button>
+                {button}
+                {underline}
+              </div>
+            )
+          })}
           {end}
         </div>
       </div>

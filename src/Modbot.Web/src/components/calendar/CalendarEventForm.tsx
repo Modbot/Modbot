@@ -3,7 +3,7 @@ import { Check, ChevronDown, ChevronRight, Link2, Plus } from 'lucide-react'
 import { DropdownMenu, Popover } from 'radix-ui'
 import { ChannelPicker } from '@/components/discord/ChannelPicker'
 import { RolePicker } from '@/components/discord/RolePicker'
-import { Checkbox, Field, Outcome } from '@/components/settings/fields'
+import { Checkbox, Field, Outcome, Switch } from '@/components/settings/fields'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { Dialog, DialogContent, DialogFoot } from '@/components/ui/dialog'
@@ -11,6 +11,7 @@ import { DiscardChanges } from './DiscardChanges'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Tabs } from '@/components/ui/tabs'
+import { cn } from '@/lib/utils'
 import { ApiError } from '@/lib/api'
 import { droppedFrom, droppedLine } from '@/lib/calendarDropped'
 import {
@@ -36,19 +37,25 @@ import {
   DEFAULT_BLUESKY_BEFORE,
   DESTINATION_LABEL,
   DESTINATION_SWITCH,
-  DESTINATIONS,
+  discordIsOn,
   googleChip,
   googleTicked,
   isSetUp,
+  placeReady,
   SERVICE_TABS,
   SET_UP_LINK,
+  startingPlaces,
+  switchLabel,
   TAB_LABEL,
   tabsFor,
+  tabSwitch,
   twitchChip,
   twitchTicked,
+  withPlaceSwitched,
   type CalendarDestination,
   type CalendarReady,
   type CalendarServiceTab,
+  type CalendarSwitchTab,
   type CalendarTab,
 } from '@/lib/calendarPlaces'
 import { dateRequest } from '@/lib/calendarDate'
@@ -117,11 +124,12 @@ const REPEAT_UNIT: Record<Exclude<CalendarRepeat, 'none'>, [string, string]> = {
  * The create and edit form for one event (calendar design §2, §14).
  *
  * Every place that is set up has a tab of its own, with its own fields and a card of the event the
- * way that place would show it; the event's own fields are on the Shared info tab. A place is used once
- * anything on its tab is changed (a new event starts with none), and its tab is marked; Schedule
- * then asks once, naming the places. Opening the instance is on the VRChat tab and is used once
- * its fields are changed. Places not set up are under the + after the tabs, each linking to where
- * it is set up. A place in use that cannot work as things are set up says "Not set up" on its tab;
+ * way that place would show it; the event's own fields are on the Shared info tab. Each tab has a
+ * switch before its name that turns the place on or off (Discord's one switch is for the event and
+ * the channel post), and a new event starts with every place that is set up on. Opening the instance
+ * is on the VRChat tab, with a switch of its own, and starts off. Places not set up are under the +
+ * after the tabs, each linking to where it is set up. A place in use that cannot work as things are
+ * set up says "Not set up" on its tab;
  * Google Calendar says "Members only" for an event only members see, which it never takes (Google
  * Calendar design §3.8). The buttons are pinned under the form, so a phone never scrolls them away.
  */
@@ -157,7 +165,7 @@ export function CalendarEventForm({
   template?: { id: string | null; name: string; lengthMinutes: number }
   /** The title the event's template gave it, when it was made from one: a different title is warned about on save. */
   templateTitle?: string
-  /** A new event made from nothing: it goes nowhere until a place's tab is changed. */
+  /** A new event made from nothing: it starts on every place that is set up (opening the instance off). */
   emptyPlaces?: boolean
   /**
    * Set, the form is the event's form for one date of it (calendar design §2.2): `event` is the series and
@@ -175,7 +183,7 @@ export function CalendarEventForm({
   const dated = date !== undefined
   const [input, setInput] = useState<CalendarEventInput>(() => {
     const first = initial ?? (event ? inputFrom(event) : blankEvent(new Date()))
-    return emptyPlaces ? { ...first, ...NO_PLACES } : first
+    return emptyPlaces ? { ...first, ...startingPlaces(ready) } : first
   })
   const [choices, setChoices] = useState<CalendarInviteChoices>({ staff: [], lists: null })
   const [typedWorld, setTypedWorld] = useState(false)
@@ -457,8 +465,6 @@ export function CalendarEventForm({
     // warnings shown once are not shown again, and the save goes through.
     if (!template && !draft && !dated) {
       const found = await warningsFor(saving)
-      const going = DESTINATIONS.filter((place) => place !== 'feed' && on(place)).map((place) => DESTINATION_LABEL[place])
-      if (turnedOn.current && going.length > 0) found.push(`Goes to ${going.join(', ')}`)
 
       if (found.length > 0 && found.join('\n') !== warnings.join('\n')) {
         setWarnings(found)
@@ -590,7 +596,7 @@ export function CalendarEventForm({
   const leave = () => (unsaved ? setAsking(true) : onClose())
 
   // Discord's picture is for the Discord event and the channel post.
-  const discordOn = input.publishToDiscord || input.postToChannel
+  const discordOn = discordIsOn(input)
 
   // A picture chosen on this computer opens in every crop box shown, so one choice serves both
   // places; each is cropped to its own shape.
@@ -719,45 +725,14 @@ export function CalendarEventForm({
   const isDiscord = active === 'discordEvent' || active === 'channelPost'
   const discordTab = DISCORD_PARTS.find((place) => tabs.includes(place)) ?? null
 
-  // Whether a place was turned on by changing its tab, so Schedule asks once.
-  const turnedOn = useRef(false)
-  const turnOn = (place: CalendarServiceTab | 'twitchSchedule' | 'instance') => {
-    // A date goes where its series goes: only opening the instance is the date's to switch.
-    if (dated && place !== 'instance') return
-    const key = place === 'googleCalendar' ? 'publishToGoogle' : place === 'twitchSchedule' ? 'publishToTwitch' : DESTINATION_SWITCH[place]
-    turnedOn.current = true
-    setInput((current) => (current[key] ? current : { ...current, [key]: true }))
-  }
-
-  // A change made on a service's tab turns that place on. The instance's fields, on the VRChat tab,
-  // turn on opening the instance rather than the VRChat calendar.
-  const byInstance = useRef(false)
-  const setInstance: typeof set = (key, value) => {
-    byInstance.current = true
-    set(key, value)
-    turnOn('instance')
-  }
-  // A change that turns its own place off (no channel for the channel post) must not turn it back on.
-  const turningOff = useRef(false)
-  const last = useRef({ input, languages, tags })
-  useEffect(() => {
-    const before = last.current
-    last.current = { input, languages, tags }
-    if (byInstance.current || turningOff.current) {
-      byInstance.current = false
-      turningOff.current = false
-      return
-    }
-    if (active === 'event') return
-    const changed =
-      before.languages !== languages ||
-      before.tags !== tags ||
-      (Object.keys(input) as (keyof CalendarEventInput)[]).some(
-        (key) => !PLACE_SWITCHES.has(key) && JSON.stringify(before.input[key]) !== JSON.stringify(input[key]),
-      )
-    if (changed) turnOn(active)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [input, languages, tags])
+  // The switch in a tab's row. A date goes where its series goes, so its switches are disabled.
+  const switchFor = (tab: CalendarSwitchTab) => ({
+    ...tabSwitch(tab, input, ready, { dated, isNew, roleIds }),
+    label: switchLabel(tab),
+    onChange: (next: boolean) => setInput((current) => withPlaceSwitched(current, tab, next)),
+  })
+  // A place that is off keeps its fields, greyed.
+  const placeOff = active !== 'event' && !tabSwitch(active, input, ready, { dated, isNew, roleIds }).on
 
   // The form as the server is asked to draw it. A template has no dates: its end follows its length,
   // and a card is drawn for at least a minute.
@@ -1007,7 +982,7 @@ export function CalendarEventForm({
             .map((value) => ({
               value,
               label: value === discordTab ? 'Discord' : TAB_LABEL[value],
-              mark: value !== 'event' && (on(value) || (value === 'vrchat' && input.autoOpen) || (value === discordTab && DISCORD_PARTS.some(on))),
+              toggle: value === 'event' ? undefined : switchFor(value),
             }))}
           end={dated ? undefined : <AddPlace ready={ready} />}
           panelClassName="overflow-visible pt-4"
@@ -1208,6 +1183,7 @@ export function CalendarEventForm({
             </div>
           ) : (
             <div className="flex min-w-0 flex-col gap-4">
+              <div className={cn('flex min-w-0 flex-col gap-4', placeOff && 'opacity-60')}>
               {active === 'vrchat' && (
                 <VRChatPreviews
                   title={input.vrChatTitle || sharedNow().title}
@@ -1345,8 +1321,6 @@ export function CalendarEventForm({
                     value={input.channelId ?? ''}
                     // No channel means no channel post: the server refuses a post with nowhere to go.
                     onChange={(id) => {
-                      // Only when something changes, or the flag would swallow the next real change.
-                      if (!id && !dated && (input.channelId || input.postToChannel)) turningOff.current = true
                       setInput((current) => ({ ...current, channelId: id || null, postToChannel: id || dated ? current.postToChannel : false }))
                     }}
                     needs={['viewChannel', 'sendMessages', 'embedLinks']}
@@ -1628,25 +1602,6 @@ export function CalendarEventForm({
                   </div>
                 </Section>
               )}
-              {active === 'vrchat' && (
-                <Section title={DESTINATION_LABEL.instance}>
-                  <Checkbox checked={input.autoOpen} onChange={(v) => set('autoOpen', v)}>
-                    {DESTINATION_LABEL.instance}
-                  </Checkbox>
-                  {input.autoOpen && !isSetUp('instance', ready) && <NotSetUp place="instance" newTab />}
-                  <Labelled label="Minutes early">
-                    <Input
-                      type="number"
-                      min={0}
-                      max={120}
-                      className="w-28"
-                      value={input.openMinutesBefore}
-                      onChange={(e) => setInstance('openMinutesBefore', Number(e.target.value))}
-                    />
-                  </Labelled>
-                  <InviteFields input={input} choices={choices} listName={event?.inviteListName ?? null} set={setInstance} />
-                </Section>
-              )}
               {active === 'bluesky' && (
                 <Section>
                   <Labelled label="Post it">
@@ -1685,15 +1640,7 @@ export function CalendarEventForm({
                 </Section>
               )}
               {active === 'twitchSchedule' && (
-                <Section>
-                  <Checkbox
-                    checked={twitch.on}
-                    // A date goes where its series goes, and an event for members only never goes.
-                    disabled={twitch.disabled || dated}
-                    onChange={(v) => set('publishToTwitch', v)}
-                  >
-                    {DESTINATION_LABEL.twitchSchedule}
-                  </Checkbox>
+                <Section title={DESTINATION_LABEL.twitchSchedule}>
                   {twitch.note === 'notSetUp' ? (
                     <NotSetUp place="twitchSchedule" newTab />
                   ) : (
@@ -1714,6 +1661,26 @@ export function CalendarEventForm({
                     showAs={input.googleShowAs ?? 'free'}
                     onShowAs={(next) => set('googleShowAs', next)}
                   />
+                </Section>
+              )}
+              </div>
+              {active === 'vrchat' && (
+                <Section title={DESTINATION_LABEL.instance}>
+                  <Switch checked={input.autoOpen} onChange={(v) => set('autoOpen', v)}>
+                    {DESTINATION_LABEL.instance}
+                  </Switch>
+                  {input.autoOpen && !isSetUp('instance', ready) && <NotSetUp place="instance" newTab />}
+                  <Labelled label="Minutes early">
+                    <Input
+                      type="number"
+                      min={0}
+                      max={120}
+                      className="w-28"
+                      value={input.openMinutesBefore}
+                      onChange={(e) => set('openMinutesBefore', Number(e.target.value))}
+                    />
+                  </Labelled>
+                  <InviteFields input={input} choices={choices} listName={event?.inviteListName ?? null} set={set} />
                 </Section>
               )}
             </div>
@@ -1853,30 +1820,6 @@ function splitList(text: string): string[] {
     .split(',')
     .map((s) => s.trim())
     .filter((s) => s.length > 0)
-}
-
-/** Every place off: where a new event made from nothing starts. */
-const NO_PLACES = {
-  publishToVRChat: false,
-  publishToDiscord: false,
-  postToChannel: false,
-  autoOpen: false,
-  publishToBluesky: false,
-  publishToGoogle: false,
-  publishToTwitch: false,
-} satisfies Partial<CalendarEventInput>
-
-/** The input's on and off switches for places, which a change on a tab sets rather than counts as. */
-const PLACE_SWITCHES: ReadonlySet<keyof CalendarEventInput> = new Set(Object.keys(NO_PLACES) as (keyof CalendarEventInput)[])
-
-/** Whether a place's tab is shown for an event not using it: the place is set up. An older server says nothing, and every tab shows. */
-function placeReady(place: CalendarServiceTab | 'twitchSchedule', ready: CalendarReady | null | undefined): boolean {
-  if (!ready) return true
-  if (place === 'vrchat') return ready.vrChat
-  if (place === 'googleCalendar') return ready.google !== false
-  if (place === 'bluesky') return ready.bluesky !== false
-  if (place === 'twitchSchedule') return ready.twitch !== false
-  return ready.discord
 }
 
 /** The integrations not set up yet, each linking to where it is set up. */

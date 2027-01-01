@@ -18,9 +18,9 @@ Modbot does the rest:
   [signed in](/moderation/twitch-schedule);
 - **opens the group instance** a few minutes before the start, if you ask it to.
 
-Each of these has a tab in the event form. An event made from nothing goes nowhere until you change
-something on a place's tab; then Modbot sends it there. A place you never touch is left alone. The
-calendar feed is always on.
+Each of these has a tab in the event form, with a switch in the tab row. An event made from nothing
+starts with the switch on for every place that is set up, and Modbot sends it there; turn a switch
+off to leave that place out. The calendar feed is always on.
 
 Events made on VRChat itself, on vrchat.com or in the game, show up on the page too, and you can
 edit them from Modbot. See [Events made on VRChat](#events-made-on-vrchat).
@@ -339,9 +339,6 @@ and so does its **Undo**.
 says what, above the buttons, and the button becomes **Schedule anyway** or **Save anyway**. Click it
 to save as it is, or change the form first. **Save draft** is not looked over.
 
-When you turned a place on by changing its tab, **Schedule** also says once where the event is going,
-for example **Goes to VRChat calendar, Discord event**. Click **Schedule anyway** to go ahead.
-
 | Warning | When |
 |---|---|
 | No VRChat tags | The event goes to the **VRChat calendar** and **Tags** is empty |
@@ -364,15 +361,20 @@ reloading the page.
 
 ### Where it goes
 
-Every place that is set up has a tab in the form, after **Shared info**. An event made from nothing
-goes nowhere until something on a place's tab is changed; that turns the place on and puts a dot on
-its tab. Typing in the title or description in its picture counts. An event made from a template or
-a copy keeps the places it had. **Schedule** names the places once, as described under
-[Save it](#save-it).
+Every place that is set up has a tab in the form, after **Shared info**. Each tab has a switch
+before its name: on, the event goes there; off, it does not, and the tab's fields stay on the page,
+greyed. Click the switch to turn the place on or off; click the name to open the tab. An event made
+from nothing starts with the switch on for every place that is set up, except **Open the instance**,
+which starts off. An event made from a template or a copy keeps the places it had, and changing a
+field never turns a place on or off. Google Calendar and the Twitch schedule start on only when the
+event is for everyone to see.
 
-**Twitch schedule is the exception.** A new event starts with it ticked whenever Twitch is set up,
-unless the event is for members only, because Twitch's Schedule is where viewers look for what is
-coming. Untick it for an event the channel should not show.
+The **Discord** tab has one switch for both the Discord event and the Discord post. An event that
+had only one of the two shows the switch on, and stays as it is until the switch is clicked.
+
+A switch is greyed out, and cannot be clicked, for a place that is not set up, for **Google
+Calendar** and **Twitch schedule** on an event only members see, and on a date of a repeating event,
+which goes where its series goes.
 
 | Tab | What it does | Its own settings |
 |---|---|---|
@@ -381,12 +383,12 @@ coming. Untick it for an event the channel should not show.
 | **Discord**, the post | Posts a [card](#the-channel-post) in a channel. | [Discord channel post](#discord-channel-post) |
 | **Google Calendar** | Puts the event on your group's [Google calendar](#google-calendar). | The [Google Calendar](#google-calendar-settings-on-the-form) colour and **Show as**, and **Visible to**, under [Where](#where) |
 | **Bluesky** | [Posts each date on Bluesky](#bluesky) a set time before it starts. | [Bluesky](#bluesky-settings-on-the-form) |
-| **Twitch schedule** | Puts the event on your channel's [Twitch Schedule](/moderation/twitch-schedule). It starts ticked when Twitch is set up. | None: its switch is all there is. Where it goes: **Visible to** under [Where](#where) |
+| **Twitch schedule** | Puts the event on your channel's [Twitch Schedule](/moderation/twitch-schedule). | None: its switch in the tab row is all there is. Where it goes: **Visible to** under [Where](#where) |
 
 The [calendar feed](#the-calendar-feed) always lists the event and has no tab. Opening the instance
-is part of the **VRChat** tab: changing **Minutes early** or who is invited turns it on.
+is part of the **VRChat** tab, with its own **Open the instance** switch there, off to start with.
 
-**Not set up.** A place that is on but cannot work yet says **Not set up** on its tab. Click it to
+**Not set up.** A place that is on but cannot work yet says **Not set up** on its tab, and its switch is greyed out. Click the note to
 open the setting that is missing, in a new browser tab, so what you typed stays. A place that is not
 set up has no tab unless the event already goes there; if you may change settings, the **+** after the
 tabs lists what is missing and links to **Settings**:
@@ -415,8 +417,8 @@ be, and so does [Health](#on-health).
 
 The form has a **Shared info** tab, then one tab for each place that is set up: **VRChat**,
 **Discord**, **Google Calendar**, **Bluesky** and **Twitch schedule**. The Discord event and the Discord post share the
-**Discord** tab, one above the other; clicking in one makes it the one you are working on. A tab with
-a dot is a place the event goes to. The calendar feed has no tab; it uses the event's words. On a
+**Discord** tab, one above the other; clicking in one makes it the one you are working on. A tab
+whose switch is on is a place the event goes to. The calendar feed has no tab; it uses the event's words. On a
 phone the row of tabs scrolls sideways. Saving works from any tab. When a save is stopped by a field
 on another tab (the world list, or a picture that did not upload), the form jumps to the tab with
 that field.
