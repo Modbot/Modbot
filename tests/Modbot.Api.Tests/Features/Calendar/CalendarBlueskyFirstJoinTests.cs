@@ -59,7 +59,8 @@ public sealed class CalendarBlueskyFirstJoinTests(PostgresFixture db)
     /// an instance with one person in it, and the opening that links them.
     /// </summary>
     private async Task<Scene> AddSceneAsync(
-        Action<CalendarEvent>? shape = null, string parentState = PostDestinationStates.Posted, int users = 1, bool datePost = true, bool parentCid = true)
+        Action<CalendarEvent>? shape = null, string parentState = PostDestinationStates.Posted, int users = 1, bool datePost = true, bool parentCid = true,
+        string datePostKind = PostKinds.EventDate)
     {
         var now = _clock.UtcNow;
         var startsAt = now.AddMinutes(-10);
@@ -120,7 +121,7 @@ public sealed class CalendarBlueskyFirstJoinTests(PostgresFixture db)
                 Id = Guid.CreateVersion7(),
                 Title = "Movie night",
                 Text = "Movie night",
-                Kind = PostKinds.EventDate,
+                Kind = datePostKind,
                 EventId = e.Id,
                 DateStartsAt = startsAt,
                 Status = PostStatuses.Scheduled,
@@ -148,6 +149,46 @@ public sealed class CalendarBlueskyFirstJoinTests(PostgresFixture db)
 
         await context.SaveChangesAsync(Ct);
         return new Scene(e.Id, startsAt, instance.Id, parentId);
+    }
+
+    /// <summary>Another Bluesky post for the scene's date: its announcement, when the scene's own post is the reminder.</summary>
+    private async Task<Guid> AddDatePostAsync(Scene scene, string kind, string state = PostDestinationStates.Posted, bool cid = true)
+    {
+        var now = _clock.UtcNow;
+        var id = Guid.CreateVersion7();
+
+        var post = new Post
+        {
+            Id = Guid.CreateVersion7(),
+            Title = "Movie night",
+            Text = "Movie night",
+            Kind = kind,
+            EventId = scene.EventId,
+            DateStartsAt = scene.StartsAt,
+            Status = PostStatuses.Scheduled,
+            SendAt = scene.StartsAt.AddDays(-2),
+            TimeZone = "UTC",
+            CreatedAt = now.AddDays(-2),
+            UpdatedAt = now.AddDays(-2),
+        };
+
+        post.Destinations.Add(new PostDestination
+        {
+            Id = id,
+            PostId = post.Id,
+            Network = PostNetworks.Bluesky,
+            Target = FakeBluesky.Did,
+            State = state,
+            ExternalId = state == PostDestinationStates.Posted ? $"at://{FakeBluesky.Did}/app.bsky.feed.post/3l4announce" : null,
+            ClientKey = "3l4announce",
+            Options = PostTexts.WriteBlueskyOptions(new BlueskyPostOptions(Cid: cid ? "bafy-announce" : null)),
+            UpdatedAt = now.AddDays(-1),
+        });
+
+        await using var context = db.NewContext();
+        context.Posts.Add(post);
+        await context.SaveChangesAsync(Ct);
+        return id;
     }
 
     private async Task<int> PassAsync()
@@ -309,5 +350,68 @@ public sealed class CalendarBlueskyFirstJoinTests(PostgresFixture db)
         await PassAsync();
 
         Assert.Equal("Bluesky refused the post.", (await OpeningAsync(scene.EventId)).FirstJoinBlueskyPostError);
+    }
+
+    [Fact]
+    public async Task WithNoReminderOutTheReplyGoesUnderTheAnnouncement()
+    {
+        await SetUpAsync();
+        var scene = await AddSceneAsync(datePostKind: PostKinds.Announced);
+
+        Assert.Equal(1, await PassAsync());
+
+        var destination = Assert.Single(Assert.Single(await RepliesAsync(scene.EventId)).Destinations);
+        Assert.Equal(scene.ParentId, destination.ReplyToId);
+    }
+
+    [Fact]
+    public async Task WhenTheReminderIsOutTheReplyGoesUnderItAndNotTheAnnouncement()
+    {
+        await SetUpAsync();
+        var scene = await AddSceneAsync();
+        await AddDatePostAsync(scene, PostKinds.Announced);
+
+        Assert.Equal(1, await PassAsync());
+
+        var destination = Assert.Single(Assert.Single(await RepliesAsync(scene.EventId)).Destinations);
+        Assert.Equal(scene.ParentId, destination.ReplyToId);
+    }
+
+    [Fact]
+    public async Task AReminderStillOnItsWayDoesNotHoldBackAReplyUnderTheAnnouncementThatIsOut()
+    {
+        await SetUpAsync();
+        var scene = await AddSceneAsync(parentState: PostDestinationStates.Waiting);
+        var announcement = await AddDatePostAsync(scene, PostKinds.Announced);
+
+        Assert.Equal(1, await PassAsync());
+
+        var destination = Assert.Single(Assert.Single(await RepliesAsync(scene.EventId)).Destinations);
+        Assert.Equal(announcement, destination.ReplyToId);
+    }
+
+    [Fact]
+    public async Task WithNeitherOutYetTheReplyWaitsForThem()
+    {
+        await SetUpAsync();
+        var scene = await AddSceneAsync(parentState: PostDestinationStates.Waiting);
+        await AddDatePostAsync(scene, PostKinds.Announced, state: PostDestinationStates.Waiting);
+
+        Assert.Equal(0, await PassAsync());
+
+        Assert.Empty(await RepliesAsync(scene.EventId));
+        Assert.Null((await OpeningAsync(scene.EventId)).FirstJoinBlueskyPostedAt);
+    }
+
+    [Fact]
+    public async Task ACancelledPostIsNeverTheParent()
+    {
+        await SetUpAsync();
+        var scene = await AddSceneAsync(datePostKind: PostKinds.Cancelled);
+
+        Assert.Equal(0, await PassAsync());
+
+        Assert.Empty(await RepliesAsync(scene.EventId));
+        Assert.Equal(CalendarBlueskyFirstJoin.NoDatePost, (await OpeningAsync(scene.EventId)).FirstJoinBlueskyPostError);
     }
 }

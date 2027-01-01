@@ -77,7 +77,8 @@ public sealed class CalendarBlueskyPinTests
     /// its Bluesky post for that date.
     /// </summary>
     private async Task<Guid> AddDateAsync(
-        string key, TimeSpan startsIn, string state = PostDestinationStates.Posted, string? cid = "bafy-post")
+        string key, TimeSpan startsIn, string state = PostDestinationStates.Posted, string? cid = "bafy-post",
+        string kind = PostKinds.EventDate)
     {
         var now = _clock.UtcNow;
         var startsAt = now + startsIn;
@@ -103,7 +104,7 @@ public sealed class CalendarBlueskyPinTests
             Id = Guid.CreateVersion7(),
             Title = e.Title,
             Text = e.Title,
-            Kind = PostKinds.EventDate,
+            Kind = kind,
             EventId = e.Id,
             DateStartsAt = startsAt,
             Status = PostStatuses.Scheduled,
@@ -113,18 +114,7 @@ public sealed class CalendarBlueskyPinTests
             UpdatedAt = now.AddDays(-2),
         };
 
-        post.Destinations.Add(new PostDestination
-        {
-            Id = Guid.CreateVersion7(),
-            PostId = post.Id,
-            Network = PostNetworks.Bluesky,
-            Target = FakeBluesky.Did,
-            State = state,
-            ExternalId = state == PostDestinationStates.Posted ? UriOf(key) : null,
-            ClientKey = key,
-            Options = PostTexts.WriteBlueskyOptions(new BlueskyPostOptions(Cid: cid)),
-            UpdatedAt = now.AddDays(-1),
-        });
+        post.Destinations.Add(BlueskyDestination(post.Id, key, state, cid));
 
         await using var context = _db.NewContext();
         context.CalendarEvents.Add(e);
@@ -133,6 +123,51 @@ public sealed class CalendarBlueskyPinTests
 
         return post.Id;
     }
+
+    /// <summary>
+    /// Another post for the same date as <paramref name="sibling"/>: a date has an announcement and a
+    /// reminder, and a cancelled date a Cancelled post.
+    /// </summary>
+    private async Task<Guid> AddSiblingAsync(
+        Guid sibling, string kind, string key, string state = PostDestinationStates.Posted, string? cid = "bafy-post")
+    {
+        await using var context = _db.NewContext();
+        var first = await context.Posts.AsNoTracking().SingleAsync(p => p.Id == sibling, Ct);
+
+        var post = new Post
+        {
+            Id = Guid.CreateVersion7(),
+            Title = first.Title,
+            Text = first.Text,
+            Kind = kind,
+            EventId = first.EventId,
+            DateStartsAt = first.DateStartsAt,
+            Status = PostStatuses.Scheduled,
+            SendAt = first.SendAt,
+            TimeZone = "UTC",
+            CreatedAt = first.CreatedAt,
+            UpdatedAt = first.UpdatedAt,
+        };
+
+        post.Destinations.Add(BlueskyDestination(post.Id, key, state, cid));
+        context.Posts.Add(post);
+        await context.SaveChangesAsync(Ct);
+
+        return post.Id;
+    }
+
+    private PostDestination BlueskyDestination(Guid postId, string key, string state, string? cid) => new()
+    {
+        Id = Guid.CreateVersion7(),
+        PostId = postId,
+        Network = PostNetworks.Bluesky,
+        Target = FakeBluesky.Did,
+        State = state,
+        ExternalId = state == PostDestinationStates.Posted ? UriOf(key) : null,
+        ClientKey = key,
+        Options = PostTexts.WriteBlueskyOptions(new BlueskyPostOptions(Cid: cid)),
+        UpdatedAt = _clock.UtcNow.AddDays(-1),
+    };
 
     private async Task<CalendarBlueskyPinPass> PassAsync()
     {
@@ -303,6 +338,105 @@ public sealed class CalendarBlueskyPinTests
         await PassAsync();
 
         Assert.Equal(UriOf("ready"), _bluesky.PinnedPost!["uri"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task TheAnnouncementIsPinned_WhenNoReminderIsOutYet()
+    {
+        await SetUpAsync();
+        var announced = await AddDateAsync("announcement", TimeSpan.FromDays(5), kind: PostKinds.Announced);
+        await AddSiblingAsync(announced, PostKinds.EventDate, "reminder", state: PostDestinationStates.Waiting);
+
+        var pass = await PassAsync();
+
+        Assert.Equal(1, pass.Pinned);
+        Assert.Equal(UriOf("announcement"), _bluesky.PinnedPost!["uri"]!.GetValue<string>());
+        Assert.True(await FactAsync(FactType.PostPinned, announced));
+    }
+
+    [Fact]
+    public async Task TheDatesReminderTakesThePinFromItsAnnouncement_OnceItIsOut()
+    {
+        await SetUpAsync();
+        var announced = await AddDateAsync("announcement", TimeSpan.FromDays(5), kind: PostKinds.Announced);
+        var reminder = await AddSiblingAsync(announced, PostKinds.EventDate, "reminder");
+
+        // The announcement was pinned while the reminder was not out.
+        _bluesky.PinnedPost = Pin("announcement");
+
+        var pass = await PassAsync();
+
+        Assert.Equal(1, pass.Pinned);
+        Assert.Equal(UriOf("reminder"), _bluesky.PinnedPost["uri"]!.GetValue<string>());
+        Assert.True(await FactAsync(FactType.PostPinned, reminder));
+    }
+
+    [Fact]
+    public async Task AnAnnouncementOfALaterDateDoesNotTakeThePinFromAnEarlierDatesReminder()
+    {
+        await SetUpAsync();
+        await AddDateAsync("first-reminder", TimeSpan.FromDays(1));
+        await AddDateAsync("second-announcement", TimeSpan.FromDays(8), kind: PostKinds.Announced);
+
+        await PassAsync();
+
+        Assert.Equal(UriOf("first-reminder"), _bluesky.PinnedPost!["uri"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task ACancelledPostIsNeverPinned()
+    {
+        await SetUpAsync();
+
+        // A cancelled date that comes first, and a later date with its announcement.
+        await AddDateAsync("cancelled", TimeSpan.FromHours(5), kind: PostKinds.Cancelled);
+        await AddDateAsync("later", TimeSpan.FromDays(2), kind: PostKinds.Announced);
+
+        await PassAsync();
+
+        Assert.Equal(UriOf("later"), _bluesky.PinnedPost!["uri"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task WithOnlyACancelledPostThereIsNothingToPin()
+    {
+        await SetUpAsync();
+        await AddDateAsync("cancelled", TimeSpan.FromHours(5), kind: PostKinds.Cancelled);
+
+        var pass = await PassAsync();
+
+        Assert.Equal(0, pass.Pinned);
+        Assert.Equal(0, _bluesky.ProfilePuts);
+        Assert.Null(_bluesky.PinnedPost);
+    }
+
+    [Fact]
+    public async Task AnAnnouncementModbotPinnedIsReplacedByTheNextDate_EvenIfSettingsForgotIt()
+    {
+        await SetUpAsync();
+        await AddDateAsync("past", TimeSpan.FromHours(-30), kind: PostKinds.Announced);
+        await AddDateAsync("next", TimeSpan.FromDays(1), kind: PostKinds.Announced);
+        _bluesky.PinnedPost = Pin("past");
+
+        var pass = await PassAsync();
+
+        Assert.Equal(1, pass.Pinned);
+        Assert.Equal(UriOf("next"), _bluesky.PinnedPost["uri"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task ACancelledPostAPersonPinnedByHandIsLeftAlone()
+    {
+        await SetUpAsync();
+        await AddDateAsync("first", TimeSpan.FromDays(1));
+        await AddDateAsync("cancelled", TimeSpan.FromHours(-30), kind: PostKinds.Cancelled);
+        _bluesky.PinnedPost = Pin("cancelled");
+
+        var pass = await PassAsync();
+
+        Assert.Equal(0, pass.Pinned);
+        Assert.Equal(0, _bluesky.ProfilePuts);
+        Assert.Equal(UriOf("cancelled"), _bluesky.PinnedPost["uri"]!.GetValue<string>());
     }
 
     [Fact]
