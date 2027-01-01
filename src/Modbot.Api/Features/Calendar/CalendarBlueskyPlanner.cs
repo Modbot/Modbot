@@ -272,7 +272,10 @@ public sealed class CalendarBlueskyPlanner
         var tags = CalendarBlueskyText.TagsOf(calendarEvent, everyPostTags);
         var horizon = now + TimeSpan.FromMinutes(CalendarBlueskyText.BeforeChoices.Max()) + TimeSpan.FromTicks(1);
 
-        foreach (var occurrence in CalendarRepeat.Between(calendarEvent, now, horizon))
+        // Looked at from the late limit ago, not from now: Between leaves out a date whose end has gone by,
+        // and a short date (under 15 minutes, or none at all) can end before its reminder for the start is
+        // sent. That post would then have no want and be turned off unsent.
+        foreach (var occurrence in CalendarRepeat.Between(calendarEvent, now - PostRules.AtStartLateLimit, horizon))
         {
             var before = CalendarDateValues.OnDate(calendarEvent, occurrence).BlueskyPostBeforeMinutes;
 
