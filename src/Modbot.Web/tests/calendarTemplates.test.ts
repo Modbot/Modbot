@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { CalendarEventInput } from '../src/lib/calendar.ts'
+import { blankEvent, inputFrom, type CalendarEvent, type CalendarEventInput } from '../src/lib/calendar.ts'
 import {
   fieldsFromInput,
   inputFromTemplate,
@@ -108,6 +108,36 @@ test('a template saved before Bluesky loads with it off and the usual time', () 
 
   assert.equal(loaded.publishToBluesky, false)
   assert.equal(loaded.blueskyPostBeforeMinutes, 60)
+})
+
+test('a template keeps the announcement switch, and an older one loads with it on', () => {
+  const off = inputFromTemplate(fieldsFromInput({ ...input, blueskyAnnounce: false }, 120), input)
+  assert.equal(off.blueskyAnnounce, false)
+
+  const { blueskyAnnounce: _announce, ...old } = fieldsFromInput(input, 120)
+  assert.equal(inputFromTemplate(old as ReturnType<typeof fieldsFromInput>, input).blueskyAnnounce, true)
+})
+
+test('a new event announces and reminds an hour before; an event from an older server does too', () => {
+  const blank = blankEvent(new Date(2026, 11, 5, 10, 0))
+  assert.equal(blank.blueskyAnnounce, true)
+  assert.equal(blank.blueskyPostBeforeMinutes, 60)
+
+  // Only what inputFrom reads without a fallback; the Bluesky fields are left out as an older server leaves them out.
+  const older = { id: 'e1', version: 1, state: 'scheduled', repeat: 'none', repeatDays: [] } as unknown as CalendarEvent
+  assert.equal(inputFrom(older).blueskyAnnounce, true)
+  assert.equal(inputFrom(older).blueskyPostBeforeMinutes, 60)
+})
+
+test('an event saved with the announcement off and the reminder at the start opens the same way', () => {
+  const event = {
+    id: 'e1', version: 1, state: 'scheduled', repeat: 'none', repeatDays: [],
+    blueskyAnnounce: false, blueskyPostBeforeMinutes: 0,
+  } as unknown as CalendarEvent
+
+  // 0 is a choice, not a missing value: it must not fall back to the usual hour.
+  assert.equal(inputFrom(event).blueskyAnnounce, false)
+  assert.equal(inputFrom(event).blueskyPostBeforeMinutes, 0)
 })
 
 test('a template keeps who can reply, quote posts and languages, and an older one loads with anyone, quotes allowed and no language', () => {

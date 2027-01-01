@@ -145,6 +145,22 @@ public class CalendarSiteTextRequestTests
     }
 
     [Fact]
+    public void TheBlueskyAnnouncementSwitchIsKeptWhenSent_AndKeptAsItWasWhenNot()
+    {
+        var e = new CalendarEvent();
+        Assert.True(e.BlueskyAnnounce);
+
+        CalendarEndpoints.ApplyAll(Request() with { BlueskyAnnounce = false }, e);
+        Assert.False(e.BlueskyAnnounce);
+
+        CalendarEndpoints.ApplyAll(Request(), e);
+        Assert.False(e.BlueskyAnnounce);
+
+        CalendarEndpoints.ApplyAll(Request() with { BlueskyAnnounce = true }, e);
+        Assert.True(e.BlueskyAnnounce);
+    }
+
+    [Fact]
     public void ABlueskyReminderTimeThatIsNotAChoiceIsRefused()
     {
         var problems = CalendarEndpoints.ApplyAll(Request() with { BlueskyPostBeforeMinutes = 90 }, new CalendarEvent());
