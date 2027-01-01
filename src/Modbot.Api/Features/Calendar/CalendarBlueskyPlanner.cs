@@ -61,7 +61,9 @@ public sealed record CalendarBlueskyPass(int Made, int Changed, int Deleted);
 /// starts) has its announcement and reminder taken down, and then gets one short post of kind
 /// <see cref="PostKinds.Cancelled"/>: what was cancelled, when it was to be, and the link. It is made
 /// only once none of the date's other posts is still up, so the deletes come first. A date wanted again
-/// has it taken down. An event deleted, or with Bluesky or the announcement off, says nothing.
+/// has it taken down. An event deleted, or with Bluesky or the announcement off, says nothing. A new
+/// announcement or cancelled post waits for a later pass while the hour is nearly full
+/// (<see cref="MostNewAnHour"/>).
 /// </para>
 /// <para>
 /// Quick edits fold into one change: an event is looked at once it has gone <see cref="SettleFor"/>
@@ -128,6 +130,13 @@ public sealed class CalendarBlueskyPlanner
     /// is its key, so it is never edited: one that went out stays as it is until the date is wanted again.
     /// </summary>
     public const string CancelledFingerprint = "cancelled";
+
+    /// <summary>
+    /// A new announcement or cancelled post is made only while Bluesky posts sent in the last hour, plus
+    /// those waiting, are fewer than this: Bluesky posts go out at <see cref="PostRules.PerSitePerHour"/> an
+    /// hour, and a run of new ones must not crowd out the reminders that are due.
+    /// </summary>
+    public const int MostNewAnHour = 7;
 
     /// <summary>What the calendar wants one date's post to be.</summary>
     /// <param name="Kind">Which of a date's posts it is: the reminder (<see cref="PostKinds.EventDate"/>) or the announcement.</param>
@@ -422,8 +431,13 @@ public sealed class CalendarBlueskyPlanner
             .OrderBy(w => w.SendAt))
         {
             // Too near the start for an announcement: the row is kept, skipped, so it is not made again
-            // every pass, and it is not a post made.
+            // every pass, and it is not a post made. It neither counts toward the hour nor waits for it.
             var skipped = want.TooClose(run.Now);
+
+            // A new announcement or cancelled post waits for a pass when the hour is nearly full.
+            var counted = !skipped && want.Kind != PostKinds.EventDate;
+            if (counted && await HourIsFullAsync(run).ConfigureAwait(false))
+                continue;
 
             var post = new Post { Id = Guid.NewGuid(), CreatedAt = run.Now };
             var destination = new PostDestination { Id = Guid.NewGuid(), PostId = post.Id, Network = PostNetworks.Bluesky };
@@ -439,6 +453,9 @@ public sealed class CalendarBlueskyPlanner
             await _db.SaveChangesAsync(run.Ct).ConfigureAwait(false);
             if (!skipped)
                 run.Made++;
+
+            if (counted)
+                run.InTheHour++;
         }
     }
 
@@ -455,6 +472,26 @@ public sealed class CalendarBlueskyPlanner
             wants.Remove((post.Kind ?? string.Empty, date), out var want);
             await ApplyAsync(run, calendarEvent, post, destination, want).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Whether Bluesky posts sent in the last hour, plus those waiting, are already <see cref="MostNewAnHour"/>.
+    /// Counted once a pass, and every post the pass makes after that is added to it.
+    /// </summary>
+    private async Task<bool> HourIsFullAsync(Run run)
+    {
+        if (run.InTheHour is null)
+        {
+            var hourAgo = run.Now - TimeSpan.FromHours(1);
+            run.InTheHour = await _db.PostDestinations.AsNoTracking()
+                .CountAsync(
+                    d => d.Network == PostNetworks.Bluesky
+                        && (d.State == PostDestinationStates.Waiting || d.SentAt != null && d.SentAt > hourAgo),
+                    run.Ct)
+                .ConfigureAwait(false);
+        }
+
+        return run.InTheHour >= MostNewAnHour;
     }
 
     /// <summary>
@@ -757,5 +794,8 @@ public sealed class CalendarBlueskyPlanner
         public int Changed { get; set; }
 
         public int Deleted { get; set; }
+
+        /// <summary>Bluesky posts sent in the last hour plus those waiting, counted the first time it is needed in a pass.</summary>
+        public int? InTheHour { get; set; }
     }
 }
