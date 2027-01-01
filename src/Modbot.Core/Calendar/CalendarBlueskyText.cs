@@ -28,17 +28,17 @@ namespace Modbot.Core.Calendar;
 /// </remarks>
 public static class CalendarBlueskyText
 {
-    /// <summary>How long before a date starts its post may go, in minutes: 1 hour, 1 day, 3 days, 1 week.</summary>
-    public static readonly IReadOnlyList<int> BeforeChoices = [60, 1440, 4320, 10080];
+    /// <summary>How long before a date starts its reminder may go, in minutes: at the start, 1 hour, 1 day, 3 days, 1 week.</summary>
+    public static readonly IReadOnlyList<int> BeforeChoices = [0, 60, 1440, 4320, 10080];
 
-    /// <summary>The start: one day before.</summary>
-    public const int DefaultBeforeMinutes = 1440;
+    /// <summary>The start: one hour before.</summary>
+    public const int DefaultBeforeMinutes = 60;
 
     /// <summary>The words for an own description over Bluesky's limit.</summary>
     public const string DescriptionTooLong = "The Bluesky description is longer than 300 characters.";
 
     /// <summary>The words for a post-before time that is not one of <see cref="BeforeChoices"/>.</summary>
-    public const string BeforeNotAChoice = "Post it must be 1 hour, 1 day, 3 days or 1 week before.";
+    public const string BeforeNotAChoice = "The reminder must be at the start, or 1 hour, 1 day, 3 days or 1 week before.";
 
     /// <summary>The most pictures a Bluesky post carries (<c>app.bsky.embed.images</c>).</summary>
     public const int MostPictures = 4;

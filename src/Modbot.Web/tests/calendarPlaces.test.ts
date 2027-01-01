@@ -310,7 +310,7 @@ test('a ticked Bluesky is marked only when it is not set up, and an older server
 
 test('Post it offers the server’s four times, and a day before is the start', () => {
   assert.deepEqual(BLUESKY_BEFORE_CHOICES.map((c) => c.minutes), [60, 1440, 4320, 10080])
-  assert.equal(DEFAULT_BLUESKY_BEFORE, 1440)
+  assert.equal(DEFAULT_BLUESKY_BEFORE, 60)
 })
 
 test('Bluesky’s own text is counted in graphemes, as Bluesky counts', () => {

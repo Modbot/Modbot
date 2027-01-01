@@ -64,6 +64,7 @@ const input: CalendarEventInput = {
   publishToTwitch: null,
   publishToBluesky: true,
   blueskyPostBeforeMinutes: 4320,
+  blueskyAnnounce: true,
   blueskyWhoCanReply: ['anyone'],
   blueskyQuotesOff: false,
   blueskyLanguages: [],
@@ -106,7 +107,7 @@ test('a template saved before Bluesky loads with it off and the usual time', () 
   const loaded = inputFromTemplate({ ...old, blueskyTitle: null, blueskyDescription: null }, input)
 
   assert.equal(loaded.publishToBluesky, false)
-  assert.equal(loaded.blueskyPostBeforeMinutes, 1440)
+  assert.equal(loaded.blueskyPostBeforeMinutes, 60)
 })
 
 test('a template keeps who can reply, quote posts and languages, and an older one loads with anyone, quotes allowed and no language', () => {

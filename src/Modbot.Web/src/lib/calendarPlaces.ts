@@ -138,7 +138,7 @@ export const BLUESKY_BEFORE_CHOICES: readonly { minutes: number; label: string }
   { minutes: 4320, label: '3 days before' },
   { minutes: 10080, label: '1 week before' },
 ]
-export const DEFAULT_BLUESKY_BEFORE = 1440
+export const DEFAULT_BLUESKY_BEFORE = 60
 
 /** How the form's Google Calendar chip stands (Google Calendar design §3.8). */
 export type GoogleChip = {

@@ -2606,6 +2606,7 @@ public static class CalendarEndpoints
         target.GoogleShowAs = googleShowAs;
         target.PublishToBluesky = body.PublishToBluesky ?? target.PublishToBluesky;
         target.BlueskyPostBeforeMinutes = blueskyBefore;
+        target.BlueskyAnnounce = body.BlueskyAnnounce ?? target.BlueskyAnnounce;
         target.PostToChannel = body.PostToChannel;
         target.ChannelId = channelId;
         target.MentionRoleId = string.IsNullOrWhiteSpace(body.MentionRoleId) ? null : body.MentionRoleId.Trim();
@@ -2937,7 +2938,8 @@ public static class CalendarEndpoints
                     : null,
                 CalendarGoogleColours.ColourOf(e.GoogleColour),
                 e.GoogleShowAs,
-                e.PublishToTwitch);
+                e.PublishToTwitch,
+                e.BlueskyAnnounce);
         })];
     }
 

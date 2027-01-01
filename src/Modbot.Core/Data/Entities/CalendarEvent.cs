@@ -356,6 +356,13 @@ public class CalendarEvent
     /// <summary>How long before a date starts its Bluesky post goes: one of <see cref="Modbot.Core.Calendar.CalendarBlueskyText.BeforeChoices"/>.</summary>
     public int BlueskyPostBeforeMinutes { get; set; } = Modbot.Core.Calendar.CalendarBlueskyText.DefaultBeforeMinutes;
 
+    /// <summary>
+    /// Whether each date gets a Bluesky post as soon as it is live, apart from the reminder sent
+    /// <see cref="BlueskyPostBeforeMinutes"/> before it starts. On for new events; events that already had
+    /// a Bluesky post keep their one post, as a reminder only.
+    /// </summary>
+    public bool BlueskyAnnounce { get; set; } = true;
+
     public string? ChannelId { get; set; }
 
     /// <summary>

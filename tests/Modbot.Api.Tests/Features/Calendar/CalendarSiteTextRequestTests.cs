@@ -129,11 +129,12 @@ public class CalendarSiteTextRequestTests
     }
 
     [Theory]
+    [InlineData(0)]
     [InlineData(60)]
     [InlineData(1440)]
     [InlineData(4320)]
     [InlineData(10080)]
-    public void BlueskyTakesTheFourPostItChoices(int minutes)
+    public void BlueskyTakesTheFiveReminderChoices(int minutes)
     {
         var e = new CalendarEvent();
 
@@ -144,7 +145,7 @@ public class CalendarSiteTextRequestTests
     }
 
     [Fact]
-    public void ABlueskyPostItTimeThatIsNotAChoiceIsRefused()
+    public void ABlueskyReminderTimeThatIsNotAChoiceIsRefused()
     {
         var problems = CalendarEndpoints.ApplyAll(Request() with { BlueskyPostBeforeMinutes = 90 }, new CalendarEvent());
 

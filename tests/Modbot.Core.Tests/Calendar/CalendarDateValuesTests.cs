@@ -345,7 +345,7 @@ public class CalendarDateValuesTests
     {
         var series = Series();
         var change = Change(series, Sep27);
-        change.OwnValues = new CalendarDateOwnValues { Region = new("eu"), BlueskyPostBeforeMinutes = new(60) };
+        change.OwnValues = new CalendarDateOwnValues { Region = new("eu"), BlueskyPostBeforeMinutes = new(4320) };
         series.DateChanges.Add(change);
 
         var occurrence = CalendarRepeat.StartingAt(series, Sep27)!.Value;
@@ -354,7 +354,7 @@ public class CalendarDateValuesTests
         {
             Assert.NotSame(series, onDate);
             Assert.Equal("eu", onDate.Region);
-            Assert.Equal(60, onDate.BlueskyPostBeforeMinutes);
+            Assert.Equal(4320, onDate.BlueskyPostBeforeMinutes);
             Assert.Equal(CalendarRepeats.None, onDate.Repeat);
             Assert.Equal(Sep27, onDate.OccurrenceStartsAt);
             Assert.Equal(Sep27, onDate.StartsAt);

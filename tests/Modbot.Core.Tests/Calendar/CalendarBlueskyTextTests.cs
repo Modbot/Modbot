@@ -24,25 +24,26 @@ public class CalendarBlueskyTextTests
     private static CalendarOccurrence Date(CalendarEvent e) => CalendarRepeat.Between(e, Sep20.AddDays(-1), Sep20.AddDays(1)).Single();
 
     [Fact]
-    public void TheChoicesAreOneHourOneDayThreeDaysAndOneWeek()
+    public void TheChoicesAreTheStartOneHourOneDayThreeDaysAndOneWeek()
     {
-        Assert.Equal([60, 1440, 4320, 10080], CalendarBlueskyText.BeforeChoices);
+        Assert.Equal([0, 60, 1440, 4320, 10080], CalendarBlueskyText.BeforeChoices);
         Assert.Contains(CalendarBlueskyText.DefaultBeforeMinutes, CalendarBlueskyText.BeforeChoices);
-        Assert.Equal(1440, CalendarBlueskyText.DefaultBeforeMinutes);
+        Assert.Equal(60, CalendarBlueskyText.DefaultBeforeMinutes);
     }
 
     [Theory]
+    [InlineData(0, true)]
     [InlineData(60, true)]
     [InlineData(1440, true)]
     [InlineData(4320, true)]
     [InlineData(10080, true)]
-    [InlineData(0, false)]
     [InlineData(120, false)]
     [InlineData(-60, false)]
-    public void OnlyTheFourChoicesAreChoices(int minutes, bool expected) =>
+    public void OnlyTheFiveChoicesAreChoices(int minutes, bool expected) =>
         Assert.Equal(expected, CalendarBlueskyText.IsChoice(minutes));
 
     [Theory]
+    [InlineData(0)]
     [InlineData(60)]
     [InlineData(1440)]
     [InlineData(4320)]
@@ -56,11 +57,12 @@ public class CalendarBlueskyTextTests
     }
 
     [Fact]
-    public void ANewEventPostsOneDayBefore()
+    public void ANewEventRemindsOneHourBeforeAndAnnounces()
     {
         var e = new CalendarEvent();
 
-        Assert.Equal(1440, e.BlueskyPostBeforeMinutes);
+        Assert.Equal(60, e.BlueskyPostBeforeMinutes);
+        Assert.True(e.BlueskyAnnounce);
     }
 
     [Fact]

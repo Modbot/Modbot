@@ -52017,6 +52017,12 @@
               "null",
               "boolean"
             ]
+          },
+          "blueskyAnnounce": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -52447,7 +52453,7 @@
           "blueskyPostBeforeMinutes": {
             "type": "integer",
             "format": "int32",
-            "default": 1440
+            "default": 60
           },
           "blueskyTitle": {
             "type": [
@@ -52536,6 +52542,10 @@
           "publishToTwitch": {
             "type": "boolean",
             "default": false
+          },
+          "blueskyAnnounce": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -53908,6 +53918,12 @@
             ]
           },
           "publishToTwitch": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "blueskyAnnounce": {
             "type": [
               "null",
               "boolean"

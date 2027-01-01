@@ -88,8 +88,12 @@ namespace Modbot.Api.Features.Calendar;
 /// <param name="BlueskyTitle">The title Bluesky's post opens with, in place of <paramref name="Title"/>.</param>
 /// <param name="BlueskyDescription">Bluesky's own description, plain text, 300 characters at most.</param>
 /// <param name="BlueskyPostBeforeMinutes">
-/// How long before a date starts its Bluesky post goes: 60, 1440, 4320 or 10080. Null keeps what the
+/// How long before a date starts its Bluesky reminder goes: 0, 60, 1440, 4320 or 10080. Null keeps what the
 /// event has.
+/// </param>
+/// <param name="BlueskyAnnounce">
+/// Whether each date gets a Bluesky post as soon as it is live. Null keeps what the event has; a new event
+/// starts with it on.
 /// </param>
 /// <param name="BlueskyPictures">
 /// The pictures of Bluesky's post, up to 4, first first, each a picture as <c>POST /api/calendar/cover</c>
@@ -181,7 +185,8 @@ public sealed record CalendarEventRequest(
     string? GoogleShowAs = null,
     bool AgreedToDrop = false,
     int? Version = null,
-    bool? PublishToTwitch = null);
+    bool? PublishToTwitch = null,
+    bool? BlueskyAnnounce = null);
 
 /// <summary>
 /// Why a calendar event was not changed (409). Only the refusal for dates that would be lost also has
@@ -441,7 +446,8 @@ public sealed record CalendarPictureLinkRequest(string? Url);
 /// <param name="GoogleShowAs"><c>busy</c> or <c>free</c> on Google Calendar.</param>
 /// <param name="PublishToTwitch">Whether the event is ticked for the Twitch schedule of the channel in Settings.</param>
 /// <param name="PublishToBluesky">Whether each date of the event gets its own post on Bluesky.</param>
-/// <param name="BlueskyPostBeforeMinutes">How long before a date starts its Bluesky post goes.</param>
+/// <param name="BlueskyPostBeforeMinutes">How long before a date starts its Bluesky reminder goes; 0 for none.</param>
+/// <param name="BlueskyAnnounce">Whether each date gets a Bluesky post as soon as it is live.</param>
 /// <param name="PostColour">The channel post's colour while a date is scheduled, <c>0xRRGGBB</c>; null for Modbot's violet.</param>
 /// <param name="BlueskyPictures">The pictures of Bluesky's post, first first; null when the post goes with the cover alone.</param>
 /// <param name="BlueskyVideo">The video of Bluesky's post, a kept file or a link; null for none.</param>
@@ -525,7 +531,7 @@ public sealed record CalendarEventView(
     string? GoogleDescription = null,
     IReadOnlyList<CalendarCategoryView>? Categories = null,
     bool PublishToBluesky = false,
-    int BlueskyPostBeforeMinutes = 1440,
+    int BlueskyPostBeforeMinutes = 60,
     string? BlueskyTitle = null,
     string? BlueskyDescription = null,
     bool AnnounceFirstJoinOnBluesky = false,
@@ -538,7 +544,8 @@ public sealed record CalendarEventView(
     CalendarBlueskyGifChoice? BlueskyGif = null,
     string? GoogleColour = null,
     string GoogleShowAs = "free",
-    bool PublishToTwitch = false);
+    bool PublishToTwitch = false,
+    bool BlueskyAnnounce = true);
 
 /// <summary>A time the channel streamed on Twitch while this event was on (Twitch design, step 3).</summary>
 /// <param name="Id">Twitch's stream id. Opaque.</param>

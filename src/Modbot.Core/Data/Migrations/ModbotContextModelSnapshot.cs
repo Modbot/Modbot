@@ -1549,6 +1549,10 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("auto_open");
 
+                    b.Property<bool>("BlueskyAnnounce")
+                        .HasColumnType("boolean")
+                        .HasColumnName("bluesky_announce");
+
                     b.Property<string>("BlueskyDescription")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")

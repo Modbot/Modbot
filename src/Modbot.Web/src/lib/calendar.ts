@@ -229,8 +229,10 @@ export type CalendarEvent = {
   googleShowAs?: GoogleShowAs
   /** Each date gets its own Bluesky post. Missing from an older server. */
   publishToBluesky?: boolean
-  /** How long before a date starts its Bluesky post goes, in minutes. Missing from an older server. */
+  /** How long before a date starts its Bluesky reminder goes, in minutes; 0 for the start. Missing from an older server. */
   blueskyPostBeforeMinutes?: number
+  /** Each date gets a Bluesky post as soon as it is live. Missing from an older server, which has none. */
+  blueskyAnnounce?: boolean
   /** Who may reply to Bluesky's post: `['anyone']`, `['nobody']`, or any of followers, following, mentioned. Missing from an older server. */
   blueskyWhoCanReply?: string[]
   /** Quote posts of Bluesky's post are not allowed. Missing from an older server. */
@@ -565,8 +567,10 @@ export type CalendarEventInput = {
   agreedToDrop?: boolean
   /** Post each date on Bluesky. Left out keeps what the event has; a new event starts off. */
   publishToBluesky?: boolean
-  /** How long before a date starts its Bluesky post goes: 60, 1440, 4320 or 10080. */
+  /** How long before a date starts its Bluesky reminder goes: 0, 60, 1440, 4320 or 10080. */
   blueskyPostBeforeMinutes?: number
+  /** Post each date on Bluesky as soon as it is live. Left out keeps what the event has; a new event starts on. */
+  blueskyAnnounce?: boolean
   /** Who may reply: `['anyone']`, `['nobody']`, or any of `followers`, `following`, `mentioned`. */
   blueskyWhoCanReply?: string[]
   /** Quote posts of Bluesky's post are not allowed. */
@@ -964,6 +968,7 @@ export function blankEvent(now: Date): CalendarEventInput {
     googleShowAs: 'free',
     publishToBluesky: false,
     blueskyPostBeforeMinutes: DEFAULT_BLUESKY_BEFORE,
+    blueskyAnnounce: true,
     blueskyWhoCanReply: ['anyone'],
     blueskyQuotesOff: false,
     blueskyLanguages: [],
@@ -1040,6 +1045,7 @@ export function inputFrom(event: CalendarEvent): CalendarEventInput {
     googleShowAs: event.googleShowAs ?? 'free',
     publishToBluesky: event.publishToBluesky ?? false,
     blueskyPostBeforeMinutes: event.blueskyPostBeforeMinutes ?? DEFAULT_BLUESKY_BEFORE,
+    blueskyAnnounce: event.blueskyAnnounce ?? true,
     blueskyWhoCanReply: event.blueskyWhoCanReply ?? ['anyone'],
     blueskyQuotesOff: event.blueskyQuotesOff ?? false,
     blueskyLanguages: event.blueskyLanguages ?? [],

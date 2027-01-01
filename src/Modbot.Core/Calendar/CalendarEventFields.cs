@@ -74,6 +74,7 @@ public static class CalendarEventFields
             ["publishToTwitch"] = e.PublishToTwitch,
             ["publishToBluesky"] = e.PublishToBluesky,
             ["blueskyPostBeforeMinutes"] = e.BlueskyPostBeforeMinutes,
+            ["blueskyAnnounce"] = e.BlueskyAnnounce,
             ["postToChannel"] = e.PostToChannel,
             ["channelId"] = e.ChannelId,
             ["mentionRoleId"] = e.MentionRoleId,

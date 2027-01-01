@@ -105,6 +105,7 @@ export function inputFromTemplate(fields: CalendarTemplateFields, base: Calendar
     // A template saved before Bluesky has neither: off, and the usual time.
     publishToBluesky: fields.publishToBluesky ?? false,
     blueskyPostBeforeMinutes: fields.blueskyPostBeforeMinutes ?? DEFAULT_BLUESKY_BEFORE,
+    blueskyAnnounce: fields.blueskyAnnounce ?? true,
     blueskyTitle: fields.blueskyTitle ?? '',
     blueskyDescription: fields.blueskyDescription ?? '',
     blueskyPictures: fields.blueskyPictures ?? null,
