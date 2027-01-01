@@ -79,6 +79,9 @@ public sealed class CalendarDiscordPublisher
     /// <summary>How long a post Discord refused to let the bot delete is left alone before it is tried again.</summary>
     public static readonly TimeSpan RefusedPostRetryAfter = TimeSpan.FromDays(1);
 
+    /// <summary>What the channel post says while it is wanted and the date has no channel to go to.</summary>
+    public const string NoChannelPicked = "No channel picked.";
+
     /// <summary>The reason Discord's audit log shows for an old post Modbot took down.</summary>
     public const string OldPostReason = "Calendar event is over";
 
@@ -738,6 +741,27 @@ public sealed class CalendarDiscordPublisher
 
         if (!wants)
         {
+            // Wanted, but the date has no channel to go to: the place says so, rather than
+            // being missing and looking as if it were being sent. Setting a channel sends it.
+            if (e.PostToChannel
+                && e.DeletedAt is null
+                && CalendarEventStates.IsLive(e.State)
+                && e.OccurrenceStartsAt is not null)
+            {
+                place ??= AddPlace(e, CalendarPlaces.ChannelPost);
+
+                if (place.State != CalendarPlaceStates.Failed || place.Error != NoChannelPicked)
+                {
+                    place.State = CalendarPlaceStates.Failed;
+                    place.Error = NoChannelPicked;
+                    place.ErrorAt = pass.Now;
+                    place.FailedFingerprint = null;
+                    place.UpdatedAt = pass.Now;
+                }
+
+                return;
+            }
+
             if (place is { ExternalId: null } && place.State != CalendarPlaceStates.Removed)
             {
                 place.State = CalendarPlaceStates.Removed;

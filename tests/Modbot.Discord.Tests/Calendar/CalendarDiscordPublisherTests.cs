@@ -1330,4 +1330,97 @@ public class CalendarDiscordPublisherTests(PostgresFixture db)
         Assert.Empty(Assert.Single(gateway.EditActions));
         Assert.Single(gateway.ActionsSent[gateway.Messages[^1].MessageId]);
     }
+
+    private static async Task<CalendarEventPlace?> PostPlaceAsync(TestServices services, Guid eventId)
+    {
+        await using var context = services.Database.NewContext();
+        return await context.CalendarEventPlaces.AsNoTracking()
+            .SingleOrDefaultAsync(p => p.EventId == eventId && p.Place == CalendarPlaces.ChannelPost, Ct);
+    }
+
+    [Fact]
+    public async Task APostWantedWithNoChannel_SaysNoChannelPicked_OnceAndSendsWhenAChannelIsSet()
+    {
+        await using var services = await TestServices.CreateAsync(db, Ct);
+        await services.ConfigureAsync(s => s.DiscordGuildId = Guild, Ct);
+        var gateway = new FakeGateway();
+
+        var e = await AddEventAsync(services, TimeSpan.FromDays(1), x => x.ChannelId = null);
+        await RunAsync(services, gateway);
+
+        // The server event goes; the post does not, and says why.
+        Assert.Single(gateway.ServerEvents.Values);
+        Assert.Empty(gateway.Messages);
+
+        var place = await PostPlaceAsync(services, e.Id);
+        Assert.NotNull(place);
+        Assert.Equal(CalendarPlaceStates.Failed, place.State);
+        Assert.Equal("No channel picked.", place.Error);
+
+        // Not written again on every pass.
+        services.Clock.Advance(TimeSpan.FromMinutes(1));
+        await RunAsync(services, gateway);
+        var again = await PostPlaceAsync(services, e.Id);
+        Assert.Equal(place.UpdatedAt, again!.UpdatedAt);
+        Assert.Equal(place.ErrorAt, again.ErrorAt);
+
+        // A channel set: the post goes and the error is gone.
+        await ChangeAsync(services, e.Id, x => x.ChannelId = Channel);
+        await RunAsync(services, gateway);
+
+        Assert.Equal(Channel, Assert.Single(gateway.Messages).ChannelId);
+
+        var sent = await PostPlaceAsync(services, e.Id);
+        Assert.Equal(CalendarPlaceStates.Published, sent!.State);
+        Assert.Null(sent.Error);
+    }
+
+    [Fact]
+    public async Task APostTurnedOffWithNoChannel_LeavesNoFailure()
+    {
+        await using var services = await TestServices.CreateAsync(db, Ct);
+        await services.ConfigureAsync(s => s.DiscordGuildId = Guild, Ct);
+        var gateway = new FakeGateway();
+
+        var e = await AddEventAsync(services, TimeSpan.FromDays(1), x => x.ChannelId = null);
+        await RunAsync(services, gateway);
+        Assert.Equal(CalendarPlaceStates.Failed, (await PostPlaceAsync(services, e.Id))!.State);
+
+        await ChangeAsync(services, e.Id, x => x.PostToChannel = false);
+        await RunAsync(services, gateway);
+
+        Assert.Equal(CalendarPlaceStates.Removed, (await PostPlaceAsync(services, e.Id))!.State);
+    }
+
+    [Fact]
+    public async Task ADateWithItsOwnChannel_IsNotWithoutOne()
+    {
+        await using var services = await TestServices.CreateAsync(db, Ct);
+        await services.ConfigureAsync(s => s.DiscordGuildId = Guild, Ct);
+        var gateway = new FakeGateway();
+
+        var e = await AddEventAsync(services, TimeSpan.FromDays(1), x =>
+        {
+            x.Repeat = CalendarRepeats.Daily;
+            x.ChannelId = null;
+        });
+
+        await using (var context = services.Database.NewContext())
+        {
+            context.CalendarDateChanges.Add(new CalendarDateChange
+            {
+                Id = Guid.CreateVersion7(),
+                EventId = e.Id,
+                PlannedStartsAt = e.StartsAt,
+                OwnValues = new CalendarDateOwnValues { ChannelId = new(Channel) },
+            });
+
+            await context.SaveChangesAsync(Ct);
+        }
+
+        await RunAsync(services, gateway);
+
+        Assert.Equal(Channel, Assert.Single(gateway.Messages).ChannelId);
+        Assert.Equal(CalendarPlaceStates.Published, (await PostPlaceAsync(services, e.Id))!.State);
+    }
 }
