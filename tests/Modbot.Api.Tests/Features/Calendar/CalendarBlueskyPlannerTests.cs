@@ -108,6 +108,32 @@ public sealed class CalendarBlueskyPlannerTests(PostgresFixture db)
         return e;
     }
 
+    /// <summary>An event with Bluesky and the announcement on, a reminder an hour before, and the same shape as the others.</summary>
+    private Task<CalendarEvent> AddAnnouncedEventAsync(TimeSpan startsIn, Action<CalendarEvent>? shape = null) =>
+        AddEventAsync(startsIn, e =>
+        {
+            e.BlueskyAnnounce = true;
+            e.BlueskyPostBeforeMinutes = 60;
+            shape?.Invoke(e);
+        });
+
+    /// <summary>Cancels the one date of an event that starts at <paramref name="plannedStartsAt"/>.</summary>
+    private async Task CancelDateAsync(Guid eventId, DateTimeOffset plannedStartsAt)
+    {
+        await using var context = db.NewContext();
+        context.CalendarDateChanges.Add(new CalendarDateChange
+        {
+            Id = Guid.CreateVersion7(),
+            EventId = eventId,
+            PlannedStartsAt = plannedStartsAt,
+            Cancelled = true,
+            CreatedAt = _clock.UtcNow.AddMinutes(-5),
+            UpdatedAt = _clock.UtcNow.AddMinutes(-5),
+        });
+
+        await context.SaveChangesAsync(Ct);
+    }
+
     private async Task EditAsync(Guid id, Action<CalendarEvent> change)
     {
         await using var context = db.NewContext();
@@ -545,5 +571,627 @@ public sealed class CalendarBlueskyPlannerTests(PostgresFixture db)
 
         Assert.Equal(new CalendarBlueskyPass(0, 0, 0), await PassAsync());
         Assert.Empty(await PostsAsync(e.Id));
+    }
+
+    // ── The reminder's lead line ─────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(1440, 180, "Reminder")]
+    [InlineData(60, 30, "Starting soon")]
+    [InlineData(0, 1, "Starting now")]
+    public async Task AReminderStartsWithTheLeadItsChoiceGives(int before, int startsInMinutes, string lead)
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync(TimeSpan.FromMinutes(startsInMinutes), x => x.BlueskyPostBeforeMinutes = before);
+
+        Assert.Equal(1, (await PassAsync()).Made);
+
+        var post = Assert.Single(await PostsAsync(e.Id));
+        Assert.Equal(PostKinds.EventDate, post.Kind);
+        Assert.StartsWith(lead + "\nMovie night", post.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AReminderIsKnownByItsWordsWithoutTheLead_SoOneAlreadyPostedIsNotRepostedForIt()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync(TimeSpan.FromHours(3));
+        await PassAsync();
+
+        var post = Assert.Single(await PostsAsync(e.Id));
+        var withoutLead = post.Text![(post.Text.IndexOf('\n', StringComparison.Ordinal) + 1)..];
+
+        Assert.StartsWith("Reminder\n", post.Text, StringComparison.Ordinal);
+        Assert.Equal(
+            CalendarBlueskyText.Fingerprint(withoutLead, null),
+            PostTexts.BlueskyOptionsOf(post.Destinations.Single()).Fingerprint);
+    }
+
+    // ── The announcement ─────────────────────────────────────────────────────────────────
+
+    private static Post Of(IEnumerable<Post> posts, string kind) => posts.Single(p => p.Kind == kind);
+
+    [Fact]
+    public async Task AnEventGoingLiveIsAnnouncedAtOnce_AndOnlyOnce()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
+
+        Assert.Equal(1, (await PassAsync()).Made);
+
+        // Another pass, as after a restart: the planner holds nothing between passes.
+        Assert.Equal(new CalendarBlueskyPass(0, 0, 0), await PassAsync());
+
+        var post = Assert.Single(await PostsAsync(e.Id));
+        var destination = Assert.Single(post.Destinations);
+        Assert.Equal(PostKinds.Announced, post.Kind);
+        Assert.Equal(PostStatuses.Scheduled, post.Status);
+        Assert.Equal(e.StartsAt, post.DateStartsAt);
+        Assert.Equal(_clock.UtcNow, post.SendAt);
+        Assert.Equal(PostDestinationStates.Waiting, destination.State);
+        Assert.StartsWith("Coming soon\nMovie night", post.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ADraftIsAnnouncedOnceItIsPublished()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2), x => x.State = CalendarEventStates.Draft);
+
+        Assert.Equal(new CalendarBlueskyPass(0, 0, 0), await PassAsync());
+        Assert.Empty(await PostsAsync(e.Id));
+
+        await EditAsync(e.Id, x => x.State = CalendarEventStates.Scheduled);
+
+        Assert.Equal(1, (await PassAsync()).Made);
+        Assert.Equal(PostKinds.Announced, Assert.Single(await PostsAsync(e.Id)).Kind);
+    }
+
+    [Fact]
+    public async Task AnEventIsAnnouncedOnceBlueskyIsSwitchedOnForIt()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2), x => x.PublishToBluesky = false);
+
+        Assert.Equal(new CalendarBlueskyPass(0, 0, 0), await PassAsync());
+
+        await EditAsync(e.Id, x => x.PublishToBluesky = true);
+
+        Assert.Equal(1, (await PassAsync()).Made);
+        Assert.Equal(PostKinds.Announced, Assert.Single(await PostsAsync(e.Id)).Kind);
+    }
+
+    [Fact]
+    public async Task AnAnnouncementAndTheReminderAreTwoPostsForTheSameDate()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
+        await PassAsync();
+
+        // The reminder's time comes: an hour before the start.
+        _clock.Advance(TimeSpan.FromDays(2) - TimeSpan.FromHours(1) - TimeSpan.FromMinutes(1));
+        Assert.Equal(1, (await PassAsync()).Made);
+
+        var posts = await PostsAsync(e.Id);
+        Assert.Equal(2, posts.Count);
+        Assert.Equal(e.StartsAt, Of(posts, PostKinds.Announced).DateStartsAt);
+        Assert.Equal(e.StartsAt, Of(posts, PostKinds.EventDate).DateStartsAt);
+        Assert.Equal(e.StartsAt.AddHours(-1), Of(posts, PostKinds.EventDate).SendAt);
+        Assert.StartsWith("Starting soon\n", Of(posts, PostKinds.EventDate).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnEventWithNoAnnouncementGetsOnlyItsReminder()
+    {
+        // An event from before the announcement existed keeps its one post and gets no surprise.
+        await SetUpAsync();
+        var e = await AddEventAsync(TimeSpan.FromDays(2), x => x.BlueskyPostBeforeMinutes = 60);
+
+        Assert.Equal(new CalendarBlueskyPass(0, 0, 0), await PassAsync());
+        Assert.Empty(await PostsAsync(e.Id));
+
+        _clock.Advance(TimeSpan.FromDays(2) - TimeSpan.FromHours(1) - TimeSpan.FromMinutes(1));
+        Assert.Equal(1, (await PassAsync()).Made);
+
+        Assert.Equal(PostKinds.EventDate, Assert.Single(await PostsAsync(e.Id)).Kind);
+    }
+
+    [Fact]
+    public async Task AnAnnouncementForADateTooCloseToItsReminderIsKeptSkipped_AndNotMadeAgain()
+    {
+        await SetUpAsync();
+
+        // Starts in two hours; the reminder goes in one: inside the three-hour gap.
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromHours(2));
+
+        var first = await PassAsync();
+
+        Assert.Equal(0, first.Made);
+        var post = Assert.Single(await PostsAsync(e.Id));
+        var destination = Assert.Single(post.Destinations);
+        Assert.Equal(PostKinds.Announced, post.Kind);
+        Assert.Equal(PostDestinationStates.Skipped, destination.State);
+        Assert.Equal(CalendarBlueskyPlanner.TooCloseError, destination.Error);
+        Assert.Equal(PostStatuses.Cancelled, post.Status);
+
+        Assert.Equal(new CalendarBlueskyPass(0, 0, 0), await PassAsync());
+
+        // The reminder goes alone when its time comes.
+        _clock.Advance(TimeSpan.FromMinutes(59));
+        Assert.Equal(1, (await PassAsync()).Made);
+
+        var posts = await PostsAsync(e.Id);
+        Assert.Equal(2, posts.Count);
+        Assert.Equal(PostDestinationStates.Skipped, Of(posts, PostKinds.Announced).Destinations.Single().State);
+        Assert.Equal(PostDestinationStates.Waiting, Of(posts, PostKinds.EventDate).Destinations.Single().State);
+    }
+
+    [Fact]
+    public async Task ASkippedAnnouncementComesBackWhenItsDateIsFarEnoughAwayAgain()
+    {
+        await SetUpAsync();
+
+        // Starts in three and a half hours, the reminder an hour before it: two and a half hours away.
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromMinutes(210));
+        await PassAsync();
+        Assert.Equal(PostDestinationStates.Skipped, Assert.Single(Assert.Single(await PostsAsync(e.Id)).Destinations).State);
+
+        // The reminder moves to the start: its time is now the date's own, three and a half hours off.
+        await EditAsync(e.Id, x => x.BlueskyPostBeforeMinutes = 0);
+        var pass = await PassAsync();
+
+        Assert.Equal(1, pass.Changed);
+        var post = Assert.Single(await PostsAsync(e.Id));
+        var destination = Assert.Single(post.Destinations);
+        Assert.Equal(PostStatuses.Scheduled, post.Status);
+        Assert.Equal(PostDestinationStates.Waiting, destination.State);
+        Assert.Null(destination.Error);
+    }
+
+    [Fact]
+    public async Task APostedAnnouncementStaysUpWhenItsDateGetsClose_AndTheReminderGoesBesideIt()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
+        await PassAsync();
+        await PostedAsync(Assert.Single(await PostsAsync(e.Id)), "annkey");
+
+        _clock.Advance(TimeSpan.FromDays(2) - TimeSpan.FromHours(1) - TimeSpan.FromMinutes(1));
+        var pass = await PassAsync();
+
+        Assert.Equal(1, pass.Made);
+        Assert.Equal(0, pass.Deleted);
+        Assert.Empty(_bluesky.Deletes);
+
+        var posts = await PostsAsync(e.Id);
+        Assert.Equal(PostDestinationStates.Posted, Of(posts, PostKinds.Announced).Destinations.Single().State);
+        Assert.Equal(PostDestinationStates.Waiting, Of(posts, PostKinds.EventDate).Destinations.Single().State);
+    }
+
+    [Fact]
+    public async Task ARepeatingEventAnnouncesEachDateOnceTheOneBeforeItHasEnded()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2), x => x.Repeat = CalendarRepeats.Daily);
+
+        // Made: the first date only, though a date a day later is in the series too.
+        Assert.Equal(1, (await PassAsync()).Made);
+        Assert.Equal(new CalendarBlueskyPass(0, 0, 0), await PassAsync());
+        Assert.Equal(e.StartsAt, Assert.Single(await PostsAsync(e.Id)).DateStartsAt);
+
+        // The first date is running (it lasts two hours): the next one waits.
+        _clock.Advance(TimeSpan.FromDays(2) + TimeSpan.FromHours(1));
+        Assert.Equal(0, (await PassAsync()).Made);
+        Assert.Single(await PostsAsync(e.Id));
+
+        // It has ended: the next date is announced, once.
+        _clock.Advance(TimeSpan.FromHours(1) + TimeSpan.FromMinutes(1));
+        Assert.Equal(1, (await PassAsync()).Made);
+        Assert.Equal(0, (await PassAsync()).Made);
+
+        var posts = await PostsAsync(e.Id);
+        Assert.Equal(2, posts.Count);
+        Assert.All(posts, p => Assert.Equal(PostKinds.Announced, p.Kind));
+        Assert.Equal(e.StartsAt.AddDays(1), posts[1].DateStartsAt);
+    }
+
+    // ── Edits after posting ──────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task AWordEditDeletesAPostedAnnouncementAndPostsItAgain()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
+        await PassAsync();
+        var before = Assert.Single(await PostsAsync(e.Id));
+        await PostedAsync(before, "annkey");
+
+        await EditAsync(e.Id, x => x.Description = "Different words");
+        var pass = await PassAsync();
+
+        Assert.Equal(1, pass.Deleted);
+        Assert.Equal([(FakeBluesky.Did, "annkey")], _bluesky.Deletes);
+
+        var after = Assert.Single(await PostsAsync(e.Id));
+        var destination = Assert.Single(after.Destinations);
+        Assert.Equal(before.Id, after.Id);
+        Assert.Equal(PostKinds.Announced, after.Kind);
+        Assert.Equal(PostDestinationStates.Waiting, destination.State);
+        Assert.Null(destination.ClientKey);
+        Assert.Contains("Different words", after.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AWordEditRewritesAnAnnouncementThatWasNotSentYet()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
+        await PassAsync();
+
+        await EditAsync(e.Id, x => x.Title = "Movie night, new film");
+        var pass = await PassAsync();
+
+        Assert.Equal(1, pass.Changed);
+        Assert.Equal(0, pass.Deleted);
+        Assert.Empty(_bluesky.Deletes);
+        Assert.Contains("new film", Assert.Single(await PostsAsync(e.Id)).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AWordEditDeletesBothPostedPostsOfADate()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
+        await PassAsync();
+        await PostedAsync(Of(await PostsAsync(e.Id), PostKinds.Announced), "annkey");
+        _clock.Advance(TimeSpan.FromDays(2) - TimeSpan.FromHours(1) - TimeSpan.FromMinutes(1));
+        await PassAsync();
+        await PostedAsync(Of(await PostsAsync(e.Id), PostKinds.EventDate), "remkey");
+
+        await EditAsync(e.Id, x => x.Description = "Different words");
+        var pass = await PassAsync();
+
+        Assert.Equal(2, pass.Deleted);
+        Assert.Equal(["annkey", "remkey"], _bluesky.Deletes.Select(d => d.Key).Order());
+
+        var posts = await PostsAsync(e.Id);
+        Assert.All(posts, p => Assert.Contains("Different words", p.Text, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AMovedTimeDeletesThePostedAnnouncementAndAnnouncesTheNewTime()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
+        await PassAsync();
+        await PostedAsync(Assert.Single(await PostsAsync(e.Id)), "annkey");
+
+        var moved = e.StartsAt.AddDays(1);
+        await EditAsync(e.Id, x =>
+        {
+            x.StartsAt = moved;
+            x.EndsAt = moved.AddHours(2);
+        });
+        var pass = await PassAsync();
+
+        Assert.Equal(1, pass.Deleted);
+        Assert.Equal(1, pass.Made);
+        Assert.Equal([(FakeBluesky.Did, "annkey")], _bluesky.Deletes);
+
+        var posts = await PostsAsync(e.Id);
+        Assert.Equal(2, posts.Count);
+        Assert.Equal(e.StartsAt, posts[0].DateStartsAt);
+        Assert.Equal(PostDestinationStates.Removed, posts[0].Destinations.Single().State);
+        Assert.Equal(moved, posts[1].DateStartsAt);
+        Assert.Equal(PostKinds.Announced, posts[1].Kind);
+        Assert.Equal(PostDestinationStates.Waiting, posts[1].Destinations.Single().State);
+    }
+
+    [Fact]
+    public async Task AMovedTimeDeletesThePostedReminderAndPostsForTheNewTime()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync(TimeSpan.FromHours(3));
+        await PassAsync();
+        await PostedAsync(Assert.Single(await PostsAsync(e.Id)), "remkey");
+
+        var moved = e.StartsAt.AddHours(1);
+        await EditAsync(e.Id, x =>
+        {
+            x.StartsAt = moved;
+            x.EndsAt = moved.AddHours(2);
+        });
+        var pass = await PassAsync();
+
+        Assert.Equal(1, pass.Deleted);
+        Assert.Equal(1, pass.Made);
+        Assert.Equal([(FakeBluesky.Did, "remkey")], _bluesky.Deletes);
+
+        var posts = await PostsAsync(e.Id);
+        Assert.Equal(2, posts.Count);
+        Assert.Equal(PostDestinationStates.Removed, posts[0].Destinations.Single().State);
+        Assert.Equal(moved, posts[1].DateStartsAt);
+        Assert.Equal(PostDestinationStates.Waiting, posts[1].Destinations.Single().State);
+    }
+
+    // ── Cancel and delete ────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task ACancelledEventTakesItsPostedAnnouncementDown_AndPostsCancelled()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
+        await PassAsync();
+        await PostedAsync(Assert.Single(await PostsAsync(e.Id)), "annkey");
+
+        await EditAsync(e.Id, x => x.State = CalendarEventStates.Cancelled);
+        var pass = await PassAsync();
+
+        Assert.Equal(1, pass.Deleted);
+        Assert.Equal(1, pass.Made);
+        Assert.Equal([(FakeBluesky.Did, "annkey")], _bluesky.Deletes);
+
+        var posts = await PostsAsync(e.Id);
+        Assert.Equal(2, posts.Count);
+        Assert.Equal(PostDestinationStates.Removed, Of(posts, PostKinds.Announced).Destinations.Single().State);
+
+        var cancelled = Of(posts, PostKinds.Cancelled);
+        Assert.Equal(e.StartsAt, cancelled.DateStartsAt);
+        Assert.Equal(PostStatuses.Scheduled, cancelled.Status);
+        Assert.Equal(_clock.UtcNow, cancelled.SendAt);
+        Assert.Equal(PostDestinationStates.Waiting, cancelled.Destinations.Single().State);
+        Assert.StartsWith("Cancelled\nMovie night\n", cancelled.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Bring snacks", cancelled.Text, StringComparison.Ordinal);
+
+        // Once: a further pass, as after a restart, makes no second one.
+        Assert.Equal(new CalendarBlueskyPass(0, 0, 0), await PassAsync());
+        Assert.Equal(2, (await PostsAsync(e.Id)).Count);
+    }
+
+    [Fact]
+    public async Task ACancelledEventTakesBothPostedPostsDown_AndPostsOneCancelled()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
+        await PassAsync();
+        await PostedAsync(Of(await PostsAsync(e.Id), PostKinds.Announced), "annkey");
+        _clock.Advance(TimeSpan.FromDays(2) - TimeSpan.FromHours(1) - TimeSpan.FromMinutes(1));
+        await PassAsync();
+        await PostedAsync(Of(await PostsAsync(e.Id), PostKinds.EventDate), "remkey");
+
+        await EditAsync(e.Id, x => x.State = CalendarEventStates.Cancelled);
+        var pass = await PassAsync();
+
+        Assert.Equal(2, pass.Deleted);
+        Assert.Equal(1, pass.Made);
+        Assert.Equal(["annkey", "remkey"], _bluesky.Deletes.Select(d => d.Key).Order());
+
+        var posts = await PostsAsync(e.Id);
+        Assert.Equal(3, posts.Count);
+        Assert.Equal(1, posts.Count(p => p.Kind == PostKinds.Cancelled));
+    }
+
+    [Fact]
+    public async Task ACancelledEventSkipsAnAnnouncementThatWasNotSentYet_AndSaysNothing()
+    {
+        // Nothing went out, so there is nothing to take back and nothing to say.
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
+        await PassAsync();
+
+        await EditAsync(e.Id, x => x.State = CalendarEventStates.Cancelled);
+        await PassAsync();
+
+        var post = Assert.Single(await PostsAsync(e.Id));
+        Assert.Equal(PostKinds.Announced, post.Kind);
+        Assert.Equal(PostDestinationStates.Skipped, post.Destinations.Single().State);
+        Assert.Equal(PostStatuses.Cancelled, post.Status);
+        Assert.Empty(_bluesky.Deletes);
+    }
+
+    [Fact]
+    public async Task ACancelledDateOfASeriesIsTakenDownAndSaidOnce_AndTheNextDateIsAnnounced()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2), x => x.Repeat = CalendarRepeats.Daily);
+        await PassAsync();
+        await PostedAsync(Assert.Single(await PostsAsync(e.Id)), "annkey");
+
+        await CancelDateAsync(e.Id, e.StartsAt);
+        var pass = await PassAsync();
+
+        Assert.Equal(1, pass.Deleted);
+        Assert.Equal([(FakeBluesky.Did, "annkey")], _bluesky.Deletes);
+
+        var posts = await PostsAsync(e.Id);
+        var cancelled = Assert.Single(posts, p => p.Kind == PostKinds.Cancelled);
+        Assert.Equal(e.StartsAt, cancelled.DateStartsAt);
+        Assert.StartsWith("Cancelled\nMovie night\n", cancelled.Text, StringComparison.Ordinal);
+
+        var next = Assert.Single(posts, p => p.Kind == PostKinds.Announced && p.DateStartsAt == e.StartsAt.AddDays(1));
+        Assert.Equal(PostDestinationStates.Waiting, next.Destinations.Single().State);
+
+        Assert.Equal(new CalendarBlueskyPass(0, 0, 0), await PassAsync());
+    }
+
+    [Theory]
+    [InlineData("deleted")]
+    [InlineData("bluesky off")]
+    [InlineData("announcement off and cancelled")]
+    public async Task ADeletedEventOrOneWithBlueskyOrTheAnnouncementOffTakesItsPostDown_AndSaysNothing(string change)
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
+        await PassAsync();
+        await PostedAsync(Assert.Single(await PostsAsync(e.Id)), "annkey");
+
+        await EditAsync(e.Id, x =>
+        {
+            switch (change)
+            {
+                case "deleted":
+                    x.DeletedAt = _clock.UtcNow;
+                    break;
+                case "bluesky off":
+                    x.PublishToBluesky = false;
+                    x.State = CalendarEventStates.Cancelled;
+                    break;
+                default:
+                    x.BlueskyAnnounce = false;
+                    x.State = CalendarEventStates.Cancelled;
+                    break;
+            }
+        });
+        var pass = await PassAsync();
+
+        Assert.Equal(1, pass.Deleted);
+        Assert.Equal(0, pass.Made);
+        Assert.Equal([(FakeBluesky.Did, "annkey")], _bluesky.Deletes);
+
+        var post = Assert.Single(await PostsAsync(e.Id));
+        Assert.Equal(PostDestinationStates.Removed, post.Destinations.Single().State);
+    }
+
+    // ── A reminder at the start ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task AReminderAtTheStartIsMadeJustBeforeItsTime_AndGoesAtTheStart()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync(TimeSpan.FromHours(1), x => x.BlueskyPostBeforeMinutes = 0);
+
+        Assert.Equal(new CalendarBlueskyPass(0, 0, 0), await PassAsync());
+
+        _clock.Advance(TimeSpan.FromMinutes(59));
+        Assert.Equal(1, (await PassAsync()).Made);
+
+        var post = Assert.Single(await PostsAsync(e.Id));
+        Assert.Equal(PostKinds.EventDate, post.Kind);
+        Assert.Equal(e.StartsAt, post.SendAt);
+        Assert.Equal(PostDestinationStates.Waiting, post.Destinations.Single().State);
+        Assert.StartsWith("Starting now\n", post.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AReminderAtTheStartStillWaitingAfterTheStartIsKept()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync(TimeSpan.FromHours(1), x => x.BlueskyPostBeforeMinutes = 0);
+        _clock.Advance(TimeSpan.FromMinutes(59));
+        await PassAsync();
+
+        _clock.Advance(TimeSpan.FromMinutes(6));
+
+        Assert.Equal(new CalendarBlueskyPass(0, 0, 0), await PassAsync());
+        var post = Assert.Single(await PostsAsync(e.Id));
+        Assert.Equal(PostDestinationStates.Waiting, post.Destinations.Single().State);
+        Assert.Equal(PostStatuses.Scheduled, post.Status);
+    }
+
+    [Fact]
+    public async Task AReminderAtTheStartWaitingWhenTheDateIsCancelledLateIsSkipped()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync(TimeSpan.FromHours(1), x => x.BlueskyPostBeforeMinutes = 0);
+        _clock.Advance(TimeSpan.FromMinutes(59));
+        await PassAsync();
+
+        // Five minutes after the start, and it was not sent: the date is cancelled.
+        _clock.Advance(TimeSpan.FromMinutes(6));
+        await EditAsync(e.Id, x => x.State = CalendarEventStates.Cancelled);
+        var pass = await PassAsync();
+
+        Assert.Equal(1, pass.Changed);
+        var post = Assert.Single(await PostsAsync(e.Id));
+        Assert.Equal(PostDestinationStates.Skipped, post.Destinations.Single().State);
+        Assert.Equal(PostStatuses.Cancelled, post.Status);
+        Assert.Empty(_bluesky.Deletes);
+    }
+
+    [Fact]
+    public async Task AShortEventsReminderAtTheStartIsNotTurnedOffWhenTheDateEndsBeforeItGoes()
+    {
+        await SetUpAsync();
+
+        // Five minutes long: it ends before the fifteen minutes a reminder at the start may be late.
+        var e = await AddEventAsync(TimeSpan.FromHours(1), x =>
+        {
+            x.BlueskyPostBeforeMinutes = 0;
+            x.EndsAt = x.StartsAt.AddMinutes(5);
+        });
+        _clock.Advance(TimeSpan.FromMinutes(59));
+        Assert.Equal(1, (await PassAsync()).Made);
+
+        _clock.Advance(TimeSpan.FromMinutes(10));
+
+        Assert.Equal(new CalendarBlueskyPass(0, 0, 0), await PassAsync());
+        Assert.Equal(PostDestinationStates.Waiting, Assert.Single(Assert.Single(await PostsAsync(e.Id)).Destinations).State);
+    }
+
+    [Fact]
+    public async Task AReminderAtTheStartIsNotMadeForADateThatHasStarted()
+    {
+        await SetUpAsync();
+        var e = await AddEventAsync(TimeSpan.FromMinutes(-5), x => x.BlueskyPostBeforeMinutes = 0);
+
+        Assert.Equal(new CalendarBlueskyPass(0, 0, 0), await PassAsync());
+        Assert.Empty(await PostsAsync(e.Id));
+    }
+
+    // ── The hour ─────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task ANewAnnouncementWaitsForALaterPassWhileTheHourIsNearlyFull()
+    {
+        await SetUpAsync();
+
+        // Seven reminders waiting: the most new posts an hour, counting what waits.
+        for (var i = 0; i < CalendarBlueskyPlanner.MostNewAnHour; i++)
+            await AddEventAsync(TimeSpan.FromHours(3));
+
+        Assert.Equal(CalendarBlueskyPlanner.MostNewAnHour, (await PassAsync()).Made);
+
+        var announced = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
+
+        Assert.Equal(0, (await PassAsync()).Made);
+        Assert.Empty(await PostsAsync(announced.Id));
+
+        // They go out ten minutes ago: still in the hour.
+        await MarkAllSentAsync(TimeSpan.FromMinutes(-10));
+
+        Assert.Equal(0, (await PassAsync()).Made);
+        Assert.Empty(await PostsAsync(announced.Id));
+
+        // Two hours ago: the hour has room.
+        await MarkAllSentAsync(TimeSpan.FromHours(-2));
+
+        Assert.Equal(1, (await PassAsync()).Made);
+        Assert.Equal(PostKinds.Announced, Assert.Single(await PostsAsync(announced.Id)).Kind);
+    }
+
+    [Fact]
+    public async Task AReminderIsNotHeldBackByAFullHour()
+    {
+        await SetUpAsync();
+        for (var i = 0; i < CalendarBlueskyPlanner.MostNewAnHour; i++)
+            await AddEventAsync(TimeSpan.FromHours(3));
+
+        await PassAsync();
+        var another = await AddEventAsync(TimeSpan.FromHours(3));
+
+        Assert.Equal(1, (await PassAsync()).Made);
+        Assert.Equal(PostKinds.EventDate, Assert.Single(await PostsAsync(another.Id)).Kind);
+    }
+
+    /// <summary>Marks every waiting Bluesky post as sent <paramref name="ago"/> from now (a negative span).</summary>
+    private async Task MarkAllSentAsync(TimeSpan ago)
+    {
+        var at = _clock.UtcNow + ago;
+        await using var context = db.NewContext();
+        await context.PostDestinations
+            .Where(d => d.State == PostDestinationStates.Waiting)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(d => d.State, PostDestinationStates.Posted).SetProperty(d => d.SentAt, at),
+                Ct);
     }
 }
