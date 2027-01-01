@@ -83,23 +83,30 @@ public static class CalendarVRChatRequests
     /// The picture's file id a create or an update sends, or null to leave the field out.
     /// </summary>
     /// <remarks>
-    /// Left out for an event made on VRChat whose picture is still what VRChat reported: a moderator
-    /// has not changed it, and sending it back was refused for a picture another user uploaded
-    /// ("Couldn't find the image you wanted to use for your calendar entry", "18+ Hangout",
-    /// 2026-10-19). A changed picture makes the two differ, and is sent as any event's. One
-    /// taken away is null and left out, as before, so VRChat keeps its picture. A create of an
-    /// event made on VRChat is the same: VRChat's own picture is not sent back to it, only one
-    /// chosen in Modbot. The SDK leaves a null picture out of the body (checked 2026-10-19).
+    /// Left out for any event whose picture is still what VRChat holds (<see cref="CalendarEvent.VRChatPictureId"/>:
+    /// what VRChat reported, or what Modbot last sent it): nobody changed it, and sending it back was
+    /// refused for a picture another user uploaded ("Couldn't find the image you wanted to use for
+    /// your calendar entry", "18+ Hangout", 2026-10-19; and a Discord-only edit of a "Flat-out
+    /// Friday" event, 2026-12-31). A changed picture makes the two differ, and is sent. One taken
+    /// away is null and left out, as before, so VRChat keeps its picture. Left out too when the
+    /// account is known to have no VRChat+ (<paramref name="canUsePicture"/> false): it cannot use
+    /// one. The SDK leaves a null picture out of the body (checked 2026-10-19).
     /// </remarks>
-    public static string? ImageIdToSend(CalendarEvent e)
+    public static string? ImageIdToSend(CalendarEvent e, bool canUsePicture = true)
     {
         ArgumentNullException.ThrowIfNull(e);
 
-        if (e.MadeOnVRChat && e.VRChatPictureId == e.VRChatImageId)
+        if (!canUsePicture || e.VRChatPictureId == e.VRChatImageId)
             return null;
 
         return string.IsNullOrWhiteSpace(e.VRChatImageId) ? null : e.VRChatImageId;
     }
+
+    /// <summary>
+    /// Whether the account may be sent a picture: not when it is known to have no VRChat+ (read at
+    /// sign-in, or by Check again in Settings). Not known counts as able, as uploads do.
+    /// </summary>
+    public static bool CanUsePicture(Settings? settings) => settings?.VRChatHasPlus != false;
 
     /// <summary>
     /// Whether VRChat's answer to a write is its refusal of the picture ("Couldn't find the image
@@ -113,6 +120,43 @@ public static class CalendarVRChatRequests
 
         var said = VRChatRefusal.MessageOf(body) ?? error ?? body;
         return said?.Contains("image", StringComparison.OrdinalIgnoreCase) == true;
+    }
+
+    /// <summary>The line on the VRChat place when the picture could not be found and the edit went without it.</summary>
+    public const string PictureNotFoundNote = "Picture not found on VRChat";
+
+    /// <summary>
+    /// The line on the VRChat place, or on a date, when an edit is not sent because the date has started:
+    /// VRChat takes no change to an event that is running ("Calendar Entry must start in the future",
+    /// seen 2026-12-31). Not a failure.
+    /// </summary>
+    public const string StartedNote = "VRChat can't change an event that has started";
+
+    /// <summary>Whether a line kept on a date is one of the notes above, and not a failure.</summary>
+    public static bool IsNote(string? line) => line is PictureNotFoundNote or StartedNote;
+
+    /// <summary>
+    /// Whether the event's date that Modbot deals with has started, so VRChat would refuse an update
+    /// to it. For a repeating event that is the date it is on now, and the next one is updated
+    /// normally once that one is over.
+    /// </summary>
+    public static bool HasStarted(CalendarEvent e, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        return SeriesStartsAt(e) <= now;
+    }
+
+    /// <summary>
+    /// Whether VRChat's answer to a write is its refusal of a start that is not in the future
+    /// ("Calendar Entry must start in the future", a 400, seen 2026-12-31): the date has started.
+    /// </summary>
+    public static bool IsStartedRefusal(int status, string? body, string? error)
+    {
+        if (status != 400)
+            return false;
+
+        var said = VRChatRefusal.MessageOf(body) ?? error ?? body;
+        return said?.Contains("start in the future", StringComparison.OrdinalIgnoreCase) == true;
     }
 
     /// <summary>
@@ -130,7 +174,7 @@ public static class CalendarVRChatRequests
         return said?.Contains("featured", StringComparison.OrdinalIgnoreCase) == true;
     }
 
-    public static CreateCalendarEventRequest Create(CalendarEvent e, bool canFeature = true)
+    public static CreateCalendarEventRequest Create(CalendarEvent e, bool canFeature = true, bool canUsePicture = true)
     {
         ArgumentNullException.ThrowIfNull(e);
         var (starts, ends) = Times(e);
@@ -144,7 +188,7 @@ public static class CalendarVRChatRequests
             featured: FeaturedToSend(e, canFeature) ?? false,
             guestEarlyJoinMinutes: e.VRChatGuestEarlyJoinMinutes ?? 0,
             hostEarlyJoinMinutes: e.VRChatHostEarlyJoinMinutes ?? 0,
-            imageId: ImageIdToSend(e)!,
+            imageId: ImageIdToSend(e, canUsePicture)!,
             isDraft: false,
             languages: CalendarLanguages.Sendable(e.Languages) is { Count: > 0 } createLanguages ? createLanguages : null!,
             platforms: e.Platforms.Count > 0 ? [.. e.Platforms.Select(Platform)] : null!,
@@ -164,7 +208,7 @@ public static class CalendarVRChatRequests
     /// in Modbot does not switch those settings off. Featured is the form's own since 2026-10-02,
     /// and is sent as the form has it, except where <see cref="FeaturedToSend"/> leaves it out.
     /// </remarks>
-    public static CalendarUpdateBody Update(CalendarEvent e, bool canFeature = true)
+    public static CalendarUpdateBody Update(CalendarEvent e, bool canFeature = true, bool canUsePicture = true)
     {
         ArgumentNullException.ThrowIfNull(e);
         var (starts, ends) = Times(e);
@@ -184,7 +228,7 @@ public static class CalendarVRChatRequests
             Featured = FeaturedToSend(e, canFeature),
             GuestEarlyJoinMinutes = e.VRChatGuestEarlyJoinMinutes ?? 0,
             HostEarlyJoinMinutes = e.VRChatHostEarlyJoinMinutes ?? 0,
-            ImageId = ImageIdToSend(e),
+            ImageId = ImageIdToSend(e, canUsePicture),
             Languages = CalendarLanguages.Sendable(e.Languages),
             Platforms = [.. e.Platforms],
             Recurrence = Recurrence(e)!,
@@ -246,13 +290,13 @@ public static class CalendarVRChatRequests
     /// them (category, who sees it, tags, languages, platforms, picture, Featured and its words) in place of
     /// the series'.
     /// </summary>
-    public static CalendarUpdateBody UpdateDate(CalendarEvent e, CalendarDateChange change, bool canFeature = true)
+    public static CalendarUpdateBody UpdateDate(CalendarEvent e, CalendarDateChange change, bool canFeature = true, bool canUsePicture = true)
     {
         ArgumentNullException.ThrowIfNull(e);
         ArgumentNullException.ThrowIfNull(change);
 
         var date = CalendarRepeat.Changed(change, CalendarRepeat.LengthOf(e));
-        var request = Update(CalendarDateValues.OnDate(e, date), canFeature);
+        var request = Update(CalendarDateValues.OnDate(e, date), canFeature, canUsePicture);
 
         request.StartsAt = date.StartsAt.UtcDateTime;
         request.EndsAt = date.EndsAt.UtcDateTime;
