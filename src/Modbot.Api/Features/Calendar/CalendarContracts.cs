@@ -273,10 +273,14 @@ public sealed record CalendarInviteChoicesView(
     IReadOnlyList<CalendarListChoice>? Lists);
 
 /// <summary>One place an event is published, and how that went.</summary>
-/// <param name="Place"><c>vrchat</c>, <c>discordEvent</c>, <c>channelPost</c>, <c>cancelPost</c> or <c>googleCalendar</c>.</param>
+/// <param name="Place">
+/// <c>vrchat</c>, <c>discordEvent</c>, <c>channelPost</c>, <c>cancelPost</c> or <c>googleCalendar</c>; the Bluesky
+/// lines are <c>blueskyAnnouncement</c>, <c>bluesky</c> (the reminder) and <c>blueskyCancelled</c>.
+/// </param>
 /// <param name="State">
 /// <c>waiting</c> (being sent: waiting for edits to settle, for its turn, or for a rate limit),
-/// <c>published</c>, <c>failed</c> or <c>removed</c>.
+/// <c>published</c>, <c>failed</c> or <c>removed</c>; a Bluesky announcement that was not sent for being too
+/// close to the start is <c>skipped</c>, with the reason in <paramref name="Note"/>.
 /// </param>
 /// <param name="MissingGroupPermission">
 /// Set when Modbot's VRChat account lacks a group permission the last write needed: VRChat refused
@@ -303,8 +307,9 @@ public sealed record CalendarInviteChoicesView(
 /// a new title from Google", "Replaced a change made on Google"). Null when nothing has (Google
 /// Calendar read-back, 2026-12-06). VRChat, while published: the line about what was not sent
 /// ("Picture not found on VRChat", "VRChat can't change an event that has started", 2026-12-31).
+/// Bluesky, while skipped: why the announcement was not sent ("Too close to the start.").
 /// </param>
-/// <param name="SendAt">Bluesky only, while it waits: when its post for the next date goes.</param>
+/// <param name="SendAt">Bluesky only, while it waits: when its post goes.</param>
 public sealed record CalendarPlaceView(
     string Place,
     string State,

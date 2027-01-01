@@ -572,11 +572,17 @@ public static class CalendarPlaces
     public const string Google = "googleCalendar";
 
     /// <summary>
-    /// Bluesky (added 2026-10-14). Never a place row: an event's Bluesky posts are <see cref="Post"/> rows
-    /// of kind <see cref="PostKinds.EventDate"/>. The word names the event's Bluesky line in its places
-    /// (made from the next date's post, added 2026-12-31) and in the "not set up" lists.
+    /// Bluesky (added 2026-10-14). Never a place row: an event's Bluesky posts are <see cref="Post"/> rows.
+    /// The word names the event's Bluesky reminder line in its places (made from the next date's post of kind
+    /// <see cref="PostKinds.EventDate"/>, added 2026-12-31) and Bluesky in the "not set up" lists.
     /// </summary>
     public const string Bluesky = "bluesky";
+
+    /// <summary>The event's Bluesky announcement line: the next date's post of kind <see cref="PostKinds.Announced"/> (added 2026-12-31). Never a place row.</summary>
+    public const string BlueskyAnnouncement = "blueskyAnnouncement";
+
+    /// <summary>The event's Bluesky cancelled line: a post of kind <see cref="PostKinds.Cancelled"/> (added 2026-12-31). Never a place row.</summary>
+    public const string BlueskyCancelled = "blueskyCancelled";
 
     /// <summary>
     /// The event on the Twitch schedule of the channel in Settings (Twitch schedule plan §4.7). One summary
@@ -693,6 +699,9 @@ public static class CalendarPlaceStates
     public const string Published = "published";
     public const string Failed = "failed";
     public const string Removed = "removed";
+
+    /// <summary>Bluesky lines only, never stored: the post was not sent (an announcement too close to the start).</summary>
+    public const string Skipped = "skipped";
 }
 
 /// <summary>

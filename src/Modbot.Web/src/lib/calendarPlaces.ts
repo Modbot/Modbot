@@ -283,8 +283,11 @@ export type PlaceLine = {
   row: CalendarPlace | null
 }
 
+/** The event's Bluesky lines (this file takes only types from calendar.ts, so the Node tests can load it). */
+const BLUESKY_LINES: readonly CalendarPlaceName[] = ['blueskyAnnouncement', 'bluesky', 'blueskyCancelled']
+
 /** The order places are listed in under an event: the chips' order, then the cancel post. */
-const LINE_ORDER: readonly CalendarPlaceName[] = ['vrchat', 'discordEvent', 'channelPost', 'googleCalendar', 'bluesky', 'twitchSchedule', 'cancelPost']
+const LINE_ORDER: readonly CalendarPlaceName[] = ['vrchat', 'discordEvent', 'channelPost', 'googleCalendar', 'blueskyAnnouncement', 'bluesky', 'blueskyCancelled', 'twitchSchedule', 'cancelPost']
 
 /**
  * The places to list under an event (calendar design §17.3). Every place the server has a row for,
@@ -339,7 +342,7 @@ export function anySending(lines: readonly PlaceLine[], now: number = Date.now()
     (l) =>
       l.state === 'waiting' &&
       !(l.place === 'twitchSchedule' && l.row) &&
-      !(l.place === 'bluesky' && l.row?.sendAt && new Date(l.row.sendAt).getTime() > now),
+      !(BLUESKY_LINES.includes(l.place) && l.row?.sendAt && new Date(l.row.sendAt).getTime() > now),
   )
 }
 

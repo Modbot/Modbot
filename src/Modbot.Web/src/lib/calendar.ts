@@ -10,12 +10,23 @@ export type CalendarEventState = 'draft' | 'scheduled' | 'open' | 'finished' | '
 
 /**
  * `cancelPost` is the message a cancel posts in the channel when it was ticked. `googleCalendar` is the
- * event on the Google calendar in Settings (Google Calendar design, step 2). `bluesky` is the Bluesky post
- * of the event's next date, read from that post and not from a place of its own.
+ * event on the Google calendar in Settings (Google Calendar design, step 2). `blueskyAnnouncement`, `bluesky`
+ * (the reminder) and `blueskyCancelled` are the event's Bluesky posts, read from those posts and not from
+ * places of their own.
  */
-export type CalendarPlaceName = 'vrchat' | 'discordEvent' | 'channelPost' | 'cancelPost' | 'googleCalendar' | 'bluesky' | 'twitchSchedule'
+export type CalendarPlaceName =
+  | 'vrchat'
+  | 'discordEvent'
+  | 'channelPost'
+  | 'cancelPost'
+  | 'googleCalendar'
+  | 'blueskyAnnouncement'
+  | 'bluesky'
+  | 'blueskyCancelled'
+  | 'twitchSchedule'
 
-export type CalendarPlaceState = 'waiting' | 'published' | 'failed' | 'removed'
+/** `skipped`: a Bluesky announcement that was not sent for being too close to the start. */
+export type CalendarPlaceState = 'waiting' | 'published' | 'failed' | 'removed' | 'skipped'
 
 export type CalendarRepeat = 'none' | 'daily' | 'weekly' | 'monthly'
 
@@ -35,9 +46,9 @@ export type CalendarPlace = {
   problems?: string[] | null
   /** Google Calendar only, while published: the event's address on Google, for **Open**. */
   link?: string | null
-  /** Google Calendar only: one line on the last change brought in from Google or overruled. */
+  /** Google Calendar only: one line on the last change brought in from Google or overruled. Bluesky, while skipped: why it was not sent. */
   note?: string | null
-  /** Bluesky only, while it waits: when its post for the next date goes. */
+  /** Bluesky only, while it waits: when its post goes. */
   sendAt?: string | null
 }
 
@@ -840,7 +851,9 @@ export const PLACE_LABEL: Record<CalendarPlaceName, string> = {
   channelPost: 'Channel post',
   cancelPost: 'Cancelled post',
   googleCalendar: 'Google Calendar',
-  bluesky: 'Bluesky',
+  blueskyAnnouncement: 'Bluesky announcement',
+  bluesky: 'Bluesky reminder',
+  blueskyCancelled: 'Bluesky cancelled',
   twitchSchedule: 'Twitch schedule',
 }
 
@@ -849,7 +862,12 @@ export const PLACE_STATE_LABEL: Record<CalendarPlaceState, string> = {
   published: 'Published',
   failed: 'Failed',
   removed: 'Removed',
+  skipped: 'Not sent',
 }
+
+/** The event's Bluesky lines: its announcement, its reminder and its cancelled post. */
+export const isBlueskyLine = (place: CalendarPlaceName): boolean =>
+  place === 'blueskyAnnouncement' || place === 'bluesky' || place === 'blueskyCancelled'
 
 /**
  * A place's state in words: a Twitch schedule that waits is waiting for Twitch, not being sent, and a
@@ -862,7 +880,7 @@ export function placeStateLabel(
   now: number = Date.now(),
 ): string {
   if (place === 'twitchSchedule' && state === 'waiting') return 'Waiting for Twitch'
-  if (place === 'bluesky' && state === 'waiting' && sendAt && new Date(sendAt).getTime() > now)
+  if (isBlueskyLine(place) && state === 'waiting' && sendAt && new Date(sendAt).getTime() > now)
     return `Waiting until ${dateTimeWithWeekday(sendAt)}`
   return PLACE_STATE_LABEL[state] ?? state
 }

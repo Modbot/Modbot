@@ -2706,17 +2706,22 @@ public static class CalendarEndpoints
             ? await db.Settings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct)
             : null;
 
-        // The Bluesky posts of the dates the events are dealing with: the event's Bluesky line is read from them.
-        var blueskyIds = blueskyEvents.Where(e => e.OccurrenceStartsAt != null).Select(e => e.Id).ToList();
+        // The Bluesky posts of the dates the events are dealing with (the reminder and the announcement, the
+        // announcement also when it was not sent for being too close to the start) and the posts made for
+        // cancelled dates: the event's Bluesky lines are read from them.
+        var blueskyIds = blueskyEvents.Select(e => e.Id).ToList();
         var blueskyDates = blueskyEvents.Where(e => e.OccurrenceStartsAt != null).Select(e => e.OccurrenceStartsAt!.Value).Distinct().ToList();
         var blueskyPosts = blueskyIds.Count == 0
             ? []
             : await db.Posts.AsNoTracking()
                 .Include(p => p.Destinations)
-                .Where(p => p.Kind == PostKinds.EventDate
-                    && p.Status != PostStatuses.Cancelled
-                    && p.EventId != null && blueskyIds.Contains(p.EventId.Value)
-                    && p.DateStartsAt != null && blueskyDates.Contains(p.DateStartsAt.Value))
+                .Where(p => p.EventId != null && blueskyIds.Contains(p.EventId.Value)
+                    && p.DateStartsAt != null
+                    && ((p.Kind == PostKinds.EventDate && p.Status != PostStatuses.Cancelled && blueskyDates.Contains(p.DateStartsAt.Value))
+                        || (p.Kind == PostKinds.Announced && blueskyDates.Contains(p.DateStartsAt.Value)
+                            && (p.Status != PostStatuses.Cancelled
+                                || p.Destinations.Any(d => d.Error == CalendarBlueskyPlanner.TooCloseError)))
+                        || (p.Kind == PostKinds.Cancelled && p.Status != PostStatuses.Cancelled && p.DateStartsAt >= from)))
                 .OrderByDescending(p => p.CreatedAt)
                 .ToListAsync(ct);
 
@@ -2804,10 +2809,17 @@ public static class CalendarEndpoints
             // The date the event is dealing with keeps its own end when it was moved on its own.
             var currentDate = e.OccurrenceStartsAt is not null ? CalendarRepeat.Current(e) : (CalendarOccurrence?)null;
 
-            var blueskyLine = CalendarBlueskyPlace.For(
-                e,
-                blueskyPosts.FirstOrDefault(p => p.EventId == e.Id && p.DateStartsAt == e.OccurrenceStartsAt),
-                CalendarReadiness.Bluesky(settings));
+            var eventPosts = blueskyPosts.Where(p => p.EventId == e.Id).ToList();
+
+            Post? NextDate(string kind) => eventPosts.FirstOrDefault(p => p.Kind == kind && p.DateStartsAt == e.OccurrenceStartsAt);
+
+            var blueskyLines = new[]
+            {
+                CalendarBlueskyPlace.Announcement(e, NextDate(PostKinds.Announced)),
+                CalendarBlueskyPlace.For(e, NextDate(PostKinds.EventDate), CalendarReadiness.Bluesky(settings)),
+                CalendarBlueskyPlace.Cancelled(
+                    e, eventPosts.Where(p => p.Kind == PostKinds.Cancelled).OrderBy(p => p.DateStartsAt).FirstOrDefault()),
+            };
 
             return new CalendarEventView(
                 e.Id,
@@ -2872,7 +2884,7 @@ public static class CalendarEndpoints
                                 ? p.GoogleNote
                                 : p.Place == CalendarPlaces.VRChat && p.State == CalendarPlaceStates.Published ? p.Error : null);
                     })
-                    .Concat(new[] { blueskyLine }.OfType<CalendarPlaceView>())
+                    .Concat(blueskyLines.OfType<CalendarPlaceView>())
                     .OrderBy(p => p.Place, StringComparer.Ordinal)],
                 opening is null
                     ? null
