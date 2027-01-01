@@ -1183,6 +1183,145 @@ public sealed class CalendarBlueskyPlannerTests(PostgresFixture db)
         Assert.Equal(PostKinds.EventDate, Assert.Single(await PostsAsync(another.Id)).Kind);
     }
 
+    [Fact]
+    public async Task DraftsAndPostsSetForLaterDoNotFillTheHour()
+    {
+        await SetUpAsync();
+
+        // Seven waiting Bluesky posts that are not going out this hour: drafts, and posts set for weeks ahead.
+        for (var i = 0; i < CalendarBlueskyPlanner.MostNewAnHour; i++)
+            await AddWaitingBlueskyPostAsync(i % 2 == 0 ? null : _clock.UtcNow.AddDays(21));
+
+        var announced = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
+
+        Assert.Equal(1, (await PassAsync()).Made);
+        Assert.Equal(PostKinds.Announced, Assert.Single(await PostsAsync(announced.Id)).Kind);
+    }
+
+    /// <summary>A Bluesky post waiting to go: a draft when <paramref name="sendAt"/> is null, else scheduled for then.</summary>
+    private async Task AddWaitingBlueskyPostAsync(DateTimeOffset? sendAt)
+    {
+        var now = _clock.UtcNow;
+        var post = new Post
+        {
+            Id = Guid.CreateVersion7(),
+            Title = "Marketing",
+            Text = "Marketing",
+            Status = sendAt is null ? PostStatuses.Draft : PostStatuses.Scheduled,
+            SendAt = sendAt,
+            TimeZone = "UTC",
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+
+        post.Destinations.Add(new PostDestination
+        {
+            Id = Guid.CreateVersion7(),
+            PostId = post.Id,
+            Network = PostNetworks.Bluesky,
+            State = PostDestinationStates.Waiting,
+        });
+
+        await using var context = db.NewContext();
+        context.Posts.Add(post);
+        await context.SaveChangesAsync(Ct);
+    }
+
+    // ── A moved date that is then cancelled ──────────────────────────────────────────────
+
+    [Fact]
+    public async Task AMovedThenCancelledEventSaysCancelledOnce_AtTheNewTime()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
+        await PassAsync();
+        await PostedAsync(Assert.Single(await PostsAsync(e.Id)), "annkey");
+
+        // The time moves: the old announcement is taken down and one is made for the new time.
+        var moved = e.StartsAt.AddDays(1);
+        await EditAsync(e.Id, x =>
+        {
+            x.StartsAt = moved;
+            x.EndsAt = moved + TimeSpan.FromHours(2);
+        });
+        await PassAsync();
+        await PostedAsync(Assert.Single(await PostsAsync(e.Id), p => p.DateStartsAt == moved), "newkey");
+
+        await EditAsync(e.Id, x => x.State = CalendarEventStates.Cancelled);
+        await PassAsync();
+
+        var cancelled = Assert.Single(await PostsAsync(e.Id), p => p.Kind == PostKinds.Cancelled);
+        Assert.Equal(moved, cancelled.DateStartsAt);
+    }
+
+    [Fact]
+    public async Task ASeriesWhoseTimeChangedAndIsThenCancelledSaysCancelledOnce_AtTheNewTime()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2), x => x.Repeat = CalendarRepeats.Daily);
+        await PassAsync();
+        await PostedAsync(Assert.Single(await PostsAsync(e.Id)), "annkey");
+
+        // Every date of the series moves three hours on.
+        var moved = e.StartsAt.AddHours(3);
+        await EditAsync(e.Id, x =>
+        {
+            x.StartsAt = moved;
+            x.EndsAt = moved + TimeSpan.FromHours(2);
+        });
+        await PassAsync();
+        await PostedAsync(Assert.Single(await PostsAsync(e.Id), p => p.DateStartsAt == moved && p.Kind == PostKinds.Announced), "newkey");
+
+        await EditAsync(e.Id, x => x.State = CalendarEventStates.Cancelled);
+        await PassAsync();
+
+        var cancelled = Assert.Single(await PostsAsync(e.Id), p => p.Kind == PostKinds.Cancelled);
+        Assert.Equal(moved, cancelled.DateStartsAt);
+    }
+
+    [Fact]
+    public async Task ADateMovedThenCancelledOnItsOwnSaysCancelledOnce_AtTheNewTime()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2), x => x.Repeat = CalendarRepeats.Daily);
+        await PassAsync();
+        await PostedAsync(Assert.Single(await PostsAsync(e.Id)), "annkey");
+
+        // The first date moves three hours on, on its own.
+        var moved = e.StartsAt.AddHours(3);
+        var changeId = Guid.CreateVersion7();
+        await using (var context = db.NewContext())
+        {
+            context.CalendarDateChanges.Add(new CalendarDateChange
+            {
+                Id = changeId,
+                EventId = e.Id,
+                PlannedStartsAt = e.StartsAt,
+                StartsAt = moved,
+                CreatedAt = _clock.UtcNow.AddMinutes(-5),
+                UpdatedAt = _clock.UtcNow.AddMinutes(-5),
+            });
+            await context.SaveChangesAsync(Ct);
+        }
+
+        await PassAsync();
+        await PostedAsync(Assert.Single(await PostsAsync(e.Id), p => p.DateStartsAt == moved && p.Kind == PostKinds.Announced), "newkey");
+
+        // Then that date is cancelled, keeping the time it was moved to.
+        await using (var context = db.NewContext())
+        {
+            var change = await context.CalendarDateChanges.SingleAsync(c => c.Id == changeId, Ct);
+            change.Cancelled = true;
+            change.UpdatedAt = _clock.UtcNow.AddMinutes(-1);
+            await context.SaveChangesAsync(Ct);
+        }
+
+        await PassAsync();
+
+        var cancelled = Assert.Single(await PostsAsync(e.Id), p => p.Kind == PostKinds.Cancelled);
+        Assert.Equal(moved, cancelled.DateStartsAt);
+    }
+
     /// <summary>Marks every waiting Bluesky post as sent <paramref name="ago"/> from now (a negative span).</summary>
     private async Task MarkAllSentAsync(TimeSpan ago)
     {

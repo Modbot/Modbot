@@ -133,8 +133,9 @@ public sealed class CalendarBlueskyPlanner
 
     /// <summary>
     /// A new announcement or cancelled post is made only while Bluesky posts sent in the last hour, plus
-    /// those waiting, are fewer than this: Bluesky posts go out at <see cref="PostRules.PerSitePerHour"/> an
-    /// hour, and a run of new ones must not crowd out the reminders that are due.
+    /// those waiting that go out within the next hour, are fewer than this: Bluesky posts go out at
+    /// <see cref="PostRules.PerSitePerHour"/> an hour, and this leaves the rest of them free for the
+    /// reminders (which are never held back by it) and for posts made by hand.
     /// </summary>
     public const int MostNewAnHour = 7;
 
@@ -475,7 +476,8 @@ public sealed class CalendarBlueskyPlanner
     }
 
     /// <summary>
-    /// Whether Bluesky posts sent in the last hour, plus those waiting, are already <see cref="MostNewAnHour"/>.
+    /// Whether Bluesky posts sent in the last hour, plus those waiting that go out within the next hour
+    /// (not drafts, not posts set for later), are already <see cref="MostNewAnHour"/>.
     /// Counted once a pass, and every post the pass makes after that is added to it.
     /// </summary>
     private async Task<bool> HourIsFullAsync(Run run)
@@ -483,10 +485,19 @@ public sealed class CalendarBlueskyPlanner
         if (run.InTheHour is null)
         {
             var hourAgo = run.Now - TimeSpan.FromHours(1);
+            var inAnHour = run.Now + TimeSpan.FromHours(1);
+
+            // The sender's own count (sent in the last hour), plus the ones it will send within the next
+            // hour: waiting and scheduled. A draft, or a post set for weeks ahead, takes no place in the hour.
             run.InTheHour = await _db.PostDestinations.AsNoTracking()
+                .Join(_db.Posts, d => d.PostId, p => p.Id, (d, p) => new { Destination = d, Post = p })
                 .CountAsync(
-                    d => d.Network == PostNetworks.Bluesky
-                        && (d.State == PostDestinationStates.Waiting || d.SentAt != null && d.SentAt > hourAgo),
+                    x => x.Destination.Network == PostNetworks.Bluesky
+                        && (x.Destination.SentAt != null && x.Destination.SentAt > hourAgo
+                            || x.Destination.State == PostDestinationStates.Waiting
+                                && x.Post.Status == PostStatuses.Scheduled
+                                && x.Post.SendAt != null
+                                && x.Post.SendAt <= inAnHour),
                     run.Ct)
                 .ConfigureAwait(false);
         }
@@ -519,12 +530,13 @@ public sealed class CalendarBlueskyPlanner
 
         foreach (var date in dates)
         {
-            // A post is known by the start it had when it was made, which is the date's planned start or
-            // the time it was moved to.
-            bool Names(CalendarDateChange c) => c.PlannedStartsAt == date.Key || c.StartsAt == date.Key;
+            // A post is known by the start it had when it was made. Only a start the date has now counts:
+            // the rows a time move left behind (taken down, their posted time kept) are about a time
+            // that is gone, and the date's own rows carry the time it is at now.
+            bool Names(CalendarDateChange c) => (c.StartsAt ?? c.PlannedStartsAt) == date.Key;
 
             var cancelledChange = calendarEvent.DateChanges.FirstOrDefault(c => c.Cancelled && Names(c));
-            if (!eventCancelled && cancelledChange is null)
+            if (cancelledChange is null && (!eventCancelled || CalendarRepeat.StartingAt(calendarEvent, date.Key) is null))
                 continue;
 
             var destinations = date
