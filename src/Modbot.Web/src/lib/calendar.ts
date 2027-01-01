@@ -339,6 +339,9 @@ export type CalendarView = {
   vrChatPlus?: boolean | null
 }
 
+/** Which of an event's two Bluesky posts the preview draws: the one made when it goes live, or the one near the start. */
+export type BlueskyPostKind = 'announcement' | 'reminder'
+
 /** The event as each place would show it, drawn by the server from the code that sends it (§14.2). */
 export type CalendarPreview = {
   /** Null on a server without the Discord bot built in. */
@@ -684,8 +687,8 @@ export const calendarApi = {
   tryAgain: (id: string, place: CalendarPlaceName, plannedStartsAt?: string) =>
     http.post<void>(`${base}/events/${id}/${place}/try-again`, plannedStartsAt ? { plannedStartsAt } : {}),
   /** The form's input drawn the way each place would show it. Saves nothing. */
-  preview: (eventId: string | null, input: CalendarEventInput) =>
-    http.post<CalendarPreview>(`${base}/preview`, { eventId, event: input }),
+  preview: (eventId: string | null, input: CalendarEventInput, blueskyPost: BlueskyPostKind = 'reminder') =>
+    http.post<CalendarPreview>(`${base}/preview`, { eventId, event: input, blueskyPost }),
   /** One date of a repeating event, with everything it says in `values`. 404: not a date of the repeat; 409: cancelled. */
   date: (id: string, plannedStartsAt: string) =>
     http.request<CalendarOccurrence>(`${base}/events/${encodeURIComponent(id)}/dates?plannedStartsAt=${encodeURIComponent(plannedStartsAt)}`),

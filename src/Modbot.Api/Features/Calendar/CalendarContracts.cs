@@ -600,7 +600,11 @@ public sealed record CalendarCancelRequest(bool PostInChannel);
 
 /// <summary>An event as the form holds it, to be drawn the way each place would show it.</summary>
 /// <param name="EventId">The event being edited, or null for a new one.</param>
-public sealed record CalendarPreviewRequest(Guid? EventId, CalendarEventRequest Event);
+/// <param name="BlueskyPost">
+/// Which Bluesky post to draw: <see cref="CalendarPreviews.AnnouncementPost"/> or <see cref="CalendarPreviews.ReminderPost"/>.
+/// Null draws the reminder.
+/// </param>
+public sealed record CalendarPreviewRequest(Guid? EventId, CalendarEventRequest Event, string? BlueskyPost = null);
 
 /// <summary>
 /// The event the way each place would show it, drawn by the code that sends it (calendar design
@@ -611,7 +615,7 @@ public sealed record CalendarPreviewRequest(Guid? EventId, CalendarEventRequest 
 /// <param name="VRChat">What VRChat's calendar is sent.</param>
 /// <param name="Feed">What a phone or desktop calendar reads from the calendar feed.</param>
 /// <param name="Google">What the Google calendar in Settings is sent (added 2026-10-03).</param>
-/// <param name="Bluesky">The Bluesky post for the event's current date (added 2026-10-14).</param>
+/// <param name="Bluesky">The Bluesky post for the event's current date (added 2026-10-14): the announcement or the reminder, as the request asked.</param>
 public sealed record CalendarPreviewView(
     Modbot.Core.Calendar.CalendarDiscordEventPreview? DiscordEvent,
     Modbot.Core.Calendar.CalendarChannelPostPreview? ChannelPost,

@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogFoot } from '@/components/ui/dialog'
 import { DiscardChanges } from './DiscardChanges'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
+import { SwitchBank } from '@/components/ui/switch-bank'
 import { Tabs } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import { ApiError } from '@/lib/api'
@@ -26,6 +27,7 @@ import {
   inputFrom,
   type BlueskyPicture,
   type BlueskyGif,
+  type BlueskyPostKind,
   type BlueskyVideo,
   type CalendarEvent,
   type CalendarEventInput,
@@ -765,7 +767,9 @@ export function CalendarEventForm({
     return () => window.clearTimeout(timer)
   }, [active, previewKey])
 
-  const answer = usePreviewAnswer(event?.id ?? null, shown)
+  // Which Bluesky post the preview draws: the one made when the event goes live, or the one near the start.
+  const [blueskyPost, setBlueskyPost] = useState<BlueskyPostKind>('reminder')
+  const answer = usePreviewAnswer(event?.id ?? null, shown, blueskyPost)
 
   // A service's title and description on its card, as boxes to type in. They hold the service's own words,
   // or the event's while it has none, and the first typing makes them the service's own. The card draws
@@ -1409,6 +1413,17 @@ export function CalendarEventForm({
                   const gif = input.blueskyGif
                   const pictures = hasVideo(video) || hasGif(gif) ? [] : shownPictures(input.blueskyPictures, input.coverPictureId)
                   return (
+                    <>
+                    <SwitchBank
+                      value={blueskyPost}
+                      onChange={setBlueskyPost}
+                      label="Post"
+                      options={[
+                        { value: 'announcement', label: 'Announcement' },
+                        { value: 'reminder', label: 'Reminder' },
+                      ]}
+                      className="self-start"
+                    />
                     <BlueskyPreviews
                       title={e.title.value || sharedNow().title}
                       before={lines.before}
@@ -1482,6 +1497,7 @@ export function CalendarEventForm({
                         </span>
                       }
                     />
+                    </>
                   )
                 })()}
               {insertRows}
@@ -1604,11 +1620,17 @@ export function CalendarEventForm({
               )}
               {active === 'bluesky' && (
                 <Section>
-                  <Labelled label="Post it">
+                  <Checkbox
+                    checked={input.blueskyAnnounce ?? true}
+                    onChange={(v) => set('blueskyAnnounce', v)}
+                  >
+                    Announce now
+                  </Checkbox>
+                  <Labelled label="Reminder">
                     <Select
                       value={String(input.blueskyPostBeforeMinutes ?? DEFAULT_BLUESKY_BEFORE)}
                       onChange={(v) => set('blueskyPostBeforeMinutes', Number(v))}
-                      aria-label="Post it"
+                      aria-label="Reminder"
                     >
                       {BLUESKY_BEFORE_CHOICES.map((c) => (
                         <option key={c.minutes} value={c.minutes}>

@@ -33,6 +33,12 @@ namespace Modbot.Api.Features.Calendar;
 /// </remarks>
 public static class CalendarPreviews
 {
+    /// <summary>The <see cref="CalendarPreviewRequest.BlueskyPost"/> that draws the post made when the event goes live.</summary>
+    public const string AnnouncementPost = "announcement";
+
+    /// <summary>The <see cref="CalendarPreviewRequest.BlueskyPost"/> that draws the post made near the start.</summary>
+    public const string ReminderPost = "reminder";
+
     public static async Task<CalendarPreviewResult> BuildAsync(
         ModbotContext db,
         ICalendarDiscordPreview? discord,
@@ -150,7 +156,7 @@ public static class CalendarPreviews
                     calendarEvent.TimeZone,
                     entry.Repeat),
                 Google(calendarEvent, names, settings),
-                Bluesky(calendarEvent, names, settings, blueskyPictureKept)),
+                Bluesky(calendarEvent, names, settings, blueskyPictureKept, request.BlueskyPost == AnnouncementPost)),
             null);
     }
 
@@ -163,11 +169,16 @@ public static class CalendarPreviews
     /// the sender has a copy of it small enough for Bluesky.
     /// </summary>
     /// <param name="hasPicture">Whether the event has a cover Bluesky can be sent.</param>
+    /// <param name="announcement">
+    /// Draw the announcement (the lead the planner gives it) and not the reminder, whose lead follows the
+    /// event's reminder choice, as the planner's does.
+    /// </param>
     public static BlueskyPostPreview Bluesky(
         CalendarEvent calendarEvent,
         IReadOnlyDictionary<string, string> worldNames,
         Modbot.Core.Data.Entities.Settings? settings,
-        bool hasPicture)
+        bool hasPicture,
+        bool announcement = false)
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
         ArgumentNullException.ThrowIfNull(worldNames);
@@ -175,7 +186,8 @@ public static class CalendarPreviews
         var occurrence = CalendarRepeat.Current(calendarEvent);
         var onDate = CalendarDateValues.OnDate(calendarEvent, occurrence);
         var world = onDate.WorldListId is null && onDate.WorldId is { } id ? worldNames.GetValueOrDefault(id) : null;
-        var text = CalendarBlueskyText.For(calendarEvent, occurrence, world, CalendarBlueskyText.TagsOf(calendarEvent, settings?.BlueskyPostTags));
+        var lead = announcement ? CalendarBlueskyText.AnnounceLead : CalendarBlueskyText.ReminderLeadFor(onDate.BlueskyPostBeforeMinutes);
+        var text = CalendarBlueskyText.For(calendarEvent, occurrence, world, CalendarBlueskyText.TagsOf(calendarEvent, settings?.BlueskyPostTags), lead);
         var card = BlueskyPostRecord.CardFor(CalendarBlueskyText.TitleOf(calendarEvent, occurrence), text);
 
         var title = CalendarBlueskyText.TitleOf(calendarEvent, occurrence);

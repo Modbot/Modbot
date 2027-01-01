@@ -53195,6 +53195,12 @@
           },
           "event": {
             "$ref": "#/components/schemas/CalendarEventRequest"
+          },
+          "blueskyPost": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from '@/lib/api'
-import { calendarApi, type CalendarEventInput, type CalendarPreview } from '@/lib/calendar'
+import { calendarApi, type BlueskyPostKind, type CalendarEventInput, type CalendarPreview } from '@/lib/calendar'
 
 /** What the server drew for the form: the cards, or why it could not. */
 export type PreviewAnswer = { preview: CalendarPreview | null; error: string | null }
@@ -9,9 +9,14 @@ export type PreviewAnswer = { preview: CalendarPreview | null; error: string | n
  * The server's drawing of the event as `input` holds it (calendar design §14.2), asked again each
  * time `input` is a new object; null asks for nothing. The form holds this, so the last answer is
  * still on screen when a tab is left and come back to, and an old answer stays until the new one is in,
- * or, when the new one is an error, beside it.
+ * or, when the new one is an error, beside it. `blueskyPost` is which Bluesky post it draws, and a new
+ * one asks again.
  */
-export function usePreviewAnswer(eventId: string | null, input: CalendarEventInput | null): PreviewAnswer {
+export function usePreviewAnswer(
+  eventId: string | null,
+  input: CalendarEventInput | null,
+  blueskyPost: BlueskyPostKind = 'reminder',
+): PreviewAnswer {
   const [answer, setAnswer] = useState<PreviewAnswer>({ preview: null, error: null })
 
   useEffect(() => {
@@ -20,7 +25,7 @@ export function usePreviewAnswer(eventId: string | null, input: CalendarEventInp
     let cancelled = false
 
     calendarApi
-      .preview(eventId, input)
+      .preview(eventId, input, blueskyPost)
       .then((preview) => {
         if (!cancelled) setAnswer({ preview, error: null })
       })
@@ -32,7 +37,7 @@ export function usePreviewAnswer(eventId: string | null, input: CalendarEventInp
     return () => {
       cancelled = true
     }
-  }, [eventId, input])
+  }, [eventId, input, blueskyPost])
 
   return answer
 }
