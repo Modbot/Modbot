@@ -72,7 +72,7 @@ export function ScheduleView({
                   {entry.event.places
                     .filter((p) => p.state !== 'removed')
                     .map((p) => (
-                      <PlaceBadge key={p.place} place={p.place} state={p.state} />
+                      <PlaceBadge key={p.place} place={p.place} state={p.state} sendAt={p.sendAt} />
                     ))}
                 </div>
               </div>

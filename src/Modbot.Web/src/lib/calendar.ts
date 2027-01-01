@@ -2,6 +2,7 @@ import { DEFAULT_BLUESKY_BEFORE, type CalendarReady } from './calendarPlaces.ts'
 import type { BlueskyPostPreview } from './postRules.ts'
 import type { GoogleShowAs } from './googleColours.ts'
 import type { CalendarSameEvents } from './calendarWarnings.ts'
+import { dateTimeWithWeekday } from './format.ts'
 import { ApiError, http, type InstanceRow, type MissingGroupPermission, type PersonSeen, type PlaceCounts } from './api.ts'
 
 /** The event's own state (calendar design §2.1). */
@@ -9,9 +10,10 @@ export type CalendarEventState = 'draft' | 'scheduled' | 'open' | 'finished' | '
 
 /**
  * `cancelPost` is the message a cancel posts in the channel when it was ticked. `googleCalendar` is the
- * event on the Google calendar in Settings (Google Calendar design, step 2).
+ * event on the Google calendar in Settings (Google Calendar design, step 2). `bluesky` is the Bluesky post
+ * of the event's next date, read from that post and not from a place of its own.
  */
-export type CalendarPlaceName = 'vrchat' | 'discordEvent' | 'channelPost' | 'cancelPost' | 'googleCalendar' | 'twitchSchedule'
+export type CalendarPlaceName = 'vrchat' | 'discordEvent' | 'channelPost' | 'cancelPost' | 'googleCalendar' | 'bluesky' | 'twitchSchedule'
 
 export type CalendarPlaceState = 'waiting' | 'published' | 'failed' | 'removed'
 
@@ -35,6 +37,8 @@ export type CalendarPlace = {
   link?: string | null
   /** Google Calendar only: one line on the last change brought in from Google or overruled. */
   note?: string | null
+  /** Bluesky only, while it waits: when its post for the next date goes. */
+  sendAt?: string | null
 }
 
 export type CalendarOpening = {
@@ -827,6 +831,7 @@ export const PLACE_LABEL: Record<CalendarPlaceName, string> = {
   channelPost: 'Channel post',
   cancelPost: 'Cancelled post',
   googleCalendar: 'Google Calendar',
+  bluesky: 'Bluesky',
   twitchSchedule: 'Twitch schedule',
 }
 
@@ -837,9 +842,20 @@ export const PLACE_STATE_LABEL: Record<CalendarPlaceState, string> = {
   removed: 'Removed',
 }
 
-/** A place's state in words: a Twitch schedule that waits is waiting for Twitch, not being sent. */
-export function placeStateLabel(place: CalendarPlaceName, state: CalendarPlaceState): string {
-  return place === 'twitchSchedule' && state === 'waiting' ? 'Waiting for Twitch' : (PLACE_STATE_LABEL[state] ?? state)
+/**
+ * A place's state in words: a Twitch schedule that waits is waiting for Twitch, not being sent, and a
+ * Bluesky post that waits is waiting until the time it goes (`sendAt`, in the viewer's own clock).
+ */
+export function placeStateLabel(
+  place: CalendarPlaceName,
+  state: CalendarPlaceState,
+  sendAt?: string | null,
+  now: number = Date.now(),
+): string {
+  if (place === 'twitchSchedule' && state === 'waiting') return 'Waiting for Twitch'
+  if (place === 'bluesky' && state === 'waiting' && sendAt && new Date(sendAt).getTime() > now)
+    return `Waiting until ${dateTimeWithWeekday(sendAt)}`
+  return PLACE_STATE_LABEL[state] ?? state
 }
 
 export const CATEGORY_LABEL: Record<string, string> = {

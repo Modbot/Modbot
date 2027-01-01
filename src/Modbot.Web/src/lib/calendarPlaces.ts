@@ -283,7 +283,7 @@ export type PlaceLine = {
 }
 
 /** The order places are listed in under an event: the chips' order, then the cancel post. */
-const LINE_ORDER: readonly CalendarPlaceName[] = ['vrchat', 'discordEvent', 'channelPost', 'googleCalendar', 'twitchSchedule', 'cancelPost']
+const LINE_ORDER: readonly CalendarPlaceName[] = ['vrchat', 'discordEvent', 'channelPost', 'googleCalendar', 'bluesky', 'twitchSchedule', 'cancelPost']
 
 /**
  * The places to list under an event (calendar design §17.3). Every place the server has a row for,
@@ -331,9 +331,15 @@ export function placeLines(
 }
 
 /** Whether anything under the event is still being sent, so the page should look again soon. */
-export function anySending(lines: readonly PlaceLine[]): boolean {
+export function anySending(lines: readonly PlaceLine[], now: number = Date.now()): boolean {
   // A Twitch schedule row that waits, waits for Twitch (a cancelled date that is not the next one), not for Modbot: no hurry to look again.
-  return lines.some((l) => l.state === 'waiting' && !(l.place === 'twitchSchedule' && l.row))
+  // A Bluesky row that waits for a time still to come waits for that time, not for Modbot.
+  return lines.some(
+    (l) =>
+      l.state === 'waiting' &&
+      !(l.place === 'twitchSchedule' && l.row) &&
+      !(l.place === 'bluesky' && l.row?.sendAt && new Date(l.row.sendAt).getTime() > now),
+  )
 }
 
 /** Whether a place's tab is shown for an event not using it: the place is set up. An older server says nothing, and every tab shows. */

@@ -63,14 +63,21 @@ export function StateBadge({ event, dateCancelled = false }: { event: CalendarEv
 export function PlaceBadge({
   place,
   state,
+  sendAt,
 }: {
   place: CalendarEvent['places'][number]['place']
   state: CalendarEvent['places'][number]['state']
+  /** Bluesky only: when its post goes. A time still to come stops the turning. */
+  sendAt?: string | null
 }) {
+  const label = placeStateLabel(place, state, sendAt)
+
   return (
     <Badge variant={state === 'failed' ? 'destructive' : state === 'published' ? 'secondary' : 'outline'}>
-      {state === 'waiting' && <Loader2 aria-hidden className="size-3 shrink-0 animate-spin motion-reduce:animate-none" />}
-      {PLACE_LABEL[place] ?? place}: {placeStateLabel(place, state)}
+      {state === 'waiting' && !label.startsWith('Waiting until') && (
+        <Loader2 aria-hidden className="size-3 shrink-0 animate-spin motion-reduce:animate-none" />
+      )}
+      {PLACE_LABEL[place] ?? place}: {label}
     </Badge>
   )
 }
@@ -202,7 +209,7 @@ function EventBody({
         <div className="flex flex-col gap-1">
           {lines.map(({ place, state, row }) => (
             <div key={place} className="flex flex-wrap items-center gap-2">
-              <PlaceBadge place={place} state={state} />
+              <PlaceBadge place={place} state={state} sendAt={row?.sendAt} />
               {row?.link && state === 'published' && (
                 <a className="underline" href={row.link} target="_blank" rel="noreferrer">
                   Open
