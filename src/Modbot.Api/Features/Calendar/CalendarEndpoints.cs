@@ -847,7 +847,18 @@ public static class CalendarEndpoints
                 };
 
                 if (!tried)
+                {
+                    // VRChat's place of an event that has started holds no failure to send again: the
+                    // started line is why, so it is the answer (2026-12-31).
+                    if (place == CalendarPlaces.VRChat
+                        && await db.CalendarEvents.FirstOrDefaultAsync(e => e.Id == id && e.DeletedAt == null, ct) is { } started
+                        && CalendarVRChatRequests.HasStarted(started, now))
+                    {
+                        return Results.Conflict(new { error = CalendarVRChatRequests.StartedNote });
+                    }
+
                     return Results.Conflict(new { error = "There is nothing to try again." });
+                }
 
                 await db.SaveChangesAsync(ct);
                 return Results.NoContent();

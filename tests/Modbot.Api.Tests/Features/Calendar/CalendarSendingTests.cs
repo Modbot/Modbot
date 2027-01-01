@@ -160,6 +160,36 @@ public class CalendarSendingTests(PostgresFixture db)
     }
 
     [Fact]
+    public async Task TryAgain_OnVRChat_AfterTheDateStarted_SaysVRChatCannotChangeIt()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+        var id = await CreateAsync(host, manager, Event(host));
+
+        // Published with the started line, as the publisher leaves a place whose date has started.
+        await AddPlaceAsync(id, CalendarPlaces.VRChat, p =>
+        {
+            p.State = CalendarPlaceStates.Published;
+            p.Error = CalendarVRChatRequests.StartedNote;
+        });
+
+        var path = $"/api/calendar/events/{id}/vrchat/try-again";
+
+        // Before the date: nothing failed, so nothing to try again.
+        var before = await host.SendJsonAsync(HttpMethod.Post, path, null, manager, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, before.StatusCode);
+        Assert.Equal("There is nothing to try again.", (await ApiTestHost.BodyOf(before, Ct)).GetProperty("error").GetString());
+
+        host.Clock.Advance(TimeSpan.FromDays(2) + TimeSpan.FromHours(1));
+
+        var after = await host.SendJsonAsync(HttpMethod.Post, path, null, manager, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, after.StatusCode);
+        Assert.Equal(
+            CalendarVRChatRequests.StartedNote,
+            (await ApiTestHost.BodyOf(after, Ct)).GetProperty("error").GetString());
+    }
+
+    [Fact]
     public async Task TryAgain_OnOneDate_ClearsThatDatesVRChatFailure_Once()
     {
         await using var host = await StartAsync();
