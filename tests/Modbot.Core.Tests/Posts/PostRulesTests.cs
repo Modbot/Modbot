@@ -79,6 +79,63 @@ public class PostRulesTests
     }
 
     [Fact]
+    public void AReminderSentAtTheStartIsStaleAfterFifteenMinutes()
+    {
+        var starts = Now;
+        var (post, destination) = Scheduled(starts);
+        post.Kind = PostKinds.EventDate;
+        post.DateStartsAt = starts;
+
+        Assert.Equal(TimeSpan.FromMinutes(15), PostRules.AtStartLateLimit);
+        Assert.Equal(TimeSpan.FromMinutes(15), PostRules.LateLimitFor(post));
+        Assert.False(PostRules.IsLate(post, destination, starts + TimeSpan.FromMinutes(14)));
+        Assert.True(PostRules.IsLate(post, destination, starts + TimeSpan.FromMinutes(16)));
+    }
+
+    [Fact]
+    public void AReminderSentBeforeTheStartKeepsTheHour()
+    {
+        var starts = Now;
+        var (post, destination) = Scheduled(starts - TimeSpan.FromHours(1));
+        post.Kind = PostKinds.EventDate;
+        post.DateStartsAt = starts;
+
+        Assert.Equal(PostRules.LateLimit, PostRules.LateLimitFor(post));
+        Assert.False(PostRules.IsLate(post, destination, starts - TimeSpan.FromMinutes(1)));
+    }
+
+    [Theory]
+    [InlineData(PostKinds.Announced)]
+    [InlineData(PostKinds.Cancelled)]
+    public void AnAnnouncementOrACancelledPostKeepsTheHour(string kind)
+    {
+        var (post, _) = Scheduled(Now);
+        post.Kind = kind;
+        post.DateStartsAt = Now;
+
+        Assert.Equal(PostRules.LateLimit, PostRules.LateLimitFor(post));
+    }
+
+    [Fact]
+    public void ATwitchLivePostIsStillStaleAfterFifteenMinutes()
+    {
+        var (post, _) = Scheduled(Now);
+        post.Kind = PostKinds.TwitchLive;
+        post.DateStartsAt = Now;
+
+        Assert.Equal(PostRules.TwitchLiveLateLimit, PostRules.LateLimitFor(post));
+        Assert.Equal(TimeSpan.FromMinutes(15), PostRules.LateLimitFor(PostKinds.TwitchLive, Now, null));
+    }
+
+    [Fact]
+    public void AnEventDateWithNoStartOrSendTimeKeepsTheHour()
+    {
+        Assert.Equal(PostRules.LateLimit, PostRules.LateLimitFor(PostKinds.EventDate, null, Now));
+        Assert.Equal(PostRules.LateLimit, PostRules.LateLimitFor(PostKinds.EventDate, Now, null));
+        Assert.Equal(PostRules.LateLimit, PostRules.LateLimitFor(null, null, null));
+    }
+
+    [Fact]
     public void TryAgainOrPostNowStartsTheHourAgain()
     {
         // Due two hours ago, but a person sent it on its way a minute ago.

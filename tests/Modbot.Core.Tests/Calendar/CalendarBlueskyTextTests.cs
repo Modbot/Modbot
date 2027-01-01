@@ -81,6 +81,117 @@ public class CalendarBlueskyTextTests
     }
 
     [Fact]
+    public void ThePostHasNoLeadLineUnlessOneIsGiven()
+    {
+        var e = Event();
+
+        Assert.Equal(CalendarBlueskyText.For(e, Date(e), null), CalendarBlueskyText.For(e, Date(e), null, null, null));
+        Assert.StartsWith("Hangout\n", CalendarBlueskyText.For(e, Date(e), null), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(0, "Starting now")]
+    [InlineData(60, "Starting soon")]
+    [InlineData(1440, "Reminder")]
+    [InlineData(4320, "Reminder")]
+    [InlineData(10080, "Reminder")]
+    public void ARemindersLeadFollowsItsChoice(int minutes, string lead) =>
+        Assert.Equal(lead, CalendarBlueskyText.ReminderLeadFor(minutes));
+
+    [Fact]
+    public void TheLeadsAreThePlansWords()
+    {
+        Assert.Equal("Coming soon", CalendarBlueskyText.AnnounceLead);
+        Assert.Equal("Starting now", CalendarBlueskyText.StartingNowLead);
+        Assert.Equal("Starting soon", CalendarBlueskyText.StartingSoonLead);
+        Assert.Equal("Reminder", CalendarBlueskyText.ReminderLead);
+        Assert.Equal("Cancelled", CalendarBlueskyText.CancelledLead);
+    }
+
+    [Theory]
+    [InlineData("Coming soon")]
+    [InlineData("Starting now")]
+    [InlineData("Starting soon")]
+    [InlineData("Reminder")]
+    public void TheLeadIsTheFirstLineAndTheTitleFollowsIt(string lead)
+    {
+        var e = Event();
+
+        var lines = CalendarBlueskyText.For(e, Date(e), "Cozy Cabin", null, lead).Split('\n');
+
+        Assert.Equal(lead, lines[0]);
+        Assert.Equal("Hangout", lines[1]);
+        Assert.Equal("Sun 20 Sep, 20:00 BST", lines[2]);
+        Assert.Equal("Cozy Cabin", lines[3]);
+        Assert.Equal("Come along", lines[4]);
+    }
+
+    [Fact]
+    public void TheLeadIsNeverCut_TheDescriptionGivesWayAndTheLinkStays()
+    {
+        var e = Event();
+        e.Description = new string('x', 600);
+        e.AutoLinks = new CalendarLinks("https://calendar.example/event", null, null, null);
+
+        var text = CalendarBlueskyText.For(e, Date(e), "Cozy Cabin", null, CalendarBlueskyText.AnnounceLead);
+
+        Assert.True(BlueskyText.Fits(text));
+        Assert.StartsWith("Coming soon\nHangout\n", text, StringComparison.Ordinal);
+        Assert.Contains("Cozy Cabin", text, StringComparison.Ordinal);
+        Assert.Contains("…", text, StringComparison.Ordinal);
+        Assert.EndsWith("https://calendar.example/event", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ALeadDoesNotChangeTheRestOfThePost()
+    {
+        var e = Event();
+        e.AutoLinks = new CalendarLinks("https://calendar.example/event", null, null, null);
+
+        var plain = CalendarBlueskyText.For(e, Date(e), "Cozy Cabin");
+        var led = CalendarBlueskyText.For(e, Date(e), "Cozy Cabin", null, CalendarBlueskyText.ReminderLead);
+
+        Assert.Equal("Reminder\n" + plain, led);
+    }
+
+    [Fact]
+    public void TheLeadsMakeDifferentFingerprints_SoAReminderIsNotTheAnnouncement()
+    {
+        var e = Event();
+
+        var announce = CalendarBlueskyText.For(e, Date(e), null, null, CalendarBlueskyText.AnnounceLead);
+        var reminder = CalendarBlueskyText.For(e, Date(e), null, null, CalendarBlueskyText.ReminderLead);
+
+        Assert.NotEqual(
+            CalendarBlueskyText.Fingerprint(announce, null), CalendarBlueskyText.Fingerprint(reminder, null));
+    }
+
+    [Fact]
+    public void ACancelledPostIsTheLeadTheTitleTheTimeAndTheLinkOnly()
+    {
+        var e = Event();
+        e.AutoLinks = new CalendarLinks("https://calendar.example/event", null, null, null);
+
+        var text = CalendarBlueskyText.For(e, Date(e), "Cozy Cabin", ["VRChat"], CalendarBlueskyText.CancelledLead);
+
+        Assert.Equal(
+            "Cancelled\nHangout\nSun 20 Sep, 20:00 BST\nhttps://calendar.example/event", text);
+        Assert.DoesNotContain("Cozy Cabin", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Come along", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("#", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ACancelledPostWithNoLinkEndsWithTheTime()
+    {
+        var e = Event();
+
+        var lines = CalendarBlueskyText.For(e, Date(e), null, null, CalendarBlueskyText.CancelledLead).Split('\n');
+
+        Assert.Equal(["Cancelled", "Hangout", "Sun 20 Sep, 20:00 BST"], lines);
+    }
+
+    [Fact]
     public void AnEventWithNoWorldHasNoWorldLine()
     {
         var e = Event();
