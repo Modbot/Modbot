@@ -29,7 +29,7 @@ public static class CalendarVRChatRequests
         List<object?> parts =
         [
             CalendarSiteText.Title(e, CalendarSite.VRChat), CalendarSiteText.Description(e, CalendarSite.VRChat), e.StartsAt, e.EndsAt, e.TimeZone, e.Repeat, e.RepeatDays, e.RepeatUntil?.ToString("O", CultureInfo.InvariantCulture),
-            e.Category, e.Languages, e.Platforms, e.Tags, e.Visibility, e.VRChatImageId, e.NotifyMembers,
+            e.Category, CalendarLanguages.Sendable(e.Languages), e.Platforms, e.Tags, e.Visibility, e.VRChatImageId, e.NotifyMembers,
         ];
 
         // Added 2026-10-02, and only when not what every event sent before then, so an event that
@@ -146,7 +146,7 @@ public static class CalendarVRChatRequests
             hostEarlyJoinMinutes: e.VRChatHostEarlyJoinMinutes ?? 0,
             imageId: ImageIdToSend(e)!,
             isDraft: false,
-            languages: e.Languages.Count > 0 ? [.. e.Languages] : null!,
+            languages: CalendarLanguages.Sendable(e.Languages) is { Count: > 0 } createLanguages ? createLanguages : null!,
             platforms: e.Platforms.Count > 0 ? [.. e.Platforms.Select(Platform)] : null!,
             recurrence: Recurrence(e)!,
             roleIds: e.VRChatRoleIds is { Count: > 0 } createRoles ? [.. createRoles] : null!,
@@ -185,7 +185,7 @@ public static class CalendarVRChatRequests
             GuestEarlyJoinMinutes = e.VRChatGuestEarlyJoinMinutes ?? 0,
             HostEarlyJoinMinutes = e.VRChatHostEarlyJoinMinutes ?? 0,
             ImageId = ImageIdToSend(e),
-            Languages = [.. e.Languages],
+            Languages = CalendarLanguages.Sendable(e.Languages),
             Platforms = [.. e.Platforms],
             Recurrence = Recurrence(e)!,
             RoleIds = e.VRChatRoleIds is { } roles ? [.. roles] : null!,
@@ -233,7 +233,7 @@ public static class CalendarVRChatRequests
 
             parts.AddRange(
             [
-                "own", day.Category, day.Languages, day.Platforms, day.Tags, day.Visibility, day.VRChatImageId, day.Featured,
+                "own", day.Category, CalendarLanguages.Sendable(day.Languages), day.Platforms, day.Tags, day.Visibility, day.VRChatImageId, day.Featured,
             ]);
         }
 

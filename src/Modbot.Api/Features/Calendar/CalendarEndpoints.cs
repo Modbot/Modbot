@@ -2453,8 +2453,13 @@ public static class CalendarEndpoints
         if (platforms.Any(p => !CalendarVRChatRequests.Platforms.Contains(p)))
             problems.Add("That is not one of VRChat's platforms.");
 
-        if (List(body.Languages, "languages") is { } languageProblem)
+        var languageCodes = CalendarLanguages.Normalize(body.Languages);
+
+        if (List(languageCodes, "languages") is { } languageProblem)
             problems.Add(languageProblem);
+
+        foreach (var unknown in languageCodes.Where(l => !CalendarLanguages.IsCode(l)))
+            problems.Add($"{unknown} is not one of VRChat's languages.");
 
         if (List(body.Tags, "tags") is { } tagProblem)
             problems.Add(tagProblem);
@@ -2587,7 +2592,7 @@ public static class CalendarEndpoints
             target.BlueskyLanguages = BlueskyLanguages.Clean(body.BlueskyLanguages);
 
         target.Category = category;
-        target.Languages = Clean(body.Languages);
+        target.Languages = languageCodes;
         target.Platforms = platforms;
         target.Tags = Clean(body.Tags);
         target.Visibility = visibility;

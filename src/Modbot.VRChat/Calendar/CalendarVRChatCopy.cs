@@ -119,7 +119,7 @@ public static class CalendarVRChatCopy
         target.RepeatUntil = target.RepeatTimes is null ? LastDate(end) : null;
 
         target.Category = CategoryWord(source.Category);
-        target.Languages = Clean(source.Languages);
+        target.Languages = CalendarLanguages.Normalize(source.Languages);
         target.Platforms = [.. (source.Platforms ?? []).Select(PlatformWord).Distinct(StringComparer.Ordinal)];
         target.Tags = Clean(source.Tags);
         target.Visibility = source.AccessType == CalendarEventAccess.Public ? "public" : "group";

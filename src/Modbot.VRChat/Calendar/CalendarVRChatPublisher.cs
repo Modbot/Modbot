@@ -714,6 +714,20 @@ public sealed class CalendarVRChatPublisher
             && !string.Equals(r.Id, seriesId, StringComparison.Ordinal));
 
     /// <summary>The update of one date, sent to that date's own id (never the series').</summary>
+    /// <summary>The calendar refuses a language it does not list, so one is left out of what is sent; this says which.</summary>
+    private void LogDroppedLanguages(CalendarEvent calendarEvent)
+    {
+        var dropped = CalendarLanguages.Unknown(calendarEvent.Languages);
+
+        if (dropped.Count > 0)
+        {
+            _log.Information(
+                "Calendar event {EventId}: left out of the languages sent, not on the calendar's list: {Languages}",
+                calendarEvent.Id,
+                dropped);
+        }
+    }
+
     private async Task<VRChatResult<VRChatCalendarEvent>> SendDateAsync(
         CalendarEvent calendarEvent,
         CalendarDateChange change,
@@ -723,6 +737,7 @@ public sealed class CalendarVRChatPublisher
         DateTimeOffset now,
         CancellationToken ct)
     {
+        LogDroppedLanguages(CalendarDateValues.EventOn(calendarEvent, change));
         var request = CalendarVRChatRequests.UpdateDate(calendarEvent, change, CalendarVRChatRequests.CanFeature(settings, now));
         var endpoint = new VRChatEndpoint(VRChatEndpointClass.CalendarWrite, groupId, "UpdateGroupCalendarEvent");
         var result = await _gate.ExecuteAsync(
@@ -1406,6 +1421,7 @@ public sealed class CalendarVRChatPublisher
         {
             case "create":
             {
+                LogDroppedLanguages(calendarEvent);
                 var request = CalendarVRChatRequests.Create(calendarEvent, CalendarVRChatRequests.CanFeature(settings, now));
                 var result = await _gate.ExecuteAsync(
                     endpoint,
@@ -1438,6 +1454,7 @@ public sealed class CalendarVRChatPublisher
 
             case "update":
             {
+                LogDroppedLanguages(calendarEvent);
                 var request = CalendarVRChatRequests.Update(calendarEvent, CalendarVRChatRequests.CanFeature(settings, now));
                 var id = place.ExternalId!;
                 var result = await _gate.ExecuteAsync(
