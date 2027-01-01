@@ -145,7 +145,8 @@ Click an event in any view. It opens in a small box beside it, showing:
   and **Open now** tries again while the instance can still be opened;
 - one line per place it is published, with its state: **Sending…** (with a turning mark) from the
   moment you save until it is done, then **Published**, or **Failed** with what went wrong and a
-  **Try again** button. See [Try again](#try-again);
+  **Try again** button. See [Try again](#try-again). Bluesky's line says
+  [**Waiting until** a time](#how-it-shows-on-the-event) instead of **Sending…** until its post goes;
 - **How it went**, once the time you clicked has started. See [What an event did](#what-an-event-did).
 
 With **Manage calendar** you also get **Edit**, **Duplicate**, **Cancel event** and **Delete**, and
@@ -1417,6 +1418,20 @@ An event made or changed after a date's post time has already passed is posted r
 as that date has not started. An event made tomorrow with **1 day before** is posted as soon as it
 is saved (after a short moment, so quick edits count as one). A date that has already started gets
 no post.
+
+### How it shows on the event
+
+An event with Bluesky on has one **Bluesky** line in its list of places, for its next date:
+
+| Line | Meaning |
+|---|---|
+| **Bluesky: Waiting until** *day and time* | The date's post has not gone yet. The time is when it goes: the date's start minus **Post it**, in your own time zone. |
+| **Bluesky: Published** | The post is on Bluesky. **Open** shows it there. |
+| **Bluesky: Failed** | Bluesky refused the post. Bluesky's own words are beside it. |
+| **Bluesky**, **Not set up** | Bluesky is on for the event, but the account in **Settings** is not ready. |
+
+Once a date has gone, the line moves on to the next date. The event's details from the API
+(`GET /api/calendar/events/{id}`) list the same line in `places`, with `sendAt` while it waits.
 
 ### What the post says
 
