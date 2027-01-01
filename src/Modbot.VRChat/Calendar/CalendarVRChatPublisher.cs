@@ -1505,12 +1505,20 @@ public sealed class CalendarVRChatPublisher
             return CalendarPublishOutcome.Failed;
         }
 
+        // The picture goes only when it changed since Modbot last sent it (or VRChat last said what it
+        // holds), and never for an account with no VRChat+. When VRChat cannot find it, the write goes
+        // again without it and the place says so (2026-12-31).
+        var canPicture = CalendarVRChatRequests.CanUsePicture(settings);
+        var pictureDropped = false;
+        string? sentPicture = null;
+
         switch (action)
         {
             case "create":
             {
                 LogDroppedLanguages(calendarEvent);
-                var request = CalendarVRChatRequests.Create(calendarEvent, CalendarVRChatRequests.CanFeature(settings, now));
+                var request = CalendarVRChatRequests.Create(calendarEvent, CalendarVRChatRequests.CanFeature(settings, now), canPicture);
+                sentPicture = request.ImageId;
                 var result = await _gate.ExecuteAsync(
                     endpoint,
                     (client, token) => client.Calendar.CreateGroupCalendarEventWithHttpInfoAsync(groupId, request, token),
@@ -1523,7 +1531,16 @@ public sealed class CalendarVRChatPublisher
                     () => _gate.ExecuteAsync(
                         endpoint,
                         (client, token) => client.Calendar.CreateGroupCalendarEventWithHttpInfoAsync(
-                            groupId, CalendarVRChatRequests.Create(calendarEvent, canFeature: false), token),
+                            groupId, CalendarVRChatRequests.Create(calendarEvent, canFeature: false, canUsePicture: canPicture), token),
+                        VRChatCallPriority.Background,
+                        ct)).ConfigureAwait(false);
+
+                (result, pictureDropped) = await WithoutPictureIfRefusedAsync(
+                    result, sentPicture, calendarEvent,
+                    () => _gate.ExecuteAsync(
+                        endpoint,
+                        (client, token) => client.Calendar.CreateGroupCalendarEventWithHttpInfoAsync(
+                            groupId, CalendarVRChatRequests.Create(calendarEvent, CalendarVRChatRequests.CanFeature(settings, now), canUsePicture: false), token),
                         VRChatCallPriority.Background,
                         ct)).ConfigureAwait(false);
 
@@ -1543,7 +1560,8 @@ public sealed class CalendarVRChatPublisher
             case "update":
             {
                 LogDroppedLanguages(calendarEvent);
-                var request = CalendarVRChatRequests.Update(calendarEvent, CalendarVRChatRequests.CanFeature(settings, now));
+                var request = CalendarVRChatRequests.Update(calendarEvent, CalendarVRChatRequests.CanFeature(settings, now), canPicture);
+                sentPicture = request.ImageId;
                 var id = place.ExternalId!;
                 var result = await _gate.ExecuteAsync(
                     endpoint,
@@ -1556,7 +1574,16 @@ public sealed class CalendarVRChatPublisher
                     () => _gate.ExecuteAsync(
                         endpoint,
                         (client, token) => client.Calendar.UpdateGroupCalendarEventWithHttpInfoAsync(
-                            groupId, id, CalendarVRChatRequests.Update(calendarEvent, canFeature: false), token),
+                            groupId, id, CalendarVRChatRequests.Update(calendarEvent, canFeature: false, canUsePicture: canPicture), token),
+                        VRChatCallPriority.Background,
+                        ct)).ConfigureAwait(false);
+
+                (result, pictureDropped) = await WithoutPictureIfRefusedAsync(
+                    result, sentPicture, calendarEvent,
+                    () => _gate.ExecuteAsync(
+                        endpoint,
+                        (client, token) => client.Calendar.UpdateGroupCalendarEventWithHttpInfoAsync(
+                            groupId, id, CalendarVRChatRequests.Update(calendarEvent, CalendarVRChatRequests.CanFeature(settings, now), canUsePicture: false), token),
                         VRChatCallPriority.Background,
                         ct)).ConfigureAwait(false);
 
@@ -1618,6 +1645,14 @@ public sealed class CalendarVRChatPublisher
                 place.SentFingerprint = fingerprint;
                 place.State = CalendarPlaceStates.Published;
 
+                // What VRChat holds for the picture now: the one sent, or (when it could not be found
+                // and the write went without it) the one the event had, so it is not sent again until
+                // it changes. A picture left out leaves this as it was.
+                if (pictureDropped)
+                    calendarEvent.VRChatPictureId = calendarEvent.VRChatImageId;
+                else if (sentPicture is not null)
+                    calendarEvent.VRChatPictureId = sentPicture;
+
                 // What VRChat says now is Modbot's own write, so a read of the calendar does not take
                 // it for a change made there. Null when VRChat did not say; the next read starts from
                 // whatever it finds.
@@ -1653,7 +1688,7 @@ public sealed class CalendarVRChatPublisher
             }
 
             place.FailedFingerprint = null;
-            place.Error = null;
+            place.Error = pictureDropped ? CalendarVRChatRequests.PictureNotFoundNote : null;
             place.MissingGroupPermission = null;
             place.Problems = null;
             place.ErrorAt = null;
@@ -1699,6 +1734,25 @@ public sealed class CalendarVRChatPublisher
 
         if (action == "create")
             place.CreateSent = null;
+
+        // An update VRChat refuses because the date has started is no failure: nothing can be changed
+        // there until it is over. Held as sent, with the line, so it is not sent again (2026-12-31).
+        if (action == "update" && CalendarVRChatRequests.IsStartedRefusal(status, body, error))
+        {
+            place.State = CalendarPlaceStates.Published;
+            place.Error = CalendarVRChatRequests.StartedNote;
+            place.SentFingerprint = fingerprint;
+            place.FailedFingerprint = null;
+            place.ErrorAt = null;
+            place.Problems = null;
+            place.MissingGroupPermission = null;
+
+            _log.Information(
+                "VRChat calendar update for the event {EventId} was refused because it has started: {Status}",
+                calendarEvent.Id, status);
+
+            return CalendarPublishOutcome.NothingToDo;
+        }
 
         place.State = CalendarPlaceStates.Failed;
         place.Error = Trim(Reason(kind, body, error, status));
