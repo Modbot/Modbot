@@ -1570,23 +1570,25 @@ export function CalendarEventForm({
                         <option value="jp">Japan</option>
                       </Select>
                     </Labelled>
-                    <VRChatPictureField
-                      uploads={pictureUploads}
-                      plus={vrchatPlus}
-                      picture={vrchatPicture}
-                      thumbnails={pictureThumbnails}
-                      value={input.vrChatImageId}
-                      link={input.imageUrl}
-                      onChange={(id) => {
-                        set('vrChatImageId', id)
-                        // Removed, the world's picture is not put back on Save; a new picture lets it be again.
-                        setWorldPictureRemovedFor(id === null ? input.worldId : null)
-                      }}
-                      onFile={chooseEverywhere}
-                      platforms={platforms}
-                      ticked={input.platforms}
-                      onTick={(p) => toggle('platforms', p)}
-                    />
+                    {vrchatPlus !== false && (
+                      <VRChatPictureField
+                        uploads={pictureUploads}
+                        plus={vrchatPlus}
+                        picture={vrchatPicture}
+                        thumbnails={pictureThumbnails}
+                        value={input.vrChatImageId}
+                        link={input.imageUrl}
+                        onChange={(id) => {
+                          set('vrChatImageId', id)
+                          // Removed, the world's picture is not put back on Save; a new picture lets it be again.
+                          setWorldPictureRemovedFor(id === null ? input.worldId : null)
+                        }}
+                        onFile={chooseEverywhere}
+                        platforms={platforms}
+                        ticked={input.platforms}
+                        onTick={(p) => toggle('platforms', p)}
+                      />
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-3">
                     {!dated && (

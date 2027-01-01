@@ -1903,7 +1903,7 @@ public sealed class CalendarVRChatPublisher
             lacks = CalendarVRChatChecks.LacksCalendarPermission(settings);
         }
 
-        var problems = CalendarVRChatChecks.FieldProblems(calendarEvent);
+        var problems = CalendarVRChatChecks.FieldProblems(calendarEvent, CalendarVRChatRequests.CanUsePicture(settings));
 
         if (!lacks && problems.Count == 0)
             return false;

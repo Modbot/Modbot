@@ -74,6 +74,8 @@ export type CalendarOccurrence = {
   vrChatError?: string | null
   /** What Google said when it refused this date's own change. */
   googleError?: string | null
+  /** A line for this date's own change that was not sent ("VRChat can't change an event that has started"): not a failure. */
+  vrChatNote?: string | null
   /**
    * What the event says on this date, in the shape the event form sends: the series' values with the date's
    * own laid over them. Filled in the event's lists only for a date that keeps values of its own, and always

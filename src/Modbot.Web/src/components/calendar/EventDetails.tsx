@@ -205,7 +205,7 @@ function EventBody({
 
       <TwitchLines event={event} onChanged={manage} />
 
-      {(lines.length > 0 || missing.length > 0 || noChannel || occurrence?.vrChatError || occurrence?.googleError) && (
+      {(lines.length > 0 || missing.length > 0 || noChannel || occurrence?.vrChatError || occurrence?.vrChatNote || occurrence?.googleError) && (
         <div className="flex flex-col gap-1">
           {lines.map(({ place, state, row }) => (
             <div key={place} className="flex flex-wrap items-center gap-2">
@@ -244,6 +244,12 @@ function EventBody({
                   onDone={manage}
                 />
               )}
+            </div>
+          )}
+          {occurrence?.vrChatNote && (
+            <div className="flex flex-wrap items-center gap-2">
+              <PlaceBadge place="vrchat" state="published" />
+              <span className="text-muted-foreground">{occurrence.vrChatNote}</span>
             </div>
           )}
           {occurrence?.googleError && (

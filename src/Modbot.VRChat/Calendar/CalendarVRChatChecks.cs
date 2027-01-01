@@ -60,8 +60,10 @@ public static class CalendarVRChatChecks
     /// The problems with the event's own fields that VRChat would refuse, in the order the form
     /// shows the fields: the title, the description, the picture id. The permission is apart
     /// (<see cref="LacksCalendarPermission"/>), because it is about the account, not the event.
+    /// The picture id is not looked at when no picture is sent (<paramref name="canUsePicture"/> false,
+    /// an account with no VRChat+): it can cause no refusal then.
     /// </summary>
-    public static List<string> FieldProblems(CalendarEvent calendarEvent)
+    public static List<string> FieldProblems(CalendarEvent calendarEvent, bool canUsePicture = true)
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
 
@@ -73,7 +75,7 @@ public static class CalendarVRChatChecks
         if (string.IsNullOrWhiteSpace(CalendarSiteText.Description(calendarEvent, CalendarSite.VRChat)))
             problems.Add(NoDescription);
 
-        if (PictureIdProblem(calendarEvent.VRChatImageId) is { } picture)
+        if (canUsePicture && PictureIdProblem(calendarEvent.VRChatImageId) is { } picture)
             problems.Add(picture);
 
         return problems;
