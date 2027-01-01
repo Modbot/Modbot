@@ -1413,6 +1413,8 @@ public class CalendarDiscordPublisherTests(PostgresFixture db)
                 EventId = e.Id,
                 PlannedStartsAt = e.StartsAt,
                 OwnValues = new CalendarDateOwnValues { ChannelId = new(Channel) },
+                CreatedAt = services.Clock.UtcNow,
+                UpdatedAt = services.Clock.UtcNow,
             });
 
             await context.SaveChangesAsync(Ct);
