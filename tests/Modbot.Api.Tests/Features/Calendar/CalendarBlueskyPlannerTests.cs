@@ -92,6 +92,9 @@ public sealed class CalendarBlueskyPlannerTests(PostgresFixture db)
             Visibility = "public",
             PublishToBluesky = true,
             BlueskyPostBeforeMinutes = 1440,
+
+            // These tests are about the reminder; the announcement has its own.
+            BlueskyAnnounce = false,
             State = CalendarEventStates.Scheduled,
             CreatedAt = now.AddMinutes(-5),
             UpdatedAt = now.AddMinutes(-5),

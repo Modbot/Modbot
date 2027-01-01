@@ -51,6 +51,12 @@ public sealed record CalendarBlueskyPass(int Made, int Changed, int Deleted);
 /// sender's late rule does not refuse it.
 /// </para>
 /// <para>
+/// <strong>An event with the announcement on</strong> (<see cref="CalendarEvent.BlueskyAnnounce"/>) has a
+/// second post for its next date, of kind <see cref="PostKinds.Announced"/>, sent as soon as it is wanted.
+/// A date whose reminder goes within <see cref="AnnounceGap"/> gets no announcement: the row is kept,
+/// skipped, with <see cref="TooCloseError"/>. One already posted is never taken down for that.
+/// </para>
+/// <para>
 /// Quick edits fold into one change: an event is looked at once it has gone <see cref="SettleFor"/>
 /// without being saved.
 /// </para>
@@ -91,8 +97,26 @@ public sealed class CalendarBlueskyPlanner
         _log = (log ?? Log.Logger).ForContext(LogArea.Name, LogArea.Sync);
     }
 
+    /// <summary>
+    /// A date with an announcement needs the event to start at least this long after the reminder would
+    /// go (the reminder's own time when it goes at the start): a post made closer to the start than that
+    /// would be read as the reminder's twin, so the row is kept as skipped instead.
+    /// </summary>
+    public static readonly TimeSpan AnnounceGap = TimeSpan.FromHours(3);
+
+    /// <summary>The words kept on an announcement that was skipped for being too near the start.</summary>
+    public const string TooCloseError = "Too close to the start.";
+
+    /// <summary>The kinds of post this pass keeps, each with at most one row for a date.</summary>
+    private static readonly string[] Kinds = [PostKinds.EventDate, PostKinds.Announced];
+
     /// <summary>What the calendar wants one date's post to be.</summary>
+    /// <param name="Kind">Which of a date's posts it is: the reminder (<see cref="PostKinds.EventDate"/>) or the announcement.</param>
+    /// <param name="Lead">The first line of its text, or null for none.</param>
+    /// <param name="Immediate">Goes as soon as it is wanted, and not at a time before the start.</param>
+    /// <param name="GapAt">When the date's reminder goes: what <see cref="AnnounceGap"/> is counted from.</param>
     private sealed record Want(
+        string Kind,
         DateTimeOffset StartsAt,
         string? Title,
         string Text,
@@ -105,20 +129,29 @@ public sealed class CalendarBlueskyPlanner
         bool QuotesOff,
         IReadOnlyList<string>? Languages,
         BlueskyPostVideo? Video = null,
-        BlueskyPostGif? Gif = null)
+        BlueskyPostGif? Gif = null,
+        string? Lead = null,
+        bool Immediate = false,
+        DateTimeOffset? GapAt = null)
     {
-        public bool Due(DateTimeOffset now) => SendAt <= now;
+        public bool Due(DateTimeOffset now) => Immediate || SendAt <= now;
+
+        /// <summary>How late the post for this want may go: the same question the sender asks of the post.</summary>
+        private TimeSpan LateLimit => PostRules.LateLimitFor(Kind, SendAt, StartsAt);
 
         /// <summary>
         /// The send time the post is given: the date's own, or now when that went by longer ago than a
         /// post may be late (an event made or changed inside its own lead time), so it goes at once.
         /// </summary>
-        public DateTimeOffset SendAtAt(DateTimeOffset now) => SendAt >= now - PostRules.LateLimit ? SendAt : now;
+        public DateTimeOffset SendAtAt(DateTimeOffset now) => Immediate || SendAt < now - LateLimit ? now : SendAt;
 
         /// <summary>Whether <paramref name="post"/> already has a send time that gives this want.</summary>
-        public bool Fits(Post post, DateTimeOffset now) => SendAt >= now - PostRules.LateLimit
+        public bool Fits(Post post, DateTimeOffset now) => !Immediate && SendAt >= now - LateLimit
             ? post.SendAt == SendAt
-            : post.SendAt >= now - PostRules.LateLimit && post.SendAt <= now;
+            : post.SendAt >= now - LateLimit && post.SendAt <= now;
+
+        /// <summary>An announcement for a date whose reminder goes within <see cref="AnnounceGap"/>.</summary>
+        public bool TooClose(DateTimeOffset now) => Kind == PostKinds.Announced && GapAt is { } gap && gap <= now + AnnounceGap;
     }
 
     public async Task<CalendarBlueskyPass> RunOnceAsync(CancellationToken ct = default)
@@ -144,7 +177,7 @@ public sealed class CalendarBlueskyPlanner
 
         // Dates that have not started. A post for one that has is left as it is.
         var posts = await _db.Posts.Include(p => p.Destinations)
-            .Where(p => p.Kind == PostKinds.EventDate && p.EventId != null && p.DateStartsAt > now)
+            .Where(p => Kinds.Contains(p.Kind) && p.EventId != null && p.DateStartsAt > now)
             .ToListAsync(ct).ConfigureAwait(false);
 
         var wanting = await _db.CalendarEvents.AsNoTracking()
@@ -172,8 +205,15 @@ public sealed class CalendarBlueskyPlanner
             if (now - calendarEvent.UpdatedAt < SettleFor)
                 continue;
 
-            var wants = WantsOf(calendarEvent, names, settings.BlueskyPostTags, now);
             var mine = posts.Where(p => p.EventId == calendarEvent.Id).ToList();
+
+            // A date that has its announcement keeps it, however far off the date is.
+            var announced = mine
+                .Where(p => p.Kind == PostKinds.Announced && p.DateStartsAt is not null)
+                .Select(p => p.DateStartsAt!.Value)
+                .ToList();
+
+            var wants = WantsOf(calendarEvent, names, settings.BlueskyPostTags, now, announced);
 
             try
             {
@@ -195,14 +235,17 @@ public sealed class CalendarBlueskyPlanner
     // ── What the calendar wants ──────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The posts the event wants, by the start of their date: every date that has not started and
-    /// starts within the longest "post it before" there is. Nothing when Bluesky is off on the event
-    /// or the event is no longer scheduled.
+    /// The posts the event wants, by their kind and the start of their date: a reminder for every date
+    /// that has not started and starts within the longest "post it before" there is, and an announcement
+    /// for the next date and for each date that already has one. Nothing when Bluesky is off on the
+    /// event or the event is no longer scheduled.
     /// </summary>
-    private static Dictionary<DateTimeOffset, Want> WantsOf(
-        CalendarEvent calendarEvent, IReadOnlyDictionary<string, string> worldNames, string? everyPostTags, DateTimeOffset now)
+    /// <param name="announced">The starts of the dates that already have an announcement post.</param>
+    private static Dictionary<(string Kind, DateTimeOffset StartsAt), Want> WantsOf(
+        CalendarEvent calendarEvent, IReadOnlyDictionary<string, string> worldNames, string? everyPostTags, DateTimeOffset now,
+        IReadOnlyCollection<DateTimeOffset> announced)
     {
-        var wants = new Dictionary<DateTimeOffset, Want>();
+        var wants = new Dictionary<(string Kind, DateTimeOffset StartsAt), Want>();
 
         if (!calendarEvent.PublishToBluesky
             || calendarEvent.DeletedAt is not null
@@ -219,65 +262,100 @@ public sealed class CalendarBlueskyPlanner
             if (occurrence.StartsAt <= now)
                 continue;
 
-            // The event as it is on this date: its own values when it has some, else the series itself.
-            var onDate = CalendarDateValues.OnDate(calendarEvent, occurrence);
+            // The reminder goes at its own time before the start. Its text has no lead yet: a reminder
+            // that already went out is compared by its text, and one that says more than it did would be
+            // taken down and posted again for it.
+            wants[(PostKinds.EventDate, occurrence.StartsAt)] = WantFor(
+                calendarEvent, occurrence, worldNames, tags, PostKinds.EventDate, lead: null,
+                CalendarBlueskyText.SendAt(calendarEvent, occurrence), immediate: false, gapAt: null);
+        }
 
-            var world = onDate.WorldListId is null && onDate.WorldId is { } id
-                ? worldNames.GetValueOrDefault(id)
-                : null;
+        if (calendarEvent.BlueskyAnnounce)
+        {
+            // The next date, once the one running has ended; and the dates that were announced already,
+            // or they would be taken down as not wanted while they are far off.
+            var dates = new List<CalendarOccurrence>();
+            if (CalendarRepeat.Next(calendarEvent, now) is { } next)
+                dates.Add(next);
 
-            var text = CalendarBlueskyText.For(calendarEvent, occurrence, world, tags);
+            dates.AddRange(announced.Select(start => CalendarRepeat.StartingAt(calendarEvent, start)).OfType<CalendarOccurrence>());
 
-            var title = CalendarBlueskyText.TitleOf(calendarEvent, occurrence);
-
-            // The event's own list of pictures, or the cover alone when it has none.
-            var pictures = CalendarBlueskyText.PicturesOf(onDate, title);
-            var picture = pictures is null ? onDate.CoverPictureId : pictures.FirstOrDefault()?.PictureId;
-
-            // With a video the post has no pictures and not the cover: Bluesky allows none beside a video.
-            var video = CalendarBlueskyText.VideoOf(onDate, title);
-            if (video is not null)
+            foreach (var occurrence in dates.Where(o => o.StartsAt > now))
             {
-                pictures = null;
-                picture = null;
+                wants[(PostKinds.Announced, occurrence.StartsAt)] = WantFor(
+                    calendarEvent, occurrence, worldNames, tags, PostKinds.Announced, CalendarBlueskyText.AnnounceLead,
+                    now, immediate: true, gapAt: CalendarBlueskyText.SendAt(calendarEvent, occurrence));
             }
-
-            // The same for a GIF, which goes out as a link card of its own.
-            var gif = CalendarBlueskyText.GifOf(onDate, title);
-            if (gif is not null)
-            {
-                pictures = null;
-                picture = null;
-            }
-
-            // Who may reply, quote posts and languages: none chosen is the post as it always was.
-            var whoCanReply = BlueskyPostGates.Normalize(onDate.BlueskyWhoCanReply);
-            var quotesOff = onDate.BlueskyQuotesOff;
-            var languages = BlueskyLanguages.Clean(onDate.BlueskyLanguages)?.Take(BlueskyLanguages.Most).ToList();
-
-            wants[occurrence.StartsAt] = new Want(
-                occurrence.StartsAt,
-                title,
-                text,
-                picture,
-                CalendarBlueskyText.SendAt(calendarEvent, occurrence),
-                CalendarBlueskyText.Fingerprint(text, picture, pictures, whoCanReply, quotesOff, languages, video, gif),
-                calendarEvent.TimeZone,
-                pictures,
-                whoCanReply,
-                quotesOff,
-                languages,
-                video,
-                gif);
         }
 
         return wants;
     }
 
+    /// <summary>What the calendar wants the post of <paramref name="kind"/> for one date to be.</summary>
+    private static Want WantFor(
+        CalendarEvent calendarEvent, CalendarOccurrence occurrence, IReadOnlyDictionary<string, string> worldNames,
+        IReadOnlyList<string> tags, string kind, string? lead, DateTimeOffset sendAt, bool immediate, DateTimeOffset? gapAt)
+    {
+        // The event as it is on this date: its own values when it has some, else the series itself.
+        var onDate = CalendarDateValues.OnDate(calendarEvent, occurrence);
+
+        var world = onDate.WorldListId is null && onDate.WorldId is { } id
+            ? worldNames.GetValueOrDefault(id)
+            : null;
+
+        var text = CalendarBlueskyText.For(calendarEvent, occurrence, world, tags, lead);
+
+        var title = CalendarBlueskyText.TitleOf(calendarEvent, occurrence);
+
+        // The event's own list of pictures, or the cover alone when it has none.
+        var pictures = CalendarBlueskyText.PicturesOf(onDate, title);
+        var picture = pictures is null ? onDate.CoverPictureId : pictures.FirstOrDefault()?.PictureId;
+
+        // With a video the post has no pictures and not the cover: Bluesky allows none beside a video.
+        var video = CalendarBlueskyText.VideoOf(onDate, title);
+        if (video is not null)
+        {
+            pictures = null;
+            picture = null;
+        }
+
+        // The same for a GIF, which goes out as a link card of its own.
+        var gif = CalendarBlueskyText.GifOf(onDate, title);
+        if (gif is not null)
+        {
+            pictures = null;
+            picture = null;
+        }
+
+        // Who may reply, quote posts and languages: none chosen is the post as it always was.
+        var whoCanReply = BlueskyPostGates.Normalize(onDate.BlueskyWhoCanReply);
+        var quotesOff = onDate.BlueskyQuotesOff;
+        var languages = BlueskyLanguages.Clean(onDate.BlueskyLanguages)?.Take(BlueskyLanguages.Most).ToList();
+
+        return new Want(
+            kind,
+            occurrence.StartsAt,
+            title,
+            text,
+            picture,
+            sendAt,
+            CalendarBlueskyText.Fingerprint(text, picture, pictures, whoCanReply, quotesOff, languages, video, gif),
+            calendarEvent.TimeZone,
+            pictures,
+            whoCanReply,
+            quotesOff,
+            languages,
+            video,
+            gif,
+            lead,
+            immediate,
+            gapAt);
+    }
+
     // ── Making the posts match ───────────────────────────────────────────────────────────
 
     private async Task ReconcileAsync(
-        Run run, CalendarEvent calendarEvent, List<Post> posts, Dictionary<DateTimeOffset, Want> wants)
+        Run run, CalendarEvent calendarEvent, List<Post> posts, Dictionary<(string Kind, DateTimeOffset StartsAt), Want> wants)
     {
         foreach (var post in posts)
         {
@@ -285,7 +363,7 @@ public sealed class CalendarBlueskyPlanner
             if (destination is null || post.DateStartsAt is not { } date)
                 continue;
 
-            wants.Remove(date, out var want);
+            wants.Remove((post.Kind ?? string.Empty, date), out var want);
             await ApplyAsync(run, calendarEvent, post, destination, want).ConfigureAwait(false);
         }
 
@@ -302,10 +380,18 @@ public sealed class CalendarBlueskyPlanner
             post.Destinations.Add(destination);
 
             Write(run, calendarEvent, post, destination, want);
+
+            // Too near the start for an announcement: the row is kept, skipped, so it is not made again
+            // every pass, and it is not a post made.
+            var skipped = want.TooClose(run.Now);
+            if (skipped)
+                SkipTooClose(run, post, destination);
+
             _db.Posts.Add(post);
 
             await _db.SaveChangesAsync(run.Ct).ConfigureAwait(false);
-            run.Made++;
+            if (!skipped)
+                run.Made++;
         }
     }
 
@@ -337,6 +423,16 @@ public sealed class CalendarBlueskyPlanner
                     return;
                 }
 
+                // An announcement not sent yet whose date has come too near.
+                if (want.TooClose(run.Now))
+                {
+                    Write(run, calendarEvent, post, destination, want);
+                    SkipTooClose(run, post, destination);
+                    await _db.SaveChangesAsync(run.Ct).ConfigureAwait(false);
+                    run.Changed++;
+                    return;
+                }
+
                 // Rewritten while it waits; a failed one only when the event has changed since.
                 if (destination.State == PostDestinationStates.Failed && options.Fingerprint == want.Fingerprint)
                     return;
@@ -355,8 +451,12 @@ public sealed class CalendarBlueskyPlanner
 
             default:
                 // Removed or Skipped: by this pass, or by a person in Marketing. Made again only when the
-                // event now wants something other than what the person turned away.
-                if (want is not null && options.Fingerprint != want.Fingerprint)
+                // event now wants something other than what the person turned away, or when an
+                // announcement skipped for being too near the start no longer is.
+                if (want is null || want.TooClose(run.Now))
+                    return;
+
+                if (options.Fingerprint != want.Fingerprint || destination.Error == TooCloseError)
                 {
                     Write(run, calendarEvent, post, destination, want);
                     await _db.SaveChangesAsync(run.Ct).ConfigureAwait(false);
@@ -445,12 +545,23 @@ public sealed class CalendarBlueskyPlanner
     }
 
     /// <summary>
+    /// Turns a post just written into one skipped for being too near the start. Its fingerprint stays,
+    /// so it is looked at again only when the event changes or the date is no longer too near.
+    /// </summary>
+    private static void SkipTooClose(Run run, Post post, PostDestination destination)
+    {
+        PostChanges.Cancel(post, run.Now);
+        destination.Error = TooCloseError;
+        destination.ErrorAt = run.Now;
+    }
+
+    /// <summary>
     /// Sets the post and its destination to the words the calendar wants and makes it ready to go.
     /// A destination that held a post once, or failed, starts again under a new record key.
     /// </summary>
     private static void Write(Run run, CalendarEvent calendarEvent, Post post, PostDestination destination, Want want)
     {
-        post.Kind = PostKinds.EventDate;
+        post.Kind = want.Kind;
         post.EventId = calendarEvent.Id;
         post.DateStartsAt = want.StartsAt;
         post.Title = want.Title;
