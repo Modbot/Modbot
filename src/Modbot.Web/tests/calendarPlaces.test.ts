@@ -308,8 +308,8 @@ test('a ticked Bluesky is marked only when it is not set up, and an older server
   assert.deepEqual(notSetUp({ ...on, publishToBluesky: false }, { vrChat: true, discord: true, bluesky: false }), [])
 })
 
-test('Post it offers the server’s four times, and a day before is the start', () => {
-  assert.deepEqual(BLUESKY_BEFORE_CHOICES.map((c) => c.minutes), [60, 1440, 4320, 10080])
+test('Reminder offers the server’s five times, and an hour before is the start', () => {
+  assert.deepEqual(BLUESKY_BEFORE_CHOICES.map((c) => c.minutes), [0, 60, 1440, 4320, 10080])
   assert.equal(DEFAULT_BLUESKY_BEFORE, 60)
 })
 

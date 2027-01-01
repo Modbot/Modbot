@@ -131,8 +131,9 @@ export function wantsTwitch(e: {
   return !!e.publishToTwitch && !membersOnly(e)
 }
 
-/** How long before a date starts its Bluesky post goes: the server's four choices, and the one a new event starts on. */
+/** How long before a date starts its Bluesky reminder goes: the server's five choices, and the one a new event starts on. */
 export const BLUESKY_BEFORE_CHOICES: readonly { minutes: number; label: string }[] = [
+  { minutes: 0, label: 'At the start' },
   { minutes: 60, label: '1 hour before' },
   { minutes: 1440, label: '1 day before' },
   { minutes: 4320, label: '3 days before' },

@@ -255,7 +255,7 @@ change settings saves a handle and an app password and turns **Posting** on. The
 Bluesky ticked, and a calendar event with its **Bluesky** chip on, are posted on that account (the weekly
 line-up, below, is the one post that does not need a chip). For a
 calendar event, Modbot makes one post for each of the event's dates, a set time before the date
-starts (1 hour, 1 day, 3 days or 1 week, as chosen on the event). It sends Bluesky the post's text:
+starts (at the start, 1 hour, 1 day, 3 days or 1 week, as chosen on the event). It sends Bluesky the post's text:
 the event's title, the date's time, the world's name when there is one, the description, tags (one for each of the event's
 categories, made from its name unless the group set another, and any tags the group set to go on every post; all public) and a link
 to the event's page on Google Calendar or the group's page on vrchat.com. When the event has a cover picture, it also sends a small copy of it (under 1 MB) with the title as its description;
