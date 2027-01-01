@@ -123,12 +123,23 @@ public sealed class CalendarBlueskyFirstJoin
             if ((instance.LastUserCount ?? 0) <= 0 && (instance.PeakUserCount ?? 0) <= 0)
                 continue;
 
-            var datePost = await _db.Posts.AsNoTracking().Include(p => p.Destinations)
-                .FirstOrDefaultAsync(
-                    p => p.Kind == PostKinds.EventDate && p.EventId == calendarEvent.Id && p.DateStartsAt == opening.OccurrenceStartsAt,
-                    ct).ConfigureAwait(false);
+            var datePosts = await _db.Posts.AsNoTracking().Include(p => p.Destinations)
+                .Where(p => (p.Kind == PostKinds.EventDate || p.Kind == PostKinds.Announced)
+                    && p.EventId == calendarEvent.Id && p.DateStartsAt == opening.OccurrenceStartsAt)
+                .OrderBy(p => p.Kind == PostKinds.EventDate ? 0 : 1)
+                .ToListAsync(ct).ConfigureAwait(false);
 
-            var parent = datePost?.Destinations.FirstOrDefault(d => d.Network == PostNetworks.Bluesky);
+            // The reply goes under the date's reminder when that is out, else under its announcement. With
+            // neither out, one that is on its way makes the reply wait for it.
+            var candidates = datePosts
+                .Select(p => p.Destinations.FirstOrDefault(d => d.Network == PostNetworks.Bluesky))
+                .OfType<PostDestination>()
+                .ToList();
+
+            var parent = candidates.FirstOrDefault(d => d.State == PostDestinationStates.Posted && PostTexts.BlueskyOptionsOf(d).Cid is { Length: > 0 })
+                ?? candidates.FirstOrDefault(d => d.State is PostDestinationStates.Waiting or PostDestinationStates.Sending
+                    or PostDestinationStates.Checking or PostDestinationStates.Posted)
+                ?? candidates.FirstOrDefault();
 
             // On its way, or posted but not yet read back with its content id (a reply cannot go under
             // it without): the reply waits for it, until the date ends.

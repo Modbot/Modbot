@@ -205,7 +205,7 @@ public sealed class CalendarBlueskyPin
 
         var rows = await _db.PostDestinations.AsNoTracking()
             .Join(_db.Posts.AsNoTracking(), d => d.PostId, p => p.Id, (d, p) => new { Destination = d, Post = p })
-            .Where(x => x.Post.Kind == PostKinds.EventDate
+            .Where(x => (x.Post.Kind == PostKinds.EventDate || x.Post.Kind == PostKinds.Announced)
                 && x.Post.EventId != null
                 && x.Post.DateStartsAt > since
                 && x.Destination.Network == PostNetworks.Bluesky
@@ -213,6 +213,7 @@ public sealed class CalendarBlueskyPin
                 && x.Destination.Target == did
                 && x.Destination.ExternalId != null)
             .OrderBy(x => x.Post.DateStartsAt)
+            .ThenBy(x => x.Post.Kind == PostKinds.EventDate ? 0 : 1)
             .ToListAsync(ct).ConfigureAwait(false);
 
         if (rows.Count == 0)
@@ -256,7 +257,7 @@ public sealed class CalendarBlueskyPin
         var row = await _db.PostDestinations.AsNoTracking()
             .Where(d => d.Network == PostNetworks.Bluesky && d.ExternalId == uri)
             .Join(_db.Posts.AsNoTracking(), d => d.PostId, p => p.Id, (d, p) => new { Destination = d, Post = p })
-            .Where(x => x.Post.Kind == PostKinds.EventDate)
+            .Where(x => x.Post.Kind == PostKinds.EventDate || x.Post.Kind == PostKinds.Announced)
             .FirstOrDefaultAsync(ct).ConfigureAwait(false);
 
         return row is null ? null : (row.Post, row.Destination);
