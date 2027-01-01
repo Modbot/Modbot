@@ -12,8 +12,8 @@ Modbot does the rest:
 - lists it in a **calendar feed**, a link people can add to Google Calendar, Outlook or Apple
   Calendar;
 - puts it on your group's own **Google calendar**, once one is [connected](/moderation/google-calendar);
-- posts it on your group's **Bluesky** account, one post for each date, once one is
-  [connected](/moderation/bluesky);
+- posts it on your group's **Bluesky** account, an announcement as soon as it is live and a reminder
+  for each date, once one is [connected](/moderation/bluesky);
 - puts it on your Twitch channel's **Schedule** tab, once the channel's account has
   [signed in](/moderation/twitch-schedule);
 - **opens the group instance** a few minutes before the start, if you ask it to.
@@ -145,8 +145,8 @@ Click an event in any view. It opens in a small box beside it, showing:
   and **Open now** tries again while the instance can still be opened;
 - one line per place it is published, with its state: **Sending…** (with a turning mark) from the
   moment you save until it is done, then **Published**, or **Failed** with what went wrong and a
-  **Try again** button. See [Try again](#try-again). Bluesky's line says
-  [**Waiting until** a time](#how-it-shows-on-the-event) instead of **Sending…** until its post goes;
+  **Try again** button. See [Try again](#try-again). Bluesky's lines say
+  [**Waiting until** a time](#how-it-shows-on-the-event) instead of **Sending…** until their posts go;
 - **How it went**, once the time you clicked has started. See [What an event did](#what-an-event-did).
 
 With **Manage calendar** you also get **Edit**, **Duplicate**, **Cancel event** and **Delete**, and
@@ -383,7 +383,7 @@ which goes where its series goes.
 | **Discord**, the event | Makes a [Discord event](#the-discord-event) in your server. | The [Discord picture](#the-discord-picture) |
 | **Discord**, the post | Posts a [card](#the-channel-post) in a channel. | [Discord channel post](#discord-channel-post) |
 | **Google Calendar** | Puts the event on your group's [Google calendar](#google-calendar). | The [Google Calendar](#google-calendar-settings-on-the-form) colour and **Show as**, and **Visible to**, under [Where](#where) |
-| **Bluesky** | [Posts each date on Bluesky](#bluesky) a set time before it starts. | [Bluesky](#bluesky-settings-on-the-form) |
+| **Bluesky** | [Announces the event on Bluesky](#bluesky) as soon as it is live, and posts a reminder for each date a set time before it starts. | [Bluesky](#bluesky-settings-on-the-form) |
 | **Twitch schedule** | Puts the event on your channel's [Twitch Schedule](/moderation/twitch-schedule). | None: its switch in the tab row is all there is. Where it goes: **Visible to** under [Where](#where) |
 
 The [calendar feed](#the-calendar-feed) always lists the event and has no tab. Opening the instance
@@ -430,7 +430,7 @@ that field.
 | **VRChat** | The event as VRChat shows it, then the [VRChat calendar](#vrchat-calendar) settings and [Open the instance](#open-the-instance). |
 | **Discord** | The Discord event and the Discord post, each the way Discord shows it, with the [Discord picture](#the-discord-picture) and the [Discord channel post](#discord-channel-post) settings. |
 | **Google Calendar** | The event as Google's own event popup shows it, then the [Google Calendar](#google-calendar-settings-on-the-form) settings. |
-| **Bluesky** | The post, then [Bluesky](#bluesky-settings-on-the-form)'s **Post it**. |
+| **Bluesky** | The post, then [Bluesky](#bluesky-settings-on-the-form)'s **Announce now** and **Reminder**. |
 | **Twitch schedule** | The switch. Twitch's Schedule has no description or picture, so there is nothing to type: the title is the event's own. See [Twitch schedule](/moderation/twitch-schedule). |
 
 **Typing into the picture.** A place's tab draws the event the way that place shows it, and the
@@ -441,7 +441,7 @@ notification) and four on vrchat.com (group events tab, event page, calendar, ca
 event, and **In the channel** for the post. Click the names above a picture to show or hide a view;
 what you type shows in every view that is open. The **Link in chat** view has not been measured
 against Discord yet, so it may be a little off. The **Bluesky** tab has no views: it is Bluesky's
-**New post** box, and nothing else.
+**New post** box, with a **Post** switch to show the **Announcement** or the **Reminder**.
 
 A place's card is read when its tab opens, and drawn again a moment after the form changes. The
 lines the place adds around your words (the time, the world, the join link) come from the server,
@@ -762,7 +762,7 @@ On the **VRChat** tab, under **Open the instance**. The **Open the instance** sw
 | **Staff** | Staff accounts Modbot invites after the host. |
 | **Announce in Discord when the first person joins** | Posts once in the **Channel** when the first person is in the instance. Can only be ticked with **Post to channel** and a channel. |
 | **Announce in VRChat when the first person joins** | Posts once in your VRChat group's posts when the first person is in the instance. |
-| **Announce on Bluesky when the first person joins** | Replies once under the date's [Bluesky post](#bluesky) when the first person is in the instance. Can only be ticked with **Bluesky** on. |
+| **Announce on Bluesky when the first person joins** | Replies once under the date's [Bluesky reminder](#bluesky), or its announcement when the reminder is not out, when the first person is in the instance. Can only be ticked with **Bluesky** on. |
 
 When the instance opens early, the event counts as **Open** from that moment, not from the start
 time.
@@ -1200,9 +1200,9 @@ As soon as VRChat counts somebody in the instance, Modbot posts once each time t
 - with **Announce in VRChat when the first person joins**, in your VRChat group's posts, from your
   group's Modbot VRChat account: the event's title, *… has started.* and the join link. It is visible
   to the group, and VRChat does **not** notify members about it;
-- with **Announce on Bluesky when the first person joins**, as a reply under that date's Bluesky post:
+- with **Announce on Bluesky when the first person joins**, as a reply under that date's Bluesky reminder, or under its announcement when the reminder is not out:
   *We're live in* and the world's name, then a link. The link joins the instance when **Who can join**
-  is **Anyone**, and goes to your VRChat group's page otherwise. A date with no Bluesky post
+  is **Anyone**, and goes to your VRChat group's page otherwise. A date with neither post
   gets no reply. The reply is sent like any Bluesky post, so **Posting**, **Pause all posting**
   and Bluesky's rate limit apply to it.
 
@@ -1414,44 +1414,66 @@ which opens the event on Google, **Failed** with Google's own words and **Try ag
 
 When the event goes to **Bluesky**, Modbot posts the event on the Bluesky account in **Settings**,
 **Bluesky**. Setting that up is on the [Bluesky](/moderation/bluesky) page. This is different from
-the other places: Bluesky gets **one post for each date** of the event, not one entry that repeats.
+the other places: Bluesky gets **posts for each date** of the event, not one entry that repeats. Each
+date has an **announcement**, a **reminder** and, if it is cancelled, a **Cancelled** post.
 
 ### When it posts
 
-**Post it** sets how long before a date starts its post goes: **1 hour before**, **1 day before**,
-**3 days before** or **1 week before**. A new event starts on **1 day before**. A one-off event gets
-one post. A repeating event gets one post for every date, each sent that long before its own start.
-Modbot makes a date's post when its time comes, so a long series does not fill
-[**Marketing**](/moderation/marketing) with posts weeks ahead.
+**The announcement** goes as soon as the event is live with Bluesky on and **Announce now** ticked: about a minute
+after you save (a short moment, so quick edits count as one), after you publish a draft, or after you switch
+Bluesky or **Announce now** on. It is for the event's next date. A repeating event is announced one date at a
+time: the next date is announced once the date before it has ended, not the whole series at once. A date that
+is announced stays announced, however far off it is.
+
+An announcement is not made when the date's reminder goes within 3 hours: it would only be the reminder's
+twin. That date is marked **Not sent · Too close to the start.** and gets its reminder alone. It is announced
+after all if the date moves far enough away.
+
+**The reminder** sets how long before a date starts its second post goes. **Reminder** offers **At the
+start**, **1 hour before**, **1 day before**, **3 days before** and **1 week before**. A new event starts on
+**1 hour before**. A one-off event gets one reminder. A repeating event gets one for every date, each sent
+that long before its own start. Modbot makes a date's reminder when its time comes, so a long series does not
+fill [**Marketing**](/moderation/marketing) with posts weeks ahead. A reminder **At the start** is not sent
+if it is more than 15 minutes late.
 
 The posts are ordinary Marketing posts. They go through the same checks as any Bluesky post: the
-**Posting** switch, **Pause all posting**, Bluesky's hourly limit and its rate limit.
+**Posting** switch, **Pause all posting**, Bluesky's hourly limit and its rate limit. Modbot also holds back
+a new announcement or Cancelled post while Bluesky posts sent in the last hour, plus those waiting, come to 7:
+it waits a little rather than crowd out the reminders that are due.
 
-An event made or changed after a date's post time has already passed is posted right away, as long
-as that date has not started. An event made tomorrow with **1 day before** is posted as soon as it
+A reminder made or changed after its time has already passed is posted right away, as long
+as that date has not started. An event made tomorrow with **1 day before** gets its reminder as soon as it
 is saved (after a short moment, so quick edits count as one). A date that has already started gets
 no post.
 
+An event that had Bluesky on before announcements existed has **Announce now** off, and keeps its one post, now
+the reminder.
+
 ### How it shows on the event
 
-An event with Bluesky on has one **Bluesky** line in its list of places, for its next date:
+An event with Bluesky on has a **Bluesky announcement** line and a **Bluesky reminder** line in its list of
+places, for its next date, and a **Bluesky cancelled** line once a Cancelled post is made:
 
 | Line | Meaning |
 |---|---|
-| **Bluesky: Waiting until** *day and time* | The date's post has not gone yet. The time is when it goes: the date's start minus **Post it**, in your own time zone. |
-| **Bluesky: Published** | The post is on Bluesky. **Open** shows it there. |
-| **Bluesky: Failed** | Bluesky refused the post. Bluesky's own words are beside it. |
+| **Bluesky announcement**, **Bluesky reminder** or **Bluesky cancelled**: **Waiting until** *day and time* | The post has not gone yet. The time is when it goes, in your own time zone: for a reminder, the date's start minus **Reminder**. |
+| **Published** | The post is on Bluesky. **Open** shows it there. |
+| **Failed** | Bluesky refused the post. Bluesky's own words are beside it. |
+| **Not sent · Too close to the start.** | The announcement was skipped, because the reminder goes within 3 hours. |
 | **Bluesky**, **Not set up** | Bluesky is on for the event, but the account in **Settings** is not ready. |
 
-Once a date has gone, the line moves on to the next date. The event's details from the API
-(`GET /api/calendar/events/{id}`) list the same line in `places`, with `sendAt` while it waits.
+Once a date has gone, the lines move on to the next date. The event's details from the API
+(`GET /api/calendar/events/{id}`) list the same lines in `places`, with `sendAt` while one waits.
 
 ### What the post says
 
-The title, the time of the date in the event's own time zone, the world's name when the event has
-one, the description and one link. The link is the event's page on Google Calendar when the event is on
+A first line saying which post it is, then the title, the time of the date in the event's own time zone,
+the world's name when the event has one, the description and one link. The first line is **Coming soon**
+for the announcement; **Starting now** for a reminder sent at the start, **Starting soon** for one sent an
+hour before and **Reminder** for one sent earlier; and **Cancelled** for the Cancelled post, which has only the
+title, the time the date was planned for and the link. The link is the event's page on Google Calendar when the event is on
 Google, else the group's page on vrchat.com. A post holds 300 characters in all: Modbot cuts the
-description (with an ellipsis) until the post fits, and never cuts the title, time, world or link.
+description (with an ellipsis) until the post fits, and never cuts the first line, title, time, world or link.
 Typing in the title or the description on the **Bluesky** tab's card gives the post words of its own, and a date that was
 given its own title or description (see
 [Changing one date of a repeating event](#changing-one-date-of-a-repeating-event)) shows those
@@ -1489,9 +1511,11 @@ Anyone who saw, liked or replied to the old ones loses them.
 ### Pin the next event
 
 With **Pin the next event** on in **Settings**, **Bluesky**, the post of the next date that has a post on
-Bluesky is pinned on the account's profile. When that date ends the pin moves to the next date's post, and
-with none left it comes off. A post you pinned by hand is left alone. A post that is deleted or made again
-because the date changed loses the pin, and the next date's post (or the new one, once it is up) takes it.
+Bluesky is pinned on the account's profile: its reminder once that is out, else its announcement. So the
+announcement is pinned as soon as it is up, and the reminder takes the pin when it goes out. When that date
+ends the pin moves to the next date's post, and with none left it comes off. A post you pinned by hand is
+left alone. A post that is deleted or made again because the date changed loses the pin, and the next
+post (or the new one, once it is up) takes it. A **Cancelled** post is never pinned.
 See [Pin the next event](/moderation/bluesky#pin-the-next-event).
 
 ### Weekly line-up
@@ -1506,10 +1530,16 @@ when a date changes or is cancelled afterwards. See [Weekly line-up](/moderation
 
 ### Bluesky settings on the form
 
-The **Bluesky** tab is Bluesky's **New post** box, with **Post it** below it. The title and the
-description are typed straight into the box, as described under
-[Title and description](#title-and-description).
+The **Bluesky** tab is Bluesky's **New post** box, with **Announce now** and **Reminder** below it. The
+title and the description are typed straight into the box, as described under
+[Title and description](#title-and-description). The switch above the box, **Post**, shows the box as
+the **Announcement** or as the **Reminder** (the reminder to start with): the same event, with the first
+line each one has.
 
+- **Announce now.** A tick, on to start. With it on, the event's next date is announced as soon as the event is
+  live. Clear it to send reminders only.
+- **Reminder.** When each date's reminder goes: **At the start**, **1 hour before**, **1 day before**,
+  **3 days before** or **1 week before**. A new event starts on **1 hour before**.
 - **Pictures.** The picture button, or dropping pictures on the box, adds up to four. The event's cover is the
   first picture by default. **ALT** on a picture opens its alt text, which
   is up to 2,000 characters and falls back to the post's title while empty. The cross on a picture takes it out.
@@ -1552,8 +1582,8 @@ one is a change like any other, so the date's post is deleted and posted again (
 
 ### Changes, cancelling and deleting
 
-Bluesky cannot edit a post. So when you change what a date's post would say, Modbot waits for about
-30 seconds after your last change, then:
+Bluesky cannot edit a post. So when you change what a date's announcement or reminder would say,
+Modbot waits for about 30 seconds after your last change, then:
 
 - a post not sent yet is simply rewritten;
 - a post that already went out is **deleted** on Bluesky and **posted again**, as a new post, with
@@ -1561,11 +1591,18 @@ Bluesky cannot edit a post. So when you change what a date's post would say, Mod
 
 | In Modbot | On Bluesky |
 |---|---|
-| A date's time changes | The old date's post is deleted; the new date gets its own. |
-| **Cancel event**, or **This date** of a repeating event | The post is deleted, and none is made. Nothing says it was cancelled. |
-| **Delete** | The posts are deleted. |
-| The place turned off | The posts are deleted. Turned on again, they are made again. |
-| A date has started or passed | Its post stays as it is. |
+| A date's time changes | The old date's posts are deleted; the new date gets its own announcement and reminder. |
+| **Cancel event**, or **This date** of a repeating event | The date's announcement and reminder are deleted (or dropped, if not sent yet). If one of them had gone out, a new **Cancelled** post goes for the date. |
+| **Delete** | The posts are deleted. Nothing says it was deleted. |
+| **Bluesky** turned off | All the posts are deleted. Nothing says so. Turned on again, they are made again. |
+| **Announce now** turned off | The announcements are deleted. The reminders stay. |
+| A date has started or passed | Its posts stay as they are. |
+
+**The Cancelled post.** It is a new post, not a reply, one for each cancelled date that has not
+started. It has the first line **Cancelled**, the title, the time the date was planned for and the link,
+and no description, world, tags or pictures. It is made only once the date's other posts are gone from
+Bluesky, and only for a date that had a post out. A date that is brought back again has its
+Cancelled post deleted. An event with **Announce now** off gets no Cancelled post.
 
 A post you delete or cancel yourself in **Marketing** is not made again until the event changes.
 
@@ -1575,7 +1612,7 @@ again for that.
 
 **While Posting is off, nothing happens.** With **Posting** off in **Settings**, **Bluesky**, or
 **Pause all posting** on, Modbot makes no post and takes none down. That includes a cancelled event:
-its post stays up on Bluesky until Posting is on again, and is then deleted. Delete it from
+its posts stay up on Bluesky until Posting is on again, and are then deleted. Delete them from
 **Marketing**, or on Bluesky, if it cannot wait.
 
 ## Event categories
@@ -1751,7 +1788,7 @@ event instead.
 **What one date can change.** Everything on the event form except the list below: its times, title and
 description, the words each place shows, the world, who can join, the region, the pictures, VRChat's
 category, tags, languages, platforms, who sees it and **Featured**, the Discord channel, the role to
-mention and the colour of the post, Google's colour and **Show as**, the Bluesky post (when it goes
+mention and the colour of the post, Google's colour and **Show as**, the Bluesky post (when its reminder goes
 out, its pictures, video, GIF, who can reply, quotes and languages), whether the instance opens and
 how early, who is invited, and the first-join posts.
 
@@ -1803,7 +1840,7 @@ What happens to that one date:
 | Opening the instance | No instance opens. | Opens **Minutes early** before the new start, with the date's own world, access and invites. |
 | Calendar feed | Left out. | Shown at the new time, with the date's own words, world and values. |
 | Google Calendar | Left out of the repeat. | That date is changed on its own. |
-| Bluesky | Its post is deleted, and none is made. | Posted at the date's own time, with its own words and pictures. |
+| Bluesky | Its posts not yet out are dropped and those out are deleted, then a short **Cancelled** post goes for it, if an announcement or reminder for it was out. | The old time's posts are deleted; the new time gets its own announcement and reminder, with the date's own words and pictures. |
 | Past events | Not listed. | Listed at the time it ran. |
 
 **Undo.** After dragging one date, **Date moved · Undo** shows at the bottom of the screen; **Undo**

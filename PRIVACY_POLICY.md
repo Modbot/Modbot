@@ -254,14 +254,16 @@ off. We keep these events for 365 days.
 change settings saves a handle and an app password and turns **Posting** on. Then a post that has
 Bluesky ticked, and a calendar event with its **Bluesky** chip on, are posted on that account (the weekly
 line-up, below, is the one post that does not need a chip). For a
-calendar event, Modbot makes one post for each of the event's dates, a set time before the date
-starts (at the start, 1 hour, 1 day, 3 days or 1 week, as chosen on the event). It sends Bluesky the post's text:
-the event's title, the date's time, the world's name when there is one, the description, tags (one for each of the event's
+calendar event, Modbot makes an announcement post for the event's next date as soon as the event is live, and a
+reminder post for each of the event's dates, a set time before the date starts (at the start, 1 hour, 1 day,
+3 days or 1 week, as chosen on the event). When a date is cancelled after a post about it went out, it also
+makes a short cancelled post for that date. It sends Bluesky the post's text:
+a first line saying which post it is, the event's title, the date's time, the world's name when there is one, the description, tags (one for each of the event's
 categories, made from its name unless the group set another, and any tags the group set to go on every post; all public) and a link
 to the event's page on Google Calendar or the group's page on vrchat.com. When the event has a cover picture, it also sends a small copy of it (under 1 MB) with the title as its description;
 when it has none and the post has a link, it sends a link card with the title.
 **The post is public on Bluesky, and other services copy it.** When the event changes after the
-post went out, is cancelled or is deleted, Modbot deletes the post from Bluesky, and posts the new
+post went out, is cancelled or is deleted, Modbot deletes its posts from Bluesky, and posts the new
 version when there is one; deleting it removes it from Bluesky, not from copies others already took.
 **No member name, no VRChat or Discord id, no head count and nothing from moderation is ever put in
 a post,** and a post mentions nobody. Modbot keeps each post's address on Bluesky and the start of

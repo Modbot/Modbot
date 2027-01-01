@@ -207,8 +207,10 @@ Each change is saved in the [audit log](/moderation/audit-log) with the settings
 ## Calendar events
 
 An event on the [**Calendar**](/moderation/calendar#bluesky) can post itself here: tick **Bluesky**
-on the event, pick **Post it** (**1 hour**, **1 day**, **3 days** or **1 week before**), and every
-date of the event gets its own post, sent that long before it starts. These posts appear in
+on the event, and it is announced as soon as it is live (**Announce now**, on to start), with a
+**Coming soon** post for its next date. Pick **Reminder** (**At the start**, **1 hour**, **1 day**, **3 days**
+or **1 week before**), and every date of the event gets a reminder, sent that long before it starts. These
+posts appear in
 [**Marketing**](/moderation/marketing) like any other, and follow the same rules: **Posting**,
 **Pause all posting**, the hourly limit and Bluesky's rate limit.
 
@@ -218,9 +220,10 @@ three). The languages go in the post itself; who can reply and quote posts go in
 makes right after the post.
 
 Bluesky cannot edit a post, so when an event changes, Modbot **deletes** the post that already went
-out and **posts again**. A cancelled date, a cancelled or deleted event, or **Bluesky** turned off
-on the event, deletes its post and makes no new one. **While Posting is off, Modbot neither makes nor
-deletes these posts**: a cancelled event's post stays on Bluesky until Posting is on again.
+out and **posts again**. A cancelled date, or a cancelled event, deletes its announcement and reminder and
+makes a short **Cancelled** post for each date that had one out. A deleted event, or **Bluesky** turned off
+on the event, deletes its posts and makes no new one. **While Posting is off, Modbot neither makes nor
+deletes these posts**: a cancelled event's posts stay on Bluesky until Posting is on again.
 
 A post ends with the tags of the event's categories, then the tags under **Tags on every post** (up to
 five, such as `#VRChat #Karaoke`; type `#` or leave it out, split them with spaces or commas). Changing
@@ -228,10 +231,11 @@ any tag changes the words of every post that carries it, so the posts of dates t
 are already up are deleted and posted again. See [Tags](/moderation/calendar#tags).
 
 When the first person is in the instance of a date whose event has **Announce on Bluesky when the first
-person joins** ticked, Modbot replies under that date's post: *We're live in* and the world's name, then a
+person joins** ticked, Modbot replies under that date's reminder (its announcement when the reminder is not
+out): *We're live in* and the world's name, then a
 link (the instance's join link when **Who can join** is **Anyone**, otherwise your VRChat group's page).
-The reply is in [**Marketing**](/moderation/marketing) too and is sent once. It needs the date's post
-to be on Bluesky; without one there is no reply. See
+The reply is in [**Marketing**](/moderation/marketing) too and is sent once. It needs the date's reminder
+or announcement to be on Bluesky; without one there is no reply. See
 [Announce when the first person joins](/moderation/calendar#announce-when-the-first-person-joins).
 
 A calendar event's post carries up to four pictures as full pictures under the text, each with its
@@ -268,9 +272,10 @@ browsers do the searching.
 ### Pin the next event
 
 Under **Settings**, **Bluesky**, the **Pin the next event** switch (shown once Check has passed) keeps
-the post of the next date pinned on the account's profile. Of the dates whose post is on Bluesky, it
-pins the one that starts first and has not ended. When that date ends it pins the next date's post, and
-when no later date has a post it takes the pin off. A pass looks at the profile at most once every 15
+the post of the next date pinned on the account's profile. Of the dates whose announcement or reminder is
+on Bluesky, it pins the one that starts first and has not ended: the date's reminder once that is out, else
+its announcement. When that date ends it pins the next date's post, and
+when no later date has a post it takes the pin off. A **Cancelled** post is never pinned. A pass looks at the profile at most once every 15
 minutes unless something changed, and only while **Posting** is on and **Pause all posting** is off.
 
 **A post you pinned by hand stays.** Modbot pins only while nothing is pinned or while the pinned post is

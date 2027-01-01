@@ -790,6 +790,21 @@ uploads, removing the Bluesky account.
     turned off deletes it and posts none. An event made or changed inside its lead time, before the
     date starts, is posted at once, with `send_at` set to now so the sender's late rule does not
     refuse it. The other sites keep the plan above.
+  - **Changed 2026-12-31, an announcement, a reminder and a Cancelled post for Bluesky** (plan
+    `.agent/plans/2026-12-31-bluesky-announce-and-reminder.md`): `event_date` stays the reminder, now
+    with a lead line (Starting now, Starting soon or Reminder) and the choice At the start (0) beside 1
+    hour, 1 day, 3 days and 1 week; the default is 1 hour (was 1 day). New kind `announced`
+    ("Coming soon"), made about a minute after the event is live when `calendar_event.bluesky_announce`
+    is on, for the next date (a series: the next date once the one before has ended); skipped with
+    "Too close to the start." when the date's reminder goes within 3 hours. `bluesky_announce` is false
+    for events that already had Bluesky on, so they keep one post. Kind `cancelled` ("Cancelled", the
+    title, the planned time, the link; no description, world, tags or pictures) is made for each
+    cancelled date not yet started whose announcement or reminder had gone out, once those are
+    deleted; a delete, or Bluesky or Announce off, makes none. A word, picture or time change deletes
+    an announcement or reminder that went out and posts it again. A new announcement or Cancelled
+    post waits while posts sent in the last hour plus waiting are 7 or more. The pin is the next
+    date's reminder, else its announcement; the first-join reply goes under the reminder, else the
+    announcement. An at-start reminder more than 15 minutes late is not sent.
   - **Added 2026-10-14, the "We're live" reply:** an event with `announce_first_join_on_bluesky`
     gets one reply under a date's post when the first person is in the instance.
     `CalendarBlueskyFirstJoin` (run in the Bluesky loop before the sender) makes an ordinary post,
