@@ -104,6 +104,12 @@ public sealed class CalendarBlueskyPlanner
     /// </summary>
     public static readonly TimeSpan AnnounceGap = TimeSpan.FromHours(3);
 
+    /// <summary>
+    /// A post is made this long before its send time. The sender still waits for the send time, so a post
+    /// for the start itself is ready and goes on the minute, not up to a pass late.
+    /// </summary>
+    public static readonly TimeSpan MakeAhead = TimeSpan.FromMinutes(2);
+
     /// <summary>The words kept on an announcement that was skipped for being too near the start.</summary>
     public const string TooCloseError = "Too close to the start.";
 
@@ -115,6 +121,11 @@ public sealed class CalendarBlueskyPlanner
     /// <param name="Lead">The first line of its text, or null for none.</param>
     /// <param name="Immediate">Goes as soon as it is wanted, and not at a time before the start.</param>
     /// <param name="GapAt">When the date's reminder goes: what <see cref="AnnounceGap"/> is counted from.</param>
+    /// <param name="Started">
+    /// A reminder for the start of a date that began less than <see cref="PostRules.AtStartLateLimit"/> ago.
+    /// It is never made; it is there so a post already waiting for that date is kept, and is skipped
+    /// once the date is cancelled (no want then).
+    /// </param>
     private sealed record Want(
         string Kind,
         DateTimeOffset StartsAt,
@@ -132,9 +143,10 @@ public sealed class CalendarBlueskyPlanner
         BlueskyPostGif? Gif = null,
         string? Lead = null,
         bool Immediate = false,
-        DateTimeOffset? GapAt = null)
+        DateTimeOffset? GapAt = null,
+        bool Started = false)
     {
-        public bool Due(DateTimeOffset now) => Immediate || SendAt <= now;
+        public bool Due(DateTimeOffset now) => !Started && (Immediate || SendAt <= now + MakeAhead);
 
         /// <summary>How late the post for this want may go: the same question the sender asks of the post.</summary>
         private TimeSpan LateLimit => PostRules.LateLimitFor(Kind, SendAt, StartsAt);
@@ -175,9 +187,11 @@ public sealed class CalendarBlueskyPlanner
         var now = _clock.UtcNow;
         var run = new Run(settings.BlueskyDid.Trim(), now, settings.BlueskyStoppedUntil is { } until && now < until, ct);
 
-        // Dates that have not started. A post for one that has is left as it is.
+        // Dates that have not started, and those that started within the late limit of a post sent at the
+        // start: one of those may still be waiting, and is skipped when the date is cancelled. A post
+        // sent for a date that has started is left as it is.
         var posts = await _db.Posts.Include(p => p.Destinations)
-            .Where(p => Kinds.Contains(p.Kind) && p.EventId != null && p.DateStartsAt > now)
+            .Where(p => Kinds.Contains(p.Kind) && p.EventId != null && p.DateStartsAt > now - PostRules.AtStartLateLimit)
             .ToListAsync(ct).ConfigureAwait(false);
 
         var wanting = await _db.CalendarEvents.AsNoTracking()
@@ -236,7 +250,8 @@ public sealed class CalendarBlueskyPlanner
 
     /// <summary>
     /// The posts the event wants, by their kind and the start of their date: a reminder for every date
-    /// that has not started and starts within the longest "post it before" there is, and an announcement
+    /// that has not started and starts within the longest "post it before" there is (and, for a reminder
+    /// sent at the start, one that began within the late limit, which is kept and never made), and an announcement
     /// for the next date and for each date that already has one. Nothing when Bluesky is off on the
     /// event or the event is no longer scheduled.
     /// </summary>
@@ -259,15 +274,18 @@ public sealed class CalendarBlueskyPlanner
 
         foreach (var occurrence in CalendarRepeat.Between(calendarEvent, now, horizon))
         {
-            if (occurrence.StartsAt <= now)
+            var before = CalendarDateValues.OnDate(calendarEvent, occurrence).BlueskyPostBeforeMinutes;
+
+            // A date that has started keeps a reminder sent at the start while it is within the late
+            // limit, and none other.
+            var started = occurrence.StartsAt <= now;
+            if (started && (before != 0 || occurrence.StartsAt <= now - PostRules.AtStartLateLimit))
                 continue;
 
-            // The reminder goes at its own time before the start. Its text has no lead yet: a reminder
-            // that already went out is compared by its text, and one that says more than it did would be
-            // taken down and posted again for it.
+            // The reminder goes at its own time before the start, under the lead its choice gives.
             wants[(PostKinds.EventDate, occurrence.StartsAt)] = WantFor(
-                calendarEvent, occurrence, worldNames, tags, PostKinds.EventDate, lead: null,
-                CalendarBlueskyText.SendAt(calendarEvent, occurrence), immediate: false, gapAt: null);
+                calendarEvent, occurrence, worldNames, tags, PostKinds.EventDate, CalendarBlueskyText.ReminderLeadFor(before),
+                CalendarBlueskyText.SendAt(calendarEvent, occurrence), immediate: false, gapAt: null, started);
         }
 
         if (calendarEvent.BlueskyAnnounce)
@@ -294,7 +312,8 @@ public sealed class CalendarBlueskyPlanner
     /// <summary>What the calendar wants the post of <paramref name="kind"/> for one date to be.</summary>
     private static Want WantFor(
         CalendarEvent calendarEvent, CalendarOccurrence occurrence, IReadOnlyDictionary<string, string> worldNames,
-        IReadOnlyList<string> tags, string kind, string? lead, DateTimeOffset sendAt, bool immediate, DateTimeOffset? gapAt)
+        IReadOnlyList<string> tags, string kind, string? lead, DateTimeOffset sendAt, bool immediate, DateTimeOffset? gapAt,
+        bool started = false)
     {
         // The event as it is on this date: its own values when it has some, else the series itself.
         var onDate = CalendarDateValues.OnDate(calendarEvent, occurrence);
@@ -304,6 +323,12 @@ public sealed class CalendarBlueskyPlanner
             : null;
 
         var text = CalendarBlueskyText.For(calendarEvent, occurrence, world, tags, lead);
+
+        // A reminder is known by its words without the lead, as it was before the lead existed: one
+        // already posted is then not taken down and posted again only for the line added to it.
+        var fingerprintText = kind == PostKinds.EventDate && lead is not null
+            ? CalendarBlueskyText.For(calendarEvent, occurrence, world, tags)
+            : text;
 
         var title = CalendarBlueskyText.TitleOf(calendarEvent, occurrence);
 
@@ -339,7 +364,7 @@ public sealed class CalendarBlueskyPlanner
             text,
             picture,
             sendAt,
-            CalendarBlueskyText.Fingerprint(text, picture, pictures, whoCanReply, quotesOff, languages, video, gif),
+            CalendarBlueskyText.Fingerprint(fingerprintText, picture, pictures, whoCanReply, quotesOff, languages, video, gif),
             calendarEvent.TimeZone,
             pictures,
             whoCanReply,
@@ -349,7 +374,8 @@ public sealed class CalendarBlueskyPlanner
             gif,
             lead,
             immediate,
-            gapAt);
+            gapAt,
+            started);
     }
 
     // ── Making the posts match ───────────────────────────────────────────────────────────
@@ -399,6 +425,14 @@ public sealed class CalendarBlueskyPlanner
         Run run, CalendarEvent calendarEvent, Post post, PostDestination destination, Want? want)
     {
         var options = PostTexts.BlueskyOptionsOf(destination);
+
+        // A date that has started: a post already made for it stays, and one not sent yet goes only
+        // while the date still wants it (a reminder for the start that is still within its late limit).
+        var unsent = destination.State == PostDestinationStates.Waiting
+            || destination.State == PostDestinationStates.Failed && !destination.MayBeSent;
+
+        if (post.DateStartsAt <= run.Now && !unsent)
+            return;
 
         switch (destination.State)
         {
