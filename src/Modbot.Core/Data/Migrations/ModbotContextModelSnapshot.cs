@@ -10702,6 +10702,11 @@ namespace Modbot.Core.Data.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("event_summary_problem");
 
+                    b.Property<string>("EventsChannelId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("events_channel_id");
+
                     b.Property<short>("EvidenceBackend")
                         .HasColumnType("smallint")
                         .HasColumnName("evidence_backend");

@@ -702,6 +702,7 @@ public static class ApiSurface
         // The recap posted when an event's instance has closed.
         app.MapDiscordEventRecapSettings();
         app.MapDiscordEventSummarySettings();
+        app.MapDiscordEventsChannelSettings();
         app.MapDiscordInviteTrackingSettings();
         app.MapDiscordSnapshotSettings();
         app.MapSupporterSettings();

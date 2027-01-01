@@ -1132,6 +1132,14 @@ public class Settings
     /// <summary>What went wrong the last time a recap was posted, in a sentence. Null when it went well.</summary>
     public string? EventRecapProblem { get; set; }
 
+    // --- Events channel ---
+
+    /// <summary>
+    /// The Discord channel a new calendar event starts with for its channel post. Each event keeps the
+    /// channel it was saved with, so changing this never moves an event already made. Null means none.
+    /// </summary>
+    public string? EventsChannelId { get; set; }
+
     // --- Monthly event summary in Discord ---
 
     /// <summary>Whether Modbot posts, once a month, how each event did the month before. Off to start.</summary>
