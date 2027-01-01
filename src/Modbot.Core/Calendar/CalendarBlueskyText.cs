@@ -79,6 +79,29 @@ public static class CalendarBlueskyText
     /// <summary>The words for a choice of who may reply that is not one of Bluesky's.</summary>
     public const string ReplyChoiceNotAllowed = "Who can reply to a Bluesky post is Anyone, Nobody, or any of Your followers, People you follow and People you mention.";
 
+    /// <summary>The first line of the post made when an event goes live.</summary>
+    public const string AnnounceLead = "Coming soon";
+
+    /// <summary>The first line of a reminder that goes at the start of the date.</summary>
+    public const string StartingNowLead = "Starting now";
+
+    /// <summary>The first line of a reminder that goes one hour before the start.</summary>
+    public const string StartingSoonLead = "Starting soon";
+
+    /// <summary>The first line of a reminder that goes earlier than an hour before the start.</summary>
+    public const string ReminderLead = "Reminder";
+
+    /// <summary>The first line of the post made when a date is cancelled.</summary>
+    public const string CancelledLead = "Cancelled";
+
+    /// <summary>The first line of a reminder that goes <paramref name="beforeMinutes"/> before the start.</summary>
+    public static string ReminderLeadFor(int beforeMinutes) => beforeMinutes switch
+    {
+        0 => StartingNowLead,
+        60 => StartingSoonLead,
+        _ => ReminderLead,
+    };
+
     public static bool IsChoice(int minutes) => BeforeChoices.Contains(minutes);
 
     /// <summary>When the post for <paramref name="occurrence"/> goes: its start, earlier by the event's choice.</summary>
@@ -109,11 +132,20 @@ public static class CalendarBlueskyText
     /// </summary>
     /// <param name="worldName">The world's name, or null when the event has none or Modbot has only its id.</param>
     /// <param name="tags">The tags the post ends with, most wanted first (<see cref="TagsOf"/>). Dropped from the end when they do not fit.</param>
-    public static string For(CalendarEvent calendarEvent, CalendarOccurrence occurrence, string? worldName, IEnumerable<string>? tags = null)
+    /// <param name="lead">
+    /// A first line saying what kind of post this is (<see cref="AnnounceLead"/>, <see cref="CancelledLead"/>
+    /// or a reminder's). Never cut: the description gives way first. Null is the text without one.
+    /// </param>
+    public static string For(
+        CalendarEvent calendarEvent, CalendarOccurrence occurrence, string? worldName, IEnumerable<string>? tags = null,
+        string? lead = null)
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
 
-        var lines = new List<string>(4);
+        var lines = new List<string>(5);
+
+        if (lead is { Length: > 0 })
+            lines.Add(lead);
 
         if (TitleOf(calendarEvent, occurrence) is { } title)
             lines.Add(title);
