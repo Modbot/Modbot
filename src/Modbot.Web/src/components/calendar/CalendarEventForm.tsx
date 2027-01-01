@@ -1631,7 +1631,7 @@ export function CalendarEventForm({
                     </>
                   )}
                   <Checkbox
-                    // Ticked here, the change turns Bluesky on, so it is never greyed out on this tab.
+                    // Shown ticked only while Bluesky itself is switched on.
                     checked={input.announceFirstJoinOnBluesky && !!input.publishToBluesky}
                     onChange={(v) => set('announceFirstJoinOnBluesky', v)}
                   >
