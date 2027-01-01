@@ -294,9 +294,10 @@ public sealed record CalendarInviteChoicesView(
 /// step 3, 2026-10-03).
 /// </param>
 /// <param name="Note">
-/// Google Calendar only: the one short line about the last time Google and Modbot differed ("Took in
+/// Google Calendar: the one short line about the last time Google and Modbot differed ("Took in
 /// a new title from Google", "Replaced a change made on Google"). Null when nothing has (Google
-/// Calendar read-back, 2026-12-06).
+/// Calendar read-back, 2026-12-06). VRChat, while published: the line about what was not sent
+/// ("Picture not found on VRChat", "VRChat can't change an event that has started", 2026-12-31).
 /// </param>
 /// <param name="SendAt">Bluesky only, while it waits: when its post for the next date goes.</param>
 public sealed record CalendarPlaceView(
@@ -350,6 +351,10 @@ public sealed record CalendarOpeningView(
 /// <param name="Description">The date's own description, when it was given one.</param>
 /// <param name="VRChatError">What VRChat said when it refused this date's own change.</param>
 /// <param name="GoogleError">What Google said when it refused this date's own change.</param>
+/// <param name="VRChatNote">
+/// The line for a date of its own change that was not sent, or went without its picture: not a failure
+/// ("VRChat can't change an event that has started", 2026-12-31).
+/// </param>
 /// <param name="Values">
 /// What the event says on this date, in the series form's own shape, for the form of this one date. Only on a
 /// date that keeps values of its own, or when the date is asked for by itself. The repeat, the time zone, notifying
@@ -364,7 +369,8 @@ public sealed record CalendarOccurrenceView(
     string? Description = null,
     string? VRChatError = null,
     string? GoogleError = null,
-    CalendarEventRequest? Values = null);
+    CalendarEventRequest? Values = null,
+    string? VRChatNote = null);
 
 /// <summary>A change to one date of a repeating event (calendar design §2.2).</summary>
 /// <param name="PlannedStartsAt">The date, as its occurrence's <c>plannedStartsAt</c> names it.</param>

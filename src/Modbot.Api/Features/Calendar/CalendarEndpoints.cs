@@ -2867,7 +2867,9 @@ public static class CalendarEndpoints
                             p.State == CalendarPlaceStates.Failed,
                             problems,
                             p.Place == CalendarPlaces.Google && p.State == CalendarPlaceStates.Published ? p.GoogleLink : null,
-                            p.Place == CalendarPlaces.Google ? p.GoogleNote : null);
+                            p.Place == CalendarPlaces.Google
+                                ? p.GoogleNote
+                                : p.Place == CalendarPlaces.VRChat && p.State == CalendarPlaceStates.Published ? p.Error : null);
                     })
                     .Concat(new[] { blueskyLine }.OfType<CalendarPlaceView>())
                     .OrderBy(p => p.Place, StringComparer.Ordinal)],
@@ -2946,11 +2948,12 @@ public static class CalendarEndpoints
         o.PlannedStartsAt,
         o.Change?.Title,
         o.Change?.Description,
-        o.Change?.VRChatError,
+        CalendarVRChatRequests.IsNote(o.Change?.VRChatError) ? null : o.Change?.VRChatError,
         o.Change?.GoogleError,
         withValues || (o.Change is { } change && CalendarDateValues.HasOwn(change))
             ? CalendarDateValuesRequest.Of(e, CalendarDateValues.EventOn(e, o))
-            : null);
+            : null,
+        CalendarVRChatRequests.IsNote(o.Change?.VRChatError) ? o.Change?.VRChatError : null);
 
     internal static string LocalText(DateTimeOffset at, DateTimeZone zone) =>
         LocalPattern.Format(Instant.FromDateTimeOffset(at).InZone(zone).LocalDateTime);
