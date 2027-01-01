@@ -144,6 +144,10 @@ public static class CalendarBlueskyText
 
         var lines = new List<string>(5);
 
+        // A cancelled post says only what was cancelled, when it was to be, and where to look: no world,
+        // description or tags.
+        var cancelled = lead == CancelledLead;
+
         if (lead is { Length: > 0 })
             lines.Add(lead);
 
@@ -152,11 +156,11 @@ public static class CalendarBlueskyText
 
         lines.Add(PostEventText.ForSite(PostNetworks.Bluesky, PostEventText.TimeMark(occurrence.StartsAt, calendarEvent.TimeZone)));
 
-        if (PostTexts.TidyTitle(worldName) is { } world)
+        if (!cancelled && PostTexts.TidyTitle(worldName) is { } world)
             lines.Add(world);
 
         var link = LinkOf(calendarEvent);
-        var body = PostTexts.Tidy(CalendarRepeat.DescriptionOf(calendarEvent, occurrence, CalendarSite.Bluesky));
+        var body = cancelled ? string.Empty : PostTexts.Tidy(CalendarRepeat.DescriptionOf(calendarEvent, occurrence, CalendarSite.Bluesky));
 
         string Join(string words)
         {
@@ -187,7 +191,7 @@ public static class CalendarBlueskyText
             }
         }
 
-        return tags is null ? text : BlueskyTags.Append(text, tags);
+        return tags is null || cancelled ? text : BlueskyTags.Append(text, tags);
     }
 
     /// <summary>

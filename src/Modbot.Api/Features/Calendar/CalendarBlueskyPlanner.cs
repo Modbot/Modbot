@@ -57,6 +57,13 @@ public sealed record CalendarBlueskyPass(int Made, int Changed, int Deleted);
 /// skipped, with <see cref="TooCloseError"/>. One already posted is never taken down for that.
 /// </para>
 /// <para>
+/// <strong>A cancelled date that was announced</strong> (the event, or the date on its own, before it
+/// starts) has its announcement and reminder taken down, and then gets one short post of kind
+/// <see cref="PostKinds.Cancelled"/>: what was cancelled, when it was to be, and the link. It is made
+/// only once none of the date's other posts is still up, so the deletes come first. A date wanted again
+/// has it taken down. An event deleted, or with Bluesky or the announcement off, says nothing.
+/// </para>
+/// <para>
 /// Quick edits fold into one change: an event is looked at once it has gone <see cref="SettleFor"/>
 /// without being saved.
 /// </para>
@@ -114,7 +121,13 @@ public sealed class CalendarBlueskyPlanner
     public const string TooCloseError = "Too close to the start.";
 
     /// <summary>The kinds of post this pass keeps, each with at most one row for a date.</summary>
-    private static readonly string[] Kinds = [PostKinds.EventDate, PostKinds.Announced];
+    private static readonly string[] Kinds = [PostKinds.EventDate, PostKinds.Announced, PostKinds.Cancelled];
+
+    /// <summary>
+    /// What a cancelled post is known by. It says nothing that can change but the date it is for, which
+    /// is its key, so it is never edited: one that went out stays as it is until the date is wanted again.
+    /// </summary>
+    public const string CancelledFingerprint = "cancelled";
 
     /// <summary>What the calendar wants one date's post to be.</summary>
     /// <param name="Kind">Which of a date's posts it is: the reminder (<see cref="PostKinds.EventDate"/>) or the announcement.</param>
@@ -321,7 +334,10 @@ public sealed class CalendarBlueskyPlanner
         // The event as it is on this date: its own values when it has some, else the series itself.
         var onDate = CalendarDateValues.OnDate(calendarEvent, occurrence);
 
-        var world = onDate.WorldListId is null && onDate.WorldId is { } id
+        // A cancelled post has no world, tags, pictures, video or GIF: only what was cancelled and when.
+        var cancelled = kind == PostKinds.Cancelled;
+
+        var world = !cancelled && onDate.WorldListId is null && onDate.WorldId is { } id
             ? worldNames.GetValueOrDefault(id)
             : null;
 
@@ -336,11 +352,11 @@ public sealed class CalendarBlueskyPlanner
         var title = CalendarBlueskyText.TitleOf(calendarEvent, occurrence);
 
         // The event's own list of pictures, or the cover alone when it has none.
-        var pictures = CalendarBlueskyText.PicturesOf(onDate, title);
-        var picture = pictures is null ? onDate.CoverPictureId : pictures.FirstOrDefault()?.PictureId;
+        var pictures = cancelled ? null : CalendarBlueskyText.PicturesOf(onDate, title);
+        var picture = cancelled ? null : pictures is null ? onDate.CoverPictureId : pictures.FirstOrDefault()?.PictureId;
 
         // With a video the post has no pictures and not the cover: Bluesky allows none beside a video.
-        var video = CalendarBlueskyText.VideoOf(onDate, title);
+        var video = cancelled ? null : CalendarBlueskyText.VideoOf(onDate, title);
         if (video is not null)
         {
             pictures = null;
@@ -348,7 +364,7 @@ public sealed class CalendarBlueskyPlanner
         }
 
         // The same for a GIF, which goes out as a link card of its own.
-        var gif = CalendarBlueskyText.GifOf(onDate, title);
+        var gif = cancelled ? null : CalendarBlueskyText.GifOf(onDate, title);
         if (gif is not null)
         {
             pictures = null;
@@ -367,7 +383,9 @@ public sealed class CalendarBlueskyPlanner
             text,
             picture,
             sendAt,
-            CalendarBlueskyText.Fingerprint(fingerprintText, picture, pictures, whoCanReply, quotesOff, languages, video, gif),
+            cancelled
+                ? CancelledFingerprint
+                : CalendarBlueskyText.Fingerprint(fingerprintText, picture, pictures, whoCanReply, quotesOff, languages, video, gif),
             calendarEvent.TimeZone,
             pictures,
             whoCanReply,
@@ -386,15 +404,14 @@ public sealed class CalendarBlueskyPlanner
     private async Task ReconcileAsync(
         Run run, CalendarEvent calendarEvent, List<Post> posts, Dictionary<(string Kind, DateTimeOffset StartsAt), Want> wants)
     {
-        foreach (var post in posts)
-        {
-            var destination = post.Destinations.FirstOrDefault(d => d.Network == PostNetworks.Bluesky);
-            if (destination is null || post.DateStartsAt is not { } date)
-                continue;
+        // In passes, so the deletes come first: the reminders and announcements of a cancelled date are
+        // taken down, and only once none of them is still up is the date's cancelled post wanted.
+        await ApplyEachAsync(run, calendarEvent, posts.Where(p => p.Kind != PostKinds.Cancelled), wants).ConfigureAwait(false);
 
-            wants.Remove((post.Kind ?? string.Empty, date), out var want);
-            await ApplyAsync(run, calendarEvent, post, destination, want).ConfigureAwait(false);
-        }
+        foreach (var (key, cancelled) in CancelledWantsOf(calendarEvent, posts, run.Now))
+            wants[key] = cancelled;
+
+        await ApplyEachAsync(run, calendarEvent, posts.Where(p => p.Kind == PostKinds.Cancelled), wants).ConfigureAwait(false);
 
         // A date with no post yet gets one once it is due, and not before: the pass would otherwise
         // make a row for every date of a long series. A date whose time went by longer ago than a post
@@ -404,15 +421,16 @@ public sealed class CalendarBlueskyPlanner
             .Where(w => w.Due(run.Now))
             .OrderBy(w => w.SendAt))
         {
+            // Too near the start for an announcement: the row is kept, skipped, so it is not made again
+            // every pass, and it is not a post made.
+            var skipped = want.TooClose(run.Now);
+
             var post = new Post { Id = Guid.NewGuid(), CreatedAt = run.Now };
             var destination = new PostDestination { Id = Guid.NewGuid(), PostId = post.Id, Network = PostNetworks.Bluesky };
             post.Destinations.Add(destination);
 
             Write(run, calendarEvent, post, destination, want);
 
-            // Too near the start for an announcement: the row is kept, skipped, so it is not made again
-            // every pass, and it is not a post made.
-            var skipped = want.TooClose(run.Now);
             if (skipped)
                 SkipTooClose(run, post, destination);
 
@@ -421,6 +439,73 @@ public sealed class CalendarBlueskyPlanner
             await _db.SaveChangesAsync(run.Ct).ConfigureAwait(false);
             if (!skipped)
                 run.Made++;
+        }
+    }
+
+    /// <summary>Applies what the calendar wants to each post, taking each one's want out of <paramref name="wants"/>.</summary>
+    private async Task ApplyEachAsync(
+        Run run, CalendarEvent calendarEvent, IEnumerable<Post> posts, Dictionary<(string Kind, DateTimeOffset StartsAt), Want> wants)
+    {
+        foreach (var post in posts)
+        {
+            var destination = post.Destinations.FirstOrDefault(d => d.Network == PostNetworks.Bluesky);
+            if (destination is null || post.DateStartsAt is not { } date)
+                continue;
+
+            wants.Remove((post.Kind ?? string.Empty, date), out var want);
+            await ApplyAsync(run, calendarEvent, post, destination, want).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// The cancelled posts wanted now, by the start of the date they are for. A date that has not started
+    /// and is cancelled (the event, or the date on its own) wants one when a post about it went out
+    /// (its row has a posted time) and none of its announcement or reminder is still up: those are taken
+    /// down first. Nothing for an event that is deleted, or has Bluesky or the announcement off: its posts
+    /// are taken down and nothing is said in their place.
+    /// </summary>
+    private static IEnumerable<KeyValuePair<(string Kind, DateTimeOffset StartsAt), Want>> CancelledWantsOf(
+        CalendarEvent calendarEvent, IReadOnlyCollection<Post> posts, DateTimeOffset now)
+    {
+        if (!calendarEvent.PublishToBluesky || !calendarEvent.BlueskyAnnounce || calendarEvent.DeletedAt is not null)
+            yield break;
+
+        var eventCancelled = calendarEvent.State == CalendarEventStates.Cancelled;
+        if (!eventCancelled && !calendarEvent.DateChanges.Any(c => c.Cancelled))
+            yield break;
+
+        var length = CalendarRepeat.LengthOf(calendarEvent);
+
+        var dates = posts
+            .Where(p => (p.Kind == PostKinds.EventDate || p.Kind == PostKinds.Announced) && p.DateStartsAt > now)
+            .GroupBy(p => p.DateStartsAt!.Value);
+
+        foreach (var date in dates)
+        {
+            // A post is known by the start it had when it was made, which is the date's planned start or
+            // the time it was moved to.
+            bool Names(CalendarDateChange c) => c.PlannedStartsAt == date.Key || c.StartsAt == date.Key;
+
+            var cancelledChange = calendarEvent.DateChanges.FirstOrDefault(c => c.Cancelled && Names(c));
+            if (!eventCancelled && cancelledChange is null)
+                continue;
+
+            var destinations = date
+                .Select(p => p.Destinations.FirstOrDefault(d => d.Network == PostNetworks.Bluesky))
+                .OfType<PostDestination>()
+                .ToList();
+
+            if (!destinations.Any(d => d.PostedAt is not null) || destinations.Any(d => d.State == PostDestinationStates.Posted))
+                continue;
+
+            var change = cancelledChange ?? calendarEvent.DateChanges.FirstOrDefault(Names);
+            var occurrence = new CalendarOccurrence(date.Key, date.Key + length, change?.PlannedStartsAt ?? date.Key, change);
+
+            yield return new KeyValuePair<(string Kind, DateTimeOffset StartsAt), Want>(
+                (PostKinds.Cancelled, date.Key),
+                WantFor(
+                    calendarEvent, occurrence, new Dictionary<string, string>(), [], PostKinds.Cancelled,
+                    CalendarBlueskyText.CancelledLead, now, immediate: true, gapAt: null));
         }
     }
 
