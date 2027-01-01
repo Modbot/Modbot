@@ -57,11 +57,13 @@ public sealed record CalendarBlueskyPass(int Made, int Changed, int Deleted);
 /// skipped, with <see cref="TooCloseError"/>. One already posted is never taken down for that.
 /// </para>
 /// <para>
-/// <strong>A cancelled date that was announced</strong> (the event, or the date on its own, before it
-/// starts) has its announcement and reminder taken down, and then gets one short post of kind
+/// <strong>A cancelled date that had a post out</strong> (the event, or the date on its own, before it
+/// starts; an announcement or a reminder, with the announcement on or off) has its announcement and
+/// reminder taken down, and then gets one short post of kind
 /// <see cref="PostKinds.Cancelled"/>: what was cancelled, when it was to be, and the link. It is made
 /// only once none of the date's other posts is still up, so the deletes come first. A date wanted again
-/// has it taken down. An event deleted, or with Bluesky or the announcement off, says nothing. A new
+/// has it taken down. An event deleted, or with Bluesky off, says nothing, and turning the announcement
+/// off is not a cancel. A new
 /// announcement or cancelled post waits for a later pass while the hour is nearly full
 /// (<see cref="MostNewAnHour"/>).
 /// </para>
@@ -509,13 +511,14 @@ public sealed class CalendarBlueskyPlanner
     /// The cancelled posts wanted now, by the start of the date they are for. A date that has not started
     /// and is cancelled (the event, or the date on its own) wants one when a post about it went out
     /// (its row has a posted time) and none of its announcement or reminder is still up: those are taken
-    /// down first. Nothing for an event that is deleted, or has Bluesky or the announcement off: its posts
-    /// are taken down and nothing is said in their place.
+    /// down first. The announcement being off makes no difference: a reminder that went out is enough.
+    /// Nothing for an event that is deleted, or has Bluesky off: its posts are taken down and nothing is
+    /// said in their place.
     /// </summary>
     private static IEnumerable<KeyValuePair<(string Kind, DateTimeOffset StartsAt), Want>> CancelledWantsOf(
         CalendarEvent calendarEvent, IReadOnlyCollection<Post> posts, DateTimeOffset now)
     {
-        if (!calendarEvent.PublishToBluesky || !calendarEvent.BlueskyAnnounce || calendarEvent.DeletedAt is not null)
+        if (!calendarEvent.PublishToBluesky || calendarEvent.DeletedAt is not null)
             yield break;
 
         var eventCancelled = calendarEvent.State == CalendarEventStates.Cancelled;

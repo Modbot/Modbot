@@ -800,7 +800,9 @@ uploads, removing the Bluesky account.
     for events that already had Bluesky on, so they keep one post. Kind `cancelled` ("Cancelled", the
     title, the planned time, the link; no description, world, tags or pictures) is made for each
     cancelled date not yet started whose announcement or reminder had gone out, once those are
-    deleted; a delete, or Bluesky or Announce off, makes none. A word, picture or time change deletes
+    deleted, whether Announce is on or off (changed 2026-12-31: an event with Announce off still
+    gets one when a reminder went out); a delete, or Bluesky off, makes none, and turning Announce
+    off is not a cancel. A word, picture or time change deletes
     an announcement or reminder that went out and posts it again. A new announcement or Cancelled
     post waits while posts sent in the last hour plus waiting are 7 or more. The pin is the next
     date's reminder, else its announcement; the first-join reply goes under the reminder, else the

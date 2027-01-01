@@ -476,8 +476,9 @@ public sealed class CalendarBlueskyPlannerTests(PostgresFixture db)
     }
 
     [Fact]
-    public async Task ACancelledEventTakesItsPostedPostDown_AndPostsNoMore()
+    public async Task ACancelledEventWithTheAnnouncementOffTakesItsPostedReminderDown_AndPostsOneCancelled()
     {
+        // A cancel is always said, even when only a reminder went out (user, 2026-12-31).
         await SetUpAsync();
         var e = await AddEventAsync(TimeSpan.FromHours(3));
         await PassAsync();
@@ -487,10 +488,34 @@ public sealed class CalendarBlueskyPlannerTests(PostgresFixture db)
         var pass = await PassAsync();
 
         Assert.Equal(1, pass.Deleted);
+        Assert.Equal(1, pass.Made);
         Assert.Equal([(FakeBluesky.Did, "gonekey")], _bluesky.Deletes);
-        Assert.Equal(PostDestinationStates.Removed, Assert.Single(Assert.Single(await PostsAsync(e.Id)).Destinations).State);
+
+        var posts = await PostsAsync(e.Id);
+        Assert.Equal(PostDestinationStates.Removed, Of(posts, PostKinds.EventDate).Destinations.Single().State);
+        var cancelled = Of(posts, PostKinds.Cancelled);
+        Assert.Equal(e.StartsAt, cancelled.DateStartsAt);
+        Assert.StartsWith("Cancelled\nMovie night\n", cancelled.Text, StringComparison.Ordinal);
 
         Assert.Equal(new CalendarBlueskyPass(0, 0, 0), await PassAsync());
+        Assert.Equal(2, (await PostsAsync(e.Id)).Count);
+    }
+
+    [Fact]
+    public async Task TurningTheAnnouncementOffIsNotACancel_SoItPostsNothing()
+    {
+        await SetUpAsync();
+        var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
+        await PassAsync();
+        await PostedAsync(Assert.Single(await PostsAsync(e.Id)), "annkey");
+
+        await EditAsync(e.Id, x => x.BlueskyAnnounce = false);
+        var pass = await PassAsync();
+
+        Assert.Equal(1, pass.Deleted);
+        Assert.Equal(0, pass.Made);
+        var post = Assert.Single(await PostsAsync(e.Id));
+        Assert.Equal(PostKinds.Announced, post.Kind);
     }
 
     [Fact]
@@ -507,6 +532,9 @@ public sealed class CalendarBlueskyPlannerTests(PostgresFixture db)
         Assert.Equal(PostDestinationStates.Skipped, post.Destinations.Single().State);
         Assert.Equal(PostStatuses.Cancelled, post.Status);
         Assert.Empty(_bluesky.Deletes);
+
+        // Nothing went out, so there is nothing to say: no Cancelled post.
+        Assert.DoesNotContain(await PostsAsync(e.Id), p => p.Kind == PostKinds.Cancelled);
     }
 
     [Fact]
@@ -1017,8 +1045,7 @@ public sealed class CalendarBlueskyPlannerTests(PostgresFixture db)
     [Theory]
     [InlineData("deleted")]
     [InlineData("bluesky off")]
-    [InlineData("announcement off and cancelled")]
-    public async Task ADeletedEventOrOneWithBlueskyOrTheAnnouncementOffTakesItsPostDown_AndSaysNothing(string change)
+    public async Task ADeletedEventOrOneWithBlueskyOffTakesItsPostDown_AndSaysNothing(string change)
     {
         await SetUpAsync();
         var e = await AddAnnouncedEventAsync(TimeSpan.FromDays(2));
@@ -1032,12 +1059,8 @@ public sealed class CalendarBlueskyPlannerTests(PostgresFixture db)
                 case "deleted":
                     x.DeletedAt = _clock.UtcNow;
                     break;
-                case "bluesky off":
-                    x.PublishToBluesky = false;
-                    x.State = CalendarEventStates.Cancelled;
-                    break;
                 default:
-                    x.BlueskyAnnounce = false;
+                    x.PublishToBluesky = false;
                     x.State = CalendarEventStates.Cancelled;
                     break;
             }

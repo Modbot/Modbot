@@ -56,7 +56,9 @@ The unique index `ux_post_event_kind_date` (event, kind, date start) already all
 - Cancel the event, or cancel one date: posts about dates not started are deleted on Bluesky and unsent ones skipped,
   then a Cancelled post goes for each cancelled date not yet started (text: "Cancelled" / title / the time it was
   planned for / link).
-- Delete the event, or switch Bluesky (or Announce) off: delete the posts, with no Cancelled post.
+- Delete the event, or switch Bluesky off: delete the posts, with no Cancelled post. Switching Announce off is not a
+  cancel: it deletes the announcements and makes nothing. (Changed 2026-12-31: a cancel gets a Cancelled post
+  whether Announce is on or off, as long as a post about the date went out.)
 - Posts about dates that started stay.
 - Existing guards stay: at most 3 deletes a pass, no retry on a rate limit, nothing while Posting is off.
 
