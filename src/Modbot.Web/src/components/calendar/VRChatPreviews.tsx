@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { timeOfDay } from '@/lib/format'
+import { LanguagePicker } from './LanguagePicker'
 import { PlatformIcons } from './PlatformIcons'
 // Design mock-up: the event the way VRChat shows it, in game and on vrchat.com.
 
@@ -306,7 +307,7 @@ export function VRChatPreviews(p: Props) {
                   <div className="mt-6 font-bold">Interested People</div>
                   <div className="pl-[43px]">0</div>
                   <div className="mt-6 font-bold">Languages</div>
-                  <div className="pl-[43px]"><Chips list={p.languages ?? []} onChange={p.onLanguages} adding="Add a language" /></div>
+                  <div className="pl-[43px]"><LanguagePicker list={p.languages ?? []} onChange={p.onLanguages} /></div>
                   <div className="mt-6 font-bold">Tags</div>
                   <div className="pl-[43px]"><Chips list={p.eventTags ?? []} onChange={p.onEventTags} adding="Add a tag" /></div>
                 </div>

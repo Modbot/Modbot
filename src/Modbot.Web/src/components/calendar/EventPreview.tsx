@@ -9,6 +9,7 @@ import { discordPieces, discordTime } from '@/lib/discordText'
 import { postAround } from '@/lib/calendarOwnText'
 import { vrchatMedia } from '@/lib/vrchatMedia'
 import { cn } from '@/lib/utils'
+import { calendarLanguageName } from '@/lib/calendarLanguages'
 import { Around, CardText, type CardEditing } from './CardText'
 import type { PreviewAnswer } from './usePreviewAnswer'
 
@@ -294,7 +295,7 @@ function VRChatCard({ entry, picture, editing }: { entry: CalendarPreview['vrCha
               .filter(Boolean)
               .join(' · ')}
         </Row>
-        <Row label="Languages">{!editing && join(entry.languages)}</Row>
+        <Row label="Languages">{!editing && join(entry.languages.map((code) => calendarLanguageName(code) ?? code))}</Row>
       </div>
       )}
     </Place>

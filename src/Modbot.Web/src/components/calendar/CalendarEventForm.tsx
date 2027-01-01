@@ -210,8 +210,8 @@ export function CalendarEventForm({
   const [pickingList, setPickingList] = useState(() => !event && !template?.id && input.worldId === null)
   // Set once Save or Schedule was refused for a list not chosen, so the field says so.
   const [listMissed, setListMissed] = useState(false)
+  const [languages, setLanguages] = useState<string[]>(() => input.languages)
   // Kept as typed, so a comma can be typed; split when saving.
-  const [languages, setLanguages] = useState(() => input.languages.join(', '))
   const [tags, setTags] = useState(() => input.tags.join(', '))
   const [busy, setBusy] = useState(false)
   // Fixed when the form opens: which editor this is, and whether the event is new.
@@ -373,7 +373,7 @@ export function CalendarEventForm({
     repeatUntil: repeatEnd === 'date' ? input.repeatUntil : null,
     // An emptied Times is sent as 0, so it is refused rather than saved as never ending.
     repeatTimes: repeatEnd === 'times' ? (input.repeatTimes ?? 0) : null,
-    languages: splitList(languages),
+    languages,
     tags: splitList(tags),
     draft,
     // Off with the channel post it needs, rather than a refusal for a box that cannot be ticked.
@@ -584,7 +584,7 @@ export function CalendarEventForm({
   // Anything typed or picked since the form opened, a crop not uploaded yet included.
   const unsaved =
     JSON.stringify(input) !== JSON.stringify(opened.input) ||
-    languages !== opened.languages ||
+    languages.join(',') !== opened.languages.join(',') ||
     tags !== opened.tags ||
     templateName !== opened.templateName ||
     length !== opened.length ||
@@ -1230,8 +1230,8 @@ export function CalendarEventForm({
                     )
                   })()}
                   repeats={input.repeat !== 'none'}
-                  languages={splitList(languages)}
-                  onLanguages={(list) => setLanguages(list.join(', '))}
+                  languages={languages}
+                  onLanguages={setLanguages}
                   eventTags={splitList(tags)}
                   onEventTags={(list) => setTags(list.join(', '))}
                   category={input.category}
