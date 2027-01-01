@@ -641,13 +641,16 @@ account. The **VRChat picture** field shows one of these:
 | What you see | When |
 |---|---|
 | **Choose picture** | Uploads are on. |
-| **Choose picture** turned off, with **Needs VRChat+** on it | Modbot's VRChat account has no VRChat+. A **Get VRChat+** link sits beside it. |
+| Nothing | Modbot's VRChat account has no VRChat+. The field is not on the form, and no picture is sent to VRChat. |
 | **Choose picture** turned off, with **Uploads off** on it | The upload switch is off. |
-| **Picture set** and **Remove** | The event already has a picture, whatever the switches say. |
+| **Picture set** and **Remove** | The event already has a picture, whatever the upload switch says. |
 
-The **PC**, **Android** and **iOS** boxes sit beside **Choose picture**. They are turned off with it,
-and for the same reason: **Needs VRChat+** or **Uploads off** shows when you hover over a box that is
-turned off.
+The **PC**, **Android** and **iOS** boxes sit beside **Choose picture**. They are turned off with it
+when uploads are off: **Uploads off** shows when you hover over a box that is turned off. They are
+not on the form either when the account has no VRChat+.
+
+Once a picture is set, edits send it again only when it changed. If VRChat cannot find it, the edit
+goes through without it and the VRChat place shows *Picture not found on VRChat*.
 
 **The platform icons are part of the picture.** VRChat's own event form has no platform setting, so
 Modbot draws the icons of the ticked platforms into the top right corner of the picture before it
@@ -885,9 +888,19 @@ The **VRChat calendar** place on the event shows one of:
 | State | What is happening |
 |---|---|
 | **Sending…** | Being sent: waiting for your edits to settle, for its turn, or for a rate limit to pass. |
-| **Published** | VRChat has the latest version. |
+| **Published** | VRChat has the latest version. A line beside it says when part of the edit was not sent: *Picture not found on VRChat* (the edit went through without the picture), or *VRChat can't change an event that has started*. Neither is a failure. |
 | **Failed** | Something stopped it. What went wrong is shown beside it, with **Try again**. |
 | **Removed** | Taken off VRChat after a cancel, a delete, or turning it off. |
+
+**An edit changes only what changed.** The picture is sent to VRChat only when it is not the one VRChat
+already has: an edit that turns Discord on, or changes the title, leaves the picture alone. If VRChat
+cannot find the picture, Modbot sends the edit again without it, and the place shows **Published**
+with *Picture not found on VRChat*.
+
+**VRChat takes no change to an event that has started.** Once a date has started, Modbot sends no
+edit for it; the place shows **Published** with *VRChat can't change an event that has started*.
+Cancelling or deleting still goes through, and the next date of a repeating event is updated as
+usual once the running one is over.
 
 **Before sending, Modbot checks what it can**, and lists every problem it finds together, so you can
 fix them all at once:
