@@ -96,7 +96,7 @@ public class CalendarVRChatPictureSentOnlyWhenChangedTests(PostgresFixture fixtu
 
         var (_, sent) = Assert.Single(VRChat.Calendar.Updates);
         Assert.False(HasImageId(sent));
-        Assert.Equal(e.VRChatImageId, await PictureOnVRChatAsync(e.Id));
+        Assert.Equal(OtherPicture, await PictureOnVRChatAsync(e.Id));
     }
 
     [Fact]
