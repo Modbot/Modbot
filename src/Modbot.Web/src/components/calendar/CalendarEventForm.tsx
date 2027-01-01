@@ -210,9 +210,9 @@ export function CalendarEventForm({
   const [pickingList, setPickingList] = useState(() => !event && !template?.id && input.worldId === null)
   // Set once Save or Schedule was refused for a list not chosen, so the field says so.
   const [listMissed, setListMissed] = useState(false)
-  const [languages, setLanguages] = useState<string[]>(() => input.languages)
   // Kept as typed, so a comma can be typed; split when saving.
   const [tags, setTags] = useState(() => input.tags.join(', '))
+  const [languages, setLanguages] = useState<string[]>(() => input.languages)
   const [busy, setBusy] = useState(false)
   // Fixed when the form opens: which editor this is, and whether the event is new.
   const [forTemplate] = useState(template !== undefined)

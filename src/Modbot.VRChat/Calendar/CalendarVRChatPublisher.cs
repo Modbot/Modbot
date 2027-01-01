@@ -713,7 +713,6 @@ public sealed class CalendarVRChatPublisher
             && string.Equals(r.SeriesId, seriesId, StringComparison.Ordinal)
             && !string.Equals(r.Id, seriesId, StringComparison.Ordinal));
 
-    /// <summary>The update of one date, sent to that date's own id (never the series').</summary>
     /// <summary>The calendar refuses a language it does not list, so one is left out of what is sent; this says which.</summary>
     private void LogDroppedLanguages(CalendarEvent calendarEvent)
     {
@@ -728,6 +727,7 @@ public sealed class CalendarVRChatPublisher
         }
     }
 
+    /// <summary>The update of one date, sent to that date's own id (never the series').</summary>
     private async Task<VRChatResult<VRChatCalendarEvent>> SendDateAsync(
         CalendarEvent calendarEvent,
         CalendarDateChange change,
