@@ -53119,6 +53119,13 @@
               "null",
               "string"
             ]
+          },
+          "sendAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

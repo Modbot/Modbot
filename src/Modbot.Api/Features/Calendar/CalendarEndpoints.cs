@@ -2697,11 +2697,27 @@ public static class CalendarEndpoints
             .Where(p => ids.Contains(p.EventId))
             .ToListAsync(ct);
 
+        var blueskyEvents = events.Where(e => e.PublishToBluesky && e.DeletedAt is null).ToList();
+
         // Read only when a place was refused for a missing VRChat group permission, for the group id
-        // and the account's roles that refusal names.
-        var settings = places.Any(p => p.MissingGroupPermission != null)
+        // and the account's roles that refusal names, or when an event has Bluesky on.
+        var settings = places.Any(p => p.MissingGroupPermission != null) || blueskyEvents.Count > 0
             ? await db.Settings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct)
             : null;
+
+        // The Bluesky posts of the dates the events are dealing with: the event's Bluesky line is read from them.
+        var blueskyIds = blueskyEvents.Where(e => e.OccurrenceStartsAt != null).Select(e => e.Id).ToList();
+        var blueskyDates = blueskyEvents.Where(e => e.OccurrenceStartsAt != null).Select(e => e.OccurrenceStartsAt!.Value).Distinct().ToList();
+        var blueskyPosts = blueskyIds.Count == 0
+            ? []
+            : await db.Posts.AsNoTracking()
+                .Include(p => p.Destinations)
+                .Where(p => p.Kind == PostKinds.EventDate
+                    && p.Status != PostStatuses.Cancelled
+                    && p.EventId != null && blueskyIds.Contains(p.EventId.Value)
+                    && p.DateStartsAt != null && blueskyDates.Contains(p.DateStartsAt.Value))
+                .OrderByDescending(p => p.CreatedAt)
+                .ToListAsync(ct);
 
         var openings = await db.CalendarOpenings.AsNoTracking()
             .Where(o => ids.Contains(o.EventId))
@@ -2787,6 +2803,11 @@ public static class CalendarEndpoints
             // The date the event is dealing with keeps its own end when it was moved on its own.
             var currentDate = e.OccurrenceStartsAt is not null ? CalendarRepeat.Current(e) : (CalendarOccurrence?)null;
 
+            var blueskyLine = CalendarBlueskyPlace.For(
+                e,
+                blueskyPosts.FirstOrDefault(p => p.EventId == e.Id && p.DateStartsAt == e.OccurrenceStartsAt),
+                CalendarReadiness.Bluesky(settings));
+
             return new CalendarEventView(
                 e.Id,
                 e.Title,
@@ -2829,7 +2850,6 @@ public static class CalendarEndpoints
                 e.MadeOnVRChat,
                 [.. places
                     .Where(p => p.EventId == e.Id)
-                    .OrderBy(p => p.Place, StringComparer.Ordinal)
                     .Select(p =>
                     {
                         // Found before sending: nothing of VRChat's own to quote.
@@ -2848,7 +2868,9 @@ public static class CalendarEndpoints
                             problems,
                             p.Place == CalendarPlaces.Google && p.State == CalendarPlaceStates.Published ? p.GoogleLink : null,
                             p.Place == CalendarPlaces.Google ? p.GoogleNote : null);
-                    })],
+                    })
+                    .Concat(new[] { blueskyLine }.OfType<CalendarPlaceView>())
+                    .OrderBy(p => p.Place, StringComparer.Ordinal)],
                 opening is null
                     ? null
                     : new CalendarOpeningView(

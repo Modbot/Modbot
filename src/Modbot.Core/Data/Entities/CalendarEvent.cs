@@ -565,8 +565,9 @@ public static class CalendarPlaces
     public const string Google = "googleCalendar";
 
     /// <summary>
-    /// Bluesky (added 2026-10-14). Only a word for "not set up" lists: an event's Bluesky posts are
-    /// <see cref="Post"/> rows of kind <see cref="PostKinds.EventDate"/>, never place rows.
+    /// Bluesky (added 2026-10-14). Never a place row: an event's Bluesky posts are <see cref="Post"/> rows
+    /// of kind <see cref="PostKinds.EventDate"/>. The word names the event's Bluesky line in its places
+    /// (made from the next date's post, added 2026-12-31) and in the "not set up" lists.
     /// </summary>
     public const string Bluesky = "bluesky";
 

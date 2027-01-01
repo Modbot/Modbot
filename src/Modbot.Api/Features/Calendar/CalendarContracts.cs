@@ -298,6 +298,7 @@ public sealed record CalendarInviteChoicesView(
 /// a new title from Google", "Replaced a change made on Google"). Null when nothing has (Google
 /// Calendar read-back, 2026-12-06).
 /// </param>
+/// <param name="SendAt">Bluesky only, while it waits: when its post for the next date goes.</param>
 public sealed record CalendarPlaceView(
     string Place,
     string State,
@@ -308,7 +309,8 @@ public sealed record CalendarPlaceView(
     bool CanTryAgain = false,
     IReadOnlyList<string>? Problems = null,
     string? Link = null,
-    string? Note = null);
+    string? Note = null,
+    DateTimeOffset? SendAt = null);
 
 /// <param name="PlannedStartsAt">
 /// One date of a repeating event, by its planned start, whose own VRChat or Google write failed.
