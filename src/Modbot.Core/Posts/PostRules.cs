@@ -116,12 +116,38 @@ public static class PostRules
     /// </summary>
     public static readonly TimeSpan TwitchLiveLateLimit = TimeSpan.FromMinutes(15);
 
+    /// <summary>
+    /// A calendar reminder sent at the start of its date ("Starting now") due longer ago than this is
+    /// not sent: once the event is well under way the post is wrong, not just late.
+    /// </summary>
+    public static readonly TimeSpan AtStartLateLimit = TimeSpan.FromMinutes(15);
+
     /// <summary>How late <paramref name="post"/> may go: <see cref="LateLimit"/>, or less for a kind that goes stale.</summary>
     public static TimeSpan LateLimitFor(Post post)
     {
         ArgumentNullException.ThrowIfNull(post);
 
-        return post.Kind == PostKinds.TwitchLive ? TwitchLiveLateLimit : LateLimit;
+        return LateLimitFor(post.Kind, post.SendAt, post.DateStartsAt);
+    }
+
+    /// <summary>
+    /// The same by its parts: a calendar date's post sent at or after the date's start goes stale
+    /// after <see cref="AtStartLateLimit"/>, a Twitch live post after <see cref="TwitchLiveLateLimit"/>,
+    /// anything else after <see cref="LateLimit"/>.
+    /// </summary>
+    public static TimeSpan LateLimitFor(string? kind, DateTimeOffset? sendAt, DateTimeOffset? dateStartsAt)
+    {
+        if (kind == PostKinds.TwitchLive)
+        {
+            return TwitchLiveLateLimit;
+        }
+
+        if (kind == PostKinds.EventDate && sendAt is { } send && dateStartsAt is { } starts && send >= starts)
+        {
+            return AtStartLateLimit;
+        }
+
+        return LateLimit;
     }
 
     /// <summary>The most posts one site sends in an hour, to stop a runaway. A real group posts far less.</summary>
