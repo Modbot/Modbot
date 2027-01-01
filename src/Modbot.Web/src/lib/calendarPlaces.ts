@@ -10,7 +10,15 @@ import type { CalendarEvent, CalendarEventInput, CalendarPlace, CalendarPlaceNam
  * Bluesky: an account that passed Check and Posting on (the same).
  * Twitch schedule: a channel that passed Check, the owner signed in and Keep Twitch schedule updated on.
  */
-export type CalendarReady = { vrChat: boolean; discord: boolean; google?: boolean; bluesky?: boolean; twitch?: boolean }
+export type CalendarReady = {
+  vrChat: boolean
+  discord: boolean
+  google?: boolean
+  bluesky?: boolean
+  twitch?: boolean
+  /** The server-wide Events channel a new event starts with. */
+  eventsChannelId?: string | null
+}
 
 /** Every place an event can go, as the form's chips name them, in their order. The feed is always on. */
 export type CalendarDestination = 'vrchat' | 'discordEvent' | 'channelPost' | 'feed' | 'googleCalendar' | 'bluesky' | 'twitchSchedule' | 'instance'
@@ -415,9 +423,20 @@ export function switchLabel(tab: CalendarSwitchTab): string {
   return `${tab === 'discordEvent' || tab === 'channelPost' ? 'Discord' : TAB_LABEL[tab]} on`
 }
 
-/** The form's own missing piece: a channel post with no channel picked. */
-export function missingChannel(e: Pick<CalendarEventInput, 'postToChannel' | 'channelId'>): boolean {
-  return e.postToChannel && !e.channelId
+/** The channel a new event starts with: the one it already has, else the server's Events channel, else none. */
+export function startingChannel(ready: CalendarReady | null | undefined, own: string | null = null): string | null {
+  return own ?? ready?.eventsChannelId ?? null
+}
+
+/**
+ * A channel post that waits because no channel is picked: the event goes everywhere else, and only the
+ * post has nowhere to go. Not said while Discord is not set up: that shows as "Not set up" instead.
+ */
+export function noChannelPicked(
+  e: Pick<CalendarEventInput, 'postToChannel' | 'channelId'>,
+  ready: CalendarReady | null | undefined,
+): boolean {
+  return e.postToChannel && !e.channelId && isSetUp('channelPost', ready)
 }
 
 /** Discord's limits for an event's name and description, which are Modbot's too (calendar design §2). */

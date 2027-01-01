@@ -267,7 +267,6 @@ public class CalendarSendingTests(PostgresFixture db)
             body["title"] = "";
             body["description"] = "";
             body["vrChatImageId"] = "https://example.com/a picture.png";
-            body["channelId"] = null;
 
             var response = await host.SendJsonAsync(HttpMethod.Post, "/api/calendar/events", body, manager, Ct);
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -286,7 +285,6 @@ public class CalendarSendingTests(PostgresFixture db)
                     // answered with the sentence that asks for a link or an id, not the
                     // publisher's "not a file id" for an id the event already holds (§15.1, §17.2).
                     Core.Files.VRChatFileIds.NotFound,
-                    "Pick a channel to post to.",
                 },
                 problems);
             Assert.Equal(string.Join(" ", problems), answer.GetProperty("error").GetString());
@@ -295,6 +293,28 @@ public class CalendarSendingTests(PostgresFixture db)
         {
             await AccountAsync(was.GroupId, was.Permissions);
         }
+    }
+
+    [Fact]
+    public async Task ASaveWithNoChannel_Succeeds_AndTheOtherPlacesStillGo()
+    {
+        await using var host = await StartAsync();
+        var (_, manager) = await host.SignedInAsync(ModbotPermissions.ViewCalendar | ModbotPermissions.ManageCalendar, Ct);
+
+        var body = Event(host);
+        body["postToChannel"] = true;
+        body["channelId"] = null;
+
+        var id = await CreateAsync(host, manager, body);
+
+        await using var context = db.NewContext();
+        var saved = await context.CalendarEvents.AsNoTracking().SingleAsync(e => e.Id == id, Ct);
+
+        Assert.True(saved.PostToChannel);
+        Assert.Null(saved.ChannelId);
+        Assert.True(saved.PublishToVRChat);
+        Assert.True(saved.PublishToDiscord);
+        Assert.Equal(CalendarEventStates.Scheduled, saved.State);
     }
 
     [Fact]

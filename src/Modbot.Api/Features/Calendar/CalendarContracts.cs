@@ -572,7 +572,10 @@ public sealed record CalendarView(
 /// Google Calendar: a key and a calendar are saved, the last Check passed and found Modbot may change
 /// events, and Sending is on (Google Calendar design §3.8).
 /// </param>
-public sealed record CalendarReadyView(bool VRChat, bool Discord, bool Google = false, bool Bluesky = false, bool Twitch = false);
+/// <param name="EventsChannelId">
+/// The server-wide Events channel a new event starts with, or null when none is picked.
+/// </param>
+public sealed record CalendarReadyView(bool VRChat, bool Discord, bool Google = false, bool Bluesky = false, bool Twitch = false, string? EventsChannelId = null);
 
 /// <param name="PostInChannel">
 /// Post a short message in the event's channel that it is cancelled. Needs a channel on the event.

@@ -123,6 +123,7 @@ export const TOPICS = [
       'Birthdays',
       'Event recaps',
       'Monthly event summary',
+      'Events channel',
       'Invite tracking',
       'Server snapshots',
       'Member milestones',

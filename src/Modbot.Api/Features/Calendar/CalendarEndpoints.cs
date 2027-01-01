@@ -2502,9 +2502,6 @@ public static class CalendarEndpoints
         var worldId = string.IsNullOrWhiteSpace(body.WorldId) ? null : body.WorldId.Trim();
         var channelId = string.IsNullOrWhiteSpace(body.ChannelId) ? null : body.ChannelId.Trim();
 
-        if (body.PostToChannel && channelId is null && !preview)
-            problems.Add("Pick a channel to post to.");
-
         if (body.AutoOpen && worldId is null && body.WorldListId is null && !preview)
             problems.Add("Pick a world to open the instance in.");
 

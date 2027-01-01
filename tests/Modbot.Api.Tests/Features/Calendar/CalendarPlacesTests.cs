@@ -354,6 +354,12 @@ public class CalendarPlacesTests(PostgresFixture db)
 
         Assert.Equal(new CalendarReadyView(true, true), CalendarReadiness.Of(everything, new Bot(DiscordBotState.Connected)));
 
+        // The Events channel a new event starts with comes through trimmed; blank means none.
+        everything.EventsChannelId = " 222 ";
+        Assert.Equal("222", CalendarReadiness.Of(everything, new Bot(DiscordBotState.Connected)).EventsChannelId);
+        everything.EventsChannelId = "  ";
+        Assert.Null(CalendarReadiness.Of(everything, new Bot(DiscordBotState.Connected)).EventsChannelId);
+
         // No group: nothing to publish to or open in.
         Assert.False(CalendarReadiness.VRChat(new StoredSettings { VRChatUsername = "modbot", VRChatPasswordEncrypted = "sealed" }));
 

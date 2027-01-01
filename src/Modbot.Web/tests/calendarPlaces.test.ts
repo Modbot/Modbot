@@ -15,10 +15,11 @@ import {
   googleTicked,
   isSetUp,
   membersOnly,
-  missingChannel,
+  noChannelPicked,
   notSetUp,
   placeLines,
   placeReady,
+  startingChannel,
   startingPlaces,
   switchLabel,
   TAB_LABEL,
@@ -60,10 +61,30 @@ test('a server that does not say marks nothing, rather than everything', () => {
   assert.deepEqual(notSetUp(ticks, null), [])
 })
 
-test('a channel post with no channel is the form’s own missing piece', () => {
-  assert.equal(missingChannel({ postToChannel: true, channelId: null }), true)
-  assert.equal(missingChannel({ postToChannel: true, channelId: '222' }), false)
-  assert.equal(missingChannel({ postToChannel: false, channelId: null }), false)
+test('a channel post with no channel waits, and says so while Discord is set up', () => {
+  const ready = { vrChat: true, discord: true }
+
+  assert.equal(noChannelPicked({ postToChannel: true, channelId: null }, ready), true)
+  assert.equal(noChannelPicked({ postToChannel: true, channelId: '222' }, ready), false)
+  assert.equal(noChannelPicked({ postToChannel: false, channelId: null }, ready), false)
+
+  // Discord not set up shows as "Not set up" instead; an older server that says nothing counts as set up.
+  assert.equal(noChannelPicked({ postToChannel: true, channelId: null }, { vrChat: true, discord: false }), false)
+  assert.equal(noChannelPicked({ postToChannel: true, channelId: null }, undefined), true)
+})
+
+test('a new event starts with the Events channel, and none when there is none', () => {
+  assert.equal(startingChannel({ vrChat: true, discord: true, eventsChannelId: '555' }), '555')
+  assert.equal(startingChannel({ vrChat: true, discord: true, eventsChannelId: null }), null)
+  assert.equal(startingChannel({ vrChat: true, discord: true }), null)
+  assert.equal(startingChannel(undefined), null)
+})
+
+test('an event’s own channel wins over the Events channel', () => {
+  const ready = { vrChat: true, discord: true, eventsChannelId: '555' }
+
+  assert.equal(startingChannel(ready, '222'), '222')
+  assert.equal(startingChannel(ready, null), '555')
 })
 
 test('the counters count what the server counts, and say when it is over', () => {
@@ -107,6 +128,16 @@ test('a place just ticked shows as being sent before Modbot has a row for it', (
       ['discordEvent', 'waiting', null],
       ['channelPost', 'waiting', null],
     ],
+  )
+  assert.equal(anySending(lines), true)
+})
+
+test('an event with no channel lists every place but the channel post', () => {
+  const lines = placeLines(event({ channelId: null }), ready)
+
+  assert.deepEqual(
+    lines.map((l) => l.place),
+    ['vrchat', 'discordEvent'],
   )
   assert.equal(anySending(lines), true)
 })

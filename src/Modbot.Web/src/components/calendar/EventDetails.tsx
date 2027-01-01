@@ -24,7 +24,7 @@ import {
 } from '@/lib/calendar'
 import { worldPickApi } from '@/lib/worldLists'
 import { sameDay } from '@/lib/calendarGrid'
-import { anySending, DESTINATION_LABEL, notSetUp, placeLines, type CalendarReady } from '@/lib/calendarPlaces'
+import { anySending, DESTINATION_LABEL, noChannelPicked, notSetUp, placeLines, type CalendarReady } from '@/lib/calendarPlaces'
 import { DELETE_CHOICE_WORDS, deleteWords, detailButtons, type DetailButtons } from '@/lib/calendarDetailButtons'
 import { timeOfDay } from '@/lib/format'
 import { openInstance } from '@/lib/subject'
@@ -127,6 +127,8 @@ function EventBody({
   // A ticked place that cannot work as things are set up, while the event can still go anywhere.
   const pending = event.state === 'draft' || event.state === 'scheduled' || event.state === 'open'
   const missing = pending ? notSetUp(event, ready) : []
+  // The post waits for a channel; the event goes everywhere else as normal.
+  const noChannel = pending && noChannelPicked(event, ready)
   const lines = placeLines(event, ready)
   const manage = canManage && onChanged ? onChanged : null
   const description = occurrence?.description || event.description
@@ -196,7 +198,7 @@ function EventBody({
 
       <TwitchLines event={event} onChanged={manage} />
 
-      {(lines.length > 0 || missing.length > 0 || occurrence?.vrChatError || occurrence?.googleError) && (
+      {(lines.length > 0 || missing.length > 0 || noChannel || occurrence?.vrChatError || occurrence?.googleError) && (
         <div className="flex flex-col gap-1">
           {lines.map(({ place, state, row }) => (
             <div key={place} className="flex flex-wrap items-center gap-2">
@@ -219,6 +221,12 @@ function EventBody({
               <NotSetUp place={place} />
             </div>
           ))}
+          {noChannel && (
+            <div className="flex flex-wrap items-center gap-2">
+              <PlaceBadge place="channelPost" state="failed" />
+              <span className="text-destructive">No channel picked</span>
+            </div>
+          )}
           {occurrence?.vrChatError && (
             <div className="flex flex-wrap items-center gap-2">
               <PlaceBadge place="vrchat" state="failed" />

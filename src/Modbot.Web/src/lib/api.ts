@@ -508,6 +508,11 @@ export type DiscordEventSummarySettings = {
   problem: string | null
 }
 
+/** Settings → Discord → Events channel: where a new calendar event's channel post starts. */
+export type DiscordEventsChannelSettings = {
+  channelId: string | null
+}
+
 /** One date of an event's series. Every count is null when it was never read. */
 export type CalendarSeriesDate = {
   startsAt: string
@@ -6050,6 +6055,11 @@ export const api = {
 
   setDiscordEventSummarySettings: (body: { on: boolean; channelId: string }) =>
     put<DiscordEventSummarySettings>('/api/settings/discord-event-summary', body),
+
+  discordEventsChannelSettings: () => request<DiscordEventsChannelSettings>('/api/settings/discord-events-channel'),
+
+  setDiscordEventsChannelSettings: (body: { channelId: string | null }) =>
+    put<DiscordEventsChannelSettings>('/api/settings/discord-events-channel', body),
 
   calendarSeries: (eventId: string) => request<CalendarSeries>(`/api/calendar/events/${eventId}/series`),
 

@@ -44,6 +44,7 @@ import {
   placeReady,
   SERVICE_TABS,
   SET_UP_LINK,
+  startingChannel,
   startingPlaces,
   switchLabel,
   TAB_LABEL,
@@ -183,7 +184,7 @@ export function CalendarEventForm({
   const dated = date !== undefined
   const [input, setInput] = useState<CalendarEventInput>(() => {
     const first = initial ?? (event ? inputFrom(event) : blankEvent(new Date()))
-    return emptyPlaces ? { ...first, ...startingPlaces(ready) } : first
+    return emptyPlaces ? { ...first, ...startingPlaces(ready), channelId: startingChannel(ready, first.channelId) } : first
   })
   const [choices, setChoices] = useState<CalendarInviteChoices>({ staff: [], lists: null })
   const [typedWorld, setTypedWorld] = useState(false)
@@ -1319,10 +1320,7 @@ export function CalendarEventForm({
                   <ChannelPicker
                     label="Channel"
                     value={input.channelId ?? ''}
-                    // No channel means no channel post: the server refuses a post with nowhere to go.
-                    onChange={(id) => {
-                      setInput((current) => ({ ...current, channelId: id || null, postToChannel: id || dated ? current.postToChannel : false }))
-                    }}
+                    onChange={(id) => set('channelId', id || null)}
                     needs={['viewChannel', 'sendMessages', 'embedLinks']}
                     allowNone
                   />

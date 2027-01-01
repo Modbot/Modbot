@@ -10,6 +10,7 @@ import { AgeCheckCard } from './AgeCheckCard'
 import { ChannelsCard } from './ChannelsCard'
 import { CommandsCard } from './CommandsCard'
 import { EventRecapsCard } from './EventRecapsCard'
+import { EventsChannelCard } from './EventsChannelCard'
 import { EventSummaryCard } from './EventSummaryCard'
 import { InviteTrackingCard } from './InviteTrackingCard'
 import { SnapshotsCard } from './SnapshotsCard'
@@ -73,6 +74,7 @@ export function DiscordSection({
           <BirthdaysCard />
           <EventRecapsCard />
           <EventSummaryCard />
+          <EventsChannelCard />
           <InviteTrackingCard />
           <SnapshotsCard />
           <MilestonesCard />

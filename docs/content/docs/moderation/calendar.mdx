@@ -740,7 +740,7 @@ On the **Discord** tab, with the Discord post.
 
 | Field | Notes |
 |---|---|
-| **Channel** | Pick **None** and the channel post is turned off; a post the event already had is taken down when you save. A channel where the bot is missing View Channels, Send Messages or Embed Links is marked **Missing** followed by what it lacks. |
+| **Channel** | A new event starts with the [Events channel](/discord/events-channel) from **Settings → Discord**, and you can pick another one for this event only. Changing the Events channel later moves no event already made; a template or a copy keeps its own channel. With no channel, the event still saves and goes everywhere else, and the post waits: the event says **No channel picked** beside **Channel post** until you pick one. Pick **None** and a post the event already had is taken down when you save. A channel where the bot is missing View Channels, Send Messages or Embed Links is marked **Missing** followed by what it lacks. |
 | **Mention role** | Optional, **None** to start with. A role to ping when the post goes up, such as **@GameNight**. See [Mentioning a role](#mentioning-a-role). |
 | **Colour** | Click the bar down the left side of the post to pick the colour it has while the event is **Scheduled**. Modbot's violet to start with. Saved with the event, and kept in a template. |
 
@@ -783,7 +783,6 @@ For example:
 - **Pick a last date or a number of times, not both.**
 - **Repeat every must be between 1 and 52.** or **The number of times must be between 1 and 500.**
 - **The picture link must start with https://.** or **The picture link points at a private address.**
-- **Pick a channel to post to.**
 - **Pick a world to open the instance in.**
 - **That world list has no worlds.** Add worlds to it on the [World lists](/moderation/world-lists)
   page first, or save the event as a draft.
@@ -1006,6 +1005,7 @@ as [instance announcements](/discord/instance-announcements).
   [cancelling](#cancel). Modbot only deletes messages it posted for the calendar. It never
   touches anyone else's messages, or its own instance announcements and giveaway posts.
 - Turning off **Discord channel post**, or picking a different channel, deletes the post.
+- With no channel picked there is no post, and nothing else stops: the VRChat calendar, the Discord event, Google Calendar, Bluesky and the Twitch schedule go as normal.
 - If someone deletes the post in Discord, Modbot does not post it again until the event changes.
 
 Cards from before October 2026 are not deleted, because Modbot did not keep track of them once they

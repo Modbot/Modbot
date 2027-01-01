@@ -27,7 +27,11 @@ namespace Modbot.Api.Features.Calendar;
 public static class CalendarReadiness
 {
     public static CalendarReadyView Of(Modbot.Core.Data.Entities.Settings? settings, IDiscordBotStatus? bot) =>
-        new(VRChat(settings), Discord(settings, bot), Google(settings), Bluesky(settings), Twitch(settings));
+        new(VRChat(settings), Discord(settings, bot), Google(settings), Bluesky(settings), Twitch(settings), EventsChannel(settings));
+
+    /// <summary>The Events channel new events start with, or null when none is picked.</summary>
+    public static string? EventsChannel(Modbot.Core.Data.Entities.Settings? settings) =>
+        string.IsNullOrWhiteSpace(settings?.EventsChannelId) ? null : settings!.EventsChannelId!.Trim();
 
     /// <summary>
     /// Google Calendar (added 2026-10-03): a key and a calendar, a Check that passed and found Modbot

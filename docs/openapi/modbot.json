@@ -18474,6 +18474,114 @@
         ]
       }
     },
+    "/api/settings/discord-events-channel": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Get events channel",
+        "description": "The channel a new calendar event starts with for its channel post. Empty means none.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "GetDiscordEventsChannelSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscordEventsChannelSettingsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Update events channel",
+        "description": "Save the channel a new calendar event starts with for its channel post. Empty for none. Events already made keep their own channel.\n\nNeeds the `ManageSettings` permission.",
+        "operationId": "SetDiscordEventsChannelSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscordEventsChannelSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscordEventsChannelSettingsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": [ ]
+          },
+          {
+            "session": [ ]
+          }
+        ]
+      }
+    },
     "/api/settings/discord-invite-tracking": {
       "get": {
         "tags": [
@@ -53148,6 +53256,12 @@
           "twitch": {
             "type": "boolean",
             "default": false
+          },
+          "eventsChannelId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -56768,6 +56882,34 @@
               "boolean"
             ]
           },
+          "channelId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DiscordEventsChannelSettingsResponse": {
+        "required": [
+          "channelId"
+        ],
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DiscordEventsChannelSettingsUpdate": {
+        "required": [
+          "channelId"
+        ],
+        "type": "object",
+        "properties": {
           "channelId": {
             "type": [
               "null",
