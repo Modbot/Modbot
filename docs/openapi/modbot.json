@@ -52942,6 +52942,12 @@
                 "$ref": "#/components/schemas/CalendarEventRequest"
               }
             ]
+          },
+          "vrChatNote": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
